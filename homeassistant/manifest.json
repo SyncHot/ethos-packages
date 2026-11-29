@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "homeassistant",
+  "name": "Home Assistant",
+  "version": "1.0.0",
+  "description": "Open-source home automation hub: lights, switches, sensors, scenes and automations in one dashboard. Runs the official Home Assistant container (ghcr.io/home-assistant/home-assistant:stable) with its own config folder that survives updates.",
+  "icon": "🏠",
+  "category": "automation",
+  "author": "SyncHot",
+  "homepage": "https://www.home-assistant.io",
+  "license": "Apache-2.0",
+  "channel": "stable",
+  "min_ethos_version": "2.42.0",
+  "ui": {
+    "mode": "window",
+    "scheme": "http",
+    "port": 8123,
+    "path": "/",
+    "expose": "lan",
+    "auth": "package",
+    "embed": false
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8123,
+    "path": "/"
+  },
+  "data": {
+    "mount": "/config",
+    "label": "Home Assistant config folder"
+  },
+  "settings": [
+    {
+      "key": "tz",
+      "env": "TZ",
+      "label": "Timezone",
+      "default": "Europe/Warsaw",
+      "required": true,
+      "max_length": 64
+    }
+  ],
+  "changelog": "1.0.0: first release — official Home Assistant container (stable), config folder that survives updates, SQLite recorder, LAN UI on port 8123.",
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/homeassistant/docker-compose.yml",
+    "sha256": "a7f833cae75e2a5242b8486336b8f5d7ddd11e2720154a807e9026b071009bc2"
+  },
+  "files": [],
+  "system_requires": [
+    "docker"
+  ]
+}

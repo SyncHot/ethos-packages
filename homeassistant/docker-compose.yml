@@ -1,0 +1,31 @@
+services:
+  homeassistant:
+    # Official Home Assistant container (ghcr.io), rolling stable tag.
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: ethos-homeassistant
+    environment:
+      # Chosen in the Package Center install dialog (Installed → Settings later).
+      TZ: "${TZ:-Europe/Warsaw}"
+    ports:
+      # Web UI + API. HA listens on 8123; EthOS remaps the host side automatically
+      # when 8123 is already taken (for example another HA instance on the NAS).
+      - "8123:8123"
+    extra_hosts:
+      # Lets HA reach other EthOS packages (InfluxDB, MQTT) without hardcoding IPs.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # configuration.yaml, .storage, home-assistant_v2.db (SQLite recorder),
+      # custom components and themes live in the folder chosen at install time and
+      # survive an update (and a reinstall, unless "delete package data" is ticked).
+      - "${ETHOS_PACKAGE_DATA_DIR:-./data}:/config"
+    restart: unless-stopped
+    # HA documents 1 GB as the minimum and 2 GB as a comfortable baseline; 2 GB
+    # leaves headroom for a handful of integrations without starving the NAS.
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

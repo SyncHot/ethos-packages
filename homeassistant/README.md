@@ -1,0 +1,38 @@
+# Home Assistant
+
+Open-source home automation hub for the NAS — lights, switches, sensors, scenes, dashboards and
+automations in one place. Runs the **official** Home Assistant container
+(`ghcr.io/home-assistant/home-assistant:stable`) in an EthOS package; the web UI opens in a browser
+tab (Home Assistant refuses to be framed).
+
+## What you get
+
+- **Config in a folder you choose.** Installed → Settings → data folder; it survives updates and a
+  reinstall (unless you tick “delete package data” on uninstall). It holds `configuration.yaml`,
+  `.storage`, the SQLite recorder (`home-assistant_v2.db`), custom components and themes.
+- **First-run onboarding.** Open `http://<nas>:8123`, create the owner account, then add devices and
+  automations. Home Assistant has its own login — no EthOS SSO.
+- Web UI and API on host port **8123** (`ui.expose: lan`). If 8123 is already in use, EthOS
+  remaps the host side to a free port and records it in the package detail dialog.
+- **Reach other EthOS packages** through `host.docker.internal` (for example the InfluxDB package or
+  an MQTT broker on the NAS) — no hardcoded IPs needed.
+
+## Notes and limits (bridge network, no host access)
+
+The EthOS compose policy does not allow `network_mode: host`, `privileged` or `devices`, so this
+package is a standard, IP-based install:
+
+- **No automatic device discovery** (SSDP/mDNS/Zeroconf/DHCP). Add integrations by IP address or
+  through an MQTT broker.
+- **No USB Z-Wave / Zigbee / Bluetooth dongles or serial ports.** Use IP integrations or keep the
+  dongle on a separate bridge container that talks to HA over MQTT/HTTP.
+- Some cloud/streaming features that rely on host-level mDNS reflection (for example Google Cast
+  discovery) may not find devices automatically.
+- SQLite is the default recorder; there is no bundled PostgreSQL.
+- The port has **no EthOS login**: Home Assistant authenticates its own users. Keep the NAS on a
+  trusted network and do not forward port 8123 from the internet.
+
+## Changelog
+
+- **1.0.0** — first release: official `ghcr.io/home-assistant/home-assistant:stable`, config folder
+  that survives updates, SQLite recorder, LAN UI on port 8123.
