@@ -31,6 +31,11 @@ package is a standard, IP-based install:
 - SQLite is the default recorder; there is no bundled PostgreSQL.
 - The port has **no EthOS login**: Home Assistant authenticates its own users. Keep the NAS on a
   trusted network and do not forward port 8123 from the internet.
+- **Do not run alongside a manual `homeassistant` Compose stack.** This package's Compose project is
+  named `homeassistant` (the package id), the same name Docker Compose gives a stack started from a
+  `homeassistant/` folder. Two stacks with that name share the `homeassistant_default` network, and
+  uninstalling this package removes it — which would disconnect the other stack's containers. Stop
+  and remove the old stack before installing this package on the same host.
 
 ## Changelog
 
