@@ -40,12 +40,12 @@
     }
   ],
   "changelog": "1.0.0: first release — official Home Assistant container (stable), config folder that survives updates, SQLite recorder, LAN UI on port 8123.",
+  "system_requires": [
+    "docker"
+  ],
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/homeassistant/docker-compose.yml",
     "sha256": "a7f833cae75e2a5242b8486336b8f5d7ddd11e2720154a807e9026b071009bc2"
   },
-  "files": [],
-  "system_requires": [
-    "docker"
-  ]
+  "files": []
 }
