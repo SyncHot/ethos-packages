@@ -1,0 +1,52 @@
+services:
+  lidarr:
+    # Lidarr publishes no vendor image (lidarr.audio/doc lists third-party builds);
+    # this is the LinuxServer build, pinned to an exact app + build tag.
+    image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls50
+    container_name: ethos-lidarr
+    environment:
+      # Chosen in the Package Center install dialog (Installed → Settings later).
+      TZ: "${TZ:-Europe/Warsaw}"
+      # Run as the EthOS account so imported files stay owned by the NAS user and
+      # every account can still edit them (same pattern as Plex's PLEX_UID/GID).
+      PUID: "${ETHOS_SERVICE_UID:-1000}"
+      PGID: "${ETHOS_SERVICE_GID:-1000}"
+      # Group-writable files/folders (0664/0775): a music library is shared with
+      # the media servers and the NAS accounts, not private to this container.
+      UMASK: "002"
+    ports:
+      # Web UI + API (own login, set in the first-run wizard). Lidarr listens on
+      # 8686; EthOS remaps the host side automatically when 8686 is already taken.
+      - "8686:8686"
+    volumes:
+      # Database, settings, indexers, download clients and logs live in the folder
+      # chosen at install time and survive an update (and a reinstall, unless
+      # "delete package data" is ticked).
+      - "${ETHOS_PACKAGE_DATA_DIR:-./data}:/config"
+      # The real shares, writable: Lidarr moves/copies finished downloads into the
+      # music root you pick and hardlinks them when both live on the same disk.
+      # It runs as the EthOS account (PUID/PGID above), so this is exactly the
+      # access the NAS itself already has — no extra privilege.
+      - /mnt:/media/mnt:rw
+      # User homes and the legacy nested view: browse/read only, never written.
+      - /home:/media/home:ro
+      - /media:/media/media:ro
+    restart: unless-stopped
+    # Lidarr idles around 100-200 MB; 1 GB leaves room for a big library refresh
+    # without letting it starve the NAS.
+    mem_limit: 1g
+    cpus: 1.5
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8686/ping || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # First boot creates the database, default quality/metadata profiles and the
+      # ASP.NET data-protection keys.
+      start_period: 60s

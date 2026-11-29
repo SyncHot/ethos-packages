@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-11-29T14:21:04+00:00",
+  "generated_at": "2026-11-29T14:36:57+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -699,6 +699,32 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/jellyfin/manifest.json",
       "manifest_sha256": "711cb4a75b69511fbe1b3831d85ced210d139025f34d6b10818a7daaa812afae",
       "size_bytes": 2557
+    },
+    {
+      "id": "lidarr",
+      "name": "Lidarr",
+      "version": "1.0.0",
+      "description": "Music library manager and downloader for artists and albums — monitors releases, talks to your download client and files everything into your music library. Runs the LinuxServer build (no vendor image exists) with a config folder that survives updates.",
+      "icon": "🎧",
+      "icon_url": null,
+      "category": "media",
+      "author": "SyncHot",
+      "homepage": "https://lidarr.audio",
+      "license": "GPL-3.0",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "screenshots": [],
+      "changelog": "1.0.0: first release — Lidarr 3.1.6 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/lidarr/manifest.json",
+      "manifest_sha256": "bbf337f92ec0e593cb71195cd536366396deab39f45777b4a1141b27965ac048",
+      "size_bytes": 2366
     },
     {
       "id": "plex",

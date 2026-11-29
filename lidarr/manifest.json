@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "lidarr",
+  "name": "Lidarr",
+  "version": "1.0.0",
+  "description": "Music library manager and downloader for artists and albums — monitors releases, talks to your download client and files everything into your music library. Runs the LinuxServer build (no vendor image exists) with a config folder that survives updates.",
+  "icon": "🎧",
+  "category": "media",
+  "author": "SyncHot",
+  "homepage": "https://lidarr.audio",
+  "license": "GPL-3.0",
+  "channel": "stable",
+  "min_ethos_version": "2.35.1",
+  "ui": {
+    "mode": "window",
+    "scheme": "http",
+    "port": 8686,
+    "path": "/",
+    "expose": "lan",
+    "auth": "package"
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8686,
+    "path": "/ping"
+  },
+  "data": {
+    "mount": "/config",
+    "label": "Lidarr config folder"
+  },
+  "settings": [
+    {
+      "key": "tz",
+      "env": "TZ",
+      "label": "Timezone",
+      "default": "Europe/Warsaw",
+      "required": true,
+      "max_length": 64
+    }
+  ],
+  "changelog": "1.0.0: first release — Lidarr 3.1.6 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/lidarr/docker-compose.yml",
+    "sha256": "3a0dfb02562459fe516a723b070a941d0f0dc2bb227b55a11e734dab4673db3a"
+  },
+  "files": [],
+  "system_requires": [
+    "docker"
+  ]
+}
