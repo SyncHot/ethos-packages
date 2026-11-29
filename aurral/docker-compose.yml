@@ -1,0 +1,62 @@
+services:
+  aurral:
+    # Official Aurral container (ghcr.io), pinned version tag.
+    image: ghcr.io/lklynet/aurral:2.10.0
+    container_name: ethos-aurral
+    environment:
+      # Chosen in the Package Center install dialog (Installed → Settings later).
+      TZ: "${TZ:-Europe/Warsaw}"
+      # Run as the EthOS account so downloaded files and library scans stay
+      # readable/editable by the NAS user (same pattern as Plex's PLEX_UID/GID).
+      PUID: "${ETHOS_SERVICE_UID:-1000}"
+      PGID: "${ETHOS_SERVICE_GID:-1000}"
+      # Roots shown by Settings > Library > "Browse folders": Aurral's own
+      # downloads folder plus the read-only NAS music shares.
+      FILE_BROWSE_ROOTS: "/config/downloads,/media/home,/media/mnt,/media/media"
+    ports:
+      # Web UI + API (own login). Aurral listens on 3001; EthOS remaps the host
+      # side automatically when 3001 is already taken.
+      - "3001:3001"
+    volumes:
+      # Database, settings, users, jobs AND the downloaded Library (Aurral's
+      # default /config/downloads/aurral) live in the folder chosen at install
+      # time and survive an update (and a reinstall, unless "delete package
+      # data" is ticked). Put that folder on a big share if downloads get large:
+      # Installed → Settings → data folder.
+      - "${ETHOS_PACKAGE_DATA_DIR:-./data}:/config"
+      # Existing NAS music, read-only: add these under Settings > Library >
+      # Read-only folders; Aurral plays them without re-downloading.
+      - /home:/media/home:ro
+      - /mnt:/media/mnt:ro
+      - /media:/media/media:ro
+    restart: unless-stopped
+    # Discovery, downloads (yt-dlp) and library scans are bursty; 2 GB / 2 CPUs
+    # cover them without letting Aurral starve the NAS.
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      # The image ships no curl/wget, so the probe uses its own Node runtime and
+      # the app's /api/health payload (200 + {"status":"ok"}).
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          require('http').get('http://127.0.0.1:3001/api/health', (res) => {
+            let body = '';
+            res.on('data', (chunk) => { body += chunk; });
+            res.on('end', () => process.exit(
+              res.statusCode === 200 && body.includes('"status":"ok"') ? 0 : 1
+            ));
+          }).on('error', () => process.exit(1));
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # First boot creates the database and clears the discovery cache.
+      start_period: 60s

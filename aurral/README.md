@@ -1,0 +1,42 @@
+# Aurral
+
+Self-hosted music server for the NAS — discovery based on your listening history, automatic
+playlists/flows, downloads with a built-in fallback downloader, and playback in the browser or
+Subsonic apps. Runs the **official** Aurral container (`ghcr.io/lklynet/aurral:2.10.0`, MIT) in an
+EthOS package; the web UI opens in a browser tab.
+
+## What you get
+
+- **One data folder you choose.** Installed → Settings → data folder; it survives updates and a
+  reinstall (unless you tick “delete package data” on uninstall). It holds the database, settings,
+  users and jobs.
+- **Downloads and the Library** live inside that same folder, at
+  `downloads/aurral` (Aurral's default Library path `/config/downloads/aurral`) — one folder to back
+  up or move. Put it on a big share if the collection grows: change the data folder under
+  **Installed → Settings**, or pick another Library path under
+  **Settings → Library → Library folder**.
+- **Existing NAS music, read-only.** `/home`, `/mnt` and `/media` are mounted at `/media/home`,
+  `/media/mnt` and `/media/media`. Add them under **Settings → Library → Read-only folders** and
+  Aurral plays them directly without downloading a second copy. “Browse folders” already offers
+  `/config/downloads`, `/media/home`, `/media/mnt` and `/media/media`.
+- Web UI and API on host port **3001** (`ui.expose: lan`, Aurral's own login). If 3001 is already
+  in use, EthOS remaps the host side to a free port and records it in the package detail dialog.
+- The container runs as the EthOS service account (`PUID`/`PGID`), so downloads and library scans
+  stay readable by the NAS and its accounts. The shares are mounted read-only, so Aurral never
+  modifies them.
+- Health is probed with the app's own `/api/health` (the image has no curl/wget; the probe uses its
+  bundled Node runtime), so a wedged container shows up in Packages instead of looking “running”.
+
+## Notes and limits
+
+- **No host networking** (EthOS policy). Aurral is a web app, so nothing is lost; point the browser
+  or Subsonic apps at `http://<nas>:3001`.
+- The port has **no EthOS login**: Aurral authenticates its own users (local, SSO/OIDC). Keep the
+  NAS on a trusted network and do not forward port 3001 from the internet.
+- Aurral's optional paid add-on (“Aurral Connect”) and any cloud login are entirely the operator's
+  choice; the package installs the MIT, self-hosted container only.
+
+## Changelog
+
+- **1.0.0** — first release: official Aurral container 2.10.0, config folder that survives updates,
+  library + downloads inside the data folder, read-only NAS music shares, `/api/health` probe.
