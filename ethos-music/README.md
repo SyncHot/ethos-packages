@@ -94,6 +94,22 @@ reorders with the same ↑/↓ buttons; the new order is written with a debounce
 page imports an M3U file (`POST …/import-m3u`, counts in the toast) and exports the
 playlist as a ZIP through the tokenised `…/export/zip` URL.
 
+## Gestures
+
+Every list row sits in a swipe shell (`.em-swipe`, `touch-action: pan-y`):
+
+- **swipe right** (≥ 56 px) likes/unlikes the row — it never counts as a tap, so a swipe cannot
+  start playback (the following click is swallowed for 300 ms);
+- **swipe left** reveals up to three actions (Polub / Do kolejki / Usuń z playlisty, z NAS,
+  z kolejki, Przesłuchane — the third depends on the list) at 56 px each; a long left swipe
+  (≥ 150 px) fires the first one directly;
+- **long press** (500 ms, touch/pen only) opens the row's ⋮ menu;
+- **swipe up** on the mini player (≥ 40 px) opens the player, **swipe down** (≥ 60 px) closes it,
+  with the sheet following the finger; the seek strip, transport buttons, ranges and the queue
+  panel are excluded so they keep their own drags.
+
+`Escape` and a press anywhere else close an open strip.
+
 ## Accessibility
 
 The full player is a real `role="dialog"` (`aria-modal`, `aria-label="Odtwarzacz"`): opening it moves

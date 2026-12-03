@@ -181,10 +181,14 @@ function ensureStyles() {
 .em-more:hover{background:var(--em-elevated-hover)}
 .em-row-logo{width:48px;height:48px;border-radius:6px;object-fit:contain;background:var(--em-thumb);flex:none;padding:5px;box-sizing:border-box}
 .em-row{display:flex;align-items:center;gap:14px;padding:7px 10px;border-radius:8px;cursor:pointer;min-width:0}
+/* Swipe shell: the strip sits behind the row and is revealed by translating it. */
+.em-swipe{position:relative;overflow:hidden;border-radius:8px;content-visibility:auto;contain-intrinsic-size:auto 62px;touch-action:pan-y}
+.em-swipe-actions{position:absolute;inset:0 0 0 auto;display:flex;align-items:stretch;background:transparent}
+.em-swipe-action{width:56px;min-width:56px;border:none;background:var(--em-elevated);color:var(--em-text);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:inherit}
+.em-swipe-action:hover{background:var(--em-elevated-hover)}
+.em-swipe-action.danger{color:#f87171}
+.em-swipe .em-row{background:var(--em-bg);position:relative;z-index:1;will-change:transform}
 .em-row:hover{background:var(--em-hover)}
-/* Off-screen rows are skipped by the layout/paint engine — a 2 000-track
-   playlist keeps the first screen cheap instead of styling every row. */
-.em-row{content-visibility:auto;contain-intrinsic-size:auto 62px}
 .em-row-idx{width:18px;text-align:center;font-size:13px;color:${C.secondary};flex:none;font-variant-numeric:tabular-nums}
 .em-row-thumb{width:48px;height:48px;border-radius:6px;object-fit:cover;background:var(--em-thumb);flex:none;display:block}
 .em-row-main{flex:1;min-width:0}
@@ -1330,6 +1334,18 @@ export function renderMusicPage(body) {
     const bodyBox = el('div', { class: 'em-body' }, content, miniBar, liveRegion);
     root.append(navEl, bodyBox);
 
+    // A swipe must never become a tap: swallow the click that follows a gesture.
+    root.addEventListener('click', (e) => {
+        if (Date.now() >= clickGuardUntil) return;
+        if (e.target.closest('.em-swipe-actions')) return;   // strip buttons stay tappable
+        e.preventDefault();
+        e.stopPropagation();
+    }, true);
+    // Any press outside an open action strip closes it.
+    root.addEventListener('pointerdown', (e) => {
+        if (openSwipe && !openSwipe.contains(e.target)) closeSwipe();
+    }, true);
+
     let lastLiveAt = 0;
     function announce(message) {
         const now = Date.now();
@@ -1455,7 +1471,14 @@ export function renderMusicPage(body) {
         playB.addEventListener('click', (e) => { e.stopPropagation(); playStation(s); });
         row.appendChild(playB);
         activate(row, () => playStation(s));
-        return row;
+        return swipeRow(row, {
+            name: 'station',
+            onPrimary: () => { radioStore.toggleFavorite(s.id); renderApp(); },
+            actions: [
+                { label: 'Ulubione', icon: 'heart', act: 'fav', run: () => { radioStore.toggleFavorite(s.id); renderApp(); } },
+                { label: 'Odtwórz', icon: 'play', act: 'play', run: () => playStation(s) },
+            ],
+        });
     }
 
     function stationFallback(s) {
@@ -1925,7 +1948,16 @@ export function renderMusicPage(body) {
     }
 
     // ── Track row + context menu (Components.kt) ─────────────────────
-    function trackRow(t, idx, onPlay, menuItems) {
+    /** Like/unlike with the shared server path; patches the mini bar afterwards. */
+    function toggleLikeRow(track) {
+        return store.toggleLike(track, toast).then(() => {
+            toast(store.isLiked(track) ? 'Polubiono' : 'Usunięto z polubionych');
+            renderMiniBar();
+        });
+    }
+
+    function trackRow(t, idx, onPlay, menuItems, swipeCtx = {}) {
+        const kind = swipeCtx.kind || 'default';
         const row = el('div', { class: 'em-row', 'data-track-id': String(t.id || '') });
         const idxEl = el('span', { class: 'em-row-idx' }, String(idx));
         const thumb = t.thumb
@@ -1943,12 +1975,165 @@ export function renderMusicPage(body) {
         row.addEventListener('mouseleave', () => idxEl.style.visibility = '');
         more.addEventListener('click', (e) => { e.stopPropagation(); openMenu(e, Array.isArray(menuItems) ? menuItems : menuItems(t)); });
         activate(row, onPlay);
-        return row;
+
+        // Swipe actions: like + queue everywhere, plus the one that fits the list.
+        const actions = [
+            { label: 'Polub', icon: 'heart', act: 'like', run: () => toggleLikeRow(t) },
+            { label: 'Do kolejki', icon: 'queue', act: 'queue', run: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
+        ];
+        if (kind === 'playlist' && swipeCtx.pid) {
+            actions.push({
+                label: 'Usuń z playlisty', icon: 'del', act: 'remove', danger: true,
+                run: () => store.removeFromPlaylist(swipeCtx.pid, tkey(t), toast).then(renderApp),
+            });
+        } else if (kind === 'nas' && swipeCtx.item) {
+            actions.push({ label: 'Usuń z NAS', icon: 'del', act: 'remove', danger: true, run: () => deleteNasTrack(swipeCtx.item) });
+        } else if (kind === 'episode') {
+            actions.push({
+                label: engine.isFinished(t) ? 'Nieprzesłuchane' : 'Przesłuchane',
+                icon: 'check', act: 'played',
+                run: () => {
+                    if (engine.isFinished(t)) { engine.clearPosition(t); toast('Oznaczono jako nieprzesłuchane'); }
+                    else { engine.clearPosition(t); engine.markFinished(t); toast('Oznaczono jako przesłuchane'); }
+                    renderApp();
+                },
+            });
+        }
+        return swipeRow(row, {
+            actions,
+            onPrimary: () => toggleLikeRow(t),
+            onLongPress: () => openMenu({ currentTarget: row }, Array.isArray(menuItems) ? menuItems : menuItems(t)),
+            name: kind,
+        });
     }
 
     function defaultRowThumb() {
         const d = el('div', { class: 'em-row-thumb', style: `display:flex;align-items:center;justify-content:center;color:#fff;background:${coverGradient('x')}` }, icon('note', 20));
         return d;
+    }
+
+    // ── Touch gestures ──────────────────────────────────────────────────
+    const SWIPE_LOCK = 10;        // px before the axis is decided
+    const SWIPE_OPEN = 56;        // px that opens the action strip
+    const SWIPE_TRIGGER = 150;    // px that fires the first action directly
+    const SWIPE_ACTION_W = 56;
+    let openSwipe = null;         // the one open strip
+    let clickGuardUntil = 0;      // swallows the click right after a gesture
+
+    const suppressNextClick = () => { clickGuardUntil = Date.now() + 300; };
+    const swipeOffset = (wrapper) => Number(wrapper.dataset.x || 0);
+    const setSwipeX = (wrapper, x) => {
+        wrapper.dataset.x = String(x);
+        wrapper.__row.style.transform = x ? `translateX(${x}px)` : '';
+    };
+
+    function closeSwipe(wrapper = openSwipe) {
+        if (!wrapper) return;
+        setSwipeX(wrapper, 0);
+        if (openSwipe === wrapper) openSwipe = null;
+    }
+
+    /**
+     * Horizontal swipe + long-press for a list row.
+     *
+     * Right swipe runs `onPrimary` (like). Left swipe reveals the action strip and
+     * a long left swipe fires the first action. Vertical movement is left to the
+     * scroller (`touch-action: pan-y`), and a gesture swallows the following click
+     * so a swipe never starts playback.
+     */
+    function swipeRow(rowEl, { actions = [], onPrimary = null, onLongPress = null, name = '' } = {}) {
+        if (!rowEl) return rowEl;
+        const wrapper = el('div', { class: 'em-swipe', 'data-swipe': name });
+        wrapper.__row = rowEl;
+        if (actions.length) {
+            const strip = el('div', { class: 'em-swipe-actions', 'data-testid': 'em-swipe-actions' });
+            actions.forEach((action) => {
+                const b = el('button', {
+                    class: 'em-swipe-action' + (action.danger ? ' danger' : ''),
+                    title: action.label, 'data-testid': 'em-swipe-action', 'data-swipe-act': action.act || action.label,
+                }, icon(action.icon || 'more', 20));
+                b.setAttribute('aria-label', action.label);
+                b.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    closeSwipe(wrapper);
+                    action.run();
+                });
+                strip.appendChild(b);
+            });
+            wrapper.appendChild(strip);
+        }
+        wrapper.appendChild(rowEl);
+
+        const maxLeft = () => -(actions.length * SWIPE_ACTION_W);
+        let startX = 0, startY = 0, axis = null, active = false, longPress = null;
+
+        const clearLongPress = () => { if (longPress) { clearTimeout(longPress); longPress = null; } };
+
+        wrapper.addEventListener('pointerdown', (e) => {
+            if (e.button) return;
+            if (e.target.closest('button, input, a, [data-drag-handle]')) return;
+            active = true;
+            axis = null;
+            startX = e.clientX;
+            startY = e.clientY;
+            if (e.pointerType !== 'mouse' && onLongPress) {
+                longPress = setTimeout(() => {
+                    longPress = null;
+                    if (!active || axis === 'x') return;
+                    active = false;
+                    onLongPress();
+                }, 500);
+            }
+        });
+
+        wrapper.addEventListener('pointermove', (e) => {
+            if (!active) return;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+            if (axis === null) {
+                if (Math.abs(dx) < SWIPE_LOCK && Math.abs(dy) < SWIPE_LOCK) return;
+                axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+                if (axis === 'y') { active = false; clearLongPress(); return; }
+                clearLongPress();
+                try { wrapper.setPointerCapture(e.pointerId); } catch (_) { /* capture unsupported */ }
+            }
+            const width = actions.length * SWIPE_ACTION_W;
+            const x = Math.max(-width - 24, Math.min(48, swipeOffset(wrapper) + dx));
+            setSwipeX(wrapper, x);
+        });
+
+        const finish = (e) => {
+            if (!active) return;
+            active = false;
+            clearLongPress();
+            if (axis !== 'x') return;
+            const dx = e.clientX - startX;
+            if (dx >= SWIPE_OPEN && onPrimary) {
+                onPrimary();
+                suppressNextClick();
+                closeSwipe(wrapper);
+                return;
+            }
+            if (dx <= -SWIPE_TRIGGER && actions.length) {
+                suppressNextClick();
+                const first = actions[0];
+                closeSwipe(wrapper);
+                first.run();
+                return;
+            }
+            if (dx <= -SWIPE_OPEN && actions.length) {
+                suppressNextClick();
+                closeSwipe();
+                openSwipe = wrapper;
+                setSwipeX(wrapper, maxLeft());
+                return;
+            }
+            if (Math.abs(dx) > SWIPE_LOCK) suppressNextClick();
+            closeSwipe(wrapper);
+        };
+        wrapper.addEventListener('pointerup', finish);
+        wrapper.addEventListener('pointercancel', () => { active = false; clearLongPress(); closeSwipe(wrapper); });
+        return wrapper;
     }
 
     /**
@@ -2495,14 +2680,14 @@ export function renderMusicPage(body) {
         }
         visible.forEach((t) => {
             const i = eps.indexOf(t);
-            const row = trackRow(t, i + 1, () => engine.playQueue(eps, i), trackMenuItems);
+            const row = trackRow(t, i + 1, () => engine.playQueue(eps, i), trackMenuItems, { kind: 'episode' });
             if (engine.isFinished(t)) {
                 row.appendChild(el('span', { class: 'em-row-badge', 'data-testid': 'em-played-badge' }, 'przesłuchane'));
             } else {
                 const pos = engine.positionFor(t);
                 const dur = Number(t.dur || t.duration) || 0;
                 if (pos > 0 && dur > pos) {
-                    row.appendChild(el('span', { class: 'em-row-badge', 'data-testid': 'em-remaining-badge' },
+                    row.__row.appendChild(el('span', { class: 'em-row-badge', 'data-testid': 'em-remaining-badge' },
                         `pozostało ${fmtDur(dur - pos)}`));
                 }
             }
@@ -2666,7 +2851,7 @@ export function renderMusicPage(body) {
                     { label: 'Odtwórz', act: () => engine.playQueue(queue, i) },
                     { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(queue[i]); toast('Dodano do kolejki'); } },
                     { label: 'Usuń z NAS', act: () => deleteNasTrack(item) },
-                ]);
+                ], { kind: 'nas', item });
             };
             if (nasSort !== 'artist') {
                 const list = el('div');
@@ -2916,7 +3101,7 @@ export function renderMusicPage(body) {
                 { label: 'Odtwórz', act: () => engine.playQueue(pl.tracks, i) },
                 { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
                 { label: 'Usuń z playlisty', act: () => store.removeFromPlaylist(pid, tkey(t), toast).then(renderApp) },
-            ]);
+            ], { kind: 'playlist', pid });
             // Reordering is button-based (keyboard friendly); the write is debounced.
             const up = el('button', { class: 'em-iconbtn', title: 'W górę', 'data-testid': 'em-pl-up', style: 'font-size:14px' }, '↑');
             up.disabled = i === 0;
@@ -2924,12 +3109,13 @@ export function renderMusicPage(body) {
             const down = el('button', { class: 'em-iconbtn', title: 'W dół', 'data-testid': 'em-pl-down', style: 'font-size:14px' }, '↓');
             down.disabled = i === pl.tracks.length - 1;
             down.addEventListener('click', (e) => { e.stopPropagation(); movePlaylistTrack(pl, i, i + 1); });
-            const more = row.querySelector('.hidden-idx');
-            if (more) row.insertBefore(down, more);
-            if (more) row.insertBefore(up, down);
+            const inner = row.__row || row;
+            const more = inner.querySelector('.hidden-idx');
+            if (more) inner.insertBefore(down, more);
+            if (more) inner.insertBefore(up, down);
             return row;
         };
-        chunkedList(wrap, pl.tracks, rows);
+        chunkedList(wrap, pl.tracks, (t, i) => rows(t, i));
         return wrap;
     }
 
@@ -2987,7 +3173,7 @@ export function renderMusicPage(body) {
             { label: 'Odtwórz', act: () => engine.playQueue(store.liked, i) },
             { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
             { label: 'Usuń z polubionych', act: () => store.toggleLike(t, toast).then(renderApp) },
-        ]));
+        ], { kind: 'liked' }));
         return wrap;
     }
 
@@ -3160,6 +3346,40 @@ export function renderMusicPage(body) {
         seek.addEventListener('click', (e) => e.stopPropagation());
         miniBar.appendChild(seek);
         miniBar.onclick = () => openFullPlayer();
+
+        // Swipe up anywhere on the bar (except the seek strip / buttons) opens it.
+        if (!miniBar.__swipeUp) {
+            miniBar.__swipeUp = true;
+            let startY = 0, active = false, dir = null;
+            miniBar.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('button, [data-testid=em-mini-seek]')) return;
+                startY = e.clientY;
+                active = true;
+                dir = null;
+                try { miniBar.setPointerCapture(e.pointerId); } catch (_) { /* unsupported */ }
+            });
+            miniBar.addEventListener('pointermove', (e) => {
+                if (!active) return;
+                const dy = e.clientY - startY;
+                if (dir === null) {
+                    if (Math.abs(dy) < 10) return;
+                    dir = dy < 0 ? 'up' : 'down';
+                }
+                if (dir === 'up') miniBar.style.transform = `translateY(${Math.max(-24, dy)}px)`;
+            });
+            const end = (e) => {
+                if (!active) return;
+                active = false;
+                const dy = e.clientY - startY;
+                miniBar.style.transform = '';
+                if (dir === 'up' && dy <= -40) {
+                    suppressNextClick();
+                    openFullPlayer();
+                }
+            };
+            miniBar.addEventListener('pointerup', end);
+            miniBar.addEventListener('pointercancel', () => { active = false; miniBar.style.transform = ''; });
+        }
     }
 
     // ── Full player (FullPlayerScreen.kt) ────────────────────────────
@@ -3380,6 +3600,42 @@ export function renderMusicPage(body) {
         };
         document.addEventListener('keydown', onKey);
         fpDisposers.push(() => document.removeEventListener('keydown', onKey));
+
+        // Swipe down anywhere that is not a control closes the player, with the
+        // sheet following the finger (60 px threshold, like the phone app).
+        let startY = 0, dragging = false, dir = null;
+        fp.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('button, input, .em-queuepanel, .em-dialog-backdrop')) return;
+            startY = e.clientY;
+            dragging = true;
+            dir = null;
+            try { fp.setPointerCapture(e.pointerId); } catch (_) { /* unsupported */ }
+        });
+        fp.addEventListener('pointermove', (e) => {
+            if (!dragging) return;
+            const dy = e.clientY - startY;
+            if (dir === null) {
+                if (Math.abs(dy) < 10) return;
+                dir = dy > 0 ? 'down' : 'up';
+            }
+            if (dir !== 'down') return;
+            fp.style.transform = `translateY(${Math.max(0, dy)}px)`;
+            fp.style.opacity = String(Math.max(0.35, 1 - dy / 420));
+        });
+        const endSwipe = (e) => {
+            if (!dragging) return;
+            dragging = false;
+            const dy = e.clientY - startY;
+            fp.style.transform = '';
+            fp.style.opacity = '';
+            if (dir === 'down' && dy >= 60) closeFullPlayer();
+        };
+        fp.addEventListener('pointerup', endSwipe);
+        fp.addEventListener('pointercancel', () => {
+            dragging = false;
+            fp.style.transform = '';
+            fp.style.opacity = '';
+        });
     }
 
     function defaultArt(title) {
@@ -3434,7 +3690,14 @@ export function renderMusicPage(body) {
                 remove.addEventListener('click', (e) => { e.stopPropagation(); engine.removeFromQueue(i); });
                 row.append(up, down, remove);
                 activate(row, () => engine.jumpTo(i));
-                list.appendChild(row);
+                list.appendChild(swipeRow(row, {
+                    name: 'queue',
+                    actions: [
+                        { label: 'W górę', icon: 'chevronDown', act: 'up', run: () => engine.moveQueueItem(i, -1) },
+                        { label: 'W dół', icon: 'chevronDown', act: 'down', run: () => engine.moveQueueItem(i, 1) },
+                        { label: 'Usuń z kolejki', icon: 'del', act: 'remove', danger: true, run: () => engine.removeFromQueue(i) },
+                    ],
+                }));
             });
         };
 
@@ -3481,6 +3744,11 @@ export function renderMusicPage(body) {
                 // The view renders synchronously, so the field exists right away.
                 const field = document.querySelector('[data-testid=em-search]');
                 if (field) field.focus();
+                return;
+            }
+            if (e.key === 'Escape' && openSwipe) {
+                e.preventDefault();
+                closeSwipe();
                 return;
             }
             if (e.key === 'm' || e.key === 'M') {
