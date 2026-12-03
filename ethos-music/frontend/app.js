@@ -363,6 +363,17 @@ function fmtDur(sec) {
     return `${m}:${String(s).padStart(2, '0')}`;
 }
 
+/** Bytes → "12,3 MB" (the settings card reports saved space). */
+function fmtBytes(bytes) {
+    const value = Number(bytes) || 0;
+    if (value < 1024) return `${value} B`;
+    const units = ['KB', 'MB', 'GB'];
+    let size = value / 1024;
+    let unit = 0;
+    while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit += 1; }
+    return `${size.toFixed(1).replace('.', ',')} ${units[unit]}`;
+}
+
 function fmtDate(epochSec) {
     if (!epochSec) return '';
     const d = new Date(Number(epochSec) * 1000);
@@ -3715,6 +3726,69 @@ export function renderMusicPage(body) {
                 el('h4', {}, 'Silnik YouTube'),
                 el('p', {}, ytdlpDesc(cfg.ytdlp_version)));
             parent.appendChild(ytdlpCard);
+
+            // Library size: re-encode heavy files (old 100 MB rips) to 96 kbps AAC.
+            const shrinkCard = el('div', { class: 'em-settings-card', 'data-testid': 'em-shrink-card' },
+                el('h4', {}, 'Zmniejsz bibliotekę NAS'),
+                el('p', {}, 'Pliki powyżej progu są przekonwertowane do AAC 96 kbps. Oryginał jest '
+                    + 'zastępowany tylko wtedy, gdy konwersja się uda i wynik jest mniejszy.'));
+            const shrinkRow = el('div', { class: 'em-settings-inputrow' });
+            const threshold = el('select', { 'data-testid': 'em-shrink-threshold' },
+                ...[4, 8, 20].map(mb => el('option', { value: String(mb), selected: mb === 8 }, `> ${mb} MB`)));
+            const bitrate = el('select', { 'data-testid': 'em-shrink-bitrate' },
+                ...[96, 64].map(kbps => el('option', { value: String(kbps), selected: kbps === 96 }, `${kbps} kbps`)));
+            const shrinkBtn = el('button', { class: 'em-btn', 'data-testid': 'em-shrink-start' }, 'Optymalizuj');
+            const status = el('p', { 'data-testid': 'em-shrink-status', style: 'margin:10px 0 0;font-size:12.5px;color:var(--em-muted)' }, '');
+            let shrinkTimer = null;
+            const pollShrink = async () => {
+                let state = null;
+                try { state = await apiJsonFetch('/api/music/library/optimize'); } catch (e) { return; }
+                if (!state) return;
+                if (state.running) {
+                    status.textContent = `Konwertuję ${state.done + state.failed}/${state.total}`
+                        + (state.current ? ` — ${state.current}` : '') + ` · zapisano ${fmtBytes(state.saved || 0)}`;
+                    shrinkBtn.disabled = true;
+                    shrinkTimer = setTimeout(pollShrink, 1500);
+                    return;
+                }
+                shrinkBtn.disabled = false;
+                if (state.finished_at) {
+                    const saved = fmtBytes(state.saved || 0);
+                    status.textContent = state.total
+                        ? `Gotowe: ${state.done} plików, ${saved} mniej${state.failed ? `, ${state.failed} błędów` : ''}`
+                        : 'Brak plików powyżej progu — biblioteka jest już lekka.';
+                    if (state.done) {
+                        nasLibrary.invalidate();
+                        toast(`Biblioteka mniejsza o ${saved}`, 'success');
+                    }
+                }
+            };
+            shrinkBtn.addEventListener('click', async () => {
+                shrinkBtn.disabled = true;
+                status.textContent = 'Zlecanie…';
+                try {
+                    await apiJsonFetch('/api/music/library/optimize', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            threshold_mb: Number(threshold.value) || 8,
+                            bitrate: Number(bitrate.value) || 96,
+                        }),
+                    });
+                } catch (e) {
+                    shrinkBtn.disabled = false;
+                    status.textContent = e && e.status === 409
+                        ? 'Optymalizacja już trwa.'
+                        : 'Nie udało się zlecić optymalizacji.';
+                    return;
+                }
+                clearTimeout(shrinkTimer);
+                pollShrink();
+            });
+            shrinkRow.append(threshold, bitrate, shrinkBtn);
+            shrinkCard.append(shrinkRow, status);
+            parent.appendChild(shrinkCard);
+            pollShrink();
         } catch (e) { /* offline */ }
     }
 

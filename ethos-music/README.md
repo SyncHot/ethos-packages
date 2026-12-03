@@ -105,6 +105,15 @@ chip for ten seconds. On touch, pressing the row body for 300 ms starts the same
 is only needed with a mouse. **Alt+↑ / Alt+↓** on a focused row does the same from the keyboard and
 **Escape** cancels an active drag. The ↑/↓ buttons stay as the discoverable fallback.
 
+## Library size
+
+Settings carries **Zmniejsz bibliotekę NAS**: pick a threshold (>4 / >8 / >20 MB) and a
+bitrate (96 / 64 kbps), and the NAS re-encodes every heavier file in place — the original is
+replaced only after ffmpeg succeeded *and* the result is smaller, and the `meta.json` sidecar
+keeps the title/artist with `optimized_bitrate` recorded. Progress comes from
+`GET /api/music/library/optimize`; the card reports how much space went away. The same action
+exists in the `/music` PWA (NAS tab → „Zmniejsz pliki”).
+
 ## Favourites and sorting
 
 Every track row carries a heart (hover/focus on desktop, always visible on touch) that toggles the
