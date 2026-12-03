@@ -27,6 +27,16 @@ The **Biblioteka** tab holds the liked collection, your playlists, the playlists
 per-track delete and a refresh button. Playlist detail also carries **Zmień nazwę**
 (`PATCH /api/music/playlists/{id}`), so a name no longer has to be fixed on the phone.
 
+## Ordering and shortcuts
+
+The NAS list sorts by **Najnowsze** (modified), **Tytuł** or **Wykonawca** (remembered in
+`ethos.music.nasSort`); in artist mode every performer gets a header with a `▶ Wszystko` chip that
+plays just that artist. The filter still applies on top of the ordering.
+
+Window-wide keys: **/** jumps to search and focuses the field, **L** likes/unlikes the current
+track, **?** opens the shortcut list. They are ignored while typing and while a dialog is open;
+the player keys (Escape, Space/K, ←/→) stay with the full player.
+
 ## Resume and badges
 
 Playback positions live in `ethos.music.positions` (`id|title` → seconds, 300 newest kept). A

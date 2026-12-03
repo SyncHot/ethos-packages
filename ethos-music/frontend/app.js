@@ -238,6 +238,8 @@ input[type=range].em-range::-moz-range-thumb{width:12px;height:12px;border-radiu
 .em-ctl.on{color:${C.green}}
 .em-playbig{width:62px;height:62px;border-radius:50%;background:var(--em-play-bg);border:none;color:var(--em-play-fg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .em-playbig:hover{transform:scale(1.04)}
+.em-nas-artist{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 6px}
+.em-nas-artist-name{font-size:13.5px;font-weight:700;color:var(--em-text)}
 .em-volrow{display:flex;align-items:center;gap:10px;margin-top:10px}
 .em-volrow .em-range{flex:1}
 .em-queuepanel{position:absolute;top:0;right:0;bottom:0;width:min(360px,85%);background:var(--em-panel);z-index:2;display:flex;flex-direction:column;border-left:1px solid var(--em-stroke)}
@@ -356,6 +358,7 @@ const HISTORY_MIN_PLAY_MS = 5000;
 const RATE_KEY = 'ethos.music.rate';
 const VOLUME_KEY = 'ethos.music.volume';
 const POSITIONS_KEY = 'ethos.music.positions';
+const NAS_SORT_KEY = 'ethos.music.nasSort';
 const POSITION_MIN_S = 15;
 const POSITION_MAX_ENTRIES = 300;
 const MUTE_KEY = 'ethos.music.muted';
@@ -2194,6 +2197,29 @@ export function renderMusicPage(body) {
         }, { testId: 'em-rename-playlist' });
     }
 
+    /** What the window listens for, shown from `?`. */
+    function openShortcutsDialog() {
+        const rows = [
+            ['Escape', 'zamknij player lub okno dialogowe'],
+            ['Space / K', 'odtwórz lub wstrzymaj (w playerze)'],
+            ['← / →', 'poprzedni / następny utwór'],
+            ['/', 'przejdź do wyszukiwania'],
+            ['L', 'polub lub odlub aktualny utwór'],
+            ['?', 'ta lista'],
+        ];
+        openDialog('Skróty klawiaturowe', (dlg, close) => {
+            const list = el('div', { class: 'em-dialog-list', 'data-testid': 'em-shortcuts' });
+            rows.forEach(([key, what]) => {
+                list.appendChild(el('div', { class: 'em-menuitem', style: 'cursor:default' },
+                    el('span', { style: 'min-width:96px;font-weight:700;color:var(--em-text)' }, key),
+                    el('span', { style: 'color:var(--em-muted);font-size:12.5px' }, what)));
+            });
+            dlg.appendChild(list);
+            dlg.appendChild(el('div', { class: 'em-dialog-btnrow' },
+                el('button', { class: 'em-btn ghost', onclick: close }, 'Zamknij')));
+        }, { testId: 'em-shortcuts-dialog' });
+    }
+
     /** Sleep timer: minutes, “end of track” or “after N tracks”. */
     function openSleepDialog() {
         openDialog('Wyłącznik czasowy', (dlg, close) => {
@@ -2405,6 +2431,8 @@ export function renderMusicPage(body) {
 
     // ── Library (LibraryScreen.kt) ───────────────────────────────────
     function viewLibrary(parent) {
+        let nasSort = 'newest';
+        try { nasSort = localStorage.getItem(NAS_SORT_KEY) || 'newest'; } catch (e) { /* private mode */ }
         const head = el('div', { style: 'display:flex;align-items:center;justify-content:space-between;margin-bottom:4px' },
             el('h1', { class: 'em-h1', style: 'margin-bottom:0' }, 'Twoja biblioteka'));
         const createBtn = el('button', { class: 'em-btn ghost' }, '+ Nowa playlista');
@@ -2438,25 +2466,61 @@ export function renderMusicPage(body) {
         let nasTimer = null;
         const nasList = el('div');
 
+        const sortNas = (items) => {
+            const sorted = items.slice();
+            if (nasSort === 'title') sorted.sort((a, b) => String(a.title || a.name).localeCompare(String(b.title || b.name), 'pl'));
+            else if (nasSort === 'artist') {
+                sorted.sort((a, b) => String(a.artist || '').localeCompare(String(b.artist || ''), 'pl')
+                    || String(a.title || a.name).localeCompare(String(b.title || b.name), 'pl'));
+            } else sorted.sort((a, b) => (Number(b.modified) || 0) - (Number(a.modified) || 0));
+            return sorted;
+        };
+
         /** Only the rows are repainted on a keystroke, so the field keeps focus. */
         const paintNasList = (items) => {
             nasList.replaceChildren();
             const q = foldPl(nasQuery);
-            const shown = q
+            const shown = sortNas(q
                 ? items.filter(it => foldItem(it, `${it.title || it.name} ${it.artist || ''}`).includes(q))
-                : items;
+                : items);
             if (!shown.length) {
                 nasList.appendChild(el('div', { class: 'em-empty' }, 'Brak plików pasujących do filtra.'));
                 return;
             }
             const queue = shown.map(libraryTrack);
-            const list = el('div');
-            nasList.appendChild(list);
-            chunkedList(list, shown, (item, i) => trackRow(queue[i], i + 1, () => engine.playQueue(queue, i), () => [
-                { label: 'Odtwórz', act: () => engine.playQueue(queue, i) },
-                { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(queue[i]); toast('Dodano do kolejki'); } },
-                { label: 'Usuń z NAS', act: () => deleteNasTrack(item) },
-            ]));
+            const rowFor = (item) => {
+                const i = queue.indexOf(libraryTrack(item));
+                return trackRow(libraryTrack(item), i + 1, () => engine.playQueue(queue, i), () => [
+                    { label: 'Odtwórz', act: () => engine.playQueue(queue, i) },
+                    { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(queue[i]); toast('Dodano do kolejki'); } },
+                    { label: 'Usuń z NAS', act: () => deleteNasTrack(item) },
+                ]);
+            };
+            if (nasSort !== 'artist') {
+                const list = el('div');
+                nasList.appendChild(list);
+                chunkedList(list, shown, (item) => rowFor(item));
+                return;
+            }
+            // Artist mode: one header per performer with a play-all chip.
+            let currentArtist = null;
+            let list = null;
+            shown.forEach((item) => {
+                const artist = item.artist || 'Bez wykonawcy';
+                if (artist !== currentArtist) {
+                    currentArtist = artist;
+                    const group = shown.filter(it => (it.artist || 'Bez wykonawcy') === artist);
+                    const head = el('div', { class: 'em-nas-artist', 'data-nas-artist': artist },
+                        el('span', { class: 'em-nas-artist-name' }, `${artist} (${group.length})`));
+                    const playArtist = el('button', { class: 'em-chip', 'data-testid': 'em-nas-play-artist' }, '▶ Wszystko');
+                    playArtist.addEventListener('click', () => engine.playQueue(group.map(libraryTrack), 0));
+                    head.appendChild(playArtist);
+                    nasList.appendChild(head);
+                    list = el('div');
+                    nasList.appendChild(list);
+                }
+                list.appendChild(rowFor(item));
+            });
         };
 
         const paintNas = () => {
@@ -2489,9 +2553,24 @@ export function renderMusicPage(body) {
             if (!items.length) {
                 nasBox.appendChild(el('div', { style: 'color:var(--em-muted);font-size:13.5px;padding:10px 4px' },
                     'Nic jeszcze nie pobrano — użyj „Pobierz na NAS” w menu utworu albo pobierz całą playlistę.'));
+                const again = el('button', { class: 'em-btn ghost', 'data-testid': 'em-nas-refresh-empty' }, 'Odśwież listę');
+                again.addEventListener('click', async () => { await nasLibrary.ensure(true); paintNas(); });
+                nasBox.appendChild(again);
                 return;
             }
 
+            const chips = el('div', { class: 'em-chips' });
+            [['newest', 'Najnowsze'], ['title', 'Tytuł'], ['artist', 'Wykonawca']].forEach(([key, label]) => {
+                chips.appendChild(el('button', {
+                    class: 'em-chip' + (nasSort === key ? ' active' : ''),
+                    'data-testid': `em-nas-sort-${key}`,
+                    onclick: () => {
+                        nasSort = key;
+                        try { localStorage.setItem(NAS_SORT_KEY, key); } catch (e) { /* private mode */ }
+                        paintNas();
+                    },
+                }, label));
+            });
             const field = el('input', {
                 class: 'em-searchfield', type: 'text', value: nasQuery,
                 placeholder: 'Szukaj w pobranych…', 'data-testid': 'em-nas-search',
@@ -2501,7 +2580,7 @@ export function renderMusicPage(body) {
                 clearTimeout(nasTimer);
                 nasTimer = setTimeout(() => paintNasList(items), 90);
             });
-            nasBox.append(field, nasList);
+            nasBox.append(chips, field, nasList);
             paintNasList(items);
         };
 
@@ -2649,6 +2728,9 @@ export function renderMusicPage(body) {
 
         if (!pl.tracks.length) {
             wrap.appendChild(el('div', { class: 'em-empty' }, 'Ta playlista jest pusta.\nDodaj utwory z wyników wyszukiwania (menu ⋮ → „Dodaj do playlisty”).'));
+            const go = el('button', { class: 'em-btn', 'data-testid': 'em-empty-search' }, 'Szukaj utworów');
+            go.addEventListener('click', () => { app.detail = null; setTab(1); });
+            wrap.appendChild(go);
             return wrap;
         }
 
@@ -2717,7 +2799,13 @@ export function renderMusicPage(body) {
         actions.appendChild(playBtn);
         wrap.appendChild(actions);
 
-        if (!store.liked.length) { wrap.appendChild(el('div', { class: 'em-empty' }, 'Brak polubionych utworów.')); return wrap; }
+        if (!store.liked.length) {
+            wrap.appendChild(el('div', { class: 'em-empty' }, 'Brak polubionych utworów.'));
+            const go = el('button', { class: 'em-btn', 'data-testid': 'em-empty-search' }, 'Szukaj muzyki');
+            go.addEventListener('click', () => { app.detail = null; setTab(1); });
+            wrap.appendChild(go);
+            return wrap;
+        }
         chunkedList(wrap, store.liked, (t, i) => trackRow(t, i + 1, () => engine.playQueue(store.liked, i), [
             { label: 'Odtwórz', act: () => engine.playQueue(store.liked, i) },
             { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
@@ -3146,6 +3234,48 @@ export function renderMusicPage(body) {
         fp.appendChild(panel);
     }
 
+    /**
+     * Global shortcuts. Player keys live with the full player; these work anywhere
+     * in the window and are ignored while typing or while a dialog is open.
+     */
+    function installShortcuts() {
+        const isTyping = (node) => {
+            const tag = (node && node.tagName) || '';
+            return /^(INPUT|TEXTAREA|SELECT)$/.test(tag) || !!(node && node.isContentEditable);
+        };
+        const onKey = (e) => {
+            if (!root.isConnected) { document.removeEventListener('keydown', onKey); return; }
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            if (isTyping(e.target)) return;
+            const dialogOpen = !!document.querySelector('.em-dialog-backdrop');
+            if (e.key === '?') {
+                e.preventDefault();
+                if (!dialogOpen) openShortcutsDialog();
+                return;
+            }
+            if (dialogOpen) return;
+            if (e.key === '/') {
+                e.preventDefault();
+                app.detail = null;
+                setTab(1);
+                // The view renders synchronously, so the field exists right away.
+                const field = document.querySelector('[data-testid=em-search]');
+                if (field) field.focus();
+                return;
+            }
+            if (e.key === 'l' || e.key === 'L') {
+                const track = engine.current;
+                if (!track) return;
+                e.preventDefault();
+                store.toggleLike(track, toast).then(() => {
+                    toast(store.isLiked(track) ? 'Polubiono' : 'Usunięto z polubionych');
+                    renderMiniBar();
+                });
+            }
+        };
+        document.addEventListener('keydown', onKey);
+    }
+
     // ── Engine → UI wiring (keyed — idempotent across window re-opens) ──
     function wireEngine() {
         // The full player rebuilds itself on `track` (fp:track below), so this
@@ -3165,6 +3295,7 @@ export function renderMusicPage(body) {
 
     // ── Boot ─────────────────────────────────────────────────────────
     wireEngine();
+    installShortcuts();
     // Przywróć ostatnią kolejkę/pozycję (bez pobierania strumienia, dopóki nie klikniesz play).
     engine.restoreSession();
     // Paint the shell immediately: on a large library the /api/music/state

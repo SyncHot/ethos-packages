@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-03T08:54:14+00:00",
+  "generated_at": "2026-12-03T08:59:00+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -339,7 +339,7 @@
     {
       "id": "ethos-music",
       "name": "Music",
-      "version": "1.8.0",
+      "version": "1.9.0",
       "description": "Spotify-style player for your NAS: search and stream from YouTube, a downloaded library, playlists, likes, radio stations and podcasts, all shared with the EthOS Music Android app. The music API stays in EthOS so the phone keeps working; this package ships the desktop app. Install “Music Engine” for search, streaming and downloads.",
       "icon": "🎵",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music/icon.svg",
@@ -355,10 +355,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.8.0: podcasts remember where you stopped (resume with a toast, „Zacznij od początku” in the menu, „przesłuchane” badge) and a radio heart updates in place instead of rebuilding the station list. 1.7.0: deletions ask first (playlist, NAS file, clear queue), volume slider and mute that survive a reload, an OS media-panel scrubber and a like button in the mini player. 1.6.0: a 218 px rail on desktop windows (bottom bar stays on phones), at-a-glance Polubione/Playlisty/Na NAS tiles, a scrollable \"recently played\" shelf, and search requests that are not repeated. 1.5.0: sleep sheet (minutes, end of track, after N tracks), per-podcast speed that sticks across episodes, and a seek strip in the mini player. 1.4.0: queue editing (move, remove, clear) and playlist reordering saved through the core, M3U import and ZIP export. 1.3.0: podcast chapters — a menu entry lists `podcast:chapters` and starts the episode at the chosen chapter; the NAS list has its own filter field. 1.2.0: speed chip in the player (0,75-2x, remembered), keyboard-operable rows (Tab + Enter/Space) and a history that only records tracks played over 5 s. 1.1.1: player keyboard (Escape closes, Space plays, arrows skip), Escape closes every dialog and returns focus, the EthOS folder picker for the download dir, a retry card and faster boot. ",
+      "changelog": "1.9.0: NAS list sorts by newest/title/artist (artist mode groups with a play-all chip), window-wide shortcuts (/ search, L like, ? list) and empty libraries offer the next step. 1.8.0: podcasts remember where you stopped (resume with a toast, „Zacznij od początku” in the menu, „przesłuchane” badge) and a radio heart updates in place instead of rebuilding the station list. 1.7.0: deletions ask first (playlist, NAS file, clear queue), volume slider and mute that survive a reload, an OS media-panel scrubber and a like button in the mini player. 1.6.0: a 218 px rail on desktop windows (bottom bar stays on phones), at-a-glance Polubione/Playlisty/Na NAS tiles, a scrollable \"recently played\" shelf, and search requests that are not repeated. 1.5.0: sleep sheet (minutes, end of track, after N tracks), per-podcast speed that sticks across episodes, and a seek strip in the mini player. 1.4.0: queue editing (move, remove, clear) and playlist reordering saved through the core, M3U import and ZIP export. 1.3.0: podcast chapters — a menu entry lists `podcast:chapters` and starts the episode at the chosen chapter; the NAS list has its own filter field. 1.2.0: speed chip in the player (0,75-2x, remembered), keyboard-operable rows (Tab + Enter/Space) and a history that only records tracks played over 5 s. 1.1.1: player keyboard (Escape closes, Space plays, arrows skip), Escape closes every dialog and returns focus, the EthOS folder picker for the download dir, a retry card and faster boot. ",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music/manifest.json",
-      "manifest_sha256": "f4842d9db8488bc9e97b51df521e75d8ebe696b176d0fceab0bb873197ff296c",
-      "size_bytes": 169379
+      "manifest_sha256": "ad64d97e98986c741aade3502cbddce164fea8eaa9b9fcf3d723be07bcd55d36",
+      "size_bytes": 176133
     },
     {
       "id": "ethos-music-engine",
