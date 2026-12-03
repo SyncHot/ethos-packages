@@ -37,13 +37,22 @@ Window-wide keys: **/** jumps to search and focuses the field, **L** likes/unlik
 track, **?** opens the shortcut list. They are ignored while typing and while a dialog is open;
 the player keys (Escape, Space/K, ←/→) stay with the full player.
 
+## Instant boot
+
+The last successful `/api/music/state` is kept in `ethos.music.stateCache` (`{v, at, state}`) and
+painted immediately, then replaced by the network answer — a stale-while-revalidate cache. It is
+skipped for libraries whose payload exceeds 1,5 MB (quota safety), dropped after seven days or on a
+schema change, and never used to fake an empty library. When the refresh fails but a copy exists the
+window keeps working and says “Pokazuję ostatnią kopię biblioteki”; the retry card only appears when
+there is neither a cache nor a connection.
+
 ## Resume and badges
 
 Playback positions live in `ethos.music.positions` (`id|title` → seconds, 300 newest kept). A
 position is written every five seconds and on pause / tab hide, and dropped when the track plays
 to the end; a track restarts only after 15 s at either end. Starting an episode with a stored spot
 seeks there and says so (“Wznawiam … od 12:34”), the row menu offers **Zacznij od początku**, and
-finished episodes carry a **przesłuchane** badge in the podcast detail.
+finished episodes carry a **przesłuchane** badge in the podcast detail (the finished flag lives in `ethos.music.finished`, capped at 500, because the save path drops the position of a played-through track).
 
 Toggling a radio favourite patches that button and the “Ulubione” list in place — the
 station list node is never rebuilt.

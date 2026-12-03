@@ -359,6 +359,12 @@ const RATE_KEY = 'ethos.music.rate';
 const VOLUME_KEY = 'ethos.music.volume';
 const POSITIONS_KEY = 'ethos.music.positions';
 const NAS_SORT_KEY = 'ethos.music.nasSort';
+const FINISHED_KEY = 'ethos.music.finished';
+const FINISHED_MAX = 500;
+const STATE_CACHE_KEY = 'ethos.music.stateCache';
+const STATE_CACHE_VERSION = 1;
+const STATE_CACHE_MAX_BYTES = 1_500_000;
+const STATE_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const POSITION_MIN_S = 15;
 const POSITION_MAX_ENTRIES = 300;
 const MUTE_KEY = 'ethos.music.muted';
@@ -380,6 +386,11 @@ class Engine {
         this.volume = 1;
         this.muted = false;
         this.positions = {};
+        this.finished = {};
+        try {
+            const savedFinished = JSON.parse(localStorage.getItem(FINISHED_KEY) || '{}');
+            if (savedFinished && typeof savedFinished === 'object') this.finished = savedFinished;
+        } catch (e) { /* private mode / corrupt */ }
         this.notify = null;   // the UI installs its toast function here
         try {
             const saved = JSON.parse(localStorage.getItem(POSITIONS_KEY) || '{}');
@@ -649,6 +660,7 @@ class Engine {
         const key = tkey(t);
         if (dur > 0 && dur - pos <= POSITION_MIN_S) {
             if (this.positions[key]) { delete this.positions[key]; this._writePositions(); }
+            this.markFinished(t);
             return;
         }
         if (pos <= POSITION_MIN_S) return;
@@ -665,14 +677,43 @@ class Engine {
         if (!track) return;
         delete this.positions[tkey(track)];
         this._writePositions();
+        this.clearFinished(track);
     }
 
-    /** True when the stored spot says the track is finished. */
+    _writeFinished() {
+        try { localStorage.setItem(FINISHED_KEY, JSON.stringify(this.finished)); } catch (e) { /* private mode */ }
+    }
+
+    /** Remember that a track was played to its end (drives the “przesłuchane” badge). */
+    markFinished(track) {
+        if (!track) return;
+        this.finished[tkey(track)] = Date.now();
+        const keys = Object.keys(this.finished);
+        if (keys.length > FINISHED_MAX) {
+            keys.sort((a, b) => (Number(this.finished[a]) || 0) - (Number(this.finished[b]) || 0));
+            keys.slice(0, keys.length - FINISHED_MAX).forEach(k => { delete this.finished[k]; });
+        }
+        this._writeFinished();
+    }
+
+    clearFinished(track) {
+        if (!track) return;
+        const key = tkey(track);
+        if (this.finished[key]) { delete this.finished[key]; this._writeFinished(); }
+    }
+
+    /**
+     * True when the track is done: either the position is within the last 15 s or
+     * the finished set says so. The set matters because the save path drops the
+     * position of a played-through track exactly when it becomes “finished”.
+     */
     isFinished(track) {
-        const dur = Number(track && (track.dur || track.duration)) || 0;
-        const entry = track && this.positions[tkey(track)];
-        if (!dur || !entry) return false;
-        return dur - (Number(entry.pos) || 0) <= POSITION_MIN_S;
+        if (!track) return false;
+        const key = tkey(track);
+        const dur = Number(track.dur || track.duration) || 0;
+        const entry = this.positions[key];
+        if (dur && entry && dur - (Number(entry.pos) || 0) <= POSITION_MIN_S) return true;
+        return !!this.finished[key];
     }
 
     setVolume(value) {
@@ -697,7 +738,10 @@ class Engine {
     set effectiveRate(v) { this._effectiveRate = v; }
 
     _onEnded() {
-        this.clearPosition(this.current);   // played through — next time start at 0:00
+        // Order matters: clearPosition() drops both the spot and the finished flag,
+        // so it has to run before the track is marked as played.
+        this.clearPosition(this.current);
+        this.markFinished(this.current);
         // Sleep “end of track” / “after N tracks” stops here, before the next one starts.
         if (this._sleepEndOfTrack) { this._sleepStop(); return; }
         if (this._sleepTracks) {
@@ -878,19 +922,57 @@ const store = {
     loaded: false,
     _likeIndex: null,   // Set<`id|title`> — invalidated on every liked mutation
 
+    /** Apply a `/api/music/state` payload to the in-memory store. */
+    apply(st) {
+        this.liked = st.liked || [];
+        this._likeIndex = null;
+        this.playlists = st.playlists || [];
+        this.history = st.history || [];
+        this.podcasts = st.podcasts || { subscribed: [], episodes: {} };
+        this.loaded = true;
+    },
+
+    /**
+     * Last successful state, kept so the window can paint before the NAS answers.
+     * Large libraries skip the cache instead of risking the storage quota.
+     */
+    readCache() {
+        try {
+            const raw = localStorage.getItem(STATE_CACHE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || parsed.v !== STATE_CACHE_VERSION || !parsed.state) return null;
+            if (Date.now() - (Number(parsed.at) || 0) > STATE_CACHE_MAX_AGE_MS) return null;
+            const tracks = (parsed.state.liked || []).length + (parsed.state.playlists || []).length;
+            if (!tracks && !(parsed.state.podcasts && (parsed.state.podcasts.subscribed || []).length)) return null;
+            return parsed.state;
+        } catch (e) { return null; }
+    },
+
+    writeCache(st) {
+        try {
+            const payload = JSON.stringify({ v: STATE_CACHE_VERSION, at: Date.now(), state: st });
+            if (payload.length > STATE_CACHE_MAX_BYTES) {
+                localStorage.removeItem(STATE_CACHE_KEY);
+                return;
+            }
+            localStorage.setItem(STATE_CACHE_KEY, payload);
+        } catch (e) { /* quota / private mode — the cache is optional */ }
+    },
+
     async load() {
         // Both requests go out together — sharing is an independent endpoint and
         // waiting for /state first cost a full round-trip on every window open.
         const shared = this.loadShared();
         try {
             const st = await apiJsonFetch('/api/music/state');
-            this.liked = st.liked || [];
-            this._likeIndex = null;
-            this.playlists = st.playlists || [];
-            this.history = st.history || [];
-            this.podcasts = st.podcasts || { subscribed: [], episodes: {} };
-            this.loaded = true;
-        } catch (e) { /* offline — UI works with empty state */ }
+            this.apply(st);
+            this.fromCache = false;
+            this.networkFailed = false;
+            this.writeCache(st);
+        } catch (e) {
+            this.networkFailed = true;
+        }
         await shared;
     },
 
@@ -1173,6 +1255,8 @@ function foldPl(value) {
 // item is computed once and reused — filtering 200+ stations on every keystroke
 // used to re-fold (and normalise) every name.
 const _foldCache = new WeakMap();
+// Only the newest mounted Music window reacts to window-level shortcuts.
+let shortcutOwner = null;
 function foldItem(item, text) {
     let folded = _foldCache.get(item);
     if (folded === undefined) {
@@ -1859,13 +1943,17 @@ export function renderMusicPage(body) {
         if (t.chapters_url) {
             items.push({ label: 'Rozdziały…', act: () => openChaptersDialog(t) });
         }
-        if (engine.positionFor(t) > 0) {
+        const savedPos = engine.positionFor(t);
+        if (savedPos > 0 || engine.isFinished(t)) {
             items.push({
-                label: `Zacznij od początku (zapisane ${fmtDur(engine.positionFor(t))})`,
+                label: savedPos > 0
+                    ? `Zacznij od początku (zapisane ${fmtDur(savedPos)})`
+                    : 'Zacznij od początku (oznacz jako nieprzesłuchane)',
                 act: () => {
                     engine.clearPosition(t);
                     if (engine.current && tkey(engine.current) === tkey(t)) engine.seek(0);
                     toast('Odtwarzanie od początku');
+                    renderApp();
                 },
             });
         }        // Pobierz na NAS (m4a) — jak w aplikacji Android (SearchScreen.downloadTrack).
@@ -3239,12 +3327,19 @@ export function renderMusicPage(body) {
      * in the window and are ignored while typing or while a dialog is open.
      */
     function installShortcuts() {
+        const token = Symbol('music-shortcuts');
+        shortcutOwner = token;
         const isTyping = (node) => {
             const tag = (node && node.tagName) || '';
             return /^(INPUT|TEXTAREA|SELECT)$/.test(tag) || !!(node && node.isContentEditable);
         };
         const onKey = (e) => {
-            if (!root.isConnected) { document.removeEventListener('keydown', onKey); return; }
+            if (!root.isConnected) {
+                document.removeEventListener('keydown', onKey);
+                if (shortcutOwner === token) shortcutOwner = null;
+                return;
+            }
+            if (shortcutOwner !== token) return;
             if (e.ctrlKey || e.metaKey || e.altKey) return;
             if (isTyping(e.target)) return;
             const dialogOpen = !!document.querySelector('.em-dialog-backdrop');
@@ -3298,11 +3393,18 @@ export function renderMusicPage(body) {
     installShortcuts();
     // Przywróć ostatnią kolejkę/pozycję (bez pobierania strumienia, dopóki nie klikniesz play).
     engine.restoreSession();
-    // Paint the shell immediately: on a large library the /api/music/state
-    // round-trip is visible, and a blank window reads as “broken”.
+    // Paint the shell immediately, from the last known state when there is one:
+    // a large library makes the /api/music/state round-trip visible and a blank
+    // window reads as “broken”. The network answer replaces it right after.
+    const cachedState = store.readCache();
+    if (cachedState) { store.apply(cachedState); store.fromCache = true; }
     renderApp();
     store.load().then(() => {
-        if (!store.loaded) toast('Nie udało się wczytać biblioteki — sprawdź połączenie z NAS', 'warning');
+        if (store.networkFailed) {
+            toast(store.fromCache
+                ? 'Pokazuję ostatnią kopię biblioteki — brak połączenia z NAS'
+                : 'Nie udało się wczytać biblioteki — sprawdź połączenie z NAS', 'warning');
+        }
         renderApp();
     });}
 
