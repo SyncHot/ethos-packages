@@ -468,6 +468,15 @@ class Engine {
         return (this.index + 1) % n;
     }
 
+    /** Play one track from a given offset (used by podcast chapters). */
+    playFrom(track, seconds) {
+        if (!track) return;
+        this.queue = [track];
+        this.index = 0;
+        this._pendingSeek = Math.max(0, Number(seconds) || 0);
+        this._playCurrent();
+    }
+
     _playCurrent() {
         const t = this.current;
         if (!t) return;
@@ -475,6 +484,13 @@ class Engine {
         this._restoredPending = false;
         this.audio.src = streamUrl(t);
         this.applyRate();
+        const seekTo = this._pendingSeek || 0;
+        this._pendingSeek = 0;
+        if (seekTo > 0) {
+            this.audio.addEventListener('loadedmetadata', () => {
+                try { this.audio.currentTime = seekTo; } catch (e) { /* seek unsupported */ }
+            }, { once: true });
+        }
         this.audio.play().catch(() => {});
         this._emit('track');
         this._updateMediaSession();
@@ -1520,7 +1536,10 @@ export function renderMusicPage(body) {
         items.push(store.isLiked(t)
             ? { label: 'Usuń z polubionych', act: () => store.toggleLike(t, toast).then(renderApp) }
             : { label: 'Polub', act: () => store.toggleLike(t, toast).then(renderApp) });
-        items.push({ label: 'Dodaj do playlisty…', act: () => openAddToPlaylistDialog(t) });        // Pobierz na NAS (m4a) — jak w aplikacji Android (SearchScreen.downloadTrack).
+        items.push({ label: 'Dodaj do playlisty…', act: () => openAddToPlaylistDialog(t) });
+        if (t.chapters_url) {
+            items.push({ label: 'Rozdziały…', act: () => openChaptersDialog(t) });
+        }        // Pobierz na NAS (m4a) — jak w aplikacji Android (SearchScreen.downloadTrack).
         items.push({ label: 'Pobierz na NAS', act: () => {
             const task = _ctx.progress?.startTask
                 ? _ctx.progress.startTask({ appId: 'pkg-ethos-music', title: t.title, detail: 'Pobieranie na NAS…', testIdPrefix: 'music-download' })
@@ -1849,6 +1868,41 @@ export function renderMusicPage(body) {
         }, { testId: 'em-rename-playlist' });
     }
 
+    /**
+     * `podcast:chapters` list for one episode — the phone app has the same sheet.
+     * Tapping a chapter starts the episode there instead of at 0:00.
+     */
+    async function openChaptersDialog(track) {
+        const url = track && track.chapters_url;
+        if (!url) return;
+        let chapters = [];
+        try {
+            const data = await apiJsonFetch(`/api/music/chapters?url=${encodeURIComponent(url)}`);
+            chapters = (data.chapters || []).slice(0, 100);
+        } catch (e) {
+            toast('Nie udało się pobrać rozdziałów odcinka', 'error');
+            return;
+        }
+        if (!chapters.length) { toast('Ten odcinek nie ma rozdziałów', 'warning'); return; }
+        openDialog('Rozdziały', (dlg, close) => {
+            const list = el('div', { class: 'em-dialog-list', 'data-testid': 'em-chapters' });
+            chapters.forEach((chapter) => {
+                const b = el('button', { class: 'em-menuitem', 'data-start': String(chapter.start) },
+                    el('span', { style: 'color:var(--em-muted);min-width:52px;font-variant-numeric:tabular-nums' }, fmtDur(chapter.start)),
+                    el('span', {}, chapter.title));
+                b.addEventListener('click', () => {
+                    close();
+                    engine.playFrom(track, chapter.start);
+                    toast(`Rozdział od ${fmtDur(chapter.start)}`);
+                });
+                list.appendChild(b);
+            });
+            dlg.appendChild(list);
+            dlg.appendChild(el('div', { class: 'em-dialog-btnrow' }, el('button', { class: 'em-btn ghost', onclick: close }, 'Zamknij')));
+            list.querySelector('button')?.focus();
+        }, { testId: 'em-chapters-dialog' });
+    }
+
     function viewPodcastDetail(pid) {
         const p = store.podcasts.subscribed.find(s => s.id === pid);
         const wrap = el('div');
@@ -2009,6 +2063,30 @@ export function renderMusicPage(body) {
         // button had no counterpart to browse the result, so it lives here.
         const nasBox = el('div', { 'data-testid': 'em-nas-library' });
         parent.appendChild(nasBox);
+        let nasQuery = '';
+        let nasTimer = null;
+        const nasList = el('div');
+
+        /** Only the rows are repainted on a keystroke, so the field keeps focus. */
+        const paintNasList = (items) => {
+            nasList.innerHTML = '';
+            const q = foldPl(nasQuery);
+            const shown = q
+                ? items.filter(it => foldItem(it, `${it.title || it.name} ${it.artist || ''}`).includes(q))
+                : items;
+            if (!shown.length) {
+                nasList.appendChild(el('div', { class: 'em-empty' }, 'Brak plików pasujących do filtra.'));
+                return;
+            }
+            const queue = shown.map(libraryTrack);
+            const list = el('div');
+            nasList.appendChild(list);
+            chunkedList(list, shown, (item, i) => trackRow(queue[i], i + 1, () => engine.playQueue(queue, i), () => [
+                { label: 'Odtwórz', act: () => engine.playQueue(queue, i) },
+                { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(queue[i]); toast('Dodano do kolejki'); } },
+                { label: 'Usuń z NAS', act: () => deleteNasTrack(item) },
+            ]));
+        };
 
         const paintNas = () => {
             nasBox.innerHTML = '';
@@ -2043,14 +2121,17 @@ export function renderMusicPage(body) {
                 return;
             }
 
-            const queue = items.map(libraryTrack);
-            const list = el('div');
-            nasBox.appendChild(list);
-            chunkedList(list, items, (item, i) => trackRow(queue[i], i + 1, () => engine.playQueue(queue, i), () => [
-                { label: 'Odtwórz', act: () => engine.playQueue(queue, i) },
-                { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(queue[i]); toast('Dodano do kolejki'); } },
-                { label: 'Usuń z NAS', act: () => deleteNasTrack(item) },
-            ]));
+            const field = el('input', {
+                class: 'em-searchfield', type: 'text', value: nasQuery,
+                placeholder: 'Szukaj w pobranych…', 'data-testid': 'em-nas-search',
+            });
+            field.addEventListener('input', () => {
+                nasQuery = field.value;
+                clearTimeout(nasTimer);
+                nasTimer = setTimeout(() => paintNasList(items), 90);
+            });
+            nasBox.append(field, nasList);
+            paintNasList(items);
         };
 
         paintNas();

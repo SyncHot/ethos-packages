@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-03T02:45:56+00:00",
+  "generated_at": "2026-12-03T08:09:15+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -339,7 +339,7 @@
     {
       "id": "ethos-music",
       "name": "Music",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "description": "Spotify-style player for your NAS: search and stream from YouTube, a downloaded library, playlists, likes, radio stations and podcasts, all shared with the EthOS Music Android app. The music API stays in EthOS so the phone keeps working; this package ships the desktop app. Install “Music Engine” for search, streaming and downloads.",
       "icon": "🎵",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music/icon.svg",
@@ -355,10 +355,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.2.0: speed chip in the player (0,75-2x, remembered), keyboard-operable rows (Tab + Enter/Space) and a history that only records tracks played over 5 s. 1.1.1: player keyboard (Escape closes, Space plays, arrows skip), Escape closes every dialog and returns focus, the EthOS folder picker for the download dir, a retry card and faster boot. ",
+      "changelog": "1.3.0: podcast chapters — a menu entry lists `podcast:chapters` and starts the episode at the chosen chapter; the NAS list has its own filter field. 1.2.0: speed chip in the player (0,75-2x, remembered), keyboard-operable rows (Tab + Enter/Space) and a history that only records tracks played over 5 s. 1.1.1: player keyboard (Escape closes, Space plays, arrows skip), Escape closes every dialog and returns focus, the EthOS folder picker for the download dir, a retry card and faster boot. ",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music/manifest.json",
-      "manifest_sha256": "c9ef77b1568ecbd1609b2dd08958768b190ecc171f7e3eedf9b7afa42153cc66",
-      "size_bytes": 137214
+      "manifest_sha256": "c70ce88a4dfaa199bb01d1017409ae4095150bc5095a17e9b063f00864ca3f82",
+      "size_bytes": 140848
     },
     {
       "id": "ethos-music-engine",
