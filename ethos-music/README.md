@@ -20,6 +20,15 @@ The **Biblioteka** tab holds the liked collection, your playlists, the playlists
 per-track delete and a refresh button. Playlist detail also carries **Zmień nazwę**
 (`PATCH /api/music/playlists/{id}`), so a name no longer has to be fixed on the phone.
 
+## Playback
+
+The full-screen player has a **speed chip** (0,75 / 1 / 1,25 / 1,5 / 2×). Podcasts keep their own
+speed (`ethos.music.podcastRate`, keyed by the subscription id stamped on each episode), so an
+episode at 1,5× stays at 1,5× across the podcast while a regular track keeps the global rate.
+The **timer** button opens a sheet: 15/30/45/60/90 minutes, “koniec utworu” (stops at the end of
+the current track) or “po N utworach”. The mini player's bottom strip scrubs — dragging there seeks
+instead of opening the player. History only records a track once it has played for five seconds.
+
 ## Editing
 
 The queue panel (full player → queue icon) edits the playing list: each row moves up or
@@ -28,13 +37,6 @@ reorders with the same ↑/↓ buttons; the new order is written with a debounce
 `PATCH /api/music/playlists/{id}/order` and rolled back if the NAS refuses it. The same
 page imports an M3U file (`POST …/import-m3u`, counts in the toast) and exports the
 playlist as a ZIP through the tokenised `…/export/zip` URL.
-
-## Playback
-
-The full-screen player has a **speed chip** (0,75 / 1 / 1,25 / 1,5 / 2×) — the value is
-remembered across tracks and reloads, which is what makes podcasts usable. Playback
-history only records a track once it has played for five seconds, so skipping through a
-result list neither writes to the NAS nor floods the history.
 
 ## Keyboard and dialogs
 

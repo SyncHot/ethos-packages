@@ -332,6 +332,7 @@ const SESSION_QUEUE_LIMIT = 120;
 // A track has to play this long before it enters the shared history.
 const HISTORY_MIN_PLAY_MS = 5000;
 const RATE_KEY = 'ethos.music.rate';
+const PODCAST_RATE_KEY = 'ethos.music.podcastRate';
 const RATES = [1, 1.25, 1.5, 2, 0.75];
 
 class Engine {
@@ -344,9 +345,13 @@ class Engine {
         this._retried = false;
         this._subs = {};
         this.rate = 1;
+        this._effectiveRate = 1;
+        this.podcastRates = {};
         try {
             const saved = Number(localStorage.getItem(RATE_KEY));
             if (RATES.includes(saved)) this.rate = saved;
+            const perPodcast = JSON.parse(localStorage.getItem(PODCAST_RATE_KEY) || '{}');
+            if (perPodcast && typeof perPodcast === 'object') this.podcastRates = perPodcast;
         } catch (e) { /* private mode */ }
         // Sesja przywrócona z localStorage czeka na pierwsze „play” — nie pobieramy
         // wtedy strumienia (i nie odpalamy yt-dlp na NAS) tylko po to, by pokazać mini-pasek.
@@ -489,6 +494,7 @@ class Engine {
         this._retried = false;
         this._restoredPending = false;
         this.audio.src = streamUrl(t);
+        this.effectiveRate = this.rateFor(t);
         this.applyRate();
         const seekTo = this._pendingSeek || 0;
         this._pendingSeek = 0;
@@ -527,17 +533,42 @@ class Engine {
 
     /** Playback rate survives track changes and reloads (podcasts at 1,5× etc.). */
     applyRate() {
-        try { this.audio.playbackRate = this.rate; } catch (e) { /* unsupported */ }
+        try { this.audio.playbackRate = this.effectiveRate; } catch (e) { /* unsupported */ }
+    }
+
+    /** Podcasts remember their own speed; everything else uses the global one. */
+    rateFor(track) {
+        const pid = track && track.podcast_id;
+        if (pid && this.podcastRates[pid]) return this.podcastRates[pid];
+        return this.rate;
     }
 
     setRate(rate) {
-        this.rate = rate;
+        const pid = this.current && this.current.podcast_id;
+        if (pid) {
+            this.podcastRates[pid] = rate;
+            try { localStorage.setItem(PODCAST_RATE_KEY, JSON.stringify(this.podcastRates)); } catch (e) { /* private mode */ }
+        } else {
+            this.rate = rate;
+            try { localStorage.setItem(RATE_KEY, String(rate)); } catch (e) { /* private mode */ }
+        }
+        this.effectiveRate = this.rateFor(this.current);
         this.applyRate();
-        try { localStorage.setItem(RATE_KEY, String(rate)); } catch (e) { /* private mode */ }
         this._emit('rate');
     }
 
+    /** Rate the chip should show for the current track. */
+    get effectiveRate() { return this._effectiveRate || this.rate; }
+    set effectiveRate(v) { this._effectiveRate = v; }
+
     _onEnded() {
+        // Sleep “end of track” / “after N tracks” stops here, before the next one starts.
+        if (this._sleepEndOfTrack) { this._sleepStop(); return; }
+        if (this._sleepTracks) {
+            this._sleepTracks -= 1;
+            this._emit('sleep');
+            if (this._sleepTracks <= 0) { this._sleepStop(); return; }
+        }
         if (this.repeat === 'one') { this.audio.currentTime = 0; this.audio.play().catch(() => {}); return; }
         const n = this.queue.length;
         if (!n) return;
@@ -638,27 +669,57 @@ class Engine {
     cycleRepeat() { this.repeat = this.repeat === 'off' ? 'all' : this.repeat === 'all' ? 'one' : 'off'; this._emit('mode'); }
 
     // ── Wyłącznik czasowy (15 → 30 → 60 → wył.) ──────────────────────
-    setSleepTimer(minutes) {
+    setSleepTimer(mode) {
         if (this._sleepTimer) { clearTimeout(this._sleepTimer); this._sleepTimer = null; }
-        this._sleepMinutes = minutes > 0 ? minutes : 0;
-        this._sleepEndsAt = this._sleepMinutes ? Date.now() + this._sleepMinutes * 60_000 : 0;
-        if (!this._sleepMinutes) { this._emit('sleep'); return; }
+        this._sleepMinutes = 0;
+        this._sleepEndsAt = 0;
+        this._sleepEndOfTrack = false;
+        this._sleepTracks = 0;
+        const opts = mode || {};
+        if (opts.endOfTrack) {
+            this._sleepEndOfTrack = true;
+        } else if (Number(opts.tracks) > 0) {
+            this._sleepTracks = Math.min(20, Math.max(1, Math.round(Number(opts.tracks))));
+        } else if (Number(opts.minutes) > 0) {
+            this._sleepMinutes = Number(opts.minutes);
+            this._sleepEndsAt = Date.now() + this._sleepMinutes * 60_000;
+        }
+        this._emit('sleep');
+        if (!this._sleepMinutes) return;
         const tick = () => {
             if (Date.now() >= this._sleepEndsAt) {
-                this.audio.pause();
-                this._sleepMinutes = 0;
-                this._sleepEndsAt = 0;
-                this._sleepTimer = null;
-                this._emit('sleep');
+                this._sleepStop();
                 return;
             }
             this._emit('sleep');
             this._sleepTimer = setTimeout(tick, 1000);
         };
-        this._emit('sleep');
         this._sleepTimer = setTimeout(tick, 1000);
     }
 
+    /** Sleep timer fired — pause and clear the mode. */
+    _sleepStop() {
+        this.audio.pause();
+        if (this._sleepTimer) { clearTimeout(this._sleepTimer); this._sleepTimer = null; }
+        this._sleepMinutes = 0;
+        this._sleepEndsAt = 0;
+        this._sleepEndOfTrack = false;
+        this._sleepTracks = 0;
+        this._emit('sleep');
+    }
+
+    /** Human label for the active sleep mode ('' when off). */
+    sleepLabel() {
+        if (this._sleepEndOfTrack) return 'po tym utworze';
+        if (this._sleepTracks) return `za ${this._sleepTracks} utw.`;
+        if (this._sleepMinutes) {
+            const sec = Math.ceil(this.sleepLeftMs / 1000);
+            return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+        }
+        return '';
+    }
+
+    get sleepActive() { return !!(this._sleepEndOfTrack || this._sleepTracks || this._sleepMinutes); }
     get sleepMinutes() { return this._sleepMinutes || 0; }
     get sleepLeftMs() { return this._sleepEndsAt ? Math.max(0, this._sleepEndsAt - Date.now()) : 0; }
 }
@@ -781,9 +842,11 @@ const store = {
     },
 
     async saveEpisodes(pid, episodes) {
-        try { await apiJsonFetch(`/api/music/podcasts/${pid}/episodes`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ episodes }) }); }
+        // Stamp the subscription id so the player can remember this podcast's speed.
+        const stamped = episodes.map(ep => ({ ...ep, podcast_id: ep.podcast_id || pid }));
+        try { await apiJsonFetch(`/api/music/podcasts/${pid}/episodes`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ episodes: stamped }) }); }
         catch (e) { return false; }
-        if (episodes.length) this.podcasts.episodes[pid] = episodes; else delete this.podcasts.episodes[pid];
+        if (stamped.length) this.podcasts.episodes[pid] = stamped; else delete this.podcasts.episodes[pid];
         return true;
     },
 
@@ -1917,6 +1980,41 @@ export function renderMusicPage(body) {
         }, { testId: 'em-rename-playlist' });
     }
 
+    /** Sleep timer: minutes, “end of track” or “after N tracks”. */
+    function openSleepDialog() {
+        openDialog('Wyłącznik czasowy', (dlg, close) => {
+            const list = el('div', { class: 'em-dialog-list', 'data-testid': 'em-sleep-options' });
+            const pick = (label, mode, testId) => {
+                const b = el('button', { class: 'em-menuitem', 'data-testid': testId }, label);
+                b.addEventListener('click', () => {
+                    engine.setSleepTimer(mode);
+                    close();
+                    toast(mode ? `Wyłącznik: ${engine.sleepLabel()}` : 'Wyłącznik wyłączony');
+                });
+                list.appendChild(b);
+            };
+            [15, 30, 45, 60, 90].forEach((min) => pick(`${min} min`, { minutes: min }, `em-sleep-${min}`));
+            pick('Koniec utworu', { endOfTrack: true }, 'em-sleep-end-track');
+            const trackRowEl = el('div', { style: 'display:flex;gap:8px;align-items:center;padding:6px 2px' },
+                el('span', { style: 'font-size:13px' }, 'Po'),
+                el('input', { type: 'number', min: '1', max: '20', value: '3', 'data-testid': 'em-sleep-tracks', style: 'width:64px;background:var(--em-elevated);border:none;border-radius:6px;padding:6px 8px;color:var(--em-text)' }),
+                el('span', { style: 'font-size:13px' }, 'utworach'));
+            list.appendChild(trackRowEl);
+            const applyN = el('button', { class: 'em-btn', 'data-testid': 'em-sleep-apply-tracks' }, 'Ustaw');
+            applyN.addEventListener('click', () => {
+                const input = trackRowEl.querySelector('input');
+                const n = Math.min(20, Math.max(1, Number(input && input.value) || 3));
+                engine.setSleepTimer({ tracks: n });
+                close();
+                toast(`Wyłącznik: ${engine.sleepLabel()}`);
+            });
+            list.appendChild(applyN);
+            pick('Wyłącz', null, 'em-sleep-off');
+            dlg.appendChild(list);
+            dlg.appendChild(el('div', { class: 'em-dialog-btnrow' }, el('button', { class: 'em-btn ghost', onclick: close }, 'Zamknij')));
+        }, { testId: 'em-sleep-dialog' });
+    }
+
     /**
      * `podcast:chapters` list for one episode — the phone app has the same sheet.
      * Tapping a chapter starts the episode there instead of at 0:00.
@@ -2522,6 +2620,24 @@ export function renderMusicPage(body) {
         const nextB = el('button', { class: 'em-iconbtn', title: 'Następny', 'data-testid': 'em-mini-next' }, icon('next', 22));
         nextB.addEventListener('click', (e) => { e.stopPropagation(); engine.next(); });
         miniBar.append(prevB, playB, nextB);
+        // The bottom 12 px of the bar is a seek strip: a pointer there scrubs instead
+        // of opening the player (the click below is swallowed for the same reason).
+        const seek = el('div', {
+            'data-testid': 'em-mini-seek', title: 'Przewiń',
+            style: 'position:absolute;left:0;right:0;bottom:0;height:12px;cursor:pointer',
+        });
+        seek.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            const dur = Number(engine.audio.duration) || Number(t.dur) || 0;
+            if (!dur) return;
+            const rect = seek.getBoundingClientRect();
+            if (!rect.width) return;
+            const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+            engine.seek(ratio * dur);
+            prog.style.width = `${Math.round(ratio * 100)}%`;
+        });
+        seek.addEventListener('click', (e) => e.stopPropagation());
+        miniBar.appendChild(seek);
         miniBar.onclick = () => openFullPlayer();
     }
 
@@ -2563,15 +2679,10 @@ export function renderMusicPage(body) {
         const queueBtn = el('button', { class: 'em-iconbtn', title: 'Kolejka', 'data-testid': 'em-fp-queue' }, icon('queue', 24));
         queueBtn.addEventListener('click', () => toggleQueuePanel(fp));
         head.appendChild(queueBtn);
-        // Wyłącznik czasowy — parity z aplikacją Android (15 → 30 → 60 → wył.).
+        // Wyłącznik czasowy — minuty, koniec utworu albo po N utworach (parity z PWA).
         const sleepBtn = el('button', { class: 'em-iconbtn', title: 'Wyłącznik czasowy', 'data-testid': 'em-fp-sleep' }, icon('timer', 22));
-        const paintSleepBtn = () => { sleepBtn.style.color = engine.sleepMinutes ? C.green : ''; };
-        sleepBtn.addEventListener('click', () => {
-            const next = engine.sleepMinutes === 0 ? 15 : engine.sleepMinutes === 15 ? 30 : engine.sleepMinutes === 30 ? 60 : 0;
-            engine.setSleepTimer(next);
-            paintSleepBtn();
-            toast(next ? `Wyłącznik: ${next} min` : 'Wyłącznik wyłączony');
-        });
+        const paintSleepBtn = () => { sleepBtn.style.color = engine.sleepActive ? C.green : ''; };
+        sleepBtn.addEventListener('click', () => openSleepDialog());
         paintSleepBtn();
         head.appendChild(sleepBtn);
         inner.appendChild(head);
@@ -2635,13 +2746,14 @@ export function renderMusicPage(body) {
         }
         repB.addEventListener('click', () => engine.cycleRepeat());
         // Speed chip — podcasts at 1,5×, audiobooks slower; the value is remembered.
-        const rateLabel = () => `${String(engine.rate).replace('.', ',')}×`;
+        // Speed chip — podcasts keep their own rate, everything else the global one.
+        const rateLabel = () => `${String(engine.effectiveRate).replace('.', ',')}×`;
         const rateB = el('button', {
-            class: 'em-ctl' + (engine.rate !== 1 ? ' on' : ''), title: 'Prędkość odtwarzania',
+            class: 'em-ctl' + (engine.effectiveRate !== 1 ? ' on' : ''), title: 'Prędkość odtwarzania',
             'data-testid': 'em-fp-rate', style: 'font-size:12px;font-weight:800;min-width:44px',
         }, rateLabel());
         rateB.addEventListener('click', () => {
-            const next = RATES[(RATES.indexOf(engine.rate) + 1) % RATES.length];
+            const next = RATES[(RATES.indexOf(engine.effectiveRate) + 1) % RATES.length];
             engine.setRate(next);
             rateB.textContent = rateLabel();
             rateB.classList.toggle('on', next !== 1);
@@ -2652,9 +2764,7 @@ export function renderMusicPage(body) {
 
         const sleepLbl = el('div', { style: `text-align:center;color:${C.green};font-size:11.5px;height:14px;margin-top:8px` }, '');
         const paintSleepLbl = () => {
-            if (!engine.sleepMinutes) { sleepLbl.textContent = ''; return; }
-            const sec = Math.ceil(engine.sleepLeftMs / 1000);
-            sleepLbl.textContent = `Wyłącznik: ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+            sleepLbl.textContent = engine.sleepActive ? `Wyłącznik: ${engine.sleepLabel()}` : '';
         };
         paintSleepLbl();
         inner.appendChild(sleepLbl);
