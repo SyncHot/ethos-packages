@@ -86,6 +86,9 @@ const ICONS = {
     download: '<path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/>',
     timer: '<path d="M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42A8.96 8.96 0 0 0 12 4a9 9 0 1 0 9 9c0-2.12-.74-4.07-1.97-5.61z"/>',
     edit: '<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>',
+    volHigh: '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.47 4.47 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z"/>',
+    volLow: '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.47 4.47 0 0 0 16.5 12z"/>',
+    volOff: '<path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zM19 12c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z"/>',
 };
 
 function icon(name, size = 24) {
@@ -234,6 +237,8 @@ input[type=range].em-range::-moz-range-thumb{width:12px;height:12px;border-radiu
 .em-ctl.on{color:${C.green}}
 .em-playbig{width:62px;height:62px;border-radius:50%;background:var(--em-play-bg);border:none;color:var(--em-play-fg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .em-playbig:hover{transform:scale(1.04)}
+.em-volrow{display:flex;align-items:center;gap:10px;margin-top:10px}
+.em-volrow .em-range{flex:1}
 .em-queuepanel{position:absolute;top:0;right:0;bottom:0;width:min(360px,85%);background:var(--em-panel);z-index:2;display:flex;flex-direction:column;border-left:1px solid var(--em-stroke)}
 .em-queuehead{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;font-weight:700;font-size:15px}
 .em-queuelist{flex:1;overflow-y:auto;padding:0 10px 20px}
@@ -348,6 +353,8 @@ const SESSION_QUEUE_LIMIT = 120;
 // A track has to play this long before it enters the shared history.
 const HISTORY_MIN_PLAY_MS = 5000;
 const RATE_KEY = 'ethos.music.rate';
+const VOLUME_KEY = 'ethos.music.volume';
+const MUTE_KEY = 'ethos.music.muted';
 const PODCAST_RATE_KEY = 'ethos.music.podcastRate';
 const RATES = [1, 1.25, 1.5, 2, 0.75];
 
@@ -363,6 +370,15 @@ class Engine {
         this.rate = 1;
         this._effectiveRate = 1;
         this.podcastRates = {};
+        this.volume = 1;
+        this.muted = false;
+        try {
+            const savedVolume = Number(localStorage.getItem(VOLUME_KEY));
+            if (Number.isFinite(savedVolume) && savedVolume >= 0 && savedVolume <= 1) this.volume = savedVolume;
+            this.muted = localStorage.getItem(MUTE_KEY) === '1';
+        } catch (e) { /* private mode */ }
+        this.audio.volume = this.volume;
+        this.audio.muted = this.muted;
         try {
             const saved = Number(localStorage.getItem(RATE_KEY));
             if (RATES.includes(saved)) this.rate = saved;
@@ -416,7 +432,18 @@ class Engine {
                 artwork: t.thumb ? [{ src: t.thumb, sizes: '512x512', type: 'image/jpeg' }] : [],
             }) : null;
             navigator.mediaSession.playbackState = this.isPlaying ? 'playing' : 'paused';
-        } catch (e) { /* MediaMetadata niedostępne (starsza przeglądarka) */ }
+            // A real scrubber in the OS media panel; browsers throw on bad values.
+            if (typeof navigator.mediaSession.setPositionState === 'function') {
+                const duration = Number(this.audio.duration);
+                if (Number.isFinite(duration) && duration > 0) {
+                    navigator.mediaSession.setPositionState({
+                        duration,
+                        position: Math.min(duration, Math.max(0, Number(this.audio.currentTime) || 0)),
+                        playbackRate: this.effectiveRate || 1,
+                    });
+                }
+            }
+        } catch (e) { /* MediaMetadata / setPositionState niedostępne (starsza przeglądarka) */ }
     }
 
     // ── Sesja odtwarzania (przetrwa odświeżenie strony) ──────────────────
@@ -572,6 +599,23 @@ class Engine {
         this.applyRate();
         this._emit('rate');
     }
+
+    setVolume(value) {
+        this.volume = Math.min(1, Math.max(0, Number(value) || 0));
+        this.audio.volume = this.volume;
+        if (this.volume > 0 && this.muted) this.setMuted(false);
+        try { localStorage.setItem(VOLUME_KEY, String(this.volume)); } catch (e) { /* private mode */ }
+        this._emit('volume');
+    }
+
+    setMuted(muted) {
+        this.muted = !!muted;
+        this.audio.muted = this.muted;
+        try { localStorage.setItem(MUTE_KEY, this.muted ? '1' : '0'); } catch (e) { /* private mode */ }
+        this._emit('volume');
+    }
+
+    toggleMute() { this.setMuted(!this.muted); }
 
     /** Rate the chip should show for the current track. */
     get effectiveRate() { return this._effectiveRate || this.rate; }
@@ -1131,6 +1175,26 @@ export function renderMusicPage(body) {
     // the package must not render its own toast stack.
     function toast(msg, kind = 'info') {
         try { _ctx.notifications.toast(String(msg), kind); } catch (_) { /* window closing */ }
+    }
+
+    /**
+     * Confirmation for anything that throws data away. The core's modal is the
+     * canonical dialog (packages must not build their own); older cores fall back
+     * to window.confirm so a delete is never silent.
+     */
+    function confirmAction({ title, message, okText = 'Usuń' }) {
+        if (_ctx.modal && typeof _ctx.modal.confirm === 'function') {
+            return new Promise((resolve) => {
+                try {
+                    _ctx.modal.confirm({
+                        title, message, okText, danger: true,
+                        onConfirm: () => resolve(true),
+                        onCancel: () => resolve(false),
+                    });
+                } catch (e) { resolve(window.confirm(`${title}\n\n${message}`)); }
+            });
+        }
+        return Promise.resolve(window.confirm(`${title}\n\n${message}`));
     }
 
     // ── View rendering ───────────────────────────────────────────────
@@ -2325,6 +2389,11 @@ export function renderMusicPage(body) {
 
     /** Delete one downloaded track (`DELETE /api/music/library/{name}`). */
     async function deleteNasTrack(item) {
+        const ok = await confirmAction({
+            title: 'Usunąć plik z NAS',
+            message: `„${item.title || item.name}” zostanie usunięty z katalogu muzyki na NAS.`,
+        });
+        if (!ok) return;
         try {
             await apiJsonFetch(`/api/music/library/${encodeURIComponent(item.name)}`, { method: 'DELETE' });
         } catch (e) {
@@ -2445,7 +2514,14 @@ export function renderMusicPage(body) {
         });
         actions.appendChild(exportBtn);
         const delBtn = el('button', { class: 'em-iconbtn', style: 'margin-left:auto', title: 'Usuń playlistę' }, icon('del', 20));
-        delBtn.addEventListener('click', async () => { if (await store.deletePlaylist(pid, toast)) closeDetail(); });
+        delBtn.addEventListener('click', async () => {
+            const ok = await confirmAction({
+                title: 'Usunąć playlistę',
+                message: `Playlista „${pl.name}” zniknie z NAS i z telefonu.`,
+            });
+            if (!ok) return;
+            if (await store.deletePlaylist(pid, toast)) closeDetail();
+        });
         actions.appendChild(delBtn);
         wrap.appendChild(actions);
 
@@ -2657,7 +2733,27 @@ export function renderMusicPage(body) {
         playB.addEventListener('click', (e) => { e.stopPropagation(); engine.toggle(); });
         const nextB = el('button', { class: 'em-iconbtn', title: 'Następny', 'data-testid': 'em-mini-next' }, icon('next', 22));
         nextB.addEventListener('click', (e) => { e.stopPropagation(); engine.next(); });
-        miniBar.append(prevB, playB, nextB);
+        // Like straight from the bar — no full re-render, the icon is patched in place.
+        const likedNow = () => store.isLiked(t);
+        const likeB = el('button', {
+            class: 'em-iconbtn', title: 'Polub', 'data-testid': 'em-mini-like',
+            style: likedNow() ? `color:${C.green}` : '',
+        }, icon('heart', 22));
+        likeB.setAttribute('aria-pressed', String(likedNow()));
+        likeB.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            await store.toggleLike(t, toast);
+            likeB.style.color = likedNow() ? C.green : '';
+            likeB.setAttribute('aria-pressed', String(likedNow()));
+        });
+        const muteB = el('button', { class: 'em-iconbtn', title: 'Wycisz', 'data-testid': 'em-mini-mute' },
+            icon(engine.muted || engine.volume === 0 ? 'volOff' : engine.volume < 0.5 ? 'volLow' : 'volHigh', 22));
+        muteB.addEventListener('click', (e) => {
+            e.stopPropagation();
+            engine.toggleMute();
+            muteB.replaceChildren(svgNode(icon(engine.muted || engine.volume === 0 ? 'volOff' : engine.volume < 0.5 ? 'volLow' : 'volHigh', 22)));
+        });
+        miniBar.append(prevB, playB, nextB, likeB, muteB);
         // The bottom 12 px of the bar is a seek strip: a pointer there scrubs instead
         // of opening the player (the click below is swallowed for the same reason).
         const seek = el('div', {
@@ -2807,6 +2903,23 @@ export function renderMusicPage(body) {
         paintSleepLbl();
         inner.appendChild(sleepLbl);
 
+        // Volume: mute button + slider, persisted with the theme-independent key.
+        const volRow = el('div', { class: 'em-volrow' });
+        const volIcon = () => (engine.muted || engine.volume === 0 ? 'volOff' : engine.volume < 0.5 ? 'volLow' : 'volHigh');
+        const muteB = el('button', { class: 'em-ctl', title: 'Wycisz', 'data-testid': 'em-fp-mute' }, icon(volIcon(), 20));
+        const paintVol = () => {
+            muteB.replaceChildren(svgNode(icon(volIcon(), 20)));
+            muteB.classList.toggle('on', engine.muted || engine.volume === 0);
+            vol.value = String(Math.round(engine.volume * 100));
+            paintRange(vol);
+        };
+        muteB.addEventListener('click', () => { engine.toggleMute(); paintVol(); });
+        const vol = el('input', { type: 'range', class: 'em-range', min: '0', max: '100', value: String(Math.round(engine.volume * 100)), 'data-testid': 'em-fp-volume', 'aria-label': 'Głośność' });
+        vol.addEventListener('input', () => { engine.setVolume(Number(vol.value) / 100); paintVol(); });
+        volRow.append(muteB, vol);
+        inner.appendChild(volRow);
+        paintVol();
+
         fp.appendChild(inner);
         root.appendChild(fp);
         fullEl = fp;
@@ -2814,7 +2927,13 @@ export function renderMusicPage(body) {
         // live updates (rebuild on track change; light updates otherwise)
         const onTrack = () => buildFullPlayer();
         const onPlaying = () => { playB.replaceChildren(svgNode(icon(engine.isPlaying ? 'pause' : 'play', 30))); };
+        let lastSessionUpdate = 0;
         const onTime = ({ pos, dur }) => {
+            // OS scrubber: once a second is enough and keeps the main thread quiet.
+            if (Date.now() - lastSessionUpdate > 1000) {
+                lastSessionUpdate = Date.now();
+                engine._updateMediaSession();
+            }
             if (!range || !timeL) return;
             timeL.textContent = fmtDur(pos);
             if (seeking || !Number.isFinite(dur) || dur <= 0) return;
@@ -2857,7 +2976,14 @@ export function renderMusicPage(body) {
         const panel = el('div', { class: 'em-queuepanel' });
         const head = el('div', { class: 'em-queuehead' }, 'Kolejka');
         const clearB = el('button', { class: 'em-iconbtn', title: 'Wyczyść kolejkę', 'data-testid': 'em-queue-clear' }, icon('del', 18));
-        clearB.addEventListener('click', () => engine.clearQueue());
+        clearB.addEventListener('click', async () => {
+            const ok = await confirmAction({
+                title: 'Wyczyścić kolejkę',
+                message: 'Zostanie tylko utwór, który teraz gra.',
+                okText: 'Wyczyść',
+            });
+            if (ok) engine.clearQueue();
+        });
         const closeB = el('button', { class: 'em-iconbtn', title: 'Zamknij' }, icon('close', 20));
         closeB.addEventListener('click', () => panel.remove());
         head.append(clearB, closeB);

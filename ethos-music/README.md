@@ -27,6 +27,17 @@ The **Biblioteka** tab holds the liked collection, your playlists, the playlists
 per-track delete and a refresh button. Playlist detail also carries **Zmień nazwę**
 (`PATCH /api/music/playlists/{id}`), so a name no longer has to be fixed on the phone.
 
+## Safety and volume
+
+Anything that throws data away asks first through the core dialog (`ctx.modal.confirm`):
+deleting a playlist, deleting a downloaded file from the NAS and clearing the queue.
+Older cores fall back to `window.confirm`, so a delete is never silent.
+
+The player carries a volume slider and a mute toggle (persisted in
+`ethos.music.volume` / `ethos.music.muted`); the mini player repeats the mute control and
+adds a heart for the current track. The OS media panel gets
+`navigator.mediaSession.setPositionState`, so the system scrubber tracks the song.
+
 ## Playback
 
 The full-screen player has a **speed chip** (0,75 / 1 / 1,25 / 1,5 / 2×). Podcasts keep their own
