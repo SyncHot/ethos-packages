@@ -188,6 +188,11 @@ function ensureStyles() {
 .em-swipe-action:hover{background:var(--em-elevated-hover)}
 .em-swipe-action.danger{color:#f87171}
 .em-swipe .em-row{background:var(--em-bg);position:relative;z-index:1;will-change:transform}
+[data-drag-handle]{cursor:grab;touch-action:none;opacity:0;transition:opacity .12s;font-size:13px;letter-spacing:1px}
+.em-row:hover [data-drag-handle], .em-row:focus-within [data-drag-handle], .em-swipe:hover [data-drag-handle]{opacity:.85}
+@media (hover: none) { [data-drag-handle]{opacity:.7} }
+.em-dragging{position:relative;z-index:5;border-radius:8px;box-shadow:var(--em-shadow);background:var(--em-elevated)}
+.em-dragging [data-drag-handle]{cursor:grabbing}
 .em-row:hover{background:var(--em-hover)}
 .em-row-idx{width:18px;text-align:center;font-size:13px;color:${C.secondary};flex:none;font-variant-numeric:tabular-nums}
 .em-row-thumb{width:48px;height:48px;border-radius:6px;object-fit:cover;background:var(--em-thumb);flex:none;display:block}
@@ -836,6 +841,19 @@ class Engine {
         if (this.index === i) this.index = j;
         else if (i < this.index && j >= this.index) this.index -= 1;
         else if (i > this.index && j <= this.index) this.index += 1;
+        this.saveSession();
+        this._emit('queue');
+    }
+
+    /** Move a queue row to an arbitrary position (drag and drop). */
+    reorderQueue(from, to) {
+        if (from === to || from < 0 || to < 0 || from >= this.queue.length) return;
+        const [item] = this.queue.splice(from, 1);
+        const at = Math.max(0, Math.min(to, this.queue.length));
+        this.queue.splice(at, 0, item);
+        if (this.index === from) this.index = at;
+        else if (from < this.index && at >= this.index) this.index -= 1;
+        else if (from > this.index && at <= this.index) this.index += 1;
         this.saveSession();
         this._emit('queue');
     }
@@ -2137,6 +2155,72 @@ export function renderMusicPage(body) {
     }
 
     /**
+     * Handle-initiated drag ordering. The row follows the pointer and the drop
+     * position comes from the midpoints of the other rows, so the list itself is
+     * never shuffled mid-drag (no layout thrash, no lost focus).
+     */
+    function attachReorder(list, getItems, onCommit) {
+        if (!list) return;
+        let dragging = null;
+        let from = -1;
+        let startY = 0;
+        let moved = false;
+
+        const reset = () => {
+            if (!dragging) return;
+            dragging.classList.remove('em-dragging');
+            dragging.style.transform = '';
+            dragging = null;
+        };
+        const onKey = (e) => {
+            if (e.key === 'Escape' && dragging) { e.preventDefault(); reset(); document.removeEventListener('keydown', onKey, true); }
+        };
+
+        list.addEventListener('pointerdown', (e) => {
+            const handle = e.target.closest('[data-drag-handle]');
+            if (!handle || e.button) return;
+            const items = getItems();
+            const item = handle.closest('[data-reorder-item]');
+            const idx = items.indexOf(item);
+            if (idx < 0) return;
+            e.preventDefault();
+            dragging = item;
+            from = idx;
+            startY = e.clientY;
+            moved = false;
+            item.classList.add('em-dragging');
+            try { handle.setPointerCapture(e.pointerId); } catch (_) { /* unsupported */ }
+            document.addEventListener('keydown', onKey, true);
+        });
+
+        list.addEventListener('pointermove', (e) => {
+            if (!dragging) return;
+            const dy = e.clientY - startY;
+            if (Math.abs(dy) > 4) moved = true;
+            dragging.style.transform = `translateY(${dy}px)`;
+        });
+
+        const finish = (e) => {
+            if (!dragging) return;
+            const el = dragging;
+            const items = getItems().filter((node) => node !== el);
+            let to = items.length;
+            for (let i = 0; i < items.length; i += 1) {
+                const box = items[i].getBoundingClientRect();
+                if (e.clientY < box.top + box.height / 2) { to = i; break; }
+            }
+            reset();
+            document.removeEventListener('keydown', onKey, true);
+            if (moved && to !== from) {
+                suppressNextClick();
+                onCommit(from, to);
+            }
+        };
+        list.addEventListener('pointerup', finish);
+        list.addEventListener('pointercancel', () => { reset(); document.removeEventListener('keydown', onKey, true); });
+    }
+
+    /**
      * Long lists are appended in chunks: building a 2 000-track collection up
      * front blocks the click for half a second, while the user can only see the
      * first screen. Rows are added when a sentinel near the bottom scrolls in.
@@ -3110,12 +3194,28 @@ export function renderMusicPage(body) {
             down.disabled = i === pl.tracks.length - 1;
             down.addEventListener('click', (e) => { e.stopPropagation(); movePlaylistTrack(pl, i, i + 1); });
             const inner = row.__row || row;
+            const handle = el('button', { class: 'em-iconbtn', 'data-drag-handle': '', 'aria-label': 'Przeciągnij, aby zmienić kolejność', title: 'Przeciągnij, aby zmienić kolejność', style: 'cursor:grab;touch-action:none' }, '⠿');
             const more = inner.querySelector('.hidden-idx');
             if (more) inner.insertBefore(down, more);
             if (more) inner.insertBefore(up, down);
+            inner.insertBefore(handle, inner.firstChild);
+            // Keyboard equivalent of the drag.
+            inner.addEventListener('keydown', (e) => {
+                if (!e.altKey) return;
+                if (e.key === 'ArrowUp') { e.preventDefault(); movePlaylistTrack(pl, i, i - 1); }
+                else if (e.key === 'ArrowDown') { e.preventDefault(); movePlaylistTrack(pl, i, i + 1); }
+            });
+            row.dataset.reorderItem = '';
             return row;
         };
-        chunkedList(wrap, pl.tracks, (t, i) => rows(t, i));
+        const listBox = el('div', { 'data-reorder-list': '' });
+        wrap.appendChild(listBox);
+        chunkedList(listBox, pl.tracks, (t, i) => rows(t, i));
+        attachReorder(
+            listBox,
+            () => Array.from(listBox.querySelectorAll('[data-reorder-item]')),
+            (from, to) => movePlaylistTrack(pl, from, to),
+        );
         return wrap;
     }
 
@@ -3688,20 +3788,29 @@ export function renderMusicPage(body) {
                 down.addEventListener('click', (e) => { e.stopPropagation(); engine.moveQueueItem(i, 1); });
                 const remove = el('button', { class: 'em-iconbtn', title: 'Usuń z kolejki', 'data-testid': 'em-queue-remove', style: 'font-size:13px' }, '✕');
                 remove.addEventListener('click', (e) => { e.stopPropagation(); engine.removeFromQueue(i); });
+                const handle = el('button', { class: 'em-iconbtn', 'data-drag-handle': '', 'aria-label': 'Przeciągnij, aby zmienić kolejność', title: 'Przeciągnij, aby zmienić kolejność', style: 'cursor:grab;touch-action:none' }, '⠿');
+                row.insertBefore(handle, row.firstChild);
                 row.append(up, down, remove);
                 activate(row, () => engine.jumpTo(i));
-                list.appendChild(swipeRow(row, {
+                const wrapper = swipeRow(row, {
                     name: 'queue',
                     actions: [
                         { label: 'W górę', icon: 'chevronDown', act: 'up', run: () => engine.moveQueueItem(i, -1) },
                         { label: 'W dół', icon: 'chevronDown', act: 'down', run: () => engine.moveQueueItem(i, 1) },
                         { label: 'Usuń z kolejki', icon: 'del', act: 'remove', danger: true, run: () => engine.removeFromQueue(i) },
                     ],
-                }));
+                });
+                wrapper.dataset.reorderItem = '';
+                list.appendChild(wrapper);
             });
         };
 
         paint();
+        attachReorder(
+            list,
+            () => Array.from(list.querySelectorAll('[data-reorder-item]')),
+            (from, to) => engine.reorderQueue(from, to),
+        );
         const onQueue = () => { if (panel.isConnected) paint(); };
         engine.on('queue', onQueue, 'panel:queue');
         if (fpDisposers) fpDisposers.push(() => engine.off('queue', 'panel:queue'));

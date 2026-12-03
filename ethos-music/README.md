@@ -94,6 +94,14 @@ reorders with the same ↑/↓ buttons; the new order is written with a debounce
 page imports an M3U file (`POST …/import-m3u`, counts in the toast) and exports the
 playlist as a ZIP through the tokenised `…/export/zip` URL.
 
+## Ordering
+
+Playlist tracks and queue rows carry a `⠿` drag handle (visible on hover/focus, always on touch):
+the row follows the pointer, the drop position comes from the midpoints of the other rows, and the
+new order is committed once (playlist → the debounced `PATCH …/order`, queue →
+`Engine.reorderQueue`). **Alt+↑ / Alt+↓** on a focused row does the same from the keyboard and
+**Escape** cancels an active drag. The ↑/↓ buttons stay as the discoverable fallback.
+
 ## Gestures
 
 Every list row sits in a swipe shell (`.em-swipe`, `touch-action: pan-y`):
