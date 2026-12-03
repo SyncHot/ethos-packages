@@ -20,6 +20,13 @@ The **Biblioteka** tab holds the liked collection, your playlists, the playlists
 per-track delete and a refresh button. Playlist detail also carries **Zmień nazwę**
 (`PATCH /api/music/playlists/{id}`), so a name no longer has to be fixed on the phone.
 
+## Playback
+
+The full-screen player has a **speed chip** (0,75 / 1 / 1,25 / 1,5 / 2×) — the value is
+remembered across tracks and reloads, which is what makes podcasts usable. Playback
+history only records a track once it has played for five seconds, so skipping through a
+result list neither writes to the NAS nor floods the history.
+
 ## Keyboard and dialogs
 
 The full-screen player takes the desktop keys: **Escape** closes it, **Space**/**K**
