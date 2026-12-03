@@ -1,13 +1,10 @@
-# Music Engine
+## File size
 
-Engine package (no window): YouTube search, streaming and downloads for the Music app (web and
-Android). yt-dlp runs only here, in the package's private venv, so the EthOS core stays lean.
-
-- **Package id:** `ethos-music-engine` · **Runtime:** venv · **UI:** none (engine)
-- **Service:** `server/engine.py` on `127.0.0.1:8096` (+ `/health`), stdlib HTTP server, offline
-  install from the pinned wheelhouse.
-- **Callers:** EthOS core (`services/package_client.py`) and the Music package. Nothing imports
-  yt-dlp from the core.
+Downloads are audio-only: `bestaudio[abr<=160]/bestaudio[acodec!=none]/…` — the old
+`bestaudio/best` chain could fall back to a *video* stream, which is how a four-minute song
+turned into a 100 MB file. Audio is converted to m4a at **128 kbps** (was 192), and anything
+that still lands above **60 MB** is re-encoded to 96 kbps in place, so a long podcast stays a
+few dozen MB instead of a hundred.
 
 ## Development
 

@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-03T11:30:31+00:00",
+  "generated_at": "2026-12-03T14:31:44+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -363,7 +363,7 @@
     {
       "id": "ethos-music-engine",
       "name": "Music Engine",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "description": "YouTube search, streaming and downloads for the Music app and the EthOS Music Android app. yt-dlp runs in a private environment that only this package installs, offline from a pinned wheelhouse; EthOS talks to it locally and the core install stays lean. Install it once and Music works exactly as before.",
       "icon": "🎵",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music-engine/icon.svg",
@@ -377,10 +377,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.0.1: requires EthOS 2.0. 1.0.0: first release. yt-dlp moves out of the EthOS core into this package, so Music keeps working while the core install no longer carries the extractor. Updates ship through Package Center.",
+      "changelog": "1.1.0: pliki audio są mniejsze — 128 kbps AAC, format zawsze audio (nigdy wideo), a pobrania powyżej 60 MB są przepakowywane do 96 kbps. 1.0.1: requires EthOS 2.0. 1.0.0: first release. yt-dlp moves out of the EthOS core into this package, so Music keeps working while the core install no longer carries the extractor. Updates ship through Package Center.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music-engine/manifest.json",
-      "manifest_sha256": "4c6017c645abf278bfac16f2cafe39c952b2b275c9a9610e6b2b636418fbcae9",
-      "size_bytes": 9436
+      "manifest_sha256": "b8b34a2e009d61f792138a0010019f9660602d7e9d9a0c0fb999734db6b09151",
+      "size_bytes": 11185
     },
     {
       "id": "ethos-photos",

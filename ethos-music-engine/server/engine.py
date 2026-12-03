@@ -18,6 +18,7 @@ All endpoints are loopback-only: the server binds 127.0.0.1 and runs as the
 import json
 import os
 import shutil
+import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -89,6 +90,44 @@ def resolve(video_id: str, fmt: str) -> dict:
     }
 
 
+# 128 kbps AAC: transparent enough for music at roughly a third of the size of
+# the old 192 kbps setting, and long podcasts stay ~1 MB per minute.
+AUDIO_QUALITY = "128"
+AUDIO_BITRATE_KBPS = 160
+DOWNLOAD_FORMAT = (
+    f"bestaudio[abr<={AUDIO_BITRATE_KBPS}]/bestaudio[acodec!=none]/bestaudio[ext=m4a]/bestaudio"
+)
+# A file above this is re-encoded down (96 kbps) instead of being rejected.
+MAX_AUDIO_BYTES = 60 * 1024 * 1024
+SHRINK_BITRATE = "96k"
+
+
+def _shrink(path: str) -> bool:
+    """Re-encode an over-sized audio file to 96 kbps in place (ffmpeg required)."""
+    if not shutil.which("ffmpeg"):
+        return False
+    temp = f"{path}.shrink.m4a"
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        "-i", path, "-vn", "-c:a", "aac", "-b:a", SHRINK_BITRATE,
+        "-movflags", "+faststart", temp,
+    ]
+    try:
+        subprocess.run(cmd, check=True, timeout=900)
+        if os.path.getsize(temp) >= os.path.getsize(path):
+            os.unlink(temp)
+            return False
+        os.replace(temp, path)
+        return True
+    except (subprocess.SubprocessError, OSError):
+        try:
+            if os.path.exists(temp):
+                os.unlink(temp)
+        except OSError:
+            pass
+        return False
+
+
 def download(video_id: str, dest_dir: str, stem: str) -> dict:
     """Download bestaudio into ``dest_dir`` and return the produced file."""
     target = os.path.abspath(dest_dir)
@@ -99,7 +138,10 @@ def download(video_id: str, dest_dir: str, stem: str) -> dict:
     opts = {
         "quiet": True,
         "no_warnings": True,
-        "format": "bestaudio/best",
+        # Audio only, bitrate-capped and never the whole video: plain "best" falls
+        # back to a video stream when no audio-only format is served, which is how
+        # a 4-minute song turned into a 100 MB file.
+        "format": DOWNLOAD_FORMAT,
         "outtmpl": os.path.join(target, f"{clean_stem}.%(ext)s"),
         "noplaylist": True,
         # The download must use a client YouTube actually serves this video to.
@@ -109,7 +151,7 @@ def download(video_id: str, dest_dir: str, stem: str) -> dict:
         opts["postprocessors"] = [{
             "key": "FFmpegExtractAudio",
             "preferredcodec": "m4a",
-            "preferredquality": "192",
+            "preferredquality": AUDIO_QUALITY,
         }]
 
     with _ydl(opts) as ydl:
@@ -128,7 +170,14 @@ def download(video_id: str, dest_dir: str, stem: str) -> dict:
     )
     if not candidates:
         raise RuntimeError("download finished but no audio file was produced")
-    return {"path": candidates[0]}
+    produced = candidates[0]
+    shrunk = False
+    try:
+        if os.path.getsize(produced) > MAX_AUDIO_BYTES:
+            shrunk = _shrink(produced)
+    except OSError:
+        shrunk = False
+    return {"path": produced, "shrunk": shrunk, "size": os.path.getsize(produced)}
 
 
 class Handler(BaseHTTPRequestHandler):
