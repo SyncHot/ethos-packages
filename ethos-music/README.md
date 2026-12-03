@@ -20,6 +20,18 @@ The **Biblioteka** tab holds the liked collection, your playlists, the playlists
 per-track delete and a refresh button. Playlist detail also carries **Zmień nazwę**
 (`PATCH /api/music/playlists/{id}`), so a name no longer has to be fixed on the phone.
 
+## Keyboard and dialogs
+
+The full-screen player takes the desktop keys: **Escape** closes it, **Space**/**K**
+play or pause, **←**/**→** skip a track. Every dialog closes on **Escape** (and on a
+backdrop click) and hands focus back to the button that opened it; `role="dialog"` +
+`aria-label` keep them readable for assistive tech.
+
+Settings uses the shared EthOS folder picker (`ctx.pickFolder`) for the download
+directory when the core provides it, with the typed path as the fallback. If the
+library cannot be loaded the start page says so and offers **Spróbuj ponownie**
+instead of showing an empty collection.
+
 ## Performance
 
 A large library stays responsive because:

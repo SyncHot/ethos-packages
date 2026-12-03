@@ -559,6 +559,9 @@ const store = {
     _likeIndex: null,   // Set<`id|title`> — invalidated on every liked mutation
 
     async load() {
+        // Both requests go out together — sharing is an independent endpoint and
+        // waiting for /state first cost a full round-trip on every window open.
+        const shared = this.loadShared();
         try {
             const st = await apiJsonFetch('/api/music/state');
             this.liked = st.liked || [];
@@ -568,7 +571,7 @@ const store = {
             this.podcasts = st.podcasts || { subscribed: [], episodes: {} };
             this.loaded = true;
         } catch (e) { /* offline — UI works with empty state */ }
-        await this.loadShared();
+        await shared;
     },
 
     async loadShared() {
@@ -829,6 +832,9 @@ const nasLibrary = {
     forget(name) {
         if (this.data) this.data = this.data.filter(it => it.name !== name);
     },
+
+    /** A download finished somewhere — the next visit re-reads the folder. */
+    invalidate() { this.data = null; },
 };
 
 // Polish folding — must match backend/services/music_search.fold().
@@ -1024,6 +1030,27 @@ export function renderMusicPage(body) {
         const h = new Date().getHours();
         const greet = h < 12 ? 'Dzień dobry' : 'Dobry wieczór';
         parent.appendChild(el('h1', { class: 'em-h1' }, greet));
+
+        // The state request failed (NAS unreachable, restarted, token expired):
+        // say so and offer a retry instead of showing an empty library.
+        if (!store.loaded) {
+            const card = el('div', { class: 'em-settings-card', 'data-testid': 'em-load-failed' },
+                el('h4', {}, 'Nie udało się wczytać biblioteki'),
+                el('p', {}, 'Brak połączenia z NAS. Polubienia, playlisty i historia wczytają się po ponowieniu.'));
+            const retry = el('button', { class: 'em-btn', 'data-testid': 'em-retry-load' }, 'Spróbuj ponownie');
+            retry.addEventListener('click', async () => {
+                retry.disabled = true;
+                retry.textContent = 'Wczytywanie…';
+                await store.load();
+                if (store.loaded) { toast('Biblioteka wczytana', 'success'); renderApp(); return; }
+                retry.disabled = false;
+                retry.textContent = 'Spróbuj ponownie';
+                toast('Nadal brak połączenia z NAS', 'error');
+            });
+            card.appendChild(retry);
+            parent.appendChild(card);
+            return;
+        }
 
         if (store.history.length) {
             parent.appendChild(el('div', { class: 'em-section-title' }, 'Ostatnio odtwarzane'));
@@ -1442,6 +1469,7 @@ export function renderMusicPage(body) {
                 : null;
             apiJsonFetch('/api/music/download', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ video_id: t.id }) })
                 .then(() => {
+                    nasLibrary.invalidate();
                     task?.finish('done', { percent: 100, detail: 'Zapisano na NAS' });
                     toast('Utwór zapisany na NAS', 'success');
                 })
@@ -1484,12 +1512,18 @@ export function renderMusicPage(body) {
             return;
         }
         const deadline = Date.now() + 30 * 60 * 1000;
+        let wait = 2000;
         while (Date.now() < deadline) {
-            await new Promise(r => setTimeout(r, 2000));
+            await new Promise(r => setTimeout(r, wait));
+            // Back off when the batch is long (a 300-track playlist takes minutes)
+            // and skip the poll entirely while the window is in the background.
+            wait = Math.min(wait + 1000, 5000);
+            if (document.hidden) continue;
             let p;
             try { p = await apiJsonFetch('/api/music/downloads/progress'); } catch (e) { continue; }
             if (!p.running) {
                 const failed = Number(p.failed || 0);
+                nasLibrary.invalidate();
                 task?.finish(failed ? 'failed' : 'done', {
                     percent: 100,
                     detail: failed ? `${failed} nie udało się` : `${ids.length} utworów zapisane`,
@@ -1531,41 +1565,70 @@ export function renderMusicPage(body) {
         setTimeout(() => document.addEventListener('mousedown', _menuOutside, true), 10);
     }
 
-    // ── Add-to-playlist dialog (AddToPlaylistDialog.kt) ──────────────
-    function openAddToPlaylistDialog(t) {
-        const backdrop = el('div', { class: 'em-dialog-backdrop' });
-        const dlg = el('div', { class: 'em-dialog' }, el('h3', {}, 'Dodaj do playlisty'));
-
-        const input = el('input', { type: 'text', placeholder: 'Nowa playlista…' });
-        dlg.appendChild(input);
-
-        const list = el('div', { class: 'em-dialog-list' });
-        function fillList() {
-            list.innerHTML = '';
-            if (!store.playlists.length) { list.appendChild(el('div', { style: 'color:var(--em-muted);font-size:13px;padding:6px 2px' }, 'Brak playlist — utwórz nową powyżej.')); return; }
-            store.playlists.forEach(pl => {
-                const b = el('button', { class: 'em-menuitem' }, pl.name, el('span', { style: 'margin-left:auto;color:var(--em-muted);font-size:12px' }, `${pl.tracks.length}`));
-                b.addEventListener('click', async () => { await store.addToPlaylist(pl.id, t, toast); backdrop.remove(); renderApp(); });
-                list.appendChild(b);
-            });
-        }
-        fillList();
-        dlg.appendChild(list);
-
-        const btns = el('div', { class: 'em-dialog-btnrow' },
-            el('button', { class: 'em-btn ghost', onclick: () => backdrop.remove() }, 'Anuluj'),
-            el('button', { class: 'em-btn', onclick: async () => {
-                const name = input.value.trim(); if (!name) return;
-                const pl = await store.createPlaylist(name, toast); if (!pl) return;
-                await store.addToPlaylist(pl.id, t, toast); backdrop.remove(); renderApp();
-            } }, 'Utwórz i dodaj'));
-        dlg.appendChild(btns);
-
-        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') btns.lastElementChild.click(); });
-        backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) backdrop.remove(); });
+    // ── Dialogs ──────────────────────────────────────────────────────
+    /**
+     * One dialog shell for the whole window: backdrop, `role="dialog"`, Escape to
+     * close and focus back to whatever opened it. `build(dlg, close)` fills the body.
+     */
+    function openDialog(title, build, { testId = '' } = {}) {
+        const opener = document.activeElement;
+        const backdrop = el('div', {
+            class: 'em-dialog-backdrop', role: 'dialog', 'aria-modal': 'true',
+            'aria-label': title, 'data-testid': testId || null,
+        });
+        const dlg = el('div', { class: 'em-dialog' }, el('h3', {}, title));
+        // Escape works wherever the focus sits (the backdrop is not focusable),
+        // capture-phase + stopPropagation keeps the player shortcuts out of it.
+        const onKey = (e) => {
+            if (e.key !== 'Escape') return;
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+        };
+        const close = () => {
+            document.removeEventListener('keydown', onKey, true);
+            backdrop.remove();
+            if (opener && typeof opener.focus === 'function' && document.contains(opener)) opener.focus();
+        };
+        document.addEventListener('keydown', onKey, true);
+        backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(); });
         backdrop.appendChild(dlg);
         root.appendChild(backdrop);
-        input.focus();
+        build(dlg, close);
+        return close;
+    }
+
+    // ── Add-to-playlist dialog (AddToPlaylistDialog.kt) ──────────────
+    function openAddToPlaylistDialog(t) {
+        openDialog('Dodaj do playlisty', (dlg, close) => {
+            const input = el('input', { type: 'text', placeholder: 'Nowa playlista…' });
+            dlg.appendChild(input);
+
+            const list = el('div', { class: 'em-dialog-list' });
+            const fillList = () => {
+                list.innerHTML = '';
+                if (!store.playlists.length) { list.appendChild(el('div', { style: 'color:var(--em-muted);font-size:13px;padding:6px 2px' }, 'Brak playlist — utwórz nową powyżej.')); return; }
+                store.playlists.forEach(pl => {
+                    const b = el('button', { class: 'em-menuitem' }, pl.name, el('span', { style: 'margin-left:auto;color:var(--em-muted);font-size:12px' }, `${pl.tracks.length}`));
+                    b.addEventListener('click', async () => { await store.addToPlaylist(pl.id, t, toast); close(); renderApp(); });
+                    list.appendChild(b);
+                });
+            };
+            fillList();
+            dlg.appendChild(list);
+
+            const btns = el('div', { class: 'em-dialog-btnrow' },
+                el('button', { class: 'em-btn ghost', onclick: close }, 'Anuluj'),
+                el('button', { class: 'em-btn', onclick: async () => {
+                    const name = input.value.trim(); if (!name) return;
+                    const pl = await store.createPlaylist(name, toast); if (!pl) return;
+                    await store.addToPlaylist(pl.id, t, toast); close(); renderApp();
+                } }, 'Utwórz i dodaj'));
+            dlg.appendChild(btns);
+
+            input.addEventListener('keydown', (e) => { if (e.key === 'Enter') btns.lastElementChild.click(); });
+            input.focus();
+        }, { testId: 'em-add-to-playlist' });
     }
 
     // ── Podcasts (PodcastsScreen.kt / PodcastDetailScreen.kt) ────────
@@ -1668,73 +1731,64 @@ export function renderMusicPage(body) {
     }
 
     function openAddFeedDialog() {
-        const backdrop = el('div', { class: 'em-dialog-backdrop' });
-        const dlg = el('div', { class: 'em-dialog' }, el('h3', {}, 'Dodaj podcast'));
-        const input = el('input', { type: 'text', placeholder: 'https://example.com/feed.xml' });
-        dlg.appendChild(input);
-        const btns = el('div', { class: 'em-dialog-btnrow' },
-            el('button', { class: 'em-btn ghost', onclick: () => backdrop.remove() }, 'Anuluj'),
-            el('button', { class: 'em-btn', onclick: async () => {
-                const url = input.value.trim(); if (!url) return;
-                btns.lastElementChild.disabled = true;
-                toast('Pobieranie feeda…');
-                const pod = await store.fetchFeed(url, toast);
-                backdrop.remove();
-                if (pod) openDetail({ type: 'podcast', id: pod.id }); else renderApp();
-            } }, 'Dodaj'));
-        dlg.appendChild(btns);
-        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') btns.lastElementChild.click(); });
-        backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) backdrop.remove(); });
-        backdrop.appendChild(dlg);
-        root.appendChild(backdrop);
-        input.focus();
+        openDialog('Dodaj podcast', (dlg, close) => {
+            const input = el('input', { type: 'text', placeholder: 'https://example.com/feed.xml', 'data-testid': 'em-feed-input' });
+            dlg.appendChild(input);
+            const btns = el('div', { class: 'em-dialog-btnrow' },
+                el('button', { class: 'em-btn ghost', onclick: close }, 'Anuluj'),
+                el('button', { class: 'em-btn', onclick: async () => {
+                    const url = input.value.trim(); if (!url) return;
+                    btns.lastElementChild.disabled = true;
+                    toast('Pobieranie feeda…');
+                    const pod = await store.fetchFeed(url, toast);
+                    close();
+                    if (pod) openDetail({ type: 'podcast', id: pod.id }); else renderApp();
+                } }, 'Dodaj'));
+            dlg.appendChild(btns);
+            input.addEventListener('keydown', (e) => { if (e.key === 'Enter') btns.lastElementChild.click(); });
+            input.focus();
+        }, { testId: 'em-add-feed' });
     }
 
     // ── Create-playlist dialog (prompt for name before creating) ────
     function openCreatePlaylistDialog() {
-        const backdrop = el('div', { class: 'em-dialog-backdrop' });
-        const dlg = el('div', { class: 'em-dialog' }, el('h3', {}, 'Nowa playlista'));
-        const input = el('input', { type: 'text', placeholder: 'Nazwa playlisty…' });
-        dlg.appendChild(input);
-        const btns = el('div', { class: 'em-dialog-btnrow' },
-            el('button', { class: 'em-btn ghost', onclick: () => backdrop.remove() }, 'Anuluj'),
-            el('button', { class: 'em-btn', onclick: async () => {
-                const name = input.value.trim(); if (!name) return;
-                btns.lastElementChild.disabled = true;
-                const pl = await store.createPlaylist(name, toast); if (!pl) return;
-                backdrop.remove();
-                openDetail({ type: 'playlist', id: pl.id });
-            } }, 'Utwórz'));
-        dlg.appendChild(btns);
-        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') btns.lastElementChild.click(); });
-        backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) backdrop.remove(); });
-        backdrop.appendChild(dlg);
-        root.appendChild(backdrop);
-        input.focus();
+        openDialog('Nowa playlista', (dlg, close) => {
+            const input = el('input', { type: 'text', placeholder: 'Nazwa playlisty…', 'data-testid': 'em-create-input' });
+            dlg.appendChild(input);
+            const btns = el('div', { class: 'em-dialog-btnrow' },
+                el('button', { class: 'em-btn ghost', onclick: close }, 'Anuluj'),
+                el('button', { class: 'em-btn', onclick: async () => {
+                    const name = input.value.trim(); if (!name) return;
+                    btns.lastElementChild.disabled = true;
+                    const pl = await store.createPlaylist(name, toast); if (!pl) return;
+                    close();
+                    openDetail({ type: 'playlist', id: pl.id });
+                } }, 'Utwórz'));
+            dlg.appendChild(btns);
+            input.addEventListener('keydown', (e) => { if (e.key === 'Enter') btns.lastElementChild.click(); });
+            input.focus();
+        }, { testId: 'em-create-playlist' });
     }
 
     function openRenamePlaylistDialog(pl) {
-        const backdrop = el('div', { class: 'em-dialog-backdrop' });
-        const dlg = el('div', { class: 'em-dialog' }, el('h3', {}, 'Zmień nazwę playlisty'));
-        const input = el('input', { type: 'text', value: pl.name, 'data-testid': 'em-rename-input' });
-        dlg.appendChild(input);
-        const btns = el('div', { class: 'em-dialog-btnrow' },
-            el('button', { class: 'em-btn ghost', onclick: () => backdrop.remove() }, 'Anuluj'),
-            el('button', { class: 'em-btn', 'data-testid': 'em-rename-save', onclick: async () => {
-                const name = input.value.trim();
-                if (!name || name === pl.name) { backdrop.remove(); return; }
-                btns.lastElementChild.disabled = true;
-                const ok = await store.renamePlaylist(pl.id, name, toast);
-                backdrop.remove();
-                if (ok) { toast('Nazwa zmieniona', 'success'); renderApp(); }
-            } }, 'Zapisz'));
-        dlg.appendChild(btns);
-        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') btns.lastElementChild.click(); });
-        backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) backdrop.remove(); });
-        backdrop.appendChild(dlg);
-        root.appendChild(backdrop);
-        input.focus();
-        input.select();
+        openDialog('Zmień nazwę playlisty', (dlg, close) => {
+            const input = el('input', { type: 'text', value: pl.name, 'data-testid': 'em-rename-input' });
+            dlg.appendChild(input);
+            const btns = el('div', { class: 'em-dialog-btnrow' },
+                el('button', { class: 'em-btn ghost', onclick: close }, 'Anuluj'),
+                el('button', { class: 'em-btn', 'data-testid': 'em-rename-save', onclick: async () => {
+                    const name = input.value.trim();
+                    if (!name || name === pl.name) { close(); return; }
+                    btns.lastElementChild.disabled = true;
+                    const ok = await store.renamePlaylist(pl.id, name, toast);
+                    close();
+                    if (ok) { toast('Nazwa zmieniona', 'success'); renderApp(); }
+                } }, 'Zapisz'));
+            dlg.appendChild(btns);
+            input.addEventListener('keydown', (e) => { if (e.key === 'Enter') btns.lastElementChild.click(); });
+            input.focus();
+            input.select();
+        }, { testId: 'em-rename-playlist' });
     }
 
     function viewPodcastDetail(pid) {
@@ -2084,9 +2138,26 @@ export function renderMusicPage(body) {
             el('h4', {}, 'Katalog pobierania'),
             el('p', {}, 'Muzyka pobrana z YouTube trafia do tego katalogu (konwersja do m4a przez ffmpeg).'));
         const row = el('div', { class: 'em-settings-inputrow' });
-        const input = el('input', { type: 'text', value: '' });
+        const input = el('input', { type: 'text', value: '', 'data-testid': 'em-download-dir' });
         row.appendChild(input);
-        const saveBtn = el('button', { class: 'em-btn' }, 'Zapisz');
+        // EthOS picker when the core provides it (packages must not make users type
+        // absolute paths); the typed input stays as the fallback for older cores.
+        if (typeof _ctx.pickFolder === 'function') {
+            const pick = el('button', { class: 'em-btn ghost', 'data-testid': 'em-pick-folder' }, 'Wybierz…');
+            pick.addEventListener('click', async () => {
+                try {
+                    const dir = await _ctx.pickFolder({
+                        title: 'Katalog muzyki na NAS',
+                        startPath: input.value.trim() || undefined,
+                        roots: ['/home', '/mnt', '/media'],
+                        acceptLabel: 'Wybierz folder',
+                    });
+                    if (dir) input.value = dir;
+                } catch (e) { /* anulowano */ }
+            });
+            row.appendChild(pick);
+        }
+        const saveBtn = el('button', { class: 'em-btn', 'data-testid': 'em-save-download-dir' }, 'Zapisz');
         saveBtn.addEventListener('click', async () => {
             try { await apiJsonFetch('/api/music/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ download_dir: input.value.trim() }) }); toast('Zapisano ustawienia'); }
             catch (e) { toast('Nie udało się zapisać — sprawdź ścieżkę'); }
@@ -2331,6 +2402,18 @@ export function renderMusicPage(body) {
         engine.on('time', onTime, 'fp:time');
         engine.on('mode', onMode, 'fp:mode');
         engine.on('sleep', () => { paintSleepBtn(); paintSleepLbl(); }, 'fp:sleep');
+
+        // Keyboard: Escape closes, Space/K play-pause, arrows skip. Attached only
+        // while the player is open (disposed with it by teardownFull).
+        const onKey = (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); closeFullPlayer(); return; }
+            if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
+            if (e.key === ' ' || e.key === 'k') { e.preventDefault(); engine.toggle(); }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); engine.next(); }
+            else if (e.key === 'ArrowLeft') { e.preventDefault(); engine.prev(); }
+        };
+        document.addEventListener('keydown', onKey);
+        fpDisposers.push(() => document.removeEventListener('keydown', onKey));
     }
 
     function defaultArt(title) {
