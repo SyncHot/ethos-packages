@@ -13,6 +13,13 @@ the EthOS Music Android app.
 Feedback goes through the global Notification Center (`ctx.notifications`) and downloads report in
 the shared progress panel — there is no package-local toast or progress UI.
 
+## Layout
+
+Wide windows (≥ 900 px) show the navigation as a 218 px text rail with the icons and labels on
+one line; narrower windows keep the phone bottom bar — the same responsive split as the `/music`
+PWA. The start page opens with three clickable tiles (Polubione / Playlisty / Na NAS) and a single
+scrollable row of recently played tracks.
+
 ## Library
 
 The **Biblioteka** tab holds the liked collection, your playlists, the playlists shared with you and

@@ -146,6 +146,12 @@ function ensureStyles() {
 .em-h1{font-size:28px;font-weight:700;margin-bottom:20px;letter-spacing:-.3px}
 .em-section-title{font-size:16px;font-weight:600;color:${C.white};margin:22px 0 12px}
 .em-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:14px}
+.em-shelf{grid-auto-flow:column;grid-auto-columns:132px;grid-template-columns:none;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+.em-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:6px;max-width:640px}
+.em-stat{display:flex;flex-direction:column;gap:2px;background:${C.card};border-radius:10px;padding:12px 14px;cursor:pointer}
+.em-stat:hover{background:${C.elevated}}
+.em-stat-value{font-size:22px;font-weight:800;color:${C.white};font-variant-numeric:tabular-nums}
+.em-stat-label{font-size:11.5px;font-weight:600;color:${C.secondary};text-transform:uppercase;letter-spacing:.5px}
 .em-card{background:${C.card};border-radius:10px;padding:12px;cursor:pointer;transition:background .15s;min-width:0}
 .em-card:hover{background:${C.elevated}}
 .em-card{content-visibility:auto;contain-intrinsic-size:auto 214px}
@@ -193,8 +199,18 @@ function ensureStyles() {
 .em-mini-main{flex:1;min-width:0}
 .em-mini-title{font-size:13.5px;font-weight:600;color:${C.white};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .em-mini-sub{font-size:12px;color:${C.secondary};margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.em-nav{display:flex;background:${C.nav};padding:6px 14px 8px;gap:0;flex:none}
+.em-nav{display:flex;background:${C.nav};padding:6px 14px 8px;gap:0;flex:none;order:2}
 .em-navitem{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:none;color:${C.secondary};cursor:pointer;padding:4px 0;font-size:11px;font-weight:600;font-family:inherit}
+/* The mini bar and the content share a column; the nav is a bottom bar on narrow
+   windows and a 218 px text rail (the package-UI metric) on a desktop window. */
+.em-body{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+@media (min-width: 900px) {
+    .em-root{flex-direction:row}
+    .em-nav{order:0;flex-direction:column;width:218px;box-sizing:border-box;padding:16px 12px;gap:2px;border-right:1px solid var(--em-stroke);overflow-y:auto}
+    .em-navitem{flex:none;flex-direction:row;justify-content:flex-start;align-items:center;width:100%;gap:12px;padding:9px 11px;border-radius:9px;font-size:12.5px}
+    .em-navitem:hover{background:var(--em-hover)}
+    .em-navitem.active{background:var(--em-elevated)}
+}
 .em-navitem.active{color:${C.white}}
 .em-full{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;background:#121212;color:#fff;overflow:hidden;--em-text:#fff;--em-muted:#A7A7A7;--em-elevated:rgba(255,255,255,.12);--em-elevated-hover:rgba(255,255,255,.18);--em-thumb:#3a3a3a;--em-panel:#1a1a1a;--em-hover:rgba(255,255,255,.12);--em-track:rgba(255,255,255,.2);--em-play-bg:#fff;--em-play-fg:#000;}
 .em-full-bg{position:absolute;inset:-60px;background-size:cover;background-position:center;filter:blur(52px) brightness(.5);transform:scale(1.3)}
@@ -1104,7 +1120,8 @@ export function renderMusicPage(body) {
     const content = el('div', { class: 'em-content' });
     const miniBar = el('div', { class: 'em-mini', style: 'display:none' });
     const navEl = buildNav();
-    root.append(content, miniBar, navEl);
+    const bodyBox = el('div', { class: 'em-body' }, content, miniBar);
+    root.append(navEl, bodyBox);
 
     // Radio favourites are stored per user on the NAS (web + Android share them);
     // localStorage is only the offline cache. Pull once per window.
@@ -1217,6 +1234,22 @@ export function renderMusicPage(body) {
         const greet = h < 12 ? 'Dzień dobry' : 'Dobry wieczór';
         parent.appendChild(el('h1', { class: 'em-h1' }, greet));
 
+        // At-a-glance numbers, each one a shortcut into the matching list.
+        const stats = el('div', { class: 'em-stats' });
+        const stat = (label, value, testId, onOpen) => {
+            const tile = el('div', { class: 'em-stat', 'data-testid': testId },
+                el('span', { class: 'em-stat-value' }, value),
+                el('span', { class: 'em-stat-label' }, label));
+            activate(tile, onOpen);
+            return tile;
+        };
+        stats.append(
+            stat('Polubione', String(store.liked.length), 'em-stat-liked', () => openDetail({ type: 'playlist', id: '__liked__' })),
+            stat('Playlisty', String(store.playlists.length), 'em-stat-playlists', () => setTab(4)),
+            stat('Na NAS', nasLibrary.data ? String(nasLibrary.data.length) : '—', 'em-stat-nas', () => setTab(4)),
+        );
+        parent.appendChild(stats);
+
         // The state request failed (NAS unreachable, restarted, token expired):
         // say so and offer a retry instead of showing an empty library.
         if (!store.loaded) {
@@ -1240,9 +1273,10 @@ export function renderMusicPage(body) {
 
         if (store.history.length) {
             parent.appendChild(el('div', { class: 'em-section-title' }, 'Ostatnio odtwarzane'));
-            const grid = el('div', { class: 'em-grid' });
-            store.history.slice(0, 6).forEach(t => grid.appendChild(historyCard(t)));
-            parent.appendChild(grid);
+            // A single shelf row: the desktop window is wide, the list is long.
+            const shelf = el('div', { class: 'em-grid em-shelf' });
+            store.history.slice(0, 12).forEach(t => shelf.appendChild(historyCard(t)));
+            parent.appendChild(shelf);
         }
 
         if (store.liked.length || store.playlists.length) {
@@ -1388,6 +1422,8 @@ export function renderMusicPage(body) {
         async function runSuggest(q) {
             const query = String(q || '').trim();
             if (query.length < 2) { suggestBox.replaceChildren(); return; }
+            // A full search supersedes suggestions — do not spend a second request.
+            if (app.searching) return;
             try {
                 const res = await apiJsonFetch(`/api/music/search/suggest?q=${encodeURIComponent(query)}&limit=6`);
                 if (field.value.trim() !== query) return;
@@ -1526,6 +1562,8 @@ export function renderMusicPage(body) {
         async function onSearch(q) {
             const query = String(q || '').trim();
             if (!query) return;
+            // Same query already on screen: re-rendering it is a wasted round-trip.
+            if (query === app.searchQ && app.searchData && !app.searchError) return;
             const seq = ++searchSeq;
             app.searchQ = query;
             app.searching = true;
