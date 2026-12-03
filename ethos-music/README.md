@@ -20,6 +20,15 @@ The **Biblioteka** tab holds the liked collection, your playlists, the playlists
 per-track delete and a refresh button. Playlist detail also carries **Zmień nazwę**
 (`PATCH /api/music/playlists/{id}`), so a name no longer has to be fixed on the phone.
 
+## Editing
+
+The queue panel (full player → queue icon) edits the playing list: each row moves up or
+down and can be removed, and **Wyczyść** keeps the track that is playing. Playlist detail
+reorders with the same ↑/↓ buttons; the new order is written with a debounced
+`PATCH /api/music/playlists/{id}/order` and rolled back if the NAS refuses it. The same
+page imports an M3U file (`POST …/import-m3u`, counts in the toast) and exports the
+playlist as a ZIP through the tokenised `…/export/zip` URL.
+
 ## Playback
 
 The full-screen player has a **speed chip** (0,75 / 1 / 1,25 / 1,5 / 2×) — the value is

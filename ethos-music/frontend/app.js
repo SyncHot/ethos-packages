@@ -262,7 +262,6 @@ function el(tag, attrs = {}, ...children) {
     for (const [k, v] of Object.entries(attrs)) {
         if (v == null || v === false) continue;
         if (k === 'class') n.className = v;
-        else if (k === 'html') n.innerHTML = v;
         else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v);
         else if (v === true) n.setAttribute(k, '');
         else n.setAttribute(k, v);
@@ -276,14 +275,21 @@ function el(tag, attrs = {}, ...children) {
         if (c == null || c === false) continue;
         if (typeof c === 'string') {
             // icon() zwraca string SVG — wstawiamy go jako element, nie tekst.
-            if (/^<svg viewBox="0 0 24 24"/.test(c)) {
-                const tmp = document.createElement('div');
-                tmp.innerHTML = c;
-                while (tmp.firstChild) n.appendChild(tmp.firstChild);
-            } else n.appendChild(document.createTextNode(c));
+            if (/^<svg viewBox="0 0 24 24"/.test(c)) n.appendChild(svgNode(c));
+            else n.appendChild(document.createTextNode(c));
         } else n.appendChild(c);
     }
     return n;
+}
+
+/** Parse one icon snippet into an SVG node — no innerHTML, no HTML parsing. */
+function svgNode(markup) {
+    try {
+        const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
+        const root = doc.documentElement;
+        if (root && root.nodeName.toLowerCase() === 'svg') return document.importNode(root, true);
+    } catch (e) { /* parse failure — fall through */ }
+    return document.createTextNode('');
 }
 
 /**
@@ -584,6 +590,49 @@ class Engine {
     addToQueue(t) { this.queue.push(t); this._emit('queue'); }
     playNext(t) { this.queue.splice(this.index + 1, 0, t); this._emit('queue'); }
     jumpTo(i) { if (i < 0 || i >= this.queue.length) return; this.index = i; this._playCurrent(); }
+
+    /** Drop one queue row; removing the playing track starts the one after it. */
+    removeFromQueue(i) {
+        if (i < 0 || i >= this.queue.length) return;
+        const removingCurrent = i === this.index;
+        this.queue.splice(i, 1);
+        if (!this.queue.length) {
+            this.index = -1;
+            try { this.audio.pause(); this.audio.removeAttribute('src'); } catch (e) { /* noop */ }
+            this.saveSession();
+            this._emit('queue');
+            this._emit('track');
+            return;
+        }
+        if (i < this.index) this.index -= 1;
+        else if (this.index >= this.queue.length) this.index = this.queue.length - 1;
+        this.saveSession();
+        this._emit('queue');
+        if (removingCurrent) this._playCurrent();
+    }
+
+    /** Move a queue row by `delta` (−1 up, +1 down) and keep the playing row current. */
+    moveQueueItem(i, delta) {
+        const j = i + delta;
+        if (i < 0 || j < 0 || i >= this.queue.length || j >= this.queue.length) return;
+        const [item] = this.queue.splice(i, 1);
+        this.queue.splice(j, 0, item);
+        if (this.index === i) this.index = j;
+        else if (i < this.index && j >= this.index) this.index -= 1;
+        else if (i > this.index && j <= this.index) this.index += 1;
+        this.saveSession();
+        this._emit('queue');
+    }
+
+    /** Keep the playing track, drop everything else from the queue. */
+    clearQueue() {
+        const t = this.current;
+        if (!t) return;
+        this.queue = [t];
+        this.index = 0;
+        this.saveSession();
+        this._emit('queue');
+    }
 
     toggleShuffle() { this.shuffle = !this.shuffle; this._emit('mode'); }
     cycleRepeat() { this.repeat = this.repeat === 'off' ? 'all' : this.repeat === 'all' ? 'one' : 'off'; this._emit('mode'); }
@@ -1006,7 +1055,7 @@ export function renderMusicPage(body) {
 
     // ── View rendering ───────────────────────────────────────────────
     function renderApp() {
-        content.innerHTML = '';
+        content.replaceChildren();
         if (app.detail) {
             if (app.detail.type === 'playlist') content.appendChild(viewPlaylistDetail(app.detail.id));
             else if (app.detail.type === 'shared-playlist') content.appendChild(viewSharedPlaylist(app.sharedDetail));
@@ -1226,7 +1275,7 @@ export function renderMusicPage(body) {
         ];
 
         function paintFilters() {
-            filterRow.innerHTML = '';
+            filterRow.replaceChildren();
             if (!app.searchQ.trim()) return;
             FILTERS.forEach(([key, label]) => {
                 filterRow.appendChild(el('button', {
@@ -1252,7 +1301,7 @@ export function renderMusicPage(body) {
                     el('div', { class: 'em-suggest-sub' }, item.subtitle || '')),
             );
             row.addEventListener('click', () => {
-                suggestBox.innerHTML = '';
+                suggestBox.replaceChildren();
                 if (item.type === 'radio') {
                     playStation({
                         id: item.id, name: item.title, category: item.subtitle || 'Radio',
@@ -1275,17 +1324,17 @@ export function renderMusicPage(body) {
 
         async function runSuggest(q) {
             const query = String(q || '').trim();
-            if (query.length < 2) { suggestBox.innerHTML = ''; return; }
+            if (query.length < 2) { suggestBox.replaceChildren(); return; }
             try {
                 const res = await apiJsonFetch(`/api/music/search/suggest?q=${encodeURIComponent(query)}&limit=6`);
                 if (field.value.trim() !== query) return;
-                suggestBox.innerHTML = '';
+                suggestBox.replaceChildren();
                 (res.items || []).forEach(item => suggestBox.appendChild(suggestionRow(item)));
-            } catch (e) { suggestBox.innerHTML = ''; }
+            } catch (e) { suggestBox.replaceChildren(); }
         }
 
         function paintIdle() {
-            resultsBox.innerHTML = '';
+            resultsBox.replaceChildren();
             const history = loadSearchHistory();
             if (history.length) {
                 resultsBox.appendChild(el('div', { class: 'em-section-title' }, 'Ostatnio szukane'));
@@ -1331,7 +1380,7 @@ export function renderMusicPage(body) {
 
         function paintResults() {
             paintFilters();
-            resultsBox.innerHTML = '';
+            resultsBox.replaceChildren();
             const q = app.searchQ.trim();
             if (!q) { paintIdle(); return; }
             if (app.searching && !app.searchData) {
@@ -1418,7 +1467,7 @@ export function renderMusicPage(body) {
             app.searchQ = query;
             app.searching = true;
             app.searchError = false;
-            suggestBox.innerHTML = '';
+            suggestBox.replaceChildren();
             field.value = query;
             paintResults();
             try {
@@ -1683,7 +1732,7 @@ export function renderMusicPage(body) {
 
             const list = el('div', { class: 'em-dialog-list' });
             const fillList = () => {
-                list.innerHTML = '';
+                list.replaceChildren();
                 if (!store.playlists.length) { list.appendChild(el('div', { style: 'color:var(--em-muted);font-size:13px;padding:6px 2px' }, 'Brak playlist — utwórz nową powyżej.')); return; }
                 store.playlists.forEach(pl => {
                     const b = el('button', { class: 'em-menuitem' }, pl.name, el('span', { style: 'margin-left:auto;color:var(--em-muted);font-size:12px' }, `${pl.tracks.length}`));
@@ -1740,8 +1789,8 @@ export function renderMusicPage(body) {
         parent.append(chips, gridBox);
 
         function paint() {
-            chips.innerHTML = '';
-            gridBox.innerHTML = '';
+            chips.replaceChildren();
+            gridBox.replaceChildren();
             const data = podcastCatalog.data;
             if (!data) {
                 if (podcastCatalog.error) {
@@ -1965,7 +2014,7 @@ export function renderMusicPage(body) {
         parent.appendChild(body);
 
         function paint() {
-            body.innerHTML = '';
+            body.replaceChildren();
             const data = radioCatalog.data;
             if (!data) {
                 if (radioCatalog.error) {
@@ -2069,7 +2118,7 @@ export function renderMusicPage(body) {
 
         /** Only the rows are repainted on a keystroke, so the field keeps focus. */
         const paintNasList = (items) => {
-            nasList.innerHTML = '';
+            nasList.replaceChildren();
             const q = foldPl(nasQuery);
             const shown = q
                 ? items.filter(it => foldItem(it, `${it.title || it.name} ${it.artist || ''}`).includes(q))
@@ -2089,7 +2138,7 @@ export function renderMusicPage(body) {
         };
 
         const paintNas = () => {
-            nasBox.innerHTML = '';
+            nasBox.replaceChildren();
             const items = nasLibrary.data;
             const head = el('div', { style: 'display:flex;align-items:center;justify-content:space-between;margin-top:22px' },
                 el('h2', { class: 'em-h1', style: 'margin:0;font-size:18px' },
@@ -2225,6 +2274,40 @@ export function renderMusicPage(body) {
         const renBtn = el('button', { class: 'em-smcircle', title: 'Zmień nazwę', 'data-testid': 'em-playlist-rename' }, icon('edit', 18));
         renBtn.addEventListener('click', () => openRenamePlaylistDialog(pl));
         actions.appendChild(renBtn);
+        const importBtn = el('button', { class: 'em-smcircle', title: 'Import playlisty M3U', 'data-testid': 'em-pl-import' }, icon('add', 18));
+        const fileInput = el('input', { type: 'file', accept: '.m3u,.m3u8', style: 'display:none', 'data-testid': 'em-pl-import-file' });
+        importBtn.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', async () => {
+            const file = fileInput.files && fileInput.files[0];
+            fileInput.value = '';
+            if (!file) return;
+            try {
+                const content = await file.text();
+                const res = await apiJsonFetch(`/api/music/playlists/${pl.id}/import-m3u`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content }),
+                });
+                const matched = (res.matched || []).length;
+                const skipped = (res.unmatched || []).length;
+                toast(`Dodano ${matched} utworów${skipped ? ` (${skipped} pominięto)` : ''}`, 'success');
+                await store.load();
+                renderApp();
+            } catch (e) {
+                toast('Nie udało się zaimportować playlisty', 'error');
+            }
+        });
+        actions.append(importBtn, fileInput);
+        const exportBtn = el('button', { class: 'em-smcircle', title: 'Eksportuj playlistę jako ZIP', 'data-testid': 'em-pl-export' }, icon('download', 18));
+        exportBtn.addEventListener('click', () => {
+            const href = `/api/music/export/zip?playlist_id=${encodeURIComponent(pl.id)}&token=${encodeURIComponent(getToken() || '')}`;
+            const a = el('a', { href, download: '', 'data-testid': 'em-pl-export-link', style: 'display:none' });
+            root.appendChild(a);
+            a.click();
+            a.remove();
+            toast('Eksport playlisty rozpoczęty');
+        });
+        actions.appendChild(exportBtn);
         const delBtn = el('button', { class: 'em-iconbtn', style: 'margin-left:auto', title: 'Usuń playlistę' }, icon('del', 20));
         delBtn.addEventListener('click', async () => { if (await store.deletePlaylist(pid, toast)) closeDetail(); });
         actions.appendChild(delBtn);
@@ -2235,12 +2318,50 @@ export function renderMusicPage(body) {
             return wrap;
         }
 
-        chunkedList(wrap, pl.tracks, (t, i) => trackRow(t, i + 1, () => engine.playQueue(pl.tracks, i), [
-            { label: 'Odtwórz', act: () => engine.playQueue(pl.tracks, i) },
-            { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
-            { label: 'Usuń z playlisty', act: () => store.removeFromPlaylist(pid, tkey(t), toast).then(renderApp) },
-        ]));
+        const rows = (t, i) => {
+            const row = trackRow(t, i + 1, () => engine.playQueue(pl.tracks, i), [
+                { label: 'Odtwórz', act: () => engine.playQueue(pl.tracks, i) },
+                { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
+                { label: 'Usuń z playlisty', act: () => store.removeFromPlaylist(pid, tkey(t), toast).then(renderApp) },
+            ]);
+            // Reordering is button-based (keyboard friendly); the write is debounced.
+            const up = el('button', { class: 'em-iconbtn', title: 'W górę', 'data-testid': 'em-pl-up', style: 'font-size:14px' }, '↑');
+            up.disabled = i === 0;
+            up.addEventListener('click', (e) => { e.stopPropagation(); movePlaylistTrack(pl, i, i - 1); });
+            const down = el('button', { class: 'em-iconbtn', title: 'W dół', 'data-testid': 'em-pl-down', style: 'font-size:14px' }, '↓');
+            down.disabled = i === pl.tracks.length - 1;
+            down.addEventListener('click', (e) => { e.stopPropagation(); movePlaylistTrack(pl, i, i + 1); });
+            const more = row.querySelector('.hidden-idx');
+            if (more) row.insertBefore(down, more);
+            if (more) row.insertBefore(up, down);
+            return row;
+        };
+        chunkedList(wrap, pl.tracks, rows);
         return wrap;
+    }
+
+    let orderTimer = null;
+    /** Reorder locally, then persist the whole key list once the clicks settle. */
+    function movePlaylistTrack(pl, from, to) {
+        if (to < 0 || to >= pl.tracks.length || from === to) return;
+        const previous = pl.tracks.slice();
+        const [item] = pl.tracks.splice(from, 1);
+        pl.tracks.splice(to, 0, item);
+        renderApp();
+        clearTimeout(orderTimer);
+        orderTimer = setTimeout(async () => {
+            try {
+                await apiJsonFetch(`/api/music/playlists/${pl.id}/order`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ keys: pl.tracks.map(tkey) }),
+                });
+            } catch (e) {
+                pl.tracks = previous;
+                toast('Nie udało się zapisać kolejności playlisty', 'error');
+                renderApp();
+            }
+        }, 400);
     }
 
     function viewLikedDetail(wrap) {
@@ -2375,7 +2496,7 @@ export function renderMusicPage(body) {
         items.forEach((it, i) => {
             const b = el('button', { class: 'em-navitem' + (i === 0 ? ' active' : ''),
                                      'data-testid': `em-nav-${i}` },
-                el('span', { html: icon(it.ic, 24) }), it.label);
+                el('span', {}, icon(it.ic, 24)), it.label);
             b.addEventListener('click', () => setTab(i));
             nav.appendChild(b);
         });
@@ -2387,7 +2508,7 @@ export function renderMusicPage(body) {
         const t = engine.current;
         if (!t || app.fullPlayer) { miniBar.style.display = 'none'; return; }
         miniBar.style.display = 'flex';
-        miniBar.innerHTML = '';
+        miniBar.replaceChildren();
         const prog = el('div', { class: 'em-mini-progress' });
         miniBar.appendChild(prog);
         const thumb = t.thumb ? el('img', { class: 'em-mini-thumb', src: t.thumb, alt: '' }) : defaultRowThumb();
@@ -2507,7 +2628,11 @@ export function renderMusicPage(body) {
         playB.addEventListener('click', () => engine.toggle());
         const nextB = el('button', { class: 'em-ctl', title: 'Następny', 'data-testid': 'em-fp-next' }, icon('next', 28));
         nextB.addEventListener('click', () => engine.next());
-        const repB = el('button', { class: 'em-ctl' + (engine.repeat !== 'off' ? ' on' : ''), title: 'Powtarzaj', 'data-testid': 'em-fp-repeat' }, icon('repeat', 20) + (engine.repeat === 'one' ? '<span style="position:absolute;font-size:9px;font-weight:800;margin-top:-14px">1</span>' : ''));
+        const repB = el('button', { class: 'em-ctl' + (engine.repeat !== 'off' ? ' on' : ''), title: 'Powtarzaj', 'data-testid': 'em-fp-repeat' }, icon('repeat', 20));
+        // The repeat-one badge is a sibling of the icon, not a concatenated fragment.
+        if (engine.repeat === 'one') {
+            repB.appendChild(el('span', { style: 'position:absolute;font-size:9px;font-weight:800;margin-top:-14px' }, '1'));
+        }
         repB.addEventListener('click', () => engine.cycleRepeat());
         // Speed chip — podcasts at 1,5×, audiobooks slower; the value is remembered.
         const rateLabel = () => `${String(engine.rate).replace('.', ',')}×`;
@@ -2540,7 +2665,7 @@ export function renderMusicPage(body) {
 
         // live updates (rebuild on track change; light updates otherwise)
         const onTrack = () => buildFullPlayer();
-        const onPlaying = () => { playB.innerHTML = icon(engine.isPlaying ? 'pause' : 'play', 30); };
+        const onPlaying = () => { playB.replaceChildren(svgNode(icon(engine.isPlaying ? 'pause' : 'play', 30))); };
         const onTime = ({ pos, dur }) => {
             if (!range || !timeL) return;
             timeL.textContent = fmtDur(pos);
@@ -2582,20 +2707,46 @@ export function renderMusicPage(body) {
         const old = fp.querySelector('.em-queuepanel');
         if (old) { old.remove(); return; }
         const panel = el('div', { class: 'em-queuepanel' });
-        panel.appendChild(el('div', { class: 'em-queuehead' }, 'Kolejka',
-            (() => { const b = el('button', { class: 'em-iconbtn', title: 'Zamknij' }, icon('close', 20)); b.addEventListener('click', () => panel.remove()); return b; })()));
+        const head = el('div', { class: 'em-queuehead' }, 'Kolejka');
+        const clearB = el('button', { class: 'em-iconbtn', title: 'Wyczyść kolejkę', 'data-testid': 'em-queue-clear' }, icon('del', 18));
+        clearB.addEventListener('click', () => engine.clearQueue());
+        const closeB = el('button', { class: 'em-iconbtn', title: 'Zamknij' }, icon('close', 20));
+        closeB.addEventListener('click', () => panel.remove());
+        head.append(clearB, closeB);
         const list = el('div', { class: 'em-queuelist' });
-        if (!engine.queue.length) list.appendChild(el('div', { style: 'color:var(--em-muted);font-size:13px;padding:8px 6px' }, 'Kolejka jest pusta.'));
-        engine.queue.forEach((t, i) => {
-            const row = el('div', { class: 'em-row', style: i === engine.index ? `background:${C.elevated}` : '' });
-            row.append(el('span', { class: 'em-row-idx' }, String(i + 1)), t.thumb ? el('img', { class: 'em-row-thumb', src: t.thumb, alt: '', loading: 'lazy', decoding: 'async' }) : defaultRowThumb());
-            row.appendChild(el('div', { class: 'em-row-main' },
-                el('div', { class: 'em-row-title', style: i === engine.index ? `color:${C.green}` : '' }, t.title),
-                el('div', { class: 'em-row-sub' }, t.artist || '\u00a0')));
-            activate(row, () => engine.jumpTo(i));
-            list.appendChild(row);
-        });
-        panel.appendChild(list);
+
+        const paint = () => {
+            list.replaceChildren();
+            if (!engine.queue.length) {
+                list.appendChild(el('div', { style: 'color:var(--em-muted);font-size:13px;padding:8px 6px' }, 'Kolejka jest pusta.'));
+                return;
+            }
+            engine.queue.forEach((t, i) => {
+                const row = el('div', { class: 'em-row', style: i === engine.index ? `background:${C.elevated}` : '' });
+                row.append(el('span', { class: 'em-row-idx' }, String(i + 1)), t.thumb ? el('img', { class: 'em-row-thumb', src: t.thumb, alt: '', loading: 'lazy', decoding: 'async' }) : defaultRowThumb());
+                row.appendChild(el('div', { class: 'em-row-main' },
+                    el('div', { class: 'em-row-title', style: i === engine.index ? `color:${C.green}` : '' }, t.title),
+                    el('div', { class: 'em-row-sub' }, t.artist || '\u00a0')));
+                // ↑ ↓ ✕ per row — same affordances as the phone app's queue sheet.
+                const up = el('button', { class: 'em-iconbtn', title: 'W górę', 'data-testid': 'em-queue-up', style: 'font-size:14px' }, '↑');
+                up.disabled = i === 0;
+                up.addEventListener('click', (e) => { e.stopPropagation(); engine.moveQueueItem(i, -1); });
+                const down = el('button', { class: 'em-iconbtn', title: 'W dół', 'data-testid': 'em-queue-down', style: 'font-size:14px' }, '↓');
+                down.disabled = i === engine.queue.length - 1;
+                down.addEventListener('click', (e) => { e.stopPropagation(); engine.moveQueueItem(i, 1); });
+                const remove = el('button', { class: 'em-iconbtn', title: 'Usuń z kolejki', 'data-testid': 'em-queue-remove', style: 'font-size:13px' }, '✕');
+                remove.addEventListener('click', (e) => { e.stopPropagation(); engine.removeFromQueue(i); });
+                row.append(up, down, remove);
+                activate(row, () => engine.jumpTo(i));
+                list.appendChild(row);
+            });
+        };
+
+        paint();
+        const onQueue = () => { if (panel.isConnected) paint(); };
+        engine.on('queue', onQueue, 'panel:queue');
+        if (fpDisposers) fpDisposers.push(() => engine.off('queue', 'panel:queue'));
+        panel.append(head, list);
         fp.appendChild(panel);
     }
 
@@ -2612,7 +2763,7 @@ export function renderMusicPage(body) {
         }, 'ui:mini-time');
         engine.on('playing', () => {
             const b = miniBar.querySelector('[title="Odtwórz / wstrzymaj"]');
-            if (b && miniBar.style.display !== 'none') b.innerHTML = icon(engine.isPlaying ? 'pause' : 'play', 24);
+            if (b && miniBar.style.display !== 'none') b.replaceChildren(svgNode(icon(engine.isPlaying ? 'pause' : 'play', 24)));
         }, 'ui:mini-playing');
     }
 
