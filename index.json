@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-03T02:40:53+00:00",
+  "generated_at": "2026-12-03T02:45:56+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -339,7 +339,7 @@
     {
       "id": "ethos-music",
       "name": "Music",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "description": "Spotify-style player for your NAS: search and stream from YouTube, a downloaded library, playlists, likes, radio stations and podcasts, all shared with the EthOS Music Android app. The music API stays in EthOS so the phone keeps working; this package ships the desktop app. Install “Music Engine” for search, streaming and downloads.",
       "icon": "🎵",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music/icon.svg",
@@ -355,10 +355,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.1.1: player keyboard (Escape closes, Space plays, arrows skip), Escape closes every dialog and returns focus, the EthOS folder picker for the download dir, a retry card and faster boot. ",
+      "changelog": "1.2.0: speed chip in the player (0,75-2x, remembered), keyboard-operable rows (Tab + Enter/Space) and a history that only records tracks played over 5 s. 1.1.1: player keyboard (Escape closes, Space plays, arrows skip), Escape closes every dialog and returns focus, the EthOS folder picker for the download dir, a retry card and faster boot. ",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music/manifest.json",
-      "manifest_sha256": "1d9a01679a15e5dd96a03258fb53efe466358a127d06086756d775e60ec3a5dd",
-      "size_bytes": 134630
+      "manifest_sha256": "c9ef77b1568ecbd1609b2dd08958768b190ecc171f7e3eedf9b7afa42153cc66",
+      "size_bytes": 137214
     },
     {
       "id": "ethos-music-engine",

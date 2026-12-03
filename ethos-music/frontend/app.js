@@ -286,6 +286,25 @@ function el(tag, attrs = {}, ...children) {
     return n;
 }
 
+/**
+ * Clickable `div` rows/cards become real buttons for the keyboard: role, tab stop
+ * and Enter/Space. Nested buttons (the ⋮ menu) keep their own handler because a
+ * row ignores key events whose target is not the row itself.
+ */
+function activate(node, handler) {
+    node.setAttribute('role', 'button');
+    node.tabIndex = 0;
+    node.addEventListener('click', handler);
+    node.addEventListener('keydown', (e) => {
+        if (e.target !== node) return;
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+            e.preventDefault();
+            handler(e);
+        }
+    });
+    return node;
+}
+
 function fmtDur(sec) {
     sec = Math.max(0, Math.floor(Number(sec) || 0));
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
@@ -304,6 +323,10 @@ function tkey(t) { return `${t.id}|${t.title}`; }
 
 // ── Audio engine (module-level singleton — playback survives re-renders)
 const SESSION_QUEUE_LIMIT = 120;
+// A track has to play this long before it enters the shared history.
+const HISTORY_MIN_PLAY_MS = 5000;
+const RATE_KEY = 'ethos.music.rate';
+const RATES = [1, 1.25, 1.5, 2, 0.75];
 
 class Engine {
     constructor() {
@@ -314,6 +337,11 @@ class Engine {
         this.repeat = 'off'; // off | all | one
         this._retried = false;
         this._subs = {};
+        this.rate = 1;
+        try {
+            const saved = Number(localStorage.getItem(RATE_KEY));
+            if (RATES.includes(saved)) this.rate = saved;
+        } catch (e) { /* private mode */ }
         // Sesja przywrócona z localStorage czeka na pierwsze „play” — nie pobieramy
         // wtedy strumienia (i nie odpalamy yt-dlp na NAS) tylko po to, by pokazać mini-pasek.
         this._restoredPending = false;
@@ -446,15 +474,45 @@ class Engine {
         this._retried = false;
         this._restoredPending = false;
         this.audio.src = streamUrl(t);
+        this.applyRate();
         this.audio.play().catch(() => {});
         this._emit('track');
         this._updateMediaSession();
         this.saveSession();
-        // Playback history (synced with the Android app) — fire and forget.
-        // Radio streams are "live" and not part of the history.
-        if (!t.is_live) {
-            apiJsonFetch('/api/music/history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: t }) }).catch(() => {});
-        }
+        this._queueHistory(t);
+    }
+
+    /**
+     * Playback history (shared with the phone) is only worth recording for a
+     * track somebody actually listened to: skipping through 20 results used to
+     * fire 20 POSTs and 20 whole-state writes on the NAS, and filled the history
+     * with one-second entries.
+     */
+    _queueHistory(t) {
+        if (this._historyTimer) clearTimeout(this._historyTimer);
+        this._historyTimer = null;
+        if (!t || t.is_live) return;   // radio is live, not history
+        this._historyTimer = setTimeout(() => {
+            this._historyTimer = null;
+            if (this.current !== t) return;
+            apiJsonFetch('/api/music/history', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ track: t }),
+            }).catch(() => {});
+        }, HISTORY_MIN_PLAY_MS);
+    }
+
+    /** Playback rate survives track changes and reloads (podcasts at 1,5× etc.). */
+    applyRate() {
+        try { this.audio.playbackRate = this.rate; } catch (e) { /* unsupported */ }
+    }
+
+    setRate(rate) {
+        this.rate = rate;
+        this.applyRate();
+        try { localStorage.setItem(RATE_KEY, String(rate)); } catch (e) { /* private mode */ }
+        this._emit('rate');
     }
 
     _onEnded() {
@@ -981,7 +1039,7 @@ export function renderMusicPage(body) {
         const playB = el('button', { class: 'em-iconbtn', title: 'Odtwórz' }, icon('play', 22));
         playB.addEventListener('click', (e) => { e.stopPropagation(); playStation(s); });
         row.appendChild(playB);
-        row.addEventListener('click', () => playStation(s));
+        activate(row, () => playStation(s));
         return row;
     }
 
@@ -1001,7 +1059,7 @@ export function renderMusicPage(body) {
             coverImg(entry.cover_url || '', entry.name),
             el('div', { class: 'em-card-label' }, entry.name),
             el('div', { class: 'em-card-sub' }, subLabel));
-        card.addEventListener('click', () => {
+        activate(card, () => {
             if (subscribed) { openDetail({ type: 'podcast', id: subscribed.id }); return; }
             openCatalogPodcast(entry);
         });
@@ -1075,7 +1133,7 @@ export function renderMusicPage(body) {
 
     function historyCard(t) {
         const card = el('div', { class: 'em-card' }, coverImg(t.thumb, t.title), el('div', { class: 'em-card-label' }, t.title));
-        card.addEventListener('click', () => engine.playQueue(store.history.slice(), store.history.indexOf(t)));
+        activate(card, () => engine.playQueue(store.history.slice(), store.history.indexOf(t)));
         return card;
     }
 
@@ -1083,14 +1141,14 @@ export function renderMusicPage(body) {
         const card = el('div', { class: 'em-card' });
         const cover = el('div', { style: `width:100%;aspect-ratio:1/1;border-radius:8px;margin-bottom:10px;background:linear-gradient(135deg,#450af5,#c4efd9);display:flex;align-items:center;justify-content:center;color:#fff` }, icon('heart', 44));
         card.append(cover, el('div', { class: 'em-card-label' }, 'Polubione utwory'));
-        card.addEventListener('click', () => openDetail({ type: 'playlist', id: '__liked__' }));
+        activate(card, () => openDetail({ type: 'playlist', id: '__liked__' }));
         return card;
     }
 
     function playlistCard(pl) {
         const cover = pl.tracks.length ? coverImg(pl.tracks[0].thumb, pl.name) : defaultCover(pl.name);
         const card = el('div', { class: 'em-card', 'data-playlist-id': String(pl.id || '') }, cover, el('div', { class: 'em-card-label' }, pl.name), el('div', { class: 'em-card-sub' }, `${pl.tracks.length} utworów`));
-        card.addEventListener('click', () => openDetail({ type: 'playlist', id: pl.id }));
+        activate(card, () => openDetail({ type: 'playlist', id: pl.id }));
         return card;
     }
 
@@ -1099,7 +1157,7 @@ export function renderMusicPage(body) {
         const card = el('div', { class: 'em-card' }, defaultCover(label),
             el('div', { class: 'em-card-label' }, label),
             el('div', { class: 'em-card-sub' }, `od ${grant.owner}`));
-        card.addEventListener('click', async () => {
+        activate(card, async () => {
             try {
                 const data = await apiJsonFetch(`/api/music/playlists/shared?owner=${encodeURIComponent(grant.owner)}&id=${encodeURIComponent(grant.resource)}`);
                 app.sharedDetail = data;
@@ -1232,7 +1290,7 @@ export function renderMusicPage(body) {
             const grid = el('div', { class: 'em-grid' });
             CATEGORIES.forEach(cat => {
                 const tile = el('div', { class: 'em-tile', style: `background:${cat.color}` }, cat.name);
-                tile.addEventListener('click', () => { field.value = cat.query; onSearch(cat.query); field.focus(); });
+                activate(tile, () => { field.value = cat.query; onSearch(cat.query); field.focus(); });
                 grid.appendChild(tile);
             });
             resultsBox.appendChild(grid);
@@ -1330,7 +1388,7 @@ export function renderMusicPage(body) {
                         el('div', { class: 'em-row-main' },
                             el('div', { class: 'em-row-title' }, pl.name),
                             el('div', { class: 'em-row-sub' }, `${pl.tracks_count || 0} utworów`)));
-                    row.addEventListener('click', () => openDetail({ type: 'playlist', id: pl.id }));
+                    activate(row, () => openDetail({ type: 'playlist', id: pl.id }));
                     list.appendChild(row);
                 });
                 resultsBox.appendChild(list);
@@ -1413,7 +1471,7 @@ export function renderMusicPage(body) {
         row.addEventListener('mouseenter', () => idxEl.style.visibility = 'hidden');
         row.addEventListener('mouseleave', () => idxEl.style.visibility = '');
         more.addEventListener('click', (e) => { e.stopPropagation(); openMenu(e, Array.isArray(menuItems) ? menuItems : menuItems(t)); });
-        row.addEventListener('click', onPlay);
+        activate(row, onPlay);
         return row;
     }
 
@@ -1644,7 +1702,7 @@ export function renderMusicPage(body) {
             const grid = el('div', { class: 'em-grid' });
             subs.forEach(p => {
                 const card = el('div', { class: 'em-card' }, coverImg(p.cover, p.title), el('div', { class: 'em-card-label' }, p.title));
-                card.addEventListener('click', () => openDetail({ type: 'podcast', id: p.id }));
+                activate(card, () => openDetail({ type: 'podcast', id: p.id }));
                 grid.appendChild(card);
             });
             parent.appendChild(grid);
@@ -2370,7 +2428,20 @@ export function renderMusicPage(body) {
         nextB.addEventListener('click', () => engine.next());
         const repB = el('button', { class: 'em-ctl' + (engine.repeat !== 'off' ? ' on' : ''), title: 'Powtarzaj', 'data-testid': 'em-fp-repeat' }, icon('repeat', 20) + (engine.repeat === 'one' ? '<span style="position:absolute;font-size:9px;font-weight:800;margin-top:-14px">1</span>' : ''));
         repB.addEventListener('click', () => engine.cycleRepeat());
-        ctrls.append(shufB, prevB, playB, nextB, repB);
+        // Speed chip — podcasts at 1,5×, audiobooks slower; the value is remembered.
+        const rateLabel = () => `${String(engine.rate).replace('.', ',')}×`;
+        const rateB = el('button', {
+            class: 'em-ctl' + (engine.rate !== 1 ? ' on' : ''), title: 'Prędkość odtwarzania',
+            'data-testid': 'em-fp-rate', style: 'font-size:12px;font-weight:800;min-width:44px',
+        }, rateLabel());
+        rateB.addEventListener('click', () => {
+            const next = RATES[(RATES.indexOf(engine.rate) + 1) % RATES.length];
+            engine.setRate(next);
+            rateB.textContent = rateLabel();
+            rateB.classList.toggle('on', next !== 1);
+            toast(`Prędkość: ${rateLabel()}`);
+        });
+        ctrls.append(shufB, prevB, playB, nextB, repB, rateB);
         inner.appendChild(ctrls);
 
         const sleepLbl = el('div', { style: `text-align:center;color:${C.green};font-size:11.5px;height:14px;margin-top:8px` }, '');
@@ -2440,7 +2511,7 @@ export function renderMusicPage(body) {
             row.appendChild(el('div', { class: 'em-row-main' },
                 el('div', { class: 'em-row-title', style: i === engine.index ? `color:${C.green}` : '' }, t.title),
                 el('div', { class: 'em-row-sub' }, t.artist || '\u00a0')));
-            row.addEventListener('click', () => engine.jumpTo(i));
+            activate(row, () => engine.jumpTo(i));
             list.appendChild(row);
         });
         panel.appendChild(list);
