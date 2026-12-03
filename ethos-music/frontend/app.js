@@ -193,6 +193,8 @@ function ensureStyles() {
 .em-row:hover [data-drag-handle], .em-row:focus-within [data-drag-handle], .em-swipe:hover [data-drag-handle]{opacity:.85}
 @media (hover: none) { [data-drag-handle]{opacity:.7} }
 .em-dragging{position:relative;z-index:5;border-radius:8px;box-shadow:var(--em-shadow);background:var(--em-elevated)}
+[data-reorder-list], .em-queuelist{position:relative}
+.em-drop-line{position:absolute;left:6px;right:6px;height:2px;border-radius:2px;background:${C.green};pointer-events:none;z-index:4}
 .em-dragging [data-drag-handle]{cursor:grabbing}
 .em-row-heart{opacity:0;transition:opacity .12s}
 .em-row:hover .em-row-heart, .em-row:focus-within .em-row-heart, .em-row-heart[aria-pressed="true"]{opacity:1}
@@ -2287,9 +2289,12 @@ export function renderMusicPage(body) {
     }
 
     /**
-     * Handle-initiated drag ordering. The row follows the pointer and the drop
-     * position comes from the midpoints of the other rows, so the list itself is
-     * never shuffled mid-drag (no layout thrash, no lost focus).
+     * Drag ordering for a list of `[data-reorder-item]` rows.
+     *
+     * The row follows the pointer, a marker shows where it will land, the scroller
+     * auto-scrolls near its edges and the drop position comes from the midpoints of
+     * the other rows (so it matches splice semantics). Touching and holding the row
+     * body starts the same drag — the handle is only needed with a mouse.
      */
     function attachReorder(list, getItems, onCommit) {
         if (!list) return;
@@ -2297,59 +2302,144 @@ export function renderMusicPage(body) {
         let from = -1;
         let startY = 0;
         let moved = false;
+        let pressTimer = null;
+        let scrollTimer = null;
+        let scrollSpeed = 0;
+        let marker = null;
 
-        const reset = () => {
-            if (!dragging) return;
-            dragging.classList.remove('em-dragging');
-            dragging.style.transform = '';
-            dragging = null;
+        const scroller = () => {
+            let node = list;
+            while (node && node !== document.body) {
+                const style = getComputedStyle(node);
+                if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 4) return node;
+                node = node.parentElement;
+            }
+            return document.scrollingElement || document.documentElement;
         };
+
+        const dropIndex = (y) => {
+            const items = getItems().filter((node) => node !== dragging);
+            for (let i = 0; i < items.length; i += 1) {
+                const box = items[i].getBoundingClientRect();
+                if (y < box.top + box.height / 2) return i;
+            }
+            return items.length;
+        };
+
+        const paintMarker = (y) => {
+            const items = getItems().filter((node) => node !== dragging);
+            const to = dropIndex(y);
+            const listBox = list.getBoundingClientRect();
+            if (!marker) {
+                marker = el('div', { class: 'em-drop-line', 'data-testid': 'em-drop-line' });
+                list.appendChild(marker);
+            }
+            const reference = items[to];
+            const top = reference
+                ? reference.getBoundingClientRect().top - listBox.top + list.scrollTop
+                : (items.length ? items[items.length - 1].getBoundingClientRect().bottom - listBox.top + list.scrollTop : 0);
+            marker.style.top = `${Math.max(0, Math.round(top))}px`;
+        };
+
+        const stopScroll = () => {
+            scrollSpeed = 0;
+            if (scrollTimer) { cancelAnimationFrame(scrollTimer); scrollTimer = null; }
+        };
+        const stepScroll = () => {
+            if (!dragging || !scrollSpeed) { scrollTimer = null; return; }
+            const node = scroller();
+            node.scrollTop += scrollSpeed;
+            scrollTimer = requestAnimationFrame(stepScroll);
+        };
+        const updateAutoScroll = (y) => {
+            const node = scroller();
+            const box = node.getBoundingClientRect();
+            const edge = 60;
+            let speed = 0;
+            if (y < box.top + edge) speed = -Math.ceil((box.top + edge - y) / 6);
+            else if (y > box.bottom - edge) speed = Math.ceil((y - (box.bottom - edge)) / 6);
+            scrollSpeed = Math.max(-18, Math.min(18, speed));
+            if (scrollSpeed && !scrollTimer) scrollTimer = requestAnimationFrame(stepScroll);
+            if (!scrollSpeed) stopScroll();
+        };
+
+        const cleanup = () => {
+            if (dragging) {
+                dragging.classList.remove('em-dragging');
+                dragging.style.transform = '';
+            }
+            dragging = null;
+            from = -1;
+            stopScroll();
+            if (marker) { marker.remove(); marker = null; }
+            if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+            document.removeEventListener('keydown', onKey, true);
+        };
+
         const onKey = (e) => {
-            if (e.key === 'Escape' && dragging) { e.preventDefault(); reset(); document.removeEventListener('keydown', onKey, true); }
+            if (e.key === 'Escape' && dragging) { e.preventDefault(); cleanup(); }
+        };
+
+        const begin = (item, y) => {
+            dragging = item;
+            from = getItems().indexOf(item);
+            startY = y;
+            moved = false;
+            dragging.classList.add('em-dragging');
+            document.addEventListener('keydown', onKey, true);
         };
 
         list.addEventListener('pointerdown', (e) => {
+            if (dragging || e.button) return;
             const handle = e.target.closest('[data-drag-handle]');
-            if (!handle || e.button) return;
-            const items = getItems();
-            const item = handle.closest('[data-reorder-item]');
-            const idx = items.indexOf(item);
-            if (idx < 0) return;
-            e.preventDefault();
-            dragging = item;
-            from = idx;
+            const item = e.target.closest('[data-reorder-item]');
+            if (!item) return;   // the handle is inside the row, so the row is the item
+            if (handle) {
+                e.preventDefault();
+                begin(item, e.clientY);
+                try { handle.setPointerCapture(e.pointerId); } catch (_) { /* unsupported */ }
+                return;
+            }
+            if (e.pointerType === 'mouse') return;   // mouse users grab the handle
+            pressTimer = setTimeout(() => {
+                pressTimer = null;
+                begin(item, startY);
+            }, 300);
             startY = e.clientY;
-            moved = false;
-            item.classList.add('em-dragging');
-            try { handle.setPointerCapture(e.pointerId); } catch (_) { /* unsupported */ }
-            document.addEventListener('keydown', onKey, true);
+            const cancelPress = (ev) => {
+                if (pressTimer && Math.abs(ev.clientY - startY) > 8) { clearTimeout(pressTimer); pressTimer = null; }
+            };
+            document.addEventListener('pointermove', cancelPress, { once: true });
         });
 
         list.addEventListener('pointermove', (e) => {
+            if (pressTimer && Math.abs(e.clientY - startY) > 8) { clearTimeout(pressTimer); pressTimer = null; }
             if (!dragging) return;
             const dy = e.clientY - startY;
             if (Math.abs(dy) > 4) moved = true;
             dragging.style.transform = `translateY(${dy}px)`;
+            updateAutoScroll(e.clientY);
+            paintMarker(e.clientY);
         });
 
         const finish = (e) => {
+            if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
             if (!dragging) return;
-            const el = dragging;
-            const items = getItems().filter((node) => node !== el);
-            let to = items.length;
-            for (let i = 0; i < items.length; i += 1) {
-                const box = items[i].getBoundingClientRect();
-                if (e.clientY < box.top + box.height / 2) { to = i; break; }
-            }
-            reset();
-            document.removeEventListener('keydown', onKey, true);
-            if (moved && to !== from) {
+            const to = dropIndex(e.clientY);
+            const commit = moved && to !== from;
+            const fromIndex = from;
+            cleanup();
+            if (commit) {
                 suppressNextClick();
-                onCommit(from, to);
+                onCommit(fromIndex, to);
+                e.stopPropagation();
             }
         };
         list.addEventListener('pointerup', finish);
-        list.addEventListener('pointercancel', () => { reset(); document.removeEventListener('keydown', onKey, true); });
+        list.addEventListener('pointercancel', cleanup);
+        list.addEventListener('pointerleave', (e) => {
+            if (dragging && e.pointerType === 'touch') return;   // touch leaves on scroll
+        });
     }
 
     /**
@@ -3303,6 +3393,26 @@ export function renderMusicPage(body) {
             }
         });
         actions.append(importBtn, fileInput);
+        if (lastReorder && lastReorder.pl && lastReorder.pl.id === pl.id && Date.now() - lastReorder.at < 10_000) {
+            const undoBtn = el('button', { class: 'em-smcircle', 'data-testid': 'em-order-undo', title: 'Cofnij zmianę kolejności' }, 'Cofnij kolejność');
+            undoBtn.addEventListener('click', async () => {
+                const { previous } = lastReorder;
+                lastReorder = null;
+                pl.tracks = previous;
+                renderApp();
+                try {
+                    await apiJsonFetch(`/api/music/playlists/${pl.id}/order`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ keys: previous.map(tkey) }),
+                    });
+                    toast('Przywrócono poprzednią kolejność', 'success');
+                } catch (e) {
+                    toast('Nie udało się przywrócić kolejności', 'error');
+                }
+            });
+            actions.appendChild(undoBtn);
+        }
         const exportBtn = el('button', { class: 'em-smcircle', title: 'Eksportuj playlistę jako ZIP', 'data-testid': 'em-pl-export' }, icon('download', 18));
         exportBtn.addEventListener('click', () => {
             const href = `/api/music/export/zip?playlist_id=${encodeURIComponent(pl.id)}&token=${encodeURIComponent(getToken() || '')}`;
@@ -3373,10 +3483,13 @@ export function renderMusicPage(body) {
     }
 
     let orderTimer = null;
+    let lastReorder = null;   // { pl, previous, at } — one undo step, 10 s
+
     /** Reorder locally, then persist the whole key list once the clicks settle. */
     function movePlaylistTrack(pl, from, to) {
         if (to < 0 || to >= pl.tracks.length || from === to) return;
         const previous = pl.tracks.slice();
+        lastReorder = { pl, previous, at: Date.now() };
         const [item] = pl.tracks.splice(from, 1);
         pl.tracks.splice(to, 0, item);
         renderApp();

@@ -99,7 +99,10 @@ playlist as a ZIP through the tokenised `…/export/zip` URL.
 Playlist tracks and queue rows carry a `⠿` drag handle (visible on hover/focus, always on touch):
 the row follows the pointer, the drop position comes from the midpoints of the other rows, and the
 new order is committed once (playlist → the debounced `PATCH …/order`, queue →
-`Engine.reorderQueue`). **Alt+↑ / Alt+↓** on a focused row does the same from the keyboard and
+`Engine.reorderQueue`). Near the top/bottom edge of the scroller the list auto-scrolls (6–18 px per
+frame), a green line marks the drop position, and a playlist reorder leaves a **Cofnij kolejność**
+chip for ten seconds. On touch, pressing the row body for 300 ms starts the same drag — the handle
+is only needed with a mouse. **Alt+↑ / Alt+↓** on a focused row does the same from the keyboard and
 **Escape** cancels an active drag. The ↑/↓ buttons stay as the discoverable fallback.
 
 ## Favourites and sorting
