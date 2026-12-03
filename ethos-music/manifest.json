@@ -19,7 +19,7 @@
   "requires": [
     "ethos-music-engine"
   ],
-  "changelog": "1.1.1: keyboard control in the full player (Escape closes, Space plays/pauses, arrows skip), Escape closes every dialog and focus returns to the button that opened it, the EthOS folder picker fills the download dir, a failed library load offers a retry, and a finished download no longer leaves a stale NAS list. 1.0.3: stable data-testid hooks on the bottom nav, mini player and full player, so the EthOS QA sweep can drive the window. No behaviour change. 1.0.2: share playlists with other accounts — a sharing card in Settings, a “Shared with me” section and read-only playlist playback (requires EthOS 2.13.3). 1.0.1: light and dark themes follow the EthOS toggle; feedback now goes to the global Notification Center instead of a package toast; downloads report progress in the shared task panel. 1.0.0: first release. The Music desktop app moves out of the core install; it requires the Music Engine package, which Package Center installs automatically. Your library, likes, playlists and podcast subscriptions stay in EthOS and remain shared with the Android app.",
+  "changelog": "1.1.1: player keyboard (Escape closes, Space plays, arrows skip), Escape closes every dialog and returns focus, the EthOS folder picker for the download dir, a retry card and faster boot. ",
   "compose": null,
   "files": [
     {
