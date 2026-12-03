@@ -238,6 +238,7 @@ input[type=range].em-range::-moz-range-thumb{width:12px;height:12px;border-radiu
 .em-ctl.on{color:${C.green}}
 .em-playbig{width:62px;height:62px;border-radius:50%;background:var(--em-play-bg);border:none;color:var(--em-play-fg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .em-playbig:hover{transform:scale(1.04)}
+.em-live{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .em-nas-artist{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 6px}
 .em-nas-artist-name{font-size:13.5px;font-weight:700;color:var(--em-text)}
 .em-volrow{display:flex;align-items:center;gap:10px;margin-top:10px}
@@ -1324,8 +1325,18 @@ export function renderMusicPage(body) {
     const content = el('div', { class: 'em-content' });
     const miniBar = el('div', { class: 'em-mini', style: 'display:none' });
     const navEl = buildNav();
-    const bodyBox = el('div', { class: 'em-body' }, content, miniBar);
+    // Screen readers hear the track changes; visually hidden, throttled by the caller.
+    const liveRegion = el('div', { class: 'em-live', 'aria-live': 'polite', 'aria-atomic': 'true', 'data-testid': 'em-live' });
+    const bodyBox = el('div', { class: 'em-body' }, content, miniBar, liveRegion);
     root.append(navEl, bodyBox);
+
+    let lastLiveAt = 0;
+    function announce(message) {
+        const now = Date.now();
+        if (now - lastLiveAt < 500) return;
+        lastLiveAt = now;
+        liveRegion.textContent = String(message || '');
+    }
 
     // Radio favourites are stored per user on the NAS (web + Android share them);
     // localStorage is only the offline cache. Pull once per window.
@@ -2334,6 +2345,7 @@ export function renderMusicPage(body) {
             ['← / →', 'poprzedni / następny utwór'],
             ['/', 'przejdź do wyszukiwania'],
             ['L', 'polub lub odlub aktualny utwór'],
+            ['M', 'wycisz lub włącz dźwięk'],
             ['?', 'ta lista'],
         ];
         openDialog('Skróty klawiaturowe', (dlg, close) => {
@@ -2705,9 +2717,14 @@ export function renderMusicPage(body) {
             nasBox.appendChild(head);
 
             if (!items) {
-                nasBox.appendChild(nasLibrary.error
-                    ? el('div', { class: 'em-empty' }, nasLibrary.error)
-                    : el('div', { style: 'padding:22px 0' }, el('div', { class: 'em-spin' })));
+                if (nasLibrary.error) {
+                    nasBox.appendChild(el('div', { class: 'em-empty' }, nasLibrary.error));
+                    const retry = el('button', { class: 'em-btn', 'data-testid': 'em-nas-retry' }, 'Spróbuj ponownie');
+                    retry.addEventListener('click', async () => { await nasLibrary.ensure(true); paintNas(); });
+                    nasBox.appendChild(retry);
+                } else {
+                    nasBox.appendChild(el('div', { style: 'padding:22px 0' }, el('div', { class: 'em-spin' })));
+                }
                 return;
             }
             if (!items.length) {
@@ -3156,19 +3173,35 @@ export function renderMusicPage(body) {
         if (fullEl) { fullEl.remove(); fullEl = null; }
     }
 
-    function openFullPlayer() { app.fullPlayer = true; renderMiniBar(); buildFullPlayer(); }
+    let fpOpener = null;
+
+    function openFullPlayer() {
+        app.fullPlayer = true;
+        fpOpener = document.activeElement;
+        renderMiniBar();
+        buildFullPlayer();
+        // The player is a dialog: focus goes in, and comes back on close.
+        fullEl?.querySelector('[data-testid=em-fp-collapse]')?.focus();
+    }
+
     function closeFullPlayer() {
         app.fullPlayer = false;
         ['track', 'playing', 'time', 'mode', 'sleep'].forEach(e => engine.off(e, 'fp:' + e));
         teardownFull();
         renderMiniBar();
+        if (fpOpener && typeof fpOpener.focus === 'function' && document.contains(fpOpener)) {
+            try { fpOpener.focus(); } catch (e) { /* element gone */ }
+        }
+        fpOpener = null;
     }
 
     function buildFullPlayer() {
         const t = engine.current;
         if (!t) return;
         teardownFull();
-        const fp = el('div', { class: 'em-full' });
+        const fp = el('div', {
+            class: 'em-full', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Odtwarzacz',
+        });
         const bg = el('div', { class: 'em-full-bg' });
         if (t.thumb) bg.style.backgroundImage = `url("${t.thumb}")`; else bg.style.background = coverGradient(t.title);
         fp.appendChild(bg);
@@ -3319,8 +3352,27 @@ export function renderMusicPage(body) {
 
         // Keyboard: Escape closes, Space/K play-pause, arrows skip. Attached only
         // while the player is open (disposed with it by teardownFull).
+        const focusables = () => Array.from(
+            fp.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+        ).filter((node) => !node.disabled);
         const onKey = (e) => {
-            if (e.key === 'Escape') { e.preventDefault(); closeFullPlayer(); return; }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                // Escape closes the queue panel before the player itself.
+                const panel = fp.querySelector('.em-queuepanel');
+                if (panel) { panel.remove(); return; }
+                closeFullPlayer();
+                return;
+            }
+            if (e.key === 'Tab') {
+                const nodes = focusables();
+                if (!nodes.length) return;
+                const first = nodes[0];
+                const last = nodes[nodes.length - 1];
+                if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+                else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+                return;
+            }
             if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
             if (e.key === ' ' || e.key === 'k') { e.preventDefault(); engine.toggle(); }
             else if (e.key === 'ArrowRight') { e.preventDefault(); engine.next(); }
@@ -3343,7 +3395,7 @@ export function renderMusicPage(body) {
     function toggleQueuePanel(fp) {
         const old = fp.querySelector('.em-queuepanel');
         if (old) { old.remove(); return; }
-        const panel = el('div', { class: 'em-queuepanel' });
+        const panel = el('div', { class: 'em-queuepanel', role: 'dialog', 'aria-label': 'Kolejka', tabindex: '-1' });
         const head = el('div', { class: 'em-queuehead' }, 'Kolejka');
         const clearB = el('button', { class: 'em-iconbtn', title: 'Wyczyść kolejkę', 'data-testid': 'em-queue-clear' }, icon('del', 18));
         clearB.addEventListener('click', async () => {
@@ -3392,6 +3444,7 @@ export function renderMusicPage(body) {
         if (fpDisposers) fpDisposers.push(() => engine.off('queue', 'panel:queue'));
         panel.append(head, list);
         fp.appendChild(panel);
+        panel.focus();
     }
 
     /**
@@ -3430,6 +3483,13 @@ export function renderMusicPage(body) {
                 if (field) field.focus();
                 return;
             }
+            if (e.key === 'm' || e.key === 'M') {
+                e.preventDefault();
+                engine.toggleMute();
+                toast(engine.muted ? 'Wyciszono' : 'Dźwięk włączony');
+                renderMiniBar();
+                return;
+            }
             if (e.key === 'l' || e.key === 'L') {
                 const track = engine.current;
                 if (!track) return;
@@ -3448,7 +3508,12 @@ export function renderMusicPage(body) {
         // The full player rebuilds itself on `track` (fp:track below), so this
         // handler only keeps the mini bar in sync — it used to rebuild the
         // player a second time for every track change.
-        engine.on('track', () => { renderMiniBar(); }, 'ui:track');
+        engine.on('track', () => {
+            renderMiniBar();
+            const t = engine.current;
+            if (t) announce(`Odtwarzam: ${t.title || ''}${t.artist ? ` — ${t.artist}` : ''}`);
+        }, 'ui:track');
+        engine.on('playing', () => { announce(engine.isPlaying ? 'Wznowiono' : 'Wstrzymano'); }, 'ui:announce');
         // Persistent mini-bar updates (progress line + play/pause icon).
         engine.on('time', ({ pos, dur }) => {
             const prog = miniBar.querySelector('.em-mini-progress');

@@ -94,6 +94,14 @@ reorders with the same ↑/↓ buttons; the new order is written with a debounce
 page imports an M3U file (`POST …/import-m3u`, counts in the toast) and exports the
 playlist as a ZIP through the tokenised `…/export/zip` URL.
 
+## Accessibility
+
+The full player is a real `role="dialog"` (`aria-modal`, `aria-label="Odtwarzacz"`): opening it moves
+focus to the collapse button, Tab wraps inside it, and closing returns focus to the mini bar. The
+queue panel is a second dialog and **Escape closes it before the player**. A visually hidden
+`aria-live="polite"` region announces `Odtwarzam: <tytuł> — <wykonawca>` on every track change and
+the play/pause state (throttled to 500 ms). `M` mutes from anywhere in the window.
+
 ## Keyboard and dialogs
 
 The full-screen player takes the desktop keys: **Escape** closes it, **Space**/**K**
