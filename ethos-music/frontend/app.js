@@ -193,6 +193,9 @@ function ensureStyles() {
 @media (hover: none) { [data-drag-handle]{opacity:.7} }
 .em-dragging{position:relative;z-index:5;border-radius:8px;box-shadow:var(--em-shadow);background:var(--em-elevated)}
 .em-dragging [data-drag-handle]{cursor:grabbing}
+.em-row-heart{opacity:0;transition:opacity .12s}
+.em-row:hover .em-row-heart, .em-row:focus-within .em-row-heart, .em-row-heart[aria-pressed="true"]{opacity:1}
+@media (hover: none) { .em-row-heart{opacity:.85} }
 .em-row:hover{background:var(--em-hover)}
 .em-row-idx{width:18px;text-align:center;font-size:13px;color:${C.secondary};flex:none;font-variant-numeric:tabular-nums}
 .em-row-thumb{width:48px;height:48px;border-radius:6px;object-fit:cover;background:var(--em-thumb);flex:none;display:block}
@@ -369,6 +372,8 @@ const RATE_KEY = 'ethos.music.rate';
 const VOLUME_KEY = 'ethos.music.volume';
 const POSITIONS_KEY = 'ethos.music.positions';
 const NAS_SORT_KEY = 'ethos.music.nasSort';
+const LIKED_SORT_KEY = 'ethos.music.likedSort';
+const PLAYLIST_SORT_KEY = 'ethos.music.playlistSort';
 const FINISHED_KEY = 'ethos.music.finished';
 const FINISHED_MAX = 500;
 const STATE_CACHE_KEY = 'ethos.music.stateCache';
@@ -1265,6 +1270,24 @@ const nasLibrary = {
 };
 
 // Polish folding — must match backend/services/music_search.fold().
+const _readSort = (key, fallback) => {
+    try { return localStorage.getItem(key) || fallback; } catch (e) { return fallback; }
+};
+const _writeSort = (key, value) => {
+    try { localStorage.setItem(key, value); } catch (e) { /* private mode */ }
+};
+
+/** Sort a copy of `tracks` by the chosen mode ('recent' keeps the stored order). */
+function sortTracks(tracks, mode) {
+    const list = tracks.slice();
+    if (mode === 'title') list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'pl'));
+    else if (mode === 'artist') {
+        list.sort((a, b) => String(a.artist || '').localeCompare(String(b.artist || ''), 'pl')
+            || String(a.title || '').localeCompare(String(b.title || ''), 'pl'));
+    }
+    return list;
+}
+
 function foldPl(value) {
     return String(value || '')
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -1726,6 +1749,12 @@ export function renderMusicPage(body) {
                     onclick: () => { app.searchFilter = key; paintResults(); },
                 }, label));
             });
+            // Client-side narrow: only tracks already in the liked collection.
+            filterRow.appendChild(el('button', {
+                class: 'em-chip' + (app.likedOnly ? ' active' : ''),
+                'data-testid': 'em-filter-liked',
+                onclick: () => { app.likedOnly = !app.likedOnly; paintResults(); },
+            }, '♥ Tylko polubione'));
         }
 
         function suggestionRow(item) {
@@ -1853,7 +1882,7 @@ export function renderMusicPage(body) {
             if ((filter === 'all' || filter === 'tracks') && tracks.length) {
                 resultsBox.appendChild(el('div', { class: 'em-section-title' },
                     `Utwory${data.tracks.total ? ` (${data.tracks.total})` : ''}`));
-                const queue = tracks.map(normalizeTrack);
+                const queue = tracks.map(normalizeTrack).filter((track) => !app.likedOnly || store.isLiked(track));
                 const list = el('div');
                 queue.forEach((t, i) => list.appendChild(trackRow(t, i + 1, () => engine.playQueue(queue, i), trackMenuItems)));
                 resultsBox.appendChild(list);
@@ -1880,7 +1909,7 @@ export function renderMusicPage(body) {
 
             if ((filter === 'all' || filter === 'library') && library.length) {
                 resultsBox.appendChild(el('div', { class: 'em-section-title' }, 'W bibliotece'));
-                const queue = library.map(libraryTrack);
+                const queue = library.map(libraryTrack).filter((track) => !app.likedOnly || store.isLiked(track));
                 const list = el('div');
                 queue.forEach((t, i) => list.appendChild(trackRow(t, i + 1, () => engine.playQueue(queue, i), trackMenuItems)));
                 resultsBox.appendChild(list);
@@ -1986,6 +2015,22 @@ export function renderMusicPage(body) {
             el('div', { class: 'em-row-title' }, t.title),
             el('div', { class: 'em-row-sub' }, [t.artist, fmtDate(t.date)].filter(Boolean).join(' · ') || '\u00a0')));
         row.appendChild(el('span', { class: 'em-row-dur' }, t.dur ? fmtDur(t.dur) : ''));
+
+        const likeB = el('button', {
+            class: 'em-iconbtn em-row-heart', title: 'Polub', 'data-testid': 'em-row-heart',
+            'aria-pressed': String(store.isLiked(t)),
+        }, icon('heart', 18));
+        if (store.isLiked(t)) likeB.style.color = C.green;
+        likeB.addEventListener('click', (e) => {
+            e.stopPropagation();
+            store.toggleLike(t, toast).then(() => {
+                const on = store.isLiked(t);
+                likeB.style.color = on ? C.green : '';
+                likeB.setAttribute('aria-pressed', String(on));
+                renderMiniBar();
+            });
+        });
+        row.appendChild(likeB);
 
         const more = el('button', { class: 'em-iconbtn hidden-idx', title: 'Opcje' }, icon('more', 20));
         row.appendChild(more);
@@ -2883,9 +2928,30 @@ export function renderMusicPage(body) {
 
         // Jak w aplikacji Android (LibraryScreen): karta „Polubione utwory” jest zawsze
         // widoczna, a pusty stan dotyczy tylko playlist.
+        if (store.playlists.length > 1) {
+            const playlistSort = _readSort(PLAYLIST_SORT_KEY, 'name');
+            const chips = el('div', { class: 'em-chips' });
+            [['name', 'Nazwa'], ['newest', 'Najnowsze']].forEach(([key, label]) => {
+                chips.appendChild(el('button', {
+                    class: 'em-chip' + (playlistSort === key ? ' active' : ''),
+                    'data-testid': `em-playlist-sort-${key}`,
+                    onclick: () => { _writeSort(PLAYLIST_SORT_KEY, key); renderApp(); },
+                }, label));
+            });
+            parent.appendChild(chips);
+        }
+        const playlistSortMode = _readSort(PLAYLIST_SORT_KEY, 'name');
+        const ordered = store.playlists.slice();
+        if (playlistSortMode === 'newest') {
+            const newest = (pl) => (pl.tracks || []).reduce((max, tr) => Math.max(max, Number(tr.date) || 0), 0);
+            ordered.sort((a, b) => newest(b) - newest(a));
+        } else {
+            ordered.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pl'));
+        }
+
         const grid = el('div', { class: 'em-grid' });
         grid.appendChild(likedCard());
-        store.playlists.forEach(pl => grid.appendChild(playlistCard(pl)));
+        ordered.forEach(pl => grid.appendChild(playlistCard(pl)));
         parent.appendChild(grid);
         if (!store.playlists.length) {
             parent.appendChild(el('div', { style: 'color:var(--em-muted);font-size:13.5px;padding:18px 4px' },
@@ -3256,9 +3322,12 @@ export function renderMusicPage(body) {
         head.appendChild(info);
         wrap.appendChild(head);
 
+        const likedSort = _readSort(LIKED_SORT_KEY, 'recent');
+        const shown = sortTracks(store.liked, likedSort);
+
         const actions = el('div', { class: 'em-detail-actions' });
         const playBtn = el('button', { class: 'em-playcircle', title: 'Odtwórz wszystkie' }, icon('play', 26));
-        playBtn.addEventListener('click', () => store.liked.length && engine.playQueue(store.liked, 0));
+        playBtn.addEventListener('click', () => shown.length && engine.playQueue(shown, 0));
         actions.appendChild(playBtn);
         wrap.appendChild(actions);
 
@@ -3269,8 +3338,19 @@ export function renderMusicPage(body) {
             wrap.appendChild(go);
             return wrap;
         }
-        chunkedList(wrap, store.liked, (t, i) => trackRow(t, i + 1, () => engine.playQueue(store.liked, i), [
-            { label: 'Odtwórz', act: () => engine.playQueue(store.liked, i) },
+
+        const chips = el('div', { class: 'em-chips' });
+        [['recent', 'Ostatnio dodane'], ['title', 'Tytuł'], ['artist', 'Wykonawca']].forEach(([key, label]) => {
+            chips.appendChild(el('button', {
+                class: 'em-chip' + (likedSort === key ? ' active' : ''),
+                'data-testid': `em-liked-sort-${key}`,
+                onclick: () => { _writeSort(LIKED_SORT_KEY, key); renderApp(); },
+            }, label));
+        });
+        wrap.appendChild(chips);
+
+        chunkedList(wrap, shown, (t, i) => trackRow(t, i + 1, () => engine.playQueue(shown, i), [
+            { label: 'Odtwórz', act: () => engine.playQueue(shown, i) },
             { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
             { label: 'Usuń z polubionych', act: () => store.toggleLike(t, toast).then(renderApp) },
         ], { kind: 'liked' }));

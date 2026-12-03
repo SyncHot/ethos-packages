@@ -102,6 +102,17 @@ new order is committed once (playlist → the debounced `PATCH …/order`, queue
 `Engine.reorderQueue`). **Alt+↑ / Alt+↓** on a focused row does the same from the keyboard and
 **Escape** cancels an active drag. The ↑/↓ buttons stay as the discoverable fallback.
 
+## Favourites and sorting
+
+Every track row carries a heart (hover/focus on desktop, always visible on touch) that toggles the
+like in place — `aria-pressed`, colour and the mini player stay in sync, and it shares the single
+`/api/music/liked` path with the ⋮ menu and the `L` key.
+
+Search has a **♥ Tylko polubione** chip that narrows the track and library sections to the liked set
+client-side. The liked collection sorts by **Ostatnio dodane / Tytuł / Wykonawca**
+(`ethos.music.likedSort`) and the playlist grid by **Nazwa / Najnowsze**
+(`ethos.music.playlistSort`); both remember the choice and only re-paint the affected list.
+
 ## Gestures
 
 Every list row sits in a swipe shell (`.em-swipe`, `touch-action: pan-y`):
