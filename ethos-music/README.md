@@ -27,6 +27,17 @@ The **Biblioteka** tab holds the liked collection, your playlists, the playlists
 per-track delete and a refresh button. Playlist detail also carries **Zmień nazwę**
 (`PATCH /api/music/playlists/{id}`), so a name no longer has to be fixed on the phone.
 
+## Resume and badges
+
+Playback positions live in `ethos.music.positions` (`id|title` → seconds, 300 newest kept). A
+position is written every five seconds and on pause / tab hide, and dropped when the track plays
+to the end; a track restarts only after 15 s at either end. Starting an episode with a stored spot
+seeks there and says so (“Wznawiam … od 12:34”), the row menu offers **Zacznij od początku**, and
+finished episodes carry a **przesłuchane** badge in the podcast detail.
+
+Toggling a radio favourite patches that button and the “Ulubione” list in place — the
+station list node is never rebuilt.
+
 ## Safety and volume
 
 Anything that throws data away asks first through the core dialog (`ctx.modal.confirm`):

@@ -188,6 +188,7 @@ function ensureStyles() {
 .em-row-idx{width:18px;text-align:center;font-size:13px;color:${C.secondary};flex:none;font-variant-numeric:tabular-nums}
 .em-row-thumb{width:48px;height:48px;border-radius:6px;object-fit:cover;background:var(--em-thumb);flex:none;display:block}
 .em-row-main{flex:1;min-width:0}
+.em-row-badge{margin-left:auto;font-size:10.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:${C.green};background:rgba(29,185,84,.12);border-radius:999px;padding:3px 8px;flex:none}
 .em-row-title{font-size:14.5px;font-weight:600;color:${C.white};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .em-row-sub{font-size:12.5px;color:${C.secondary};margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .em-row-dur{font-size:12.5px;color:${C.secondary};flex:none;font-variant-numeric:tabular-nums;padding-right:4px}
@@ -354,6 +355,9 @@ const SESSION_QUEUE_LIMIT = 120;
 const HISTORY_MIN_PLAY_MS = 5000;
 const RATE_KEY = 'ethos.music.rate';
 const VOLUME_KEY = 'ethos.music.volume';
+const POSITIONS_KEY = 'ethos.music.positions';
+const POSITION_MIN_S = 15;
+const POSITION_MAX_ENTRIES = 300;
 const MUTE_KEY = 'ethos.music.muted';
 const PODCAST_RATE_KEY = 'ethos.music.podcastRate';
 const RATES = [1, 1.25, 1.5, 2, 0.75];
@@ -372,6 +376,12 @@ class Engine {
         this.podcastRates = {};
         this.volume = 1;
         this.muted = false;
+        this.positions = {};
+        this.notify = null;   // the UI installs its toast function here
+        try {
+            const saved = JSON.parse(localStorage.getItem(POSITIONS_KEY) || '{}');
+            if (saved && typeof saved === 'object') this.positions = saved;
+        } catch (e) { /* private mode / corrupt */ }
         try {
             const savedVolume = Number(localStorage.getItem(VOLUME_KEY));
             if (Number.isFinite(savedVolume) && savedVolume >= 0 && savedVolume <= 1) this.volume = savedVolume;
@@ -395,10 +405,21 @@ class Engine {
             if (Date.now() - this._lastSessionSave > 5000) {
                 this._lastSessionSave = Date.now();
                 this.saveSession();
+                this._savePosition();
             }
         });
         this.audio.addEventListener('play', () => { this._emit('playing'); this._updateMediaSession(); this.saveSession(); });
-        this.audio.addEventListener('pause', () => { this._emit('playing'); this._updateMediaSession(); this.saveSession(); });
+        this.audio.addEventListener('pause', () => {
+            this._emit('playing');
+            this._updateMediaSession();
+            this.saveSession();
+            this._savePosition();
+        });
+        // Closing the window or hiding it must not lose the spot in a podcast.
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', () => { if (document.hidden) this._savePosition(); });
+            window.addEventListener('pagehide', () => this._savePosition());
+        }
         this.audio.addEventListener('ended', () => this._onEnded());
         this.audio.addEventListener('error', () => this._onError());
         this._setupMediaSession();
@@ -539,13 +560,17 @@ class Engine {
         this.audio.src = streamUrl(t);
         this.effectiveRate = this.rateFor(t);
         this.applyRate();
-        const seekTo = this._pendingSeek || 0;
+        // An explicit seek (chapter, playFrom) wins over the stored position.
+        const explicit = this._pendingSeek || 0;
         this._pendingSeek = 0;
+        const resume = explicit > 0 ? 0 : this.positionFor(t);
+        const seekTo = explicit > 0 ? explicit : resume;
         if (seekTo > 0) {
             this.audio.addEventListener('loadedmetadata', () => {
                 try { this.audio.currentTime = seekTo; } catch (e) { /* seek unsupported */ }
             }, { once: true });
         }
+        if (resume > 0 && typeof this.notify === 'function') this.notify(`Wznawiam „${t.title}” od ${fmtDur(resume)}`);
         this.audio.play().catch(() => {});
         this._emit('track');
         this._updateMediaSession();
@@ -600,6 +625,53 @@ class Engine {
         this._emit('rate');
     }
 
+    /** Stored spot for a track (0 when unknown or already finished). */
+    positionFor(track) {
+        if (!track) return 0;
+        const entry = this.positions[tkey(track)];
+        const pos = Number(entry && entry.pos) || 0;
+        return pos > POSITION_MIN_S ? pos : 0;
+    }
+
+    _writePositions() {
+        try { localStorage.setItem(POSITIONS_KEY, JSON.stringify(this.positions)); } catch (e) { /* private mode */ }
+    }
+
+    /** Remember where the current track is; finished tracks forget their spot. */
+    _savePosition() {
+        const t = this.current;
+        if (!t || t.is_live) return;
+        const pos = Number(this.audio.currentTime) || 0;
+        const dur = Number(this.audio.duration) || Number(t.dur) || 0;
+        const key = tkey(t);
+        if (dur > 0 && dur - pos <= POSITION_MIN_S) {
+            if (this.positions[key]) { delete this.positions[key]; this._writePositions(); }
+            return;
+        }
+        if (pos <= POSITION_MIN_S) return;
+        this.positions[key] = { pos, at: Date.now() };
+        const keys = Object.keys(this.positions);
+        if (keys.length > POSITION_MAX_ENTRIES) {
+            keys.sort((a, b) => (Number(this.positions[a].at) || 0) - (Number(this.positions[b].at) || 0));
+            keys.slice(0, keys.length - POSITION_MAX_ENTRIES).forEach(k => { delete this.positions[k]; });
+        }
+        this._writePositions();
+    }
+
+    clearPosition(track) {
+        if (!track) return;
+        delete this.positions[tkey(track)];
+        this._writePositions();
+    }
+
+    /** True when the stored spot says the track is finished. */
+    isFinished(track) {
+        const dur = Number(track && (track.dur || track.duration)) || 0;
+        const entry = track && this.positions[tkey(track)];
+        if (!dur || !entry) return false;
+        return dur - (Number(entry.pos) || 0) <= POSITION_MIN_S;
+    }
+
     setVolume(value) {
         this.volume = Math.min(1, Math.max(0, Number(value) || 0));
         this.audio.volume = this.volume;
@@ -622,6 +694,7 @@ class Engine {
     set effectiveRate(v) { this._effectiveRate = v; }
 
     _onEnded() {
+        this.clearPosition(this.current);   // played through — next time start at 0:00
         // Sleep “end of track” / “after N tracks” stops here, before the next one starts.
         if (this._sleepEndOfTrack) { this._sleepStop(); return; }
         if (this._sleepTracks) {
@@ -1177,6 +1250,9 @@ export function renderMusicPage(body) {
         try { _ctx.notifications.toast(String(msg), kind); } catch (_) { /* window closing */ }
     }
 
+    // The engine lives outside this closure; give it a way to speak to the user.
+    engine.notify = (msg) => toast(msg);
+
     /**
      * Confirmation for anything that throws data away. The core's modal is the
      * canonical dialog (packages must not build their own); older cores fall back
@@ -1238,11 +1314,37 @@ export function renderMusicPage(body) {
             el('div', { class: 'em-row-title' }, s.name),
             el('div', { class: 'em-row-sub' }, `${meta || 'Radio'} · na żywo`)));
         if (withFavorite) {
-            const favB = el('button', {
-                class: 'em-iconbtn', title: 'Ulubione',
-                style: radioStore.isFavorite(s.id) ? `color:${C.green}` : '',
-            }, icon('heart', 20));
-            favB.addEventListener('click', (e) => { e.stopPropagation(); radioStore.toggleFavorite(s.id); renderApp(); });
+            const paintFav = (button) => {
+                const on = radioStore.isFavorite(s.id);
+                button.style.color = on ? C.green : '';
+                button.setAttribute('aria-pressed', String(on));
+            };
+            const favB = el('button', { class: 'em-iconbtn', title: 'Ulubione', 'data-testid': 'em-radio-fav' }, icon('heart', 20));
+            paintFav(favB);
+            favB.addEventListener('click', (e) => {
+                e.stopPropagation();
+                radioStore.toggleFavorite(s.id);
+                // Patch this button and the “Ulubione” list — never rebuild 180 rows.
+                document.querySelectorAll(`[data-station-id="${s.id}"] [data-testid=em-radio-fav]`).forEach(paintFav);
+                const existing = document.querySelector(`[data-radio-favs] [data-fav-id="${s.id}"]`);
+                if (radioStore.isFavorite(s.id)) {
+                    let favList = document.querySelector('[data-radio-favs]');
+                    if (!favList) {
+                        const host = document.querySelector('[data-radio-list]')?.parentElement;
+                        if (host) {
+                            favList = el('div', { 'data-radio-favs': '' });
+                            host.prepend(el('div', { class: 'em-section-title' }, 'Ulubione'), favList);
+                        }
+                    }
+                    if (favList && !existing) {
+                        const added = stationRow(s);
+                        added.dataset.favId = String(s.id);
+                        favList.prepend(added);
+                    }
+                } else if (existing) {
+                    existing.remove();
+                }
+            });
             row.appendChild(favB);
         }
         const playB = el('button', { class: 'em-iconbtn', title: 'Odtwórz' }, icon('play', 22));
@@ -1753,6 +1855,16 @@ export function renderMusicPage(body) {
         items.push({ label: 'Dodaj do playlisty…', act: () => openAddToPlaylistDialog(t) });
         if (t.chapters_url) {
             items.push({ label: 'Rozdziały…', act: () => openChaptersDialog(t) });
+        }
+        if (engine.positionFor(t) > 0) {
+            items.push({
+                label: `Zacznij od początku (zapisane ${fmtDur(engine.positionFor(t))})`,
+                act: () => {
+                    engine.clearPosition(t);
+                    if (engine.current && tkey(engine.current) === tkey(t)) engine.seek(0);
+                    toast('Odtwarzanie od początku');
+                },
+            });
         }        // Pobierz na NAS (m4a) — jak w aplikacji Android (SearchScreen.downloadTrack).
         items.push({ label: 'Pobierz na NAS', act: () => {
             const task = _ctx.progress?.startTask
@@ -2191,7 +2303,13 @@ export function renderMusicPage(body) {
             wrap.appendChild(el('div', { class: 'em-empty' }, 'Brak odcinków — naciśnij „Odśwież”, aby pobrać feed.'));
             return wrap;
         }
-        eps.forEach((t, i) => wrap.appendChild(trackRow(t, i + 1, () => engine.playQueue(eps, i), trackMenuItems)));
+        eps.forEach((t, i) => {
+            const row = trackRow(t, i + 1, () => engine.playQueue(eps, i), trackMenuItems);
+            if (engine.isFinished(t)) {
+                row.appendChild(el('span', { class: 'em-row-badge', 'data-testid': 'em-played-badge' }, 'przesłuchane'));
+            }
+            wrap.appendChild(row);
+        });
         return wrap;
     }
 
@@ -2235,8 +2353,12 @@ export function renderMusicPage(body) {
 
             if (favs.length) {
                 body.appendChild(el('div', { class: 'em-section-title' }, 'Ulubione'));
-                const list = el('div');
-                favs.forEach(s => list.appendChild(stationRow(s)));
+                const list = el('div', { 'data-radio-favs': '' });
+                favs.forEach(s => {
+                    const row = stationRow(s);
+                    row.dataset.favId = String(s.id);
+                    list.appendChild(row);
+                });
                 body.appendChild(list);
             }
 
@@ -2262,7 +2384,7 @@ export function renderMusicPage(body) {
                 (radioFilter === 'Wszystkie' || s.category === radioFilter) &&
                 (!q || foldItem(s, [s.name, s.city, s.category, ...(s.tags || [])].join(' ')).includes(q)));
 
-            const list = el('div');
+            const list = el('div', { 'data-radio-list': '' });
             if (!filtered.length) list.appendChild(el('div', { class: 'em-empty' }, 'Brak stacji dla tych filtrów.'));
             filtered.forEach(s => list.appendChild(stationRow(s)));
             body.appendChild(list);
@@ -2850,7 +2972,7 @@ export function renderMusicPage(body) {
             inner.appendChild(srow);
         } else {
             timeL = el('span', { class: 'em-time' }, '0:00');
-            range = el('input', { type: 'range', class: 'em-range', min: '0', max: '1000', value: '0' });
+            range = el('input', { type: 'range', class: 'em-range', min: '0', max: '1000', value: '0', 'data-testid': 'em-fp-progress', 'aria-label': 'Postęp utworu' });
             range.addEventListener('mousedown', () => seeking = true);
             // One wheel-up listener per open player, removed with it — the old
             // version added a new `window` listener on every track change.
