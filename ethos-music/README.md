@@ -37,6 +37,14 @@ Window-wide keys: **/** jumps to search and focuses the field, **L** likes/unlik
 track, **?** opens the shortcut list. They are ignored while typing and while a dialog is open;
 the player keys (Escape, Space/K, ←/→) stay with the full player.
 
+## Continue listening
+
+The start page opens with a **Kontynuuj słuchanie** shelf built from `ethos.music.positions`
+(ten newest, finished items filtered out): each card shows the cover and `pozostało mm:ss`, and a
+click resumes exactly at the stored spot. The podcast detail filters episodes with
+**Wszystkie / Nieprzesłuchane / Przesłuchane**, shows `pozostało …` on an in-progress episode and
+resets the filter when the podcast is reopened.
+
 ## Instant boot
 
 The last successful `/api/music/state` is kept in `ethos.music.stateCache` (`{v, at, state}`) and

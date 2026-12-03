@@ -1373,7 +1373,13 @@ export function renderMusicPage(body) {
         renderMiniBar();
     }
 
-    function openDetail(d) { app.detail = d; app.queuePanel = false; renderApp(); }
+    let epFilter = 'all';   // podcast episode filter: all | unplayed | played
+    function openDetail(d) {
+        if (d && d.type === 'podcast') epFilter = 'all';
+        app.detail = d;
+        app.queuePanel = false;
+        renderApp();
+    }
     function closeDetail() { app.detail = null; renderApp(); }
     function setTab(i) { app.tab = i; app.detail = null; app.queuePanel = false; renderApp(); }
 
@@ -1522,6 +1528,41 @@ export function renderMusicPage(body) {
             card.appendChild(retry);
             parent.appendChild(card);
             return;
+        }
+
+        // „Kontynuuj słuchanie” — the newest stored positions, resolved to tracks.
+        const positions = Object.entries(engine.positions || {})
+            .sort((a, b) => (Number(b[1] && b[1].at) || 0) - (Number(a[1] && a[1].at) || 0))
+            .slice(0, 10);
+        if (positions.length) {
+            const index = new Map();
+            const remember = (track) => { if (track) index.set(tkey(track), track); };
+            store.history.forEach(remember);
+            store.liked.forEach(remember);
+            store.playlists.forEach(pl => (pl.tracks || []).forEach(remember));
+            Object.values(store.podcasts.episodes || {}).forEach(list => (list || []).forEach(remember));
+            const resumable = positions
+                .map(([key, entry]) => ({ track: index.get(key), entry }))
+                .filter(x => x.track && !engine.isFinished(x.track));
+            if (resumable.length) {
+                parent.appendChild(el('div', { class: 'em-section-title' }, 'Kontynuuj słuchanie'));
+                const shelf = el('div', { class: 'em-grid em-shelf', 'data-testid': 'em-resume-shelf' });
+                resumable.forEach(({ track, entry }) => {
+                    const dur = Number(track.dur || track.duration) || 0;
+                    const left = dur > entry.pos ? dur - entry.pos : 0;
+                    const card = el('div', { class: 'em-card', 'data-testid': 'em-resume-card' },
+                        coverImg(track.thumb || track.thumbnail || '', track.title || ''),
+                        el('div', { class: 'em-card-label' }, track.title || ''),
+                        el('div', { class: 'em-card-sub' },
+                            left ? `pozostało ${fmtDur(left)}` : `od ${fmtDur(entry.pos)}`));
+                    activate(card, () => {
+                        engine.playFrom(track, entry.pos);
+                        toast(`Wznawiam „${track.title || ''}”`);
+                    });
+                    shelf.appendChild(card);
+                });
+                parent.appendChild(shelf);
+            }
         }
 
         if (store.history.length) {
@@ -2417,10 +2458,41 @@ export function renderMusicPage(body) {
             wrap.appendChild(el('div', { class: 'em-empty' }, 'Brak odcinków — naciśnij „Odśwież”, aby pobrać feed.'));
             return wrap;
         }
-        eps.forEach((t, i) => {
+
+        // Filter by listening state; the choice resets when the podcast is reopened.
+        const chips = el('div', { class: 'em-chips' });
+        [['all', 'Wszystkie'], ['unplayed', 'Nieprzesłuchane'], ['played', 'Przesłuchane']].forEach(([key, label]) => {
+            chips.appendChild(el('button', {
+                class: 'em-chip' + (epFilter === key ? ' active' : ''),
+                'data-testid': `em-ep-filter-${key}`,
+                onclick: () => { epFilter = key; renderApp(); },
+            }, label));
+        });
+        wrap.appendChild(chips);
+
+        const visible = eps.filter((ep) => {
+            if (epFilter === 'played') return engine.isFinished(ep);
+            if (epFilter === 'unplayed') return !engine.isFinished(ep);
+            return true;
+        });
+        if (!visible.length) {
+            wrap.appendChild(el('div', { class: 'em-empty' }, epFilter === 'played'
+                ? 'Żaden odcinek nie jest jeszcze przesłuchany.'
+                : 'Wszystkie odcinki są już przesłuchane.'));
+            return wrap;
+        }
+        visible.forEach((t) => {
+            const i = eps.indexOf(t);
             const row = trackRow(t, i + 1, () => engine.playQueue(eps, i), trackMenuItems);
             if (engine.isFinished(t)) {
                 row.appendChild(el('span', { class: 'em-row-badge', 'data-testid': 'em-played-badge' }, 'przesłuchane'));
+            } else {
+                const pos = engine.positionFor(t);
+                const dur = Number(t.dur || t.duration) || 0;
+                if (pos > 0 && dur > pos) {
+                    row.appendChild(el('span', { class: 'em-row-badge', 'data-testid': 'em-remaining-badge' },
+                        `pozostało ${fmtDur(dur - pos)}`));
+                }
             }
             wrap.appendChild(row);
         });
