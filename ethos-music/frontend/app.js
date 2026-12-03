@@ -157,6 +157,10 @@ function ensureStyles() {
 .em-stat-label{font-size:11.5px;font-weight:600;color:${C.secondary};text-transform:uppercase;letter-spacing:.5px}
 .em-card{background:${C.card};border-radius:10px;padding:12px;cursor:pointer;transition:background .15s;min-width:0}
 .em-card:hover{background:${C.elevated}}
+.em-card{position:relative}
+.em-card-heart{position:absolute;top:8px;right:8px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border:none;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;cursor:pointer;opacity:0;transition:opacity .12s;z-index:2}
+.em-card:hover .em-card-heart, .em-card:focus-within .em-card-heart, .em-card-heart[aria-pressed="true"]{opacity:1}
+@media (hover: none) { .em-card-heart{opacity:.9} }
 .em-card{content-visibility:auto;contain-intrinsic-size:auto 214px}
 .em-card-cover{width:100%;aspect-ratio:1/1;border-radius:8px;object-fit:cover;display:block;background:var(--em-thumb);margin-bottom:10px}
 .em-card-label{font-size:13.5px;font-weight:600;color:${C.white};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -962,6 +966,7 @@ const store = {
         this.history = st.history || [];
         this.podcasts = st.podcasts || { subscribed: [], episodes: {} };
         this.loaded = true;
+        if (this._likeSubs.length) this._emitLikes();
     },
 
     /**
@@ -1015,12 +1020,32 @@ const store = {
         } catch (e) { this.sharedPlaylists = []; }
     },
 
+    _likeSubs: [],
+
+    /** Subscribe to like/unlike. Returns an unsubscribe function. */
+    onLikes(fn) {
+        this._likeSubs.push(fn);
+        return () => { this._likeSubs = this._likeSubs.filter((f) => f !== fn); };
+    },
+
+    _emitLikes() {
+        this._likeSubs.slice().forEach((fn) => {
+            try { fn(); } catch (e) { /* a broken listener must not stop the rest */ }
+        });
+    },
+
+    _likeSet() {
+        if (!this._likeIndex) this._likeIndex = new Set(this.liked.map(tkey));
+        return this._likeIndex;
+    },
+
     isLiked(t) {
         // A Set keeps this O(1): the old `some()` walked the whole liked list for
         // every row, so a big library plus a long playlist was quadratic.
-        if (!this._likeIndex) this._likeIndex = new Set(this.liked.map(tkey));
-        return this._likeIndex.has(tkey(t));
+        return this._likeSet().has(tkey(t));
     },
+
+    isKeyLiked(key) { return this._likeSet().has(String(key || '')); },
 
     async toggleLike(t, toastFn) {
         const liked = this.isLiked(t);
@@ -1035,6 +1060,7 @@ const store = {
             this.liked.push(t);
             this._likeIndex = null;
         }
+        this._emitLikes();
     },
 
     async createPlaylist(name, toastFn) {
@@ -1391,6 +1417,18 @@ export function renderMusicPage(body) {
         if (openSwipe && !openSwipe.contains(e.target)) closeSwipe();
     }, true);
 
+    // Any like change repaints every mounted heart from the store, so a row, a card
+    // and the mini bar can never disagree.
+    store.onLikes(() => {
+        document.querySelectorAll('[data-like-key]').forEach((node) => {
+            const on = store.isKeyLiked(node.getAttribute('data-like-key'));
+            node.style.color = on ? C.green : '';
+            node.setAttribute('aria-pressed', String(on));
+        });
+        const tile = root.querySelector('[data-testid=em-stat-liked] .em-stat-value');
+        if (tile) tile.textContent = String(store.liked.length);
+    });
+
     // One swipe per window: the content follows the finger and commits to the next tab.
     // Moves are tracked on the document (no pointer capture — capturing would retarget
     // clicks on the buttons inside the content).
@@ -1497,8 +1535,9 @@ export function renderMusicPage(body) {
     }
 
     let epFilter = 'all';   // podcast episode filter: all | unplayed | played
+    let epLikedOnly = false;
     function openDetail(d) {
-        if (d && d.type === 'podcast') epFilter = 'all';
+        if (d && d.type === 'podcast') { epFilter = 'all'; epLikedOnly = false; }
         app.detail = d;
         app.queuePanel = false;
         renderApp();
@@ -1691,6 +1730,7 @@ export function renderMusicPage(body) {
                     const dur = Number(track.dur || track.duration) || 0;
                     const left = dur > entry.pos ? dur - entry.pos : 0;
                     const card = el('div', { class: 'em-card', 'data-testid': 'em-resume-card' },
+                        cardHeart(track),
                         coverImg(track.thumb || track.thumbnail || '', track.title || ''),
                         el('div', { class: 'em-card-label' }, track.title || ''),
                         el('div', { class: 'em-card-sub' },
@@ -1734,8 +1774,21 @@ export function renderMusicPage(body) {
         }
     }
 
+    function cardHeart(t) {
+        const heart = el('button', {
+            class: 'em-card-heart', title: 'Polub', 'data-testid': 'em-card-heart',
+            'data-like-key': tkey(t), 'aria-pressed': String(store.isLiked(t)),
+        }, icon('heart', 15));
+        if (store.isLiked(t)) heart.style.color = C.green;
+        heart.addEventListener('click', (e) => {
+            e.stopPropagation();
+            store.toggleLike(t, toast);
+        });
+        return heart;
+    }
+
     function historyCard(t) {
-        const card = el('div', { class: 'em-card' }, coverImg(t.thumb, t.title), el('div', { class: 'em-card-label' }, t.title));
+        const card = el('div', { class: 'em-card' }, cardHeart(t), coverImg(t.thumb, t.title), el('div', { class: 'em-card-label' }, t.title));
         activate(card, () => engine.playQueue(store.history.slice(), store.history.indexOf(t)));
         return swipeRow(card, {
             name: 'card-track',
@@ -2104,17 +2157,17 @@ export function renderMusicPage(body) {
 
         const likeB = el('button', {
             class: 'em-iconbtn em-row-heart', title: 'Polub', 'data-testid': 'em-row-heart',
-            'aria-pressed': String(store.isLiked(t)),
+            'data-like-key': tkey(t), 'aria-pressed': String(store.isLiked(t)),
         }, icon('heart', 18));
-        if (store.isLiked(t)) likeB.style.color = C.green;
+        const paintHeart = () => {
+            const on = store.isLiked(t);
+            likeB.style.color = on ? C.green : '';
+            likeB.setAttribute('aria-pressed', String(on));
+        };
+        paintHeart();
         likeB.addEventListener('click', (e) => {
             e.stopPropagation();
-            store.toggleLike(t, toast).then(() => {
-                const on = store.isLiked(t);
-                likeB.style.color = on ? C.green : '';
-                likeB.setAttribute('aria-pressed', String(on));
-                renderMiniBar();
-            });
+            store.toggleLike(t, toast);
         });
         row.appendChild(likeB);
 
@@ -2973,7 +3026,14 @@ export function renderMusicPage(body) {
         });
         wrap.appendChild(chips);
 
+        chips.appendChild(el('button', {
+            class: 'em-chip' + (epLikedOnly ? ' active' : ''),
+            'data-testid': 'em-ep-liked',
+            onclick: () => { epLikedOnly = !epLikedOnly; renderApp(); },
+        }, '♥ Tylko polubione'));
+
         const visible = eps.filter((ep) => {
+            if (epLikedOnly && !store.isLiked(ep)) return false;
             if (epFilter === 'played') return engine.isFinished(ep);
             if (epFilter === 'unplayed') return !engine.isFinished(ep);
             return true;
@@ -3148,6 +3208,7 @@ export function renderMusicPage(body) {
         parent.appendChild(nasBox);
         let nasQuery = '';
         let nasTimer = null;
+        let nasLikedOnly = false;
         const nasList = el('div');
 
         const sortNas = (items) => {
@@ -3164,9 +3225,11 @@ export function renderMusicPage(body) {
         const paintNasList = (items) => {
             nasList.replaceChildren();
             const q = foldPl(nasQuery);
-            const shown = sortNas(q
+            let shown = q
                 ? items.filter(it => foldItem(it, `${it.title || it.name} ${it.artist || ''}`).includes(q))
-                : items);
+                : items;
+            if (nasLikedOnly) shown = shown.filter(it => store.isKeyLiked(tkey(libraryTrack(it))));
+            shown = sortNas(shown);
             if (!shown.length) {
                 nasList.appendChild(el('div', { class: 'em-empty' }, 'Brak plików pasujących do filtra.'));
                 return;
@@ -3269,6 +3332,11 @@ export function renderMusicPage(body) {
                 clearTimeout(nasTimer);
                 nasTimer = setTimeout(() => paintNasList(items), 90);
             });
+            chips.appendChild(el('button', {
+                class: 'em-chip' + (nasLikedOnly ? ' active' : ''),
+                'data-testid': 'em-nas-liked',
+                onclick: () => { nasLikedOnly = !nasLikedOnly; paintNas(); },
+            }, '♥ Tylko polubione'));
             nasBox.append(chips, field, nasList);
             paintNasList(items);
         };
@@ -3690,14 +3758,13 @@ export function renderMusicPage(body) {
         const likedNow = () => store.isLiked(t);
         const likeB = el('button', {
             class: 'em-iconbtn', title: 'Polub', 'data-testid': 'em-mini-like',
+            'data-like-key': tkey(t), 'aria-pressed': String(likedNow()),
             style: likedNow() ? `color:${C.green}` : '',
         }, icon('heart', 22));
         likeB.setAttribute('aria-pressed', String(likedNow()));
         likeB.addEventListener('click', async (e) => {
             e.stopPropagation();
             await store.toggleLike(t, toast);
-            likeB.style.color = likedNow() ? C.green : '';
-            likeB.setAttribute('aria-pressed', String(likedNow()));
         });
         const muteB = el('button', { class: 'em-iconbtn', title: 'Wycisz', 'data-testid': 'em-mini-mute' },
             icon(engine.muted || engine.volume === 0 ? 'volOff' : engine.volume < 0.5 ? 'volLow' : 'volHigh', 22));

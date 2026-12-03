@@ -111,8 +111,14 @@ Every track row carries a heart (hover/focus on desktop, always visible on touch
 like in place — `aria-pressed`, colour and the mini player stay in sync, and it shares the single
 `/api/music/liked` path with the ⋮ menu and the `L` key.
 
+A single `store.on('likes')` event repaints every mounted heart (row, card, mini bar) and the
+home **Polubione** tile from the store, so two views of the same track can never disagree — a like
+from the mini player instantly colours the matching row. Track cards (resume, history) carry their
+own heart.
+
 Search has a **♥ Tylko polubione** chip that narrows the track and library sections to the liked set
-client-side. The liked collection sorts by **Ostatnio dodane / Tytuł / Wykonawca**
+client-side; the NAS list (`em-nas-liked`) and the podcast episode list (`em-ep-liked`) have the
+same chip. The liked collection sorts by **Ostatnio dodane / Tytuł / Wykonawca**
 (`ethos.music.likedSort`) and the playlist grid by **Nazwa / Najnowsze**
 (`ethos.music.playlistSort`); both remember the choice and only re-paint the affected list.
 
