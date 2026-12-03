@@ -13,7 +13,38 @@ the EthOS Music Android app.
 Feedback goes through the global Notification Center (`ctx.notifications`) and downloads report in
 the shared progress panel — there is no package-local toast or progress UI.
 
+## Library
+
+The **Biblioteka** tab holds the liked collection, your playlists, the playlists shared with you and
+`Pobrane na NAS` — the tracks downloaded to the NAS (`GET /api/music/library`), with play-all,
+per-track delete and a refresh button. Playlist detail also carries **Zmień nazwę**
+(`PATCH /api/music/playlists/{id}`), so a name no longer has to be fixed on the phone.
+
+## Performance
+
+A large library stays responsive because:
+
+- list rows are appended in chunks of 120 as the scroll reaches the sentinel (`chunkedList`),
+- long lists use `content-visibility: auto`, so off-screen rows are not laid out,
+- artwork is `loading="lazy" decoding="async"`,
+- `store.isLiked()` is a `Set` lookup instead of a linear scan per row,
+- radio/podcast filters are debounced and memoise the folded haystack per item,
+- the persisted playback session keeps a 120-track window instead of the whole queue,
+- the full player rebuilds **once** per track change and removes the listeners it attaches
+  (the previous version rebuilt twice and leaked a `window` listener each time).
+
+Measured with the harness described below: opening a 2 000-track collection went from ~540 ms to
+~70 ms, and 10 track changes in the full player from 20 rebuilds + 20 leaked listeners to 10 + 0.
+
 ## Development
 
 `frontend/app.js` exports `render(container, ctx)`. Bump `version`, prepend `changelog`, then
 rebuild/sign with `ethos-pack`.
+
+The window can be driven headless without a NAS: `tests/qa_package_music.py` in the EthOS core
+checkout serves this module with a mocked `/api/music/*` and asserts the rendering,
+scroll-chunking, listener and NAS-library behaviour:
+
+```bash
+cd ~/apps/compose/ethos-nas && .venv/bin/python tests/qa_package_music.py
+```

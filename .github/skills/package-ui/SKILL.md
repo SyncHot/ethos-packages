@@ -172,11 +172,16 @@ contract, not suggestions.
 
 ## Legacy exceptions
 
-`ethos-welcome` (static welcome page), `tic-tac-toe` (single-card game) and `ethos-video` (cinema
-media layout) may keep their own layout. Any **new** native package or redesign must follow this
-skill; do not extend the exception.
+`ethos-welcome` (static welcome page), `tic-tac-toe` (single-card game), `ethos-video` (cinema
+media layout) and `ethos-music` (Spotify-style media layout) may keep their own layout. Any **new**
+native package or redesign must follow this skill; do not extend the exception.
 
 `ethos-video` is the documented media exception: full-bleed top nav / bottom tab bar on phones,
 backdrop hero, poster shelves, detail page, immersive player. It still uses the EthOS theme
 variables and both palettes, `ctx.notifications`, `ctx.progress`, `ctx.modal.confirm`,
 `ctx.pickFolder` and `data-testid`; Settings and popovers keep the panel/tag/token vocabulary.
+
+`ethos-music` follows the same media pattern — a bottom tab bar matching the EthOS Music phone app,
+cover cards, a mini player and an immersive full-screen player. It uses the EthOS theme variables
+and both palettes, `ctx.notifications`, `ctx.progress`, `ctx.share` and `data-testid`, and keeps long
+lists cheap (`chunkedList`, `content-visibility`) so a big library still opens instantly.

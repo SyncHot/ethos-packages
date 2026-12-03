@@ -85,6 +85,7 @@ const ICONS = {
     check: '<polyline points="5,13 9,17 19,7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
     download: '<path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/>',
     timer: '<path d="M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42A8.96 8.96 0 0 0 12 4a9 9 0 1 0 9 9c0-2.12-.74-4.07-1.97-5.61z"/>',
+    edit: '<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>',
 };
 
 function icon(name, size = 24) {
@@ -147,6 +148,7 @@ function ensureStyles() {
 .em-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:14px}
 .em-card{background:${C.card};border-radius:10px;padding:12px;cursor:pointer;transition:background .15s;min-width:0}
 .em-card:hover{background:${C.elevated}}
+.em-card{content-visibility:auto;contain-intrinsic-size:auto 214px}
 .em-card-cover{width:100%;aspect-ratio:1/1;border-radius:8px;object-fit:cover;display:block;background:var(--em-thumb);margin-bottom:10px}
 .em-card-label{font-size:13.5px;font-weight:600;color:${C.white};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .em-card-sub{font-size:12px;color:${C.secondary};margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -171,6 +173,9 @@ function ensureStyles() {
 .em-row-logo{width:48px;height:48px;border-radius:6px;object-fit:contain;background:var(--em-thumb);flex:none;padding:5px;box-sizing:border-box}
 .em-row{display:flex;align-items:center;gap:14px;padding:7px 10px;border-radius:8px;cursor:pointer;min-width:0}
 .em-row:hover{background:var(--em-hover)}
+/* Off-screen rows are skipped by the layout/paint engine — a 2 000-track
+   playlist keeps the first screen cheap instead of styling every row. */
+.em-row{content-visibility:auto;contain-intrinsic-size:auto 62px}
 .em-row-idx{width:18px;text-align:center;font-size:13px;color:${C.secondary};flex:none;font-variant-numeric:tabular-nums}
 .em-row-thumb{width:48px;height:48px;border-radius:6px;object-fit:cover;background:var(--em-thumb);flex:none;display:block}
 .em-row-main{flex:1;min-width:0}
@@ -262,6 +267,11 @@ function el(tag, attrs = {}, ...children) {
         else if (v === true) n.setAttribute(k, '');
         else n.setAttribute(k, v);
     }
+    // Icon-only buttons get their accessible name from the tooltip, so a screen
+    // reader announces “Odtwórz / wstrzymaj” instead of an empty button.
+    if ((n.tagName === 'BUTTON' || n.tagName === 'A') && n.title && !n.getAttribute('aria-label') && !n.textContent.trim()) {
+        n.setAttribute('aria-label', n.title);
+    }
     for (const c of children.flat()) {
         if (c == null || c === false) continue;
         if (typeof c === 'string') {
@@ -293,6 +303,8 @@ function fmtDate(epochSec) {
 function tkey(t) { return `${t.id}|${t.title}`; }
 
 // ── Audio engine (module-level singleton — playback survives re-renders)
+const SESSION_QUEUE_LIMIT = 120;
+
 class Engine {
     constructor() {
         this.audio = new Audio();
@@ -355,10 +367,21 @@ class Engine {
     // ── Sesja odtwarzania (przetrwa odświeżenie strony) ──────────────────
     saveSession() {
         if (!this.current) return;
+        // Persist a window around the current track, not the whole queue: a
+        // 2 000-track playlist serialised every 5 s is ~400 KB of blocking
+        // JSON + localStorage work on the main thread.
+        const total = this.queue.length;
+        let queue = this.queue;
+        let index = this.index;
+        if (total > SESSION_QUEUE_LIMIT) {
+            const start = Math.max(0, Math.min(this.index - 20, total - SESSION_QUEUE_LIMIT));
+            queue = this.queue.slice(start, start + SESSION_QUEUE_LIMIT);
+            index = this.index - start;
+        }
         try {
             localStorage.setItem('ethos.music.session', JSON.stringify({
-                queue: this.queue,
-                index: this.index,
+                queue,
+                index,
                 pos: Number(this.audio.currentTime) || 0,
                 shuffle: this.shuffle,
                 repeat: this.repeat,
@@ -533,11 +556,13 @@ const store = {
     liked: [], playlists: [], history: [], podcasts: { subscribed: [], episodes: {} },
     sharedPlaylists: [],
     loaded: false,
+    _likeIndex: null,   // Set<`id|title`> — invalidated on every liked mutation
 
     async load() {
         try {
             const st = await apiJsonFetch('/api/music/state');
             this.liked = st.liked || [];
+            this._likeIndex = null;
             this.playlists = st.playlists || [];
             this.history = st.history || [];
             this.podcasts = st.podcasts || { subscribed: [], episodes: {} };
@@ -553,7 +578,12 @@ const store = {
         } catch (e) { this.sharedPlaylists = []; }
     },
 
-    isLiked(t) { return this.liked.some(x => tkey(x) === tkey(t)); },
+    isLiked(t) {
+        // A Set keeps this O(1): the old `some()` walked the whole liked list for
+        // every row, so a big library plus a long playlist was quadratic.
+        if (!this._likeIndex) this._likeIndex = new Set(this.liked.map(tkey));
+        return this._likeIndex.has(tkey(t));
+    },
 
     async toggleLike(t, toastFn) {
         const liked = this.isLiked(t);
@@ -561,8 +591,13 @@ const store = {
             if (liked) await apiJsonFetch('/api/music/liked', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: tkey(t) }) });
             else await apiJsonFetch('/api/music/liked', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: t }) });
         } catch (e) { toastFn('Polubienia nie zsynchronizowane — brak połączenia'); return; }
-        if (liked) this.liked = this.liked.filter(x => tkey(x) !== tkey(t));
-        else this.liked.push(t);
+        if (liked) {
+            this.liked = this.liked.filter(x => tkey(x) !== tkey(t));
+            this._likeIndex = null;
+        } else {
+            this.liked.push(t);
+            this._likeIndex = null;
+        }
     },
 
     async createPlaylist(name, toastFn) {
@@ -577,6 +612,14 @@ const store = {
         try { await apiJsonFetch(`/api/music/playlists/${pid}`, { method: 'DELETE' }); }
         catch (e) { toastFn('Nie udało się usunąć playlisty'); return false; }
         this.playlists = this.playlists.filter(p => p.id !== pid);
+        return true;
+    },
+
+    async renamePlaylist(pid, name, toastFn) {
+        try { await apiJsonFetch(`/api/music/playlists/${pid}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }); }
+        catch (e) { toastFn('Nie udało się zmienić nazwy playlisty'); return false; }
+        const pl = this.playlists.find(p => p.id === pid);
+        if (pl) pl.name = name;
         return true;
     },
 
@@ -760,6 +803,34 @@ const podcastCatalog = {
     },
 };
 
+// Downloaded tracks on the NAS (`/api/music/library`). Cached per window so
+// switching tabs does not re-scan the folder; refreshed on demand.
+const nasLibrary = {
+    data: null,
+    loading: false,
+    error: '',
+
+    async ensure(reload = false) {
+        if (reload) this.data = null;
+        if (this.data || this.loading) return this.data;
+        this.loading = true;
+        this.error = '';
+        try {
+            const res = await apiJsonFetch('/api/music/library?limit=2000');
+            this.data = res.items || [];
+        } catch (e) {
+            this.error = 'Nie udało się wczytać utworów z NAS';
+        } finally {
+            this.loading = false;
+        }
+        return this.data;
+    },
+
+    forget(name) {
+        if (this.data) this.data = this.data.filter(it => it.name !== name);
+    },
+};
+
 // Polish folding — must match backend/services/music_search.fold().
 function foldPl(value) {
     return String(value || '')
@@ -768,6 +839,19 @@ function foldPl(value) {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, ' ')
         .trim();
+}
+
+// The catalog lists are static between reloads, so the folded haystack of an
+// item is computed once and reused — filtering 200+ stations on every keystroke
+// used to re-fold (and normalise) every name.
+const _foldCache = new WeakMap();
+function foldItem(item, text) {
+    let folded = _foldCache.get(item);
+    if (folded === undefined) {
+        folded = foldPl(text);
+        _foldCache.set(item, folded);
+    }
+    return folded;
 }
 
 // ── Search history (local, capped) ───────────────────────────────────
@@ -868,7 +952,7 @@ export function renderMusicPage(body) {
     }
 
     function stationRow(s, withFavorite = true) {
-        const row = el('div', { class: 'em-row' });
+        const row = el('div', { class: 'em-row', 'data-station-id': String(s.id || '') });
         if (s.logo) {
             const img = el('img', { class: 'em-row-logo', src: s.logo, alt: '', loading: 'lazy' });
             img.addEventListener('error', () => img.replaceWith(stationFallback(s)), { once: true });
@@ -907,7 +991,7 @@ export function renderMusicPage(body) {
         const subLabel = subscribed
             ? 'Subskrybowany'
             : [entry.category, entry.episode_count ? `${entry.episode_count} odc.` : ''].filter(Boolean).join(' · ');
-        const card = el('div', { class: 'em-card' },
+        const card = el('div', { class: 'em-card', 'data-podcast-url': entry.rss_url },
             coverImg(entry.cover_url || '', entry.name),
             el('div', { class: 'em-card-label' }, entry.name),
             el('div', { class: 'em-card-sub' }, subLabel));
@@ -978,7 +1062,7 @@ export function renderMusicPage(body) {
 
     function playlistCard(pl) {
         const cover = pl.tracks.length ? coverImg(pl.tracks[0].thumb, pl.name) : defaultCover(pl.name);
-        const card = el('div', { class: 'em-card' }, cover, el('div', { class: 'em-card-label' }, pl.name), el('div', { class: 'em-card-sub' }, `${pl.tracks.length} utworów`));
+        const card = el('div', { class: 'em-card', 'data-playlist-id': String(pl.id || '') }, cover, el('div', { class: 'em-card-label' }, pl.name), el('div', { class: 'em-card-sub' }, `${pl.tracks.length} utworów`));
         card.addEventListener('click', () => openDetail({ type: 'playlist', id: pl.id }));
         return card;
     }
@@ -999,7 +1083,7 @@ export function renderMusicPage(body) {
     }
 
     function coverImg(src, label) {
-        const img = el('img', { class: 'em-card-cover', alt: '' });
+        const img = el('img', { class: 'em-card-cover', alt: '', loading: 'lazy', decoding: 'async' });
         if (src) { img.src = src; img.addEventListener('error', () => { img.replaceWith(defaultCover(label)); }, { once: true }); }
         else return defaultCover(label);
         return img;
@@ -1026,6 +1110,7 @@ export function renderMusicPage(body) {
             class: 'em-searchfield', type: 'text',
             placeholder: 'Czego chcesz posłuchać? Utwory, podcasty, stacje radiowe…',
             value: app.searchQ,
+            'data-testid': 'em-search',
         });
         parent.appendChild(field);
 
@@ -1175,7 +1260,7 @@ export function renderMusicPage(body) {
                     `Utwory${data.tracks.total ? ` (${data.tracks.total})` : ''}`));
                 const queue = tracks.map(normalizeTrack);
                 const list = el('div');
-                queue.forEach((t, i) => list.appendChild(trackRow(t, i + 1, () => engine.playQueue(queue, i), trackMenuItems(t))));
+                queue.forEach((t, i) => list.appendChild(trackRow(t, i + 1, () => engine.playQueue(queue, i), trackMenuItems)));
                 resultsBox.appendChild(list);
                 if (data.tracks.has_more) {
                     const more = el('button', { class: 'em-more' }, 'Więcej wyników');
@@ -1202,7 +1287,7 @@ export function renderMusicPage(body) {
                 resultsBox.appendChild(el('div', { class: 'em-section-title' }, 'W bibliotece'));
                 const queue = library.map(libraryTrack);
                 const list = el('div');
-                queue.forEach((t, i) => list.appendChild(trackRow(t, i + 1, () => engine.playQueue(queue, i), trackMenuItems(t))));
+                queue.forEach((t, i) => list.appendChild(trackRow(t, i + 1, () => engine.playQueue(queue, i), trackMenuItems)));
                 resultsBox.appendChild(list);
             }
 
@@ -1285,9 +1370,11 @@ export function renderMusicPage(body) {
 
     // ── Track row + context menu (Components.kt) ─────────────────────
     function trackRow(t, idx, onPlay, menuItems) {
-        const row = el('div', { class: 'em-row' });
+        const row = el('div', { class: 'em-row', 'data-track-id': String(t.id || '') });
         const idxEl = el('span', { class: 'em-row-idx' }, String(idx));
-        const thumb = t.thumb ? el('img', { class: 'em-row-thumb', src: t.thumb, alt: '' }) : defaultRowThumb();
+        const thumb = t.thumb
+            ? el('img', { class: 'em-row-thumb', src: t.thumb, alt: '', loading: 'lazy', decoding: 'async' })
+            : defaultRowThumb();
         row.append(idxEl, thumb);
         row.appendChild(el('div', { class: 'em-row-main' },
             el('div', { class: 'em-row-title' }, t.title),
@@ -1308,6 +1395,38 @@ export function renderMusicPage(body) {
         return d;
     }
 
+    /**
+     * Long lists are appended in chunks: building a 2 000-track collection up
+     * front blocks the click for half a second, while the user can only see the
+     * first screen. Rows are added when a sentinel near the bottom scrolls in.
+     */
+    const LIST_CHUNK = 120;
+
+    function chunkedList(parent, items, renderRow) {
+        if (typeof IntersectionObserver !== 'function') {
+            items.forEach((item, i) => parent.appendChild(renderRow(item, i)));
+            return;
+        }
+        const total = items.length;
+        let shown = 0;
+        const sentinel = el('div', { class: 'em-sentinel', 'data-testid': 'em-list-more' });
+        const appendChunk = () => {
+            const end = Math.min(total, shown + LIST_CHUNK);
+            const frag = document.createDocumentFragment();
+            for (let i = shown; i < end; i += 1) frag.appendChild(renderRow(items[i], i));
+            shown = end;
+            parent.insertBefore(frag, sentinel);
+            if (shown >= total) { sentinel.remove(); io.disconnect(); }
+        };
+        const io = new IntersectionObserver((entries) => {
+            if (!sentinel.isConnected) { io.disconnect(); return; }
+            if (entries.some(e => e.isIntersecting)) appendChunk();
+        }, { rootMargin: '600px' });
+        parent.appendChild(sentinel);
+        appendChunk();
+        io.observe(sentinel);
+    }
+
     function trackMenuItems(t) {
         const items = [
             { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
@@ -1316,7 +1435,7 @@ export function renderMusicPage(body) {
         items.push(store.isLiked(t)
             ? { label: 'Usuń z polubionych', act: () => store.toggleLike(t, toast).then(renderApp) }
             : { label: 'Polub', act: () => store.toggleLike(t, toast).then(renderApp) });
-        items.push({ label: 'Dodaj do playlisty…', act: (e) => openAddToPlaylistDialog(e, t) });        // Pobierz na NAS (m4a) — jak w aplikacji Android (SearchScreen.downloadTrack).
+        items.push({ label: 'Dodaj do playlisty…', act: () => openAddToPlaylistDialog(t) });        // Pobierz na NAS (m4a) — jak w aplikacji Android (SearchScreen.downloadTrack).
         items.push({ label: 'Pobierz na NAS', act: () => {
             const task = _ctx.progress?.startTask
                 ? _ctx.progress.startTask({ appId: 'pkg-ethos-music', title: t.title, detail: 'Pobieranie na NAS…', testIdPrefix: 'music-download' })
@@ -1413,7 +1532,7 @@ export function renderMusicPage(body) {
     }
 
     // ── Add-to-playlist dialog (AddToPlaylistDialog.kt) ──────────────
-    function openAddToPlaylistDialog(anchorEvt, t) {
+    function openAddToPlaylistDialog(t) {
         const backdrop = el('div', { class: 'em-dialog-backdrop' });
         const dlg = el('div', { class: 'em-dialog' }, el('h3', {}, 'Dodaj do playlisty'));
 
@@ -1453,6 +1572,7 @@ export function renderMusicPage(body) {
     let podcastFilter = 'Wszystkie';
     let podcastQuery = '';
     let podcastVisible = 30;
+    let podcastPaintTimer = null;
 
     function viewPodcasts(parent) {
         const subs = store.podcasts.subscribed;
@@ -1471,6 +1591,7 @@ export function renderMusicPage(body) {
         const field = el('input', {
             class: 'em-searchfield', type: 'text',
             placeholder: 'Szukaj polskich podcastów…', value: podcastQuery,
+            'data-testid': 'em-podcast-search',
         });
         parent.appendChild(field);
 
@@ -1509,7 +1630,7 @@ export function renderMusicPage(body) {
             const q = foldPl(podcastQuery);
             const filtered = items.filter(p =>
                 (podcastFilter === 'Wszystkie' || p.category === podcastFilter) &&
-                (!q || foldPl([p.name, p.author, p.category].join(' ')).includes(q)));
+                (!q || foldItem(p, [p.name, p.author, p.category].join(' ')).includes(q)));
 
             if (!filtered.length) {
                 gridBox.appendChild(el('div', { class: 'em-empty' }, 'Brak podcastów dla tych filtrów.'));
@@ -1528,7 +1649,13 @@ export function renderMusicPage(body) {
             }
         }
 
-        field.addEventListener('input', () => { podcastQuery = field.value; podcastVisible = 30; paint(); });
+        field.addEventListener('input', () => {
+            podcastQuery = field.value;
+            podcastVisible = 30;
+            // Debounced: re-rendering the grid on every keystroke is wasted work.
+            clearTimeout(podcastPaintTimer);
+            podcastPaintTimer = setTimeout(paint, 90);
+        });
         paint();
         if (!podcastCatalog.data) {
             podcastCatalog.ensure().then(() => { if (document.contains(gridBox)) paint(); });
@@ -1586,6 +1713,30 @@ export function renderMusicPage(body) {
         input.focus();
     }
 
+    function openRenamePlaylistDialog(pl) {
+        const backdrop = el('div', { class: 'em-dialog-backdrop' });
+        const dlg = el('div', { class: 'em-dialog' }, el('h3', {}, 'Zmień nazwę playlisty'));
+        const input = el('input', { type: 'text', value: pl.name, 'data-testid': 'em-rename-input' });
+        dlg.appendChild(input);
+        const btns = el('div', { class: 'em-dialog-btnrow' },
+            el('button', { class: 'em-btn ghost', onclick: () => backdrop.remove() }, 'Anuluj'),
+            el('button', { class: 'em-btn', 'data-testid': 'em-rename-save', onclick: async () => {
+                const name = input.value.trim();
+                if (!name || name === pl.name) { backdrop.remove(); return; }
+                btns.lastElementChild.disabled = true;
+                const ok = await store.renamePlaylist(pl.id, name, toast);
+                backdrop.remove();
+                if (ok) { toast('Nazwa zmieniona', 'success'); renderApp(); }
+            } }, 'Zapisz'));
+        dlg.appendChild(btns);
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') btns.lastElementChild.click(); });
+        backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) backdrop.remove(); });
+        backdrop.appendChild(dlg);
+        root.appendChild(backdrop);
+        input.focus();
+        input.select();
+    }
+
     function viewPodcastDetail(pid) {
         const p = store.podcasts.subscribed.find(s => s.id === pid);
         const wrap = el('div');
@@ -1625,13 +1776,14 @@ export function renderMusicPage(body) {
             wrap.appendChild(el('div', { class: 'em-empty' }, 'Brak odcinków — naciśnij „Odśwież”, aby pobrać feed.'));
             return wrap;
         }
-        eps.forEach((t, i) => wrap.appendChild(trackRow(t, i + 1, () => engine.playQueue(eps, i), trackMenuItems(t))));
+        eps.forEach((t, i) => wrap.appendChild(trackRow(t, i + 1, () => engine.playQueue(eps, i), trackMenuItems)));
         return wrap;
     }
 
     // ── Radio (RadioScreen.kt) ───────────────────────────────────────
     let radioFilter = 'Wszystkie';
     let radioQuery = '';
+    let radioPaintTimer = null;
 
     function viewRadio(parent) {
         parent.appendChild(el('h1', { class: 'em-h1' }, 'Radio'));
@@ -1639,6 +1791,7 @@ export function renderMusicPage(body) {
             'Polskie stacje na żywo — dotknij, aby słuchać.'));
         const field = el('input', {
             class: 'em-searchfield', type: 'text', placeholder: 'Szukaj stacji…', value: radioQuery,
+            'data-testid': 'em-radio-search',
         });
         parent.appendChild(field);
 
@@ -1692,7 +1845,7 @@ export function renderMusicPage(body) {
             const q = foldPl(radioQuery);
             const filtered = stations.filter(s =>
                 (radioFilter === 'Wszystkie' || s.category === radioFilter) &&
-                (!q || foldPl([s.name, s.city, s.category, ...(s.tags || [])].join(' ')).includes(q)));
+                (!q || foldItem(s, [s.name, s.city, s.category, ...(s.tags || [])].join(' ')).includes(q)));
 
             const list = el('div');
             if (!filtered.length) list.appendChild(el('div', { class: 'em-empty' }, 'Brak stacji dla tych filtrów.'));
@@ -1702,7 +1855,11 @@ export function renderMusicPage(body) {
                 `${filtered.length} z ${stations.length} stacji`));
         }
 
-        field.addEventListener('input', () => { radioQuery = field.value; paint(); });
+        field.addEventListener('input', () => {
+            radioQuery = field.value;
+            clearTimeout(radioPaintTimer);
+            radioPaintTimer = setTimeout(paint, 90);
+        });
         paint();
         if (!radioCatalog.data) {
             radioCatalog.ensure().then(() => { if (document.contains(body)) paint(); });
@@ -1734,6 +1891,71 @@ export function renderMusicPage(body) {
             store.sharedPlaylists.forEach(grant => sharedGrid.appendChild(sharedPlaylistCard(grant)));
             parent.appendChild(sharedGrid);
         }
+
+        // ── Tracks downloaded to the NAS ─────────────────────────────────
+        // The phone has the „Biblioteka NAS” tab; on the desktop the download
+        // button had no counterpart to browse the result, so it lives here.
+        const nasBox = el('div', { 'data-testid': 'em-nas-library' });
+        parent.appendChild(nasBox);
+
+        const paintNas = () => {
+            nasBox.innerHTML = '';
+            const items = nasLibrary.data;
+            const head = el('div', { style: 'display:flex;align-items:center;justify-content:space-between;margin-top:22px' },
+                el('h2', { class: 'em-h1', style: 'margin:0;font-size:18px' },
+                    `Pobrane na NAS${items ? ` (${items.length})` : ''}`));
+            const tools = el('div', { style: 'display:flex;gap:8px;align-items:center' });
+            if (items && items.length) {
+                const playAll = el('button', { class: 'em-btn ghost', 'data-testid': 'em-nas-play' }, 'Odtwórz wszystko');
+                playAll.addEventListener('click', () => {
+                    const queue = items.map(libraryTrack);
+                    if (queue.length) engine.playQueue(queue, 0);
+                });
+                tools.appendChild(playAll);
+            }
+            const refresh = el('button', { class: 'em-smcircle', title: 'Odśwież listę', 'data-testid': 'em-nas-refresh' }, icon('repeat', 18));
+            refresh.addEventListener('click', async () => { await nasLibrary.ensure(true); paintNas(); });
+            tools.appendChild(refresh);
+            head.appendChild(tools);
+            nasBox.appendChild(head);
+
+            if (!items) {
+                nasBox.appendChild(nasLibrary.error
+                    ? el('div', { class: 'em-empty' }, nasLibrary.error)
+                    : el('div', { style: 'padding:22px 0' }, el('div', { class: 'em-spin' })));
+                return;
+            }
+            if (!items.length) {
+                nasBox.appendChild(el('div', { style: 'color:var(--em-muted);font-size:13.5px;padding:10px 4px' },
+                    'Nic jeszcze nie pobrano — użyj „Pobierz na NAS” w menu utworu albo pobierz całą playlistę.'));
+                return;
+            }
+
+            const queue = items.map(libraryTrack);
+            const list = el('div');
+            nasBox.appendChild(list);
+            chunkedList(list, items, (item, i) => trackRow(queue[i], i + 1, () => engine.playQueue(queue, i), () => [
+                { label: 'Odtwórz', act: () => engine.playQueue(queue, i) },
+                { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(queue[i]); toast('Dodano do kolejki'); } },
+                { label: 'Usuń z NAS', act: () => deleteNasTrack(item) },
+            ]));
+        };
+
+        paintNas();
+        if (!nasLibrary.data) nasLibrary.ensure().then(() => { if (document.contains(nasBox)) paintNas(); });
+    }
+
+    /** Delete one downloaded track (`DELETE /api/music/library/{name}`). */
+    async function deleteNasTrack(item) {
+        try {
+            await apiJsonFetch(`/api/music/library/${encodeURIComponent(item.name)}`, { method: 'DELETE' });
+        } catch (e) {
+            toast('Nie udało się usunąć pliku z NAS', 'error');
+            return;
+        }
+        nasLibrary.forget(item.name);
+        toast('Usunięto utwór z NAS', 'success');
+        renderApp();
     }
 
     function viewSharedPlaylist(data) {
@@ -1762,12 +1984,10 @@ export function renderMusicPage(body) {
         wrap.appendChild(actions);
 
         if (!tracks.length) { wrap.appendChild(el('div', { class: 'em-empty' }, 'Ta playlista jest pusta.')); return wrap; }
-        tracks.forEach((t, i) => {
-            wrap.appendChild(trackRow(t, i + 1, () => engine.playQueue(tracks, i), [
-                { label: 'Odtwórz', act: () => engine.playQueue(tracks, i) },
-                { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
-            ]));
-        });
+        chunkedList(wrap, tracks, (t, i) => trackRow(t, i + 1, () => engine.playQueue(tracks, i), [
+            { label: 'Odtwórz', act: () => engine.playQueue(tracks, i) },
+            { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
+        ]));
         return wrap;
     }
 
@@ -1809,6 +2029,9 @@ export function renderMusicPage(body) {
         const nasBtn = el('button', { class: 'em-smcircle', title: 'Pobierz całą playlistę na NAS' }, icon('download', 18));
         nasBtn.addEventListener('click', () => downloadPlaylistToNas(pl));
         actions.appendChild(nasBtn);
+        const renBtn = el('button', { class: 'em-smcircle', title: 'Zmień nazwę', 'data-testid': 'em-playlist-rename' }, icon('edit', 18));
+        renBtn.addEventListener('click', () => openRenamePlaylistDialog(pl));
+        actions.appendChild(renBtn);
         const delBtn = el('button', { class: 'em-iconbtn', style: 'margin-left:auto', title: 'Usuń playlistę' }, icon('del', 20));
         delBtn.addEventListener('click', async () => { if (await store.deletePlaylist(pid, toast)) closeDetail(); });
         actions.appendChild(delBtn);
@@ -1819,14 +2042,11 @@ export function renderMusicPage(body) {
             return wrap;
         }
 
-        pl.tracks.forEach((t, i) => {
-            const items = [
-                { label: 'Odtwórz', act: () => engine.playQueue(pl.tracks, i) },
-                { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
-                { label: 'Usuń z playlisty', act: () => store.removeFromPlaylist(pid, tkey(t), toast).then(renderApp) },
-            ];
-            wrap.appendChild(trackRow(t, i + 1, () => engine.playQueue(pl.tracks, i), items));
-        });
+        chunkedList(wrap, pl.tracks, (t, i) => trackRow(t, i + 1, () => engine.playQueue(pl.tracks, i), [
+            { label: 'Odtwórz', act: () => engine.playQueue(pl.tracks, i) },
+            { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
+            { label: 'Usuń z playlisty', act: () => store.removeFromPlaylist(pid, tkey(t), toast).then(renderApp) },
+        ]));
         return wrap;
     }
 
@@ -1850,14 +2070,11 @@ export function renderMusicPage(body) {
         wrap.appendChild(actions);
 
         if (!store.liked.length) { wrap.appendChild(el('div', { class: 'em-empty' }, 'Brak polubionych utworów.')); return wrap; }
-        store.liked.forEach((t, i) => {
-            const items = [
-                { label: 'Odtwórz', act: () => engine.playQueue(store.liked, i) },
-                { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
-                { label: 'Usuń z polubionych', act: () => store.toggleLike(t, toast).then(renderApp) },
-            ];
-            wrap.appendChild(trackRow(t, i + 1, () => engine.playQueue(store.liked, i), items));
-        });
+        chunkedList(wrap, store.liked, (t, i) => trackRow(t, i + 1, () => engine.playQueue(store.liked, i), [
+            { label: 'Odtwórz', act: () => engine.playQueue(store.liked, i) },
+            { label: 'Dodaj do kolejki', act: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
+            { label: 'Usuń z polubionych', act: () => store.toggleLike(t, toast).then(renderApp) },
+        ]));
         return wrap;
     }
 
@@ -1917,6 +2134,7 @@ export function renderMusicPage(body) {
 
         try {
             const cfg = await apiJsonFetch('/api/music/config');
+            if (!document.contains(parent)) return;   // the user left Settings mid-request
             input.value = cfg.download_dir || '';
             const ff = el('div', { class: 'em-settings-card' },
                 el('h4', {}, 'ffmpeg'),
@@ -1978,20 +2196,27 @@ export function renderMusicPage(body) {
 
     // ── Full player (FullPlayerScreen.kt) ────────────────────────────
     let fullEl = null;
+    let fpDisposers = [];
+
+    /** Drop the full player *and* every listener it attached outside its own DOM. */
+    function teardownFull() {
+        fpDisposers.forEach(fn => { try { fn(); } catch (_) { /* już usunięty */ } });
+        fpDisposers = [];
+        if (fullEl) { fullEl.remove(); fullEl = null; }
+    }
+
     function openFullPlayer() { app.fullPlayer = true; renderMiniBar(); buildFullPlayer(); }
     function closeFullPlayer() {
         app.fullPlayer = false;
-        if (fullEl) {
-            ['track', 'playing', 'time', 'mode', 'sleep'].forEach(e => engine.off(e, 'fp:' + e));
-            fullEl.remove(); fullEl = null;
-        }
+        ['track', 'playing', 'time', 'mode', 'sleep'].forEach(e => engine.off(e, 'fp:' + e));
+        teardownFull();
         renderMiniBar();
     }
 
     function buildFullPlayer() {
         const t = engine.current;
         if (!t) return;
-        if (fullEl) fullEl.remove();
+        teardownFull();
         const fp = el('div', { class: 'em-full' });
         const bg = el('div', { class: 'em-full-bg' });
         if (t.thumb) bg.style.backgroundImage = `url("${t.thumb}")`; else bg.style.background = coverGradient(t.title);
@@ -2051,7 +2276,11 @@ export function renderMusicPage(body) {
             timeL = el('span', { class: 'em-time' }, '0:00');
             range = el('input', { type: 'range', class: 'em-range', min: '0', max: '1000', value: '0' });
             range.addEventListener('mousedown', () => seeking = true);
-            window.addEventListener('mouseup', () => seeking = false);
+            // One wheel-up listener per open player, removed with it — the old
+            // version added a new `window` listener on every track change.
+            const onSeekUp = () => { seeking = false; };
+            window.addEventListener('mouseup', onSeekUp, { once: true });
+            fpDisposers.push(() => window.removeEventListener('mouseup', onSeekUp));
             range.addEventListener('input', () => { const dur = engine.audio.duration || 0; timeL.textContent = fmtDur((range.value / 1000) * dur); });
             range.addEventListener('change', () => { const dur = engine.audio.duration || 0; engine.seek((range.value / 1000) * dur); });
             srow.append(timeL, range, el('span', { class: 'em-time right' }, t.dur ? fmtDur(t.dur) : ''));
@@ -2087,7 +2316,6 @@ export function renderMusicPage(body) {
         fullEl = fp;
 
         // live updates (rebuild on track change; light updates otherwise)
-        const subs = [];
         const onTrack = () => buildFullPlayer();
         const onPlaying = () => { playB.innerHTML = icon(engine.isPlaying ? 'pause' : 'play', 30); };
         const onTime = ({ pos, dur }) => {
@@ -2125,7 +2353,7 @@ export function renderMusicPage(body) {
         if (!engine.queue.length) list.appendChild(el('div', { style: 'color:var(--em-muted);font-size:13px;padding:8px 6px' }, 'Kolejka jest pusta.'));
         engine.queue.forEach((t, i) => {
             const row = el('div', { class: 'em-row', style: i === engine.index ? `background:${C.elevated}` : '' });
-            row.append(el('span', { class: 'em-row-idx' }, String(i + 1)), t.thumb ? el('img', { class: 'em-row-thumb', src: t.thumb, alt: '' }) : defaultRowThumb());
+            row.append(el('span', { class: 'em-row-idx' }, String(i + 1)), t.thumb ? el('img', { class: 'em-row-thumb', src: t.thumb, alt: '', loading: 'lazy', decoding: 'async' }) : defaultRowThumb());
             row.appendChild(el('div', { class: 'em-row-main' },
                 el('div', { class: 'em-row-title', style: i === engine.index ? `color:${C.green}` : '' }, t.title),
                 el('div', { class: 'em-row-sub' }, t.artist || '\u00a0')));
@@ -2138,7 +2366,10 @@ export function renderMusicPage(body) {
 
     // ── Engine → UI wiring (keyed — idempotent across window re-opens) ──
     function wireEngine() {
-        engine.on('track', () => { if (app.fullPlayer) buildFullPlayer(); else renderMiniBar(); }, 'ui:track');
+        // The full player rebuilds itself on `track` (fp:track below), so this
+        // handler only keeps the mini bar in sync — it used to rebuild the
+        // player a second time for every track change.
+        engine.on('track', () => { renderMiniBar(); }, 'ui:track');
         // Persistent mini-bar updates (progress line + play/pause icon).
         engine.on('time', ({ pos, dur }) => {
             const prog = miniBar.querySelector('.em-mini-progress');
@@ -2154,7 +2385,13 @@ export function renderMusicPage(body) {
     wireEngine();
     // Przywróć ostatnią kolejkę/pozycję (bez pobierania strumienia, dopóki nie klikniesz play).
     engine.restoreSession();
-    store.load().then(() => { renderApp(); });}
+    // Paint the shell immediately: on a large library the /api/music/state
+    // round-trip is visible, and a blank window reads as “broken”.
+    renderApp();
+    store.load().then(() => {
+        if (!store.loaded) toast('Nie udało się wczytać biblioteki — sprawdź połączenie z NAS', 'warning');
+        renderApp();
+    });}
 
 // ── Package entry point ───────────────────────────────────────────────────────
 export async function render(container, ctx) {

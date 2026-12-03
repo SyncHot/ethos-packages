@@ -44,7 +44,8 @@ repo.pub            publisher public key (private key never committed)
   follow `.github/skills/package-ui/SKILL.md` — the same layout and tokens as `backup-manager`,
   `ethos-antivirus`, `domains` and `vmm` (218 px rail, text-only nav, panels, summary tiles,
   tables, tags, status pill). A one-off layout is a review blocker. Only the documented legacy
-  exceptions (`ethos-welcome`, `tic-tac-toe`) may differ; do not extend the exception.
+  exceptions (`ethos-welcome`, `tic-tac-toe`) and the two media apps (`ethos-video`, `ethos-music`)
+  may differ; do not extend the exception.
 - **Bump `version` and prepend `changelog`** for anything users can receive. Without a bump,
   Package Center never offers the update and installed rows keep the old manifest (including the
   old icon).

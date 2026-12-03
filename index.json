@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-11-29T14:36:57+00:00",
+  "generated_at": "2026-12-03T02:07:02+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -339,7 +339,7 @@
     {
       "id": "ethos-music",
       "name": "Music",
-      "version": "1.0.3",
+      "version": "1.1.0",
       "description": "Spotify-style player for your NAS: search and stream from YouTube, a downloaded library, playlists, likes, radio stations and podcasts, all shared with the EthOS Music Android app. The music API stays in EthOS so the phone keeps working; this package ships the desktop app. Install “Music Engine” for search, streaming and downloads.",
       "icon": "🎵",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music/icon.svg",
@@ -355,10 +355,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.0.3: stable data-testid hooks on the bottom nav, mini player and full player, so the EthOS QA sweep can drive the window. No behaviour change. 1.0.2: share playlists with other accounts — a sharing card in Settings, a “Shared with me” section and read-only playlist playback (requires EthOS 2.13.3). 1.0.1: light and dark themes follow the EthOS toggle; feedback now goes to the global Notification Center instead of a package toast; downloads report progress in the shared task panel. 1.0.0: first release. The Music desktop app moves out of the core install; it requires the Music Engine package, which Package Center installs automatically. Your library, likes, playlists and podcast subscriptions stay in EthOS and remain shared with the Android app.",
+      "changelog": "1.1.0: browse and delete NAS downloads, rename playlists; ~7× faster long lists (chunked rows, lazy covers, O(1) likes) and no more double full-player rebuilds or leaked listeners. 1.0.3: stable data-testid hooks on the bottom nav, mini player and full player, so the EthOS QA sweep can drive the window. No behaviour change. 1.0.2: share playlists with other accounts — a sharing card in Settings, a “Shared with me” section and read-only playlist playback (requires EthOS 2.13.3). 1.0.1: light and dark themes follow the EthOS toggle; feedback now goes to the global Notification Center instead of a package toast; downloads report progress in the shared task panel. 1.0.0: first release. The Music desktop app moves out of the core install; it requires the Music Engine package, which Package Center installs automatically. Your library, likes, playlists and podcast subscriptions stay in EthOS and remain shared with the Android app.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music/manifest.json",
-      "manifest_sha256": "a34d811d24c37b9cd0178e6a397257dd5e4898c287b85afe25d8eb98a176bfdf",
-      "size_bytes": 118514
+      "manifest_sha256": "cc4c303b434c776950d8d7f89e5340f4d7c8e48dfdabcdb591908d7592cf717c",
+      "size_bytes": 130182
     },
     {
       "id": "ethos-music-engine",
@@ -723,7 +723,7 @@
       "screenshots": [],
       "changelog": "1.0.0: first release — Lidarr 3.1.6 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/lidarr/manifest.json",
-      "manifest_sha256": "bbf337f92ec0e593cb71195cd536366396deab39f45777b4a1141b27965ac048",
+      "manifest_sha256": "01921730ddd3a700049f689a6610f26a69737cba45fcbd521f5a8dea392931fb",
       "size_bytes": 2366
     },
     {

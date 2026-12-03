@@ -39,12 +39,12 @@
     }
   ],
   "changelog": "1.0.0: first release — Lidarr 3.1.6 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
+  "system_requires": [
+    "docker"
+  ],
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/lidarr/docker-compose.yml",
     "sha256": "3a0dfb02562459fe516a723b070a941d0f0dc2bb227b55a11e734dab4673db3a"
   },
-  "files": [],
-  "system_requires": [
-    "docker"
-  ]
+  "files": []
 }
