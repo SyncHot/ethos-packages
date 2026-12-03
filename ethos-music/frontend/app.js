@@ -188,6 +188,7 @@ function ensureStyles() {
 .em-swipe-action:hover{background:var(--em-elevated-hover)}
 .em-swipe-action.danger{color:#f87171}
 .em-swipe .em-row{background:var(--em-bg);position:relative;z-index:1;will-change:transform}
+.em-swipe img, .em-swipe .em-card-cover{ -webkit-user-drag: none; user-select: none; }
 [data-drag-handle]{cursor:grab;touch-action:none;opacity:0;transition:opacity .12s;font-size:13px;letter-spacing:1px}
 .em-row:hover [data-drag-handle], .em-row:focus-within [data-drag-handle], .em-swipe:hover [data-drag-handle]{opacity:.85}
 @media (hover: none) { [data-drag-handle]{opacity:.7} }
@@ -234,6 +235,7 @@ function ensureStyles() {
 .em-full-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px}
 .em-full-label{font-size:11.5px;font-weight:700;color:${C.secondary};letter-spacing:.8px;text-transform:uppercase}
 .em-art-wrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:6px 0}
+.em-art{-webkit-user-drag:none;user-select:none}
 .em-art{width:min(320px,58%);aspect-ratio:1/1;border-radius:14px;object-fit:cover;background:var(--em-thumb);box-shadow:0 18px 60px rgba(0,0,0,.6)}
 .em-trackline{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 4px}
 .em-track-title{font-size:19px;font-weight:700;color:${C.white};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1387,6 +1389,56 @@ export function renderMusicPage(body) {
         if (openSwipe && !openSwipe.contains(e.target)) closeSwipe();
     }, true);
 
+    // One swipe per window: the content follows the finger and commits to the next tab.
+    // Moves are tracked on the document (no pointer capture — capturing would retarget
+    // clicks on the buttons inside the content).
+    (function enableTabSwipe() {
+        let startX = 0, startY = 0, axis = null, active = false;
+
+        const detach = () => {
+            document.removeEventListener('pointermove', onMove);
+            document.removeEventListener('pointerup', onUp);
+            document.removeEventListener('pointercancel', onCancel);
+        };
+        const reset = () => { active = false; content.style.transform = ''; content.style.opacity = ''; detach(); };
+
+        const onMove = (e) => {
+            if (!active) return;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+            if (axis === null) {
+                if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+                axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+                if (axis === 'y') { reset(); return; }
+            }
+            content.style.transform = `translateX(${Math.max(-90, Math.min(90, dx))}px)`;
+            content.style.opacity = String(1 - Math.min(0.3, Math.abs(dx) / 700));
+        };
+        const onUp = (e) => {
+            if (!active) return;
+            const dx = e.clientX - startX;
+            const moved = axis === 'x';
+            reset();
+            if (!moved) return;
+            if (dx <= -60 && app.tab < 5) { suppressNextClick(); setTab(app.tab + 1); return; }
+            if (dx >= 60 && app.tab > 0) { suppressNextClick(); setTab(app.tab - 1); return; }
+            if (Math.abs(dx) > 12) suppressNextClick();
+        };
+        const onCancel = () => reset();
+
+        content.addEventListener('pointerdown', (e) => {
+            if (app.detail || e.button) return;
+            if (e.target.closest('[data-swipe], .em-shelf, input, select, textarea, .em-chips, .em-queuepanel, .em-full, .em-dialog-backdrop')) return;
+            startX = e.clientX;
+            startY = e.clientY;
+            axis = null;
+            active = true;
+            document.addEventListener('pointermove', onMove);
+            document.addEventListener('pointerup', onUp);
+            document.addEventListener('pointercancel', onCancel);
+        });
+    })();
+
     let lastLiveAt = 0;
     function announce(message) {
         const now = Date.now();
@@ -1430,6 +1482,7 @@ export function renderMusicPage(body) {
 
     // ── View rendering ───────────────────────────────────────────────
     function renderApp() {
+        paintNavActive();
         content.replaceChildren();
         if (app.detail) {
             if (app.detail.type === 'playlist') content.appendChild(viewPlaylistDetail(app.detail.id));
@@ -1449,7 +1502,17 @@ export function renderMusicPage(body) {
         renderApp();
     }
     function closeDetail() { app.detail = null; renderApp(); }
-    function setTab(i) { app.tab = i; app.detail = null; app.queuePanel = false; renderApp(); }
+    function setTab(i) {
+        app.tab = i;
+        app.detail = null;
+        app.queuePanel = false;
+        // The rail/bottom bar has to show where we are — it used to stay on Start.
+        navEl.querySelectorAll('.em-navitem').forEach((b, index) => b.classList.toggle('active', index === i));
+        renderApp();
+    }
+    function paintNavActive() {
+        navEl.querySelectorAll('.em-navitem').forEach((b, index) => b.classList.toggle('active', index === app.tab));
+    }
 
     // ── Shared search/podcast/radio pieces ───────────────────────────
     function playStation(s) {
@@ -1634,7 +1697,14 @@ export function renderMusicPage(body) {
                         engine.playFrom(track, entry.pos);
                         toast(`Wznawiam „${track.title || ''}”`);
                     });
-                    shelf.appendChild(card);
+                    shelf.appendChild(swipeRow(card, {
+                        name: 'card-resume',
+                        onPrimary: () => toggleLikeRow(track),
+                        actions: [
+                            { label: 'Polub', icon: 'heart', act: 'like', run: () => toggleLikeRow(track) },
+                            { label: 'Do kolejki', icon: 'queue', act: 'queue', run: () => { engine.addToQueue(track); toast('Dodano do kolejki'); } },
+                        ],
+                    }));
                 });
                 parent.appendChild(shelf);
             }
@@ -1665,7 +1735,14 @@ export function renderMusicPage(body) {
     function historyCard(t) {
         const card = el('div', { class: 'em-card' }, coverImg(t.thumb, t.title), el('div', { class: 'em-card-label' }, t.title));
         activate(card, () => engine.playQueue(store.history.slice(), store.history.indexOf(t)));
-        return card;
+        return swipeRow(card, {
+            name: 'card-track',
+            onPrimary: () => toggleLikeRow(t),
+            actions: [
+                { label: 'Polub', icon: 'heart', act: 'like', run: () => toggleLikeRow(t) },
+                { label: 'Do kolejki', icon: 'queue', act: 'queue', run: () => { engine.addToQueue(t); toast('Dodano do kolejki'); } },
+            ],
+        });
     }
 
     function likedCard() {
@@ -1680,7 +1757,14 @@ export function renderMusicPage(body) {
         const cover = pl.tracks.length ? coverImg(pl.tracks[0].thumb, pl.name) : defaultCover(pl.name);
         const card = el('div', { class: 'em-card', 'data-playlist-id': String(pl.id || '') }, cover, el('div', { class: 'em-card-label' }, pl.name), el('div', { class: 'em-card-sub' }, `${pl.tracks.length} utworów`));
         activate(card, () => openDetail({ type: 'playlist', id: pl.id }));
-        return card;
+        return swipeRow(card, {
+            name: 'card-playlist',
+            onPrimary: () => openDetail({ type: 'playlist', id: pl.id }),
+            actions: [
+                { label: 'Otwórz', icon: 'play', act: 'open', run: () => openDetail({ type: 'playlist', id: pl.id }) },
+                { label: 'Na NAS', icon: 'download', act: 'nas', run: () => downloadPlaylistToNas(pl) },
+            ],
+        });
     }
 
     function sharedPlaylistCard(grant) {
@@ -2126,6 +2210,9 @@ export function renderMusicPage(body) {
             wrapper.appendChild(strip);
         }
         wrapper.appendChild(rowEl);
+        // Dragging an <img> starts the browser's own drag and cancels our pointer
+        // events — which broke every swipe that began on a cover.
+        wrapper.addEventListener('dragstart', (e) => e.preventDefault());
 
         const maxLeft = () => -(actions.length * SWIPE_ACTION_W);
         let startX = 0, startY = 0, axis = null, active = false, longPress = null;
@@ -3534,28 +3621,37 @@ export function renderMusicPage(body) {
             miniBar.addEventListener('pointerdown', (e) => {
                 if (e.target.closest('button, [data-testid=em-mini-seek]')) return;
                 startY = e.clientY;
+                startX = e.clientX;
                 active = true;
                 dir = null;
                 try { miniBar.setPointerCapture(e.pointerId); } catch (_) { /* unsupported */ }
             });
+            let startX = 0;
             miniBar.addEventListener('pointermove', (e) => {
                 if (!active) return;
+                const dx = e.clientX - startX;
                 const dy = e.clientY - startY;
                 if (dir === null) {
-                    if (Math.abs(dy) < 10) return;
-                    dir = dy < 0 ? 'up' : 'down';
+                    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+                    if (Math.abs(dx) > Math.abs(dy) * 1.2) dir = dx < 0 ? 'left' : 'right';
+                    else dir = dy < 0 ? 'up' : 'down';
                 }
                 if (dir === 'up') miniBar.style.transform = `translateY(${Math.max(-24, dy)}px)`;
+                else if (dir === 'left' || dir === 'right') miniBar.style.transform = `translateX(${Math.max(-60, Math.min(60, dx))}px)`;
             });
             const end = (e) => {
                 if (!active) return;
                 active = false;
+                const dx = e.clientX - startX;
                 const dy = e.clientY - startY;
                 miniBar.style.transform = '';
                 if (dir === 'up' && dy <= -40) {
                     suppressNextClick();
                     openFullPlayer();
+                    return;
                 }
+                if (dir === 'left' && dx <= -60) { suppressNextClick(); engine.next(); return; }
+                if (dir === 'right' && dx >= 60) { suppressNextClick(); engine.prev(); }
             };
             miniBar.addEventListener('pointerup', end);
             miniBar.addEventListener('pointercancel', () => { active = false; miniBar.style.transform = ''; });
@@ -3602,6 +3698,7 @@ export function renderMusicPage(body) {
         const fp = el('div', {
             class: 'em-full', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Odtwarzacz',
         });
+        fp.addEventListener('dragstart', (e) => e.preventDefault());
         const bg = el('div', { class: 'em-full-bg' });
         if (t.thumb) bg.style.backgroundImage = `url("${t.thumb}")`; else bg.style.background = coverGradient(t.title);
         fp.appendChild(bg);
@@ -3629,6 +3726,47 @@ export function renderMusicPage(body) {
         if (t.thumb) { const img = el('img', { class: 'em-art', src: t.thumb, alt: '' }); img.addEventListener('error', () => img.replaceWith(defaultArt(t.title)), { once: true }); artWrap.appendChild(img); }
         else artWrap.appendChild(el('div', { class: 'em-art', style: `display:flex;align-items:center;justify-content:center;color:#fff;background:${coverGradient(t.title)}` }, icon('note', 80)));
         inner.appendChild(artWrap);
+
+        // Swipe the artwork sideways to skip — the art follows the finger, the same
+        // 60 px commit as the rest of the window.
+        {
+            let startX = 0, startY = 0, axis = null, active = false;
+            const artNode = artWrap.firstElementChild;
+            const reset = () => { active = false; if (artNode) { artNode.style.transform = ''; artNode.style.opacity = ''; } };
+            artWrap.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('button, input')) return;
+                startX = e.clientX; startY = e.clientY; axis = null; active = true;
+                try { artWrap.setPointerCapture(e.pointerId); } catch (_) { /* unsupported */ }
+            });
+            artWrap.addEventListener('pointermove', (e) => {
+                if (!active || !artNode) return;
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                if (axis === null) {
+                    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+                    axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+                }
+                if (axis !== 'x') return;
+                artNode.style.transform = `translateX(${Math.max(-80, Math.min(80, dx))}px)`;
+                artNode.style.opacity = String(1 - Math.min(0.4, Math.abs(dx) / 320));
+            });
+            const end = (e) => {
+                if (!active) return;
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                reset();
+                if (axis === 'y') {
+                    if (dy >= 60) closeFullPlayer();
+                    return;
+                }
+                if (axis !== 'x') return;
+                if (Math.abs(dx) < 60) return;
+                e.stopPropagation();
+                if (dx < 0) engine.next(); else engine.prev();
+            };
+            artWrap.addEventListener('pointerup', end);
+            artWrap.addEventListener('pointercancel', reset);
+        }
 
         // track line + like
         const tline = el('div', { class: 'em-trackline' });
@@ -3785,7 +3923,8 @@ export function renderMusicPage(body) {
         // sheet following the finger (60 px threshold, like the phone app).
         let startY = 0, dragging = false, dir = null;
         fp.addEventListener('pointerdown', (e) => {
-            if (e.target.closest('button, input, .em-queuepanel, .em-dialog-backdrop')) return;
+            // The artwork owns horizontal swipes; capturing here would swallow them.
+            if (e.target.closest('button, input, .em-queuepanel, .em-dialog-backdrop, .em-art-wrap')) return;
             startY = e.clientY;
             dragging = true;
             dir = null;

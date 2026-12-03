@@ -115,6 +115,19 @@ client-side. The liked collection sorts by **Ostatnio dodane / Tytuł / Wykonawc
 
 ## Gestures
 
+Beyond the row swipes described below:
+
+- **tabs** — a horizontal swipe on the content background moves to the next/previous tab (the
+  content follows the finger); it is ignored inside rows, cards, the shelf, chips and form fields,
+  so those keep their own horizontal behaviour;
+- **player** — swipe the artwork sideways to skip (the art follows, 60 px commit) and swipe it down
+  to close the sheet;
+- **mini bar** — swipe sideways to skip, up to open the player;
+- **cards** — a resume/history card swipes right to like, left for `Polub / Do kolejki`; a playlist
+  card swipes left for `Otwórz / Na NAS`.
+
+
+
 Every list row sits in a swipe shell (`.em-swipe`, `touch-action: pan-y`):
 
 - **swipe right** (≥ 56 px) likes/unlikes the row — it never counts as a tap, so a swipe cannot
