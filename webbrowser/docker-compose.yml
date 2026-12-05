@@ -72,6 +72,10 @@ services:
       HARDEN_DESKTOP: "true"
       SELKIES_ENABLE_SHARING: "false"
       SELKIES_FILE_TRANSFERS: "none"
+      # Bring Chromium back if it exits (closed window or a tab crash that takes
+      # the browser down) instead of leaving an empty desktop — a black screen
+      # with nothing to click, since the image has no panel or taskbar.
+      RESTART_APP: "true"
     ports:
       # 8091 (HTTPS) is what EthOS embeds and what a phone installs as a PWA:
       # the streaming client decodes with WebCodecs, which browsers only expose

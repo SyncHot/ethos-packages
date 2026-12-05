@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-05T06:47:32+00:00",
+  "generated_at": "2026-12-05T06:49:50+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -806,7 +806,7 @@
     {
       "id": "webbrowser",
       "name": "Web Browser",
-      "version": "1.4.2",
+      "version": "1.4.3",
       "description": "A real Chromium browser inside an EthOS window, installable as a home-screen PWA on a phone. Pages render on the NAS and stream to whatever device you are holding, so a phone, a tablet or a locked-down laptop gets a full desktop browser without installing one. Chromium's own back/forward/address toolbar, the on-screen keyboard and a virtual trackpad are built in. The stream encodes in H.264, on the GPU (VA-API/NVENC) when the NAS has one and on the CPU otherwise. Bookmarks, history and logins live in a folder on the NAS. The window is served on port 8091; a login is optional and only enabled when you set a password.",
       "icon": "🧭",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/webbrowser/icon.svg",
@@ -826,10 +826,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.4.2: fix the black screen — the image defaults to the Wayland capture backend, which on this host streams a permanently black picture (the encoder runs, no usable frame ever reaches the client); the package now asks for the X11 backend (PIXELFLUX_WAYLAND=false), which captures correctly and still encodes on VAAPI. 1.4.1: fix the PWA manifest the right way — 1.4.0 overlaid the file read-only, which made the image's nginx init fail and left the container unhealthy; the manifest is now corrected by a custom-init script that runs after that init and before nginx serves. 1.4.0: make the window installable as a PWA — the image's manifest declared a single icon as 180x180 for a 192x192 file and never listed the 512x512 one, so Chrome left the Install entry greyed out; both sizes are now declared. 1.3.1: publish the plain-HTTP port 8101 so the Domains package (or any reverse proxy) can front the browser with a real Let's Encrypt certificate. 1.2.0: request GPU passthrough (dri/nvidia) so the stream encodes on VA-API/NVENC when the NAS has a GPU and falls back to software otherwise, and raise the memory cap to 4 GB so more tabs survive (needs EthOS 2.42+). 1.1.0: PWA and phone pass — the window now runs without window-manager borders so Chromium's own back/forward/address toolbar stays, the client sidebar is trimmed to the keyboard, trackpad and fullscreen controls, the stream is locked to H.264, and the title carries into the installable web app. 1.0.1: the login is now optional — leave the password empty and the browser opens with no login, matching the LinuxServer image's own no-authentication default, so install no longer forces a password. 1.0.0: first release — Chromium streamed into an EthOS window on port 8091 (HTTPS with the image's own certificate, accepted once), own login, profile folder on the NAS, kiosk-hardened and capped.",
+      "changelog": "1.4.3: bring the browser back if it exits — closing the window (or a crash) used to leave an empty desktop, which is a black screen with nothing to click; RESTART_APP=true relaunches Chromium. 1.4.2: fix the black screen — the image defaults to the Wayland capture backend, which on this host streams a permanently black picture (the encoder runs, no usable frame ever reaches the client); the package now asks for the X11 backend (PIXELFLUX_WAYLAND=false), which captures correctly and still encodes on VAAPI. 1.4.1: fix the PWA manifest the right way — 1.4.0 overlaid the file read-only, which made the image's nginx init fail and left the container unhealthy; the manifest is now corrected by a custom-init script that runs after that init and before nginx serves. 1.4.0: make the window installable as a PWA — the image's manifest declared a single icon as 180x180 for a 192x192 file and never listed the 512x512 one, so Chrome left the Install entry greyed out; both sizes are now declared. 1.3.1: publish the plain-HTTP port 8101 so the Domains package (or any reverse proxy) can front the browser with a real Let's Encrypt certificate. 1.2.0: request GPU passthrough (dri/nvidia) so the stream encodes on VA-API/NVENC when the NAS has a GPU and falls back to software otherwise, and raise the memory cap to 4 GB so more tabs survive (needs EthOS 2.42+). 1.1.0: PWA and phone pass — the window now runs without window-manager borders so Chromium's own back/forward/address toolbar stays, the client sidebar is trimmed to the keyboard, trackpad and fullscreen controls, the stream is locked to H.264, and the title carries into the installable web app. 1.0.1: the login is now optional — leave the password empty and the browser opens with no login, matching the LinuxServer image's own no-authentication default, so install no longer forces a password. 1.0.0: first release — Chromium streamed into an EthOS window on port 8091 (HTTPS with the image's own certificate, accepted once), own login, profile folder on the NAS, kiosk-hardened and capped.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/webbrowser/manifest.json",
-      "manifest_sha256": "8b3e3ea9cc4340b43753c7515fb4cc045fbd36ea12df052b55547f2de3249f3f",
-      "size_bytes": 9105
+      "manifest_sha256": "a0fa9b3fe985d989a39766f39c02f4a003139f0fcdb051fe1917c86714e25c5f",
+      "size_bytes": 9365
     }
   ]
 }
