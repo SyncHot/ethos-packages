@@ -80,3 +80,33 @@ documented fallback.
 - [x] §1 — no service worker needed; the manifest icons were the blocker and are fixed in 1.4.1
 - [x] §2 — served through the Domains package with a real Let's Encrypt certificate
 - [ ] §3 — require a password now, and/or propose `ETHOS_ORIGIN` upstream
+
+---
+
+## 4. Black screen — the Wayland capture backend (closed in 1.4.2)
+
+**Status:** `[x]` closed
+
+The image now defaults to Wayland capture (`PIXELFLUX_WAYLAND`). On this host that backend streams a
+**permanently black picture**: the encoder starts, the client connects, and no usable frame ever
+arrives. Measured with four throwaway containers on a phone-sized viewport, sampling
+`#videoCanvas` after ~12 s:
+
+| Capture backend | Encoder | Canvas |
+|---|---|---|
+| Wayland | VA-API H.264 | **black** (avg 0, 1 colour) |
+| Wayland | software x264 | **black** |
+| Wayland | JPEG | **black** |
+| X11 | VA-API H.264 | content (avg 244, 271 colours) |
+| X11 | software x264 | content (avg 244, 243 colours) |
+
+The package therefore pins `PIXELFLUX_WAYLAND=false`. Hardware encoding is unaffected — the X11
+path logs `Zero-copy capture (DRI3): … encoded in place on VAAPI`.
+
+Two related lessons:
+
+- A second cause of a black screen is an *empty desktop*: with no panel or taskbar, closing the last
+  window (or a browser crash) leaves nothing to click. `RESTART_APP=true` (1.4.3) relaunches
+  Chromium — verified by killing it inside a probe container and watching it come back within 5 s.
+- Do not judge "the stream works" from the canvas `display` style: the Selkies client keeps
+  `#videoCanvas` at `display:none` even while it is painting. Sample its pixels instead.
