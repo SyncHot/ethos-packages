@@ -8,61 +8,37 @@ Status legend: `[ ]` open · `[x]` decided.
 
 ---
 
-## 1. Real Android PWA — missing service worker
+## 1. Real Android PWA — service worker was **not** the blocker
 
-**Status:** `[ ]` open
+**Status:** `[x]` closed in 1.4.1
 
-**Finding.** The Selkies web client ships a `manifest.json` (and the LinuxServer
-image rewrites its `name` from `TITLE`), but it has **no service worker** — the
-`selkies-dashboard` build has no PWA plugin and no `navigator.serviceWorker`
-registration. Consequences:
+**Finding.** Chrome's current installability criteria do **not** require a service worker (see
+<https://web.dev/articles/install-criteria>): HTTPS, a manifest with `name`/`short_name`,
+`start_url`, a `display` of `fullscreen`/`standalone`/`minimal-ui`, and — the part that was broken
+— **icons at 192px and 512px**. The image's own manifest declared a single icon as `180x180` for a
+192x192 file and never listed the 512x512 one, which is why the Install entry stayed greyed out.
 
-- iOS installs fine (manifest + `apple-mobile-web-app-capable` is enough).
-- Android Chrome only offers "Add to Home screen" as a *shortcut*, not a real
-  install prompt — Chrome's installability requires a service worker with a
-  `fetch` handler.
-- The self-signed certificate blocks the install prompt on both platforms
-  regardless (see §2).
-
-**Options.**
-
-| Option | Effort | Risk | Notes |
-|---|---|---|---|
-| Upstream a minimal service worker to Selkies | small PR upstream, then wait for an image bump | none for us | correct long-term fix; benefits every Selkies user |
-| Bind-mount a custom `index.html` + `sw.js` over the image's web root | small now | **brittle** — `index.html` references hashed build assets that change per image | breaks on the next digest bump unless re-synced |
-| Accept iOS-PWA + Android-shortcut and document it | none | none | honest but leaves Android short of a true PWA |
-
-**Recommendation.** File/contribute the service worker upstream; meanwhile
-document Android as "shortcut, not installed app". Do not ship the brittle
-`index.html` override.
+**Fix.** `pwa-init.sh` runs from `/custom-cont-init.d` (LinuxServer.io's supported hook), after the
+image's `init-nginx` writes that manifest and before nginx serves, and rewrites it with both sizes.
+The first attempt (bind-mounting a corrected `manifest.json` read-only) broke `init-nginx` and left
+the container unhealthy — do not mount over files that init scripts rewrite; the hook is the correct
+place. Verified with Chrome's own `Page.getInstallabilityErrors` over CDP: **INSTALLABLE**, zero
+errors.
 
 ---
 
 ## 2. Trusted certificate (the real PWA blocker)
 
-**Status:** `[ ]` open
+**Status:** `[x]` resolved for the domain route in 1.3.x + a Domains route
 
-**Finding.** Port 8091 serves the image's own self-signed certificate. That is
-required for WebCodecs (secure context), but it:
+The window is now served at **`https://browse.myserver.pl`** through the **Domains** package, which
+terminates TLS with an automatically renewed Let's Encrypt certificate. Nothing has to be installed
+on the phone. This required publishing the package's plain-HTTP port (`8101`, because the proxy
+cannot reach a self-signed HTTPS backend) and adding the route.
 
-- makes every new device/browser do the one-time "Proceed" dance,
-- blocks the iOS "Add to Home Screen" flow,
-- blocks Chrome's install prompt even once a service worker exists.
-
-The README already documents replacing `ssl/cert.pem` / `ssl/cert.key` in the
-profile folder with a trusted cert (e.g. from the **Domains** package or a local
-CA). That is manual and easy to get subtly wrong.
-
-**Options.**
-
-| Option | Effort | Risk | Notes |
-|---|---|---|---|
-| Auto-detect a cert dropped at a known path in the data folder and copy it into `ssl/` at start | small (init logic in the package) | low | still needs the operator to obtain a cert |
-| Add a setting for cert/key file paths the container reads | small | low | still needs a cert source |
-| Integrate with the **Domains** package so its issued cert is reused automatically | medium, cross-package | medium | the nicest UX; needs a shared convention between packages |
-
-**Recommendation.** Ship the data-folder auto-detection first (low risk, removes
-the manual copy), and raise Domains integration as a separate cross-package task.
+Direct LAN access (`https://<nas>:8091`) still uses the image's self-signed certificate; the local CA
+(`~/.ethos-ca`) is only needed there. The data-folder cert auto-detection idea from the original
+draft is no longer worth building.
 
 ---
 
@@ -101,6 +77,6 @@ documented fallback.
 
 ## Decisions
 
-- [ ] §1 — upstream the Selkies service worker vs. accept Android-shortcut
-- [ ] §2 — data-folder cert auto-detection first, Domains integration later
+- [x] §1 — no service worker needed; the manifest icons were the blocker and are fixed in 1.4.1
+- [x] §2 — served through the Domains package with a real Let's Encrypt certificate
 - [ ] §3 — require a password now, and/or propose `ETHOS_ORIGIN` upstream
