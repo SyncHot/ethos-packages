@@ -121,6 +121,15 @@ one the container falls back to the CPU's H.264 software encoder. The stream sta
 either way. A tab with a runaway page is OOM-killed inside its own cgroup instead of taking the
 NAS down.
 
+Capture backend: the package asks for **X11** capture (`PIXELFLUX_WAYLAND=false`) even though the
+image now defaults to Wayland. On this host the Wayland backend streams a permanently black picture
+— the encoder starts, the client never receives a usable frame — with both VA-API and software
+encoding, while the X11 backend captures correctly and still hardware-encodes on VA-API.
+
+If the browser window is ever empty, check whether Chromium itself is still running
+(`docker exec ethos-webbrowser pgrep -a chromium`). Closing the last window leaves an empty desktop
+with nothing on screen; restarting the package brings it back.
+
 ## One shared session
 
 The container has one Chromium profile, so every EthOS account that opens the window sees the same

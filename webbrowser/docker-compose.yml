@@ -38,6 +38,12 @@ services:
       # Use the host GPU for rendering and encoding when EthOS passes one
       # (manifest capabilities dri/nvidia); no GPU falls back to software.
       AUTO_GPU: "true"
+      # X11 capture, not Wayland. The image defaults to the Wayland backend, and
+      # on this host that backend streams a permanently black picture (the
+      # encoder runs, the client never gets a usable frame) whether it encodes on
+      # VAAPI or in software. The X11 backend captures and encodes correctly on
+      # the same host, and still uses VAAPI for hardware encoding.
+      PIXELFLUX_WAYLAND: "false"
       # Client UI: keep the stream plus the phone controls (on-screen keyboard,
       # virtual trackpad, fullscreen) and hide the streaming panels that are not
       # about browsing.
