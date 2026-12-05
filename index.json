@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-05T02:15:26+00:00",
+  "generated_at": "2026-12-05T02:40:03+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -806,7 +806,7 @@
     {
       "id": "webbrowser",
       "name": "Web Browser",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "description": "A real Chromium browser inside an EthOS window, installable as a home-screen PWA on a phone. Pages render on the NAS and stream to whatever device you are holding, so a phone, a tablet or a locked-down laptop gets a full desktop browser without installing one. Chromium's own back/forward/address toolbar, the on-screen keyboard and a virtual trackpad are built in. The stream encodes in H.264, on the GPU (VA-API/NVENC) when the NAS has one and on the CPU otherwise. Bookmarks, history and logins live in a folder on the NAS. The window is served on port 8091; a login is optional and only enabled when you set a password.",
       "icon": "🧭",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/webbrowser/icon.svg",
@@ -826,10 +826,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.2.0: request GPU passthrough (dri/nvidia) so the stream encodes on VA-API/NVENC when the NAS has a GPU and falls back to software otherwise, and raise the memory cap to 4 GB so more tabs survive (needs EthOS 2.42+). 1.1.0: PWA and phone pass — the window now runs without window-manager borders so Chromium's own back/forward/address toolbar stays, the client sidebar is trimmed to the keyboard, trackpad and fullscreen controls, the stream is locked to H.264, and the title carries into the installable web app. 1.0.1: the login is now optional — leave the password empty and the browser opens with no login, matching the LinuxServer image's own no-authentication default, so install no longer forces a password. 1.0.0: first release — Chromium streamed into an EthOS window on port 8091 (HTTPS with the image's own certificate, accepted once), own login, profile folder on the NAS, kiosk-hardened and capped.",
+      "changelog": "1.3.0: publish the plain-HTTP port 8096 so the Domains package (or any reverse proxy) can front the browser with a real Let's Encrypt certificate. 1.2.0: request GPU passthrough (dri/nvidia) so the stream encodes on VA-API/NVENC when the NAS has a GPU and falls back to software otherwise, and raise the memory cap to 4 GB so more tabs survive (needs EthOS 2.42+). 1.1.0: PWA and phone pass — the window now runs without window-manager borders so Chromium's own back/forward/address toolbar stays, the client sidebar is trimmed to the keyboard, trackpad and fullscreen controls, the stream is locked to H.264, and the title carries into the installable web app. 1.0.1: the login is now optional — leave the password empty and the browser opens with no login, matching the LinuxServer image's own no-authentication default, so install no longer forces a password. 1.0.0: first release — Chromium streamed into an EthOS window on port 8091 (HTTPS with the image's own certificate, accepted once), own login, profile folder on the NAS, kiosk-hardened and capped.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/webbrowser/manifest.json",
-      "manifest_sha256": "af87be2bc5459f75d0326ff0582d7f9bc2d90dd9895a771a3d7cdf9271d9d36b",
-      "size_bytes": 6020
+      "manifest_sha256": "ec8882458e9738fbf4af70407ecf949ad45c6b58b2db6865d763c1ded09bacc4",
+      "size_bytes": 6105
     }
   ]
 }
