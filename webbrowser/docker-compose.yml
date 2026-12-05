@@ -69,11 +69,11 @@ services:
     ports:
       # 8091 (HTTPS) is what EthOS embeds and what a phone installs as a PWA:
       # the streaming client decodes with WebCodecs, which browsers only expose
-      # in a secure context. 8096 (plain HTTP) is for a reverse proxy such as
+      # in a secure context. 8101 (plain HTTP) is for a reverse proxy such as
       # the Domains package, which terminates TLS itself and cannot reach a
-      # self-signed HTTPS backend; do not browse to 8096 directly.
+      # self-signed HTTPS backend; do not browse to 8101 directly.
       - "8091:3001"
-      - "8096:3000"
+      - "8101:3000"
     volumes:
       # Bookmarks, history, cookies, logins and the Chromium profile live in the
       # folder chosen at install time (Installed → Settings to change it); EthOS

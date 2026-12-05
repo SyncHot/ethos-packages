@@ -12,7 +12,7 @@ screen with Chromium's own back/forward toolbar. A Package Center app: LinuxServ
   mounted at `/config`. It holds the Chromium profile: bookmarks, history, cookies, logins and open
   tabs. It survives a restart, an update and a reinstall.
 - **Host requirements:** Docker (installed automatically through Package Center when missing).
-- **Network:** port 8091 is reachable on the LAN and has its own login; port 8096 is the plain-HTTP port for a reverse proxy.
+- **Network:** port 8091 is reachable on the LAN and has its own login; port 8101 is the plain-HTTP port for a reverse proxy.
 
 ## Login and start page
 
@@ -61,8 +61,8 @@ The cleanest way to a real certificate is to route the browser through the **Dom
 instead of hitting port 8091 directly. Domains terminates TLS with an automatically renewed
 Let's Encrypt certificate, so the phone trusts it with nothing to install.
 
-1. Add a route in **Domains** pointing a name at this NAS to `172.17.0.1:8096` (for example
-   `browse.myserver.pl` → `172.17.0.1:8096`). Port 8096 is the package's plain-HTTP port — Domains
+1. Add a route in **Domains** pointing a name at this NAS to `172.17.0.1:8101` (for example
+   `browse.myserver.pl` → `172.17.0.1:8101`). Port 8101 is the package's plain-HTTP port — Domains
    cannot proxy to the self-signed HTTPS port 8091.
 2. Open `https://browse.myserver.pl` on the phone and install it as a PWA as usual.
 
