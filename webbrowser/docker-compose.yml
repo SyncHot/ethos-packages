@@ -17,11 +17,39 @@ services:
       # basic-auth gate entirely.
       CUSTOM_USER: "${CUSTOM_USER:-ethos}"
       PASSWORD: "${PASSWORD:-}"
-      # Name of the browser tab/PWA title; EthOS shows the window header itself.
+      # PWA identity. TITLE names the browser tab and the installed web app
+      # (the manifest Nginx serves reads it); SELKIES_UI_TITLE names the client
+      # sidebar. EthOS shows the window header itself.
       TITLE: "Web Browser"
+      SELKIES_UI_TITLE: "Web Browser"
+      SELKIES_UI_SHOW_LOGO: "false"
       # Start page. The image passes CHROME_CLI through to Chromium in full, so a
       # bare URL is a valid argument list.
       CHROME_CLI: "${CHROME_CLI:-https://start.duckduckgo.com/}"
+      # PWA-style window: no Openbox border around Chromium, so the stream
+      # fills the phone screen and Chromium's own toolbar (back, forward,
+      # reload, address bar) stays in front.
+      NO_DECOR: "true"
+      # One encoder only. H.264 is the one codec every browser decodes and the
+      # fastest software encoder on this CPU-only container, and a single value
+      # removes the encoder menu from the client sidebar.
+      SELKIES_ENCODER: "h264enc"
+      # Client UI: keep the stream plus the phone controls (on-screen keyboard,
+      # virtual trackpad, fullscreen) and hide the streaming panels that are not
+      # about browsing.
+      SELKIES_UI_SIDEBAR_SHOW_VIDEO_SETTINGS: "false"
+      SELKIES_UI_SIDEBAR_SHOW_SCREEN_SETTINGS: "false"
+      SELKIES_UI_SIDEBAR_SHOW_AUDIO_SETTINGS: "false"
+      SELKIES_UI_SIDEBAR_SHOW_STATS: "false"
+      SELKIES_UI_SIDEBAR_SHOW_SHORTCUTS: "false"
+      SELKIES_UI_SIDEBAR_SHOW_CLIPBOARD: "false"
+      SELKIES_UI_SIDEBAR_SHOW_SHARING: "false"
+      SELKIES_UI_SIDEBAR_SHOW_GAMING_MODE: "false"
+      SELKIES_UI_SIDEBAR_SHOW_GAMEPADS: "false"
+      SELKIES_UI_SIDEBAR_SHOW_WEBCAM: "false"
+      SELKIES_UI_SIDEBAR_SHOW_TRACKPAD: "true"
+      SELKIES_UI_SIDEBAR_SHOW_KEYBOARD_BUTTON: "true"
+      SELKIES_UI_SIDEBAR_SHOW_FULLSCREEN: "true"
       # EthOS embeds this port in a window served from the NAS origin, so the
       # baseimage's default CSP (frame-ancestors 'self') would leave an empty
       # frame. Two scheme sources admit any http/https page; the frame still

@@ -2,8 +2,9 @@
 
 A real Chromium browser in an EthOS window. The pages are rendered on the NAS and streamed to the
 device you are holding, so a phone, a tablet or a locked-down laptop gets a full desktop browser
-without installing one. A Package Center app: LinuxServer's Chromium (Selkies) container, its web
-UI on port 8091, embedded in a window.
+without installing one. It is also a PWA: the window installs to a phone home screen and opens full
+screen with Chromium's own back/forward toolbar. A Package Center app: LinuxServer's Chromium
+(Selkies) container, its web UI on port 8091, embedded in a window.
 
 - **Package id:** `webbrowser` · **Runtime:** compose · **UI:** window on `:8091` (HTTPS)
 - **Data:** a folder on the NAS — by default `packages/data/webbrowser`, or any folder under
@@ -53,6 +54,25 @@ Replace those two files with a certificate that the browser already trusts — f
 by the **Domains** package, or by a local CA you installed on your devices — and restart the
 package. Keep the file names (`ssl/cert.pem`, `ssl/cert.key`) and point the certificate's subject at
 the name you use to reach the NAS; nothing else in the package has to change.
+
+## Phone and PWA
+
+The browser window is an installable web app. Open **https://<nas>:8091** in a phone browser once
+you have accepted the certificate, then choose **Add to Home screen** (Chrome/Edge on Android) or
+**Add to Home Screen** (Safari on iOS). It opens full screen with its own icon and the **Web
+Browser** title, separate from the EthOS window, and remembers the login.
+
+On a phone:
+
+- The stream fills the whole screen and the display resizes to the phone, so Chromium lays out at
+  phone width rather than a desktop size.
+- Chromium's own toolbar stays visible — **back**, **forward**, **reload** and the **address bar**
+  are the browser's own, not the window manager's, so browsing and history work as you expect.
+- Tap the **keyboard** button (bottom of the stream) for the on-screen keyboard, and open the
+  sidebar for the **virtual trackpad** and **fullscreen** controls.
+- The rest of the Selkies sidebar is trimmed away — no encoder, video/audio/stats, clipboard,
+  sharing or gamepad panels — and the stream is locked to H.264, the one codec every browser
+  decodes and the fastest software encoder on this CPU-only container.
 
 ## Hardening and limits
 
