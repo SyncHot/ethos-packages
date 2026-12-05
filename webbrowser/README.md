@@ -71,10 +71,13 @@ no local CA to install on every device.
 
 ## Phone and PWA
 
-The browser window is an installable web app. Open **https://<nas>:8091** in a phone browser once
-you have accepted the certificate, then choose **Add to Home screen** (Chrome/Edge on Android) or
-**Add to Home Screen** (Safari on iOS). It opens full screen with its own icon and the **Web
-Browser** title, separate from the EthOS window, and remembers the login.
+The browser window is an installable web app. Open **https://<nas>:8091** (or the Domains name, see
+below) in a phone browser once you have accepted the certificate, then choose **Add to Home
+screen** (Chrome/Edge on Android) or **Add to Home Screen** (Safari on iOS). Chrome shows a real
+**Install** entry once you have tapped the page and stayed a few seconds; the package overlays a
+corrected web-app manifest, because the image's own declared one icon size wrongly and the install
+button stayed greyed out. It opens full screen with its own icon and the **Web Browser** title,
+separate from the EthOS window, and remembers the login.
 
 On a phone:
 

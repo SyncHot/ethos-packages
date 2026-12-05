@@ -40,7 +40,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `plex` ▶️ | 1.0.2 | window 32400 | Plex for the NAS: films, series, music and photos with rich metadata, apps on every TV and phone, and hardware transcoding on the host GPU (Intel/AMD… |
 | `tic-tac-toe` ❌ | 2.1.1 | native | A tiny two-player tic-tac-toe game that opens directly in an EthOS window. No container, no port. |
 | `vmm` 🖥️ | 1.2.2 | native | Run Windows and Linux virtual machines on this NAS with hardware acceleration. Create a VM from an ISO or boot a ready-made system image such as the… |
-| `webbrowser` 🧭 | 1.3.1 | window 8091 | A real Chromium browser inside an EthOS window, installable as a home-screen PWA on a phone. Pages render on the NAS and stream to whatever device yo… |
+| `webbrowser` 🧭 | 1.4.0 | window 8091 | A real Chromium browser inside an EthOS window, installable as a home-screen PWA on a phone. Pages render on the NAS and stream to whatever device yo… |
 <!-- catalog:end -->
 
 Every manifest declares the EthOS version it needs (`min_ethos_version`, enforced at install
