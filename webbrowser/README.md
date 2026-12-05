@@ -87,14 +87,17 @@ The container is set up as a kiosk browser, not as a remote desktop:
 
 | Limit | Value |
 |---|---|
-| Memory | 2 GB (`mem_limit`) |
+| Memory | 4 GB (`mem_limit`) |
 | CPU | 2 cores (`cpus`) |
 | Processes | 512 (`pids_limit`) |
 | `/dev/shm` | 1 GB (`shm_size` — the 64 MB default crashes tabs) |
 | Container logs | 10 MB × 3 files (`json-file`, 30 MB max) |
 
-No GPU is requested: a package may not claim `/dev/dri`, so the stream is encoded in software. A
-tab with a runaway page is OOM-killed inside its own cgroup instead of taking the NAS down.
+Hardware encoding: the manifest requests `dri` (Intel/AMD VA-API) and `nvidia` (NVENC), so EthOS
+passes the render nodes through when the NAS has a usable GPU and the stream encodes on it; without
+one the container falls back to the CPU's H.264 software encoder. The stream stays locked to H.264
+either way. A tab with a runaway page is OOM-killed inside its own cgroup instead of taking the
+NAS down.
 
 ## One shared session
 

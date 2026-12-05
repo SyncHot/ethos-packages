@@ -30,10 +30,14 @@ services:
       # fills the phone screen and Chromium's own toolbar (back, forward,
       # reload, address bar) stays in front.
       NO_DECOR: "true"
-      # One encoder only. H.264 is the one codec every browser decodes and the
-      # fastest software encoder on this CPU-only container, and a single value
-      # removes the encoder menu from the client sidebar.
+      # One encoder only: H.264 is the one codec every browser decodes. With
+      # a GPU it encodes in hardware (VA-API/NVENC); without one it uses the
+      # fastest software encoder. A single value also removes the encoder menu
+      # from the client sidebar.
       SELKIES_ENCODER: "h264enc"
+      # Use the host GPU for rendering and encoding when EthOS passes one
+      # (manifest capabilities dri/nvidia); no GPU falls back to software.
+      AUTO_GPU: "true"
       # Client UI: keep the stream plus the phone controls (on-screen keyboard,
       # virtual trackpad, fullscreen) and hide the streaming panels that are not
       # about browsing.
@@ -78,9 +82,10 @@ services:
     # Chromium needs its own /dev/shm sized chunk; the 64 MB default crashes tabs.
     shm_size: "1gb"
     restart: unless-stopped
-    # A browser tab with a runaway page is the realistic failure mode: cap the
-    # container so it is OOM-killed in its own cgroup instead of the NAS.
-    mem_limit: 2g
+    # A browser is memory-hungry and a tab with a runaway page is the realistic
+    # failure mode: give it room for several tabs but keep it capped so it is
+    # OOM-killed in its own cgroup instead of the NAS.
+    mem_limit: 4g
     cpus: 2.0
     pids_limit: 512
     logging:
