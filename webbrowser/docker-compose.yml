@@ -81,14 +81,13 @@ services:
       # The `:-./data` fallback keeps a manual `docker compose up` in this folder
       # from aborting with "empty section between colons".
       - "${ETHOS_PACKAGE_DATA_DIR:-./data}:/config"
-      # The image writes a web-app manifest that declares one icon as
-      # "180x180" although the file is 192x192 and never lists the 512x512 one,
-      # so Chrome/Android never considers the app installable (the Install
-      # button stays greyed out). This overlay is the corrected manifest: a 192
-      # and a 512 icon, which is exactly what the installability criteria ask
-      # for. Read-only on purpose — the image's init script fails to rewrite it
-      # and carries on, which is harmless.
-      - "./pwa-manifest.json:/usr/share/selkies/web/manifest.json:ro"
+      # The image's init-nginx writes a web-app manifest that declares one icon
+      # as "180x180" for a 192x192 file and never lists the 512x512 one, so
+      # Chrome/Android never considers the app installable (the Install entry
+      # stays greyed out). This is LinuxServer.io's supported hook: it runs
+      # after that init and before nginx serves, and rewrites the manifest with
+      # the 192 and 512 icons the installability criteria ask for.
+      - "./pwa-init.sh:/custom-cont-init.d/50-pwa-manifest.sh:ro"
     # Chromium needs its own /dev/shm sized chunk; the 64 MB default crashes tabs.
     shm_size: "1gb"
     restart: unless-stopped
