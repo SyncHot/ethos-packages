@@ -64,15 +64,19 @@ Browser** title, separate from the EthOS window, and remembers the login.
 
 On a phone:
 
-- The stream fills the whole screen and the display resizes to the phone, so Chromium lays out at
-  phone width rather than a desktop size.
+- **Scrolling:** open the sidebar and tap the **trackpad** button to switch the screen into
+  *trackpad mode*, then use a **two-finger drag** to scroll. In the default *direct touch* mode a
+  single-finger swipe is sent as a mouse drag (text selection), not a scroll — that one mode switch
+  is what makes the streamed browser usable on a phone.
 - Chromium's own toolbar stays visible — **back**, **forward**, **reload** and the **address bar**
   are the browser's own, not the window manager's, so browsing and history work as you expect.
 - Tap the **keyboard** button (bottom of the stream) for the on-screen keyboard, and open the
-  sidebar for the **virtual trackpad** and **fullscreen** controls.
+  sidebar for the **fullscreen** control.
+- The stream fills the whole screen and the display resizes to the phone, so Chromium lays out at
+  phone width rather than a desktop size.
 - The rest of the Selkies sidebar is trimmed away — no encoder, video/audio/stats, clipboard,
-  sharing or gamepad panels — and the stream is locked to H.264, the one codec every browser
-  decodes and the fastest software encoder on this CPU-only container.
+  sharing or gamepad panels — and the stream is locked to H.264 (hardware-encoded when the NAS has
+  a GPU, software on a CPU-only NAS).
 
 ## Hardening and limits
 
