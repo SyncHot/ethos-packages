@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="vpn-title">
+  <title id="vpn-title">WireGuard VPN</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f766e"/>
+      <stop offset="1" stop-color="#134e4a"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
+  <!-- shield: the tunnel -->
+  <path d="M128 44l62 24v56c0 42-26 72-62 88-36-16-62-46-62-88V68z"
+        fill="none" stroke="#ffffff" stroke-width="14" stroke-linejoin="round"/>
+  <!-- keyhole: the peer -->
+  <circle cx="128" cy="112" r="17" fill="#ffffff"/>
+  <path d="M128 126v34" stroke="#ffffff" stroke-width="15" stroke-linecap="round"/>
+</svg>

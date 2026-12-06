@@ -1,0 +1,82 @@
+#!/bin/bash
+# EthOS VPN — peer applier and status reporter.
+#
+# This container runs it as its `command`, so s6 starts it *after* the
+# WireGuard service has brought wg0 up. It owns the only privileged operation
+# the package needs:
+#
+#   * apply the peer list the control plane rendered, with `wg setconf`
+#     (the control plane itself has no capability and never touches the
+#     interface),
+#   * publish `wg show wg0 dump` back into the shared volume so the window can
+#     show handshakes and transfer counters.
+#
+# Everything here happens inside this container's own network namespace: wg0 and
+# the NAT rules never touch the host's interfaces, routes or firewall.
+
+set -u
+
+CONF_DIR="${ETHOS_VPN_DIR:-/config/ethos}"
+PEERS_FILE="${CONF_DIR}/peers.conf"
+STATUS_FILE="${CONF_DIR}/status.txt"
+APPLY_LOG="${CONF_DIR}/apply.log"
+IFACE="${ETHOS_VPN_IFACE:-wg0}"
+
+mkdir -p "${CONF_DIR}"
+touch "${PEERS_FILE}" "${APPLY_LOG}"
+chmod 0644 "${PEERS_FILE}" 2>/dev/null || true
+
+log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "${APPLY_LOG}"; }
+
+# The apply log lives in the data volume for the life of the install; keep it
+# bounded so a long uptime cannot fill it.
+trim_log() {
+    local lines
+    lines="$(wc -l < "${APPLY_LOG}" 2>/dev/null || echo 0)"
+    if [ "${lines}" -gt 600 ]; then
+        tail -n 300 "${APPLY_LOG}" > "${APPLY_LOG}.tmp" && mv "${APPLY_LOG}.tmp" "${APPLY_LOG}"
+    fi
+}
+
+apply_peers() {
+    local out count
+    if ! grep -q '^\[Interface\]' "${PEERS_FILE}" 2>/dev/null; then
+        # wg setconf replaces the whole device config: a file without the
+        # interface section would wipe the server key and the listen port.
+        log "refusing to apply ${PEERS_FILE}: no [Interface] section"
+        return 1
+    fi
+    if ! wg show "${IFACE}" >/dev/null 2>&1; then
+        return 1
+    fi
+    if out="$(wg setconf "${IFACE}" "${PEERS_FILE}" 2>&1)"; then
+        count="$(grep -c '^\[Peer\]' "${PEERS_FILE}" 2>/dev/null || true)"
+        log "applied ${count:-0} peer(s)"
+        return 0
+    fi
+    log "wg setconf failed: ${out}"
+    return 1
+}
+
+write_status() {
+    if wg show "${IFACE}" dump > "${STATUS_FILE}.tmp" 2>/dev/null; then
+        chmod 0644 "${STATUS_FILE}.tmp" 2>/dev/null || true
+        mv "${STATUS_FILE}.tmp" "${STATUS_FILE}"
+    fi
+}
+
+log "watcher started (interface ${IFACE}, peers file ${PEERS_FILE})"
+last_stamp=""
+while true; do
+    stamp="$(stat -c '%Y:%s' "${PEERS_FILE}" 2>/dev/null || echo '')"
+    if [ -n "${stamp}" ] && [ "${stamp}" != "${last_stamp}" ]; then
+        # A save can land just after the mtime changed; give it a moment.
+        sleep 1
+        if apply_peers; then
+            last_stamp="${stamp}"
+        fi
+        trim_log
+    fi
+    write_status
+    sleep 4
+done

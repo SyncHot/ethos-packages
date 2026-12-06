@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-05T06:49:50+00:00",
+  "generated_at": "2026-12-06T13:33:48+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -567,6 +567,33 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-video/manifest.json",
       "manifest_sha256": "f67f7ca9801a9443e3efd63633437f1e3ca6961b6bf3f85c8f2bf269559ddd06",
       "size_bytes": 786334
+    },
+    {
+      "id": "ethos-vpn",
+      "name": "WireGuard VPN",
+      "version": "1.0.0",
+      "description": "A WireGuard VPN endpoint on your NAS: add a peer, download its configuration and import it into the WireGuard app on your phone, and every byte travels home through the tunnel. Each peer is full-tunnel (all IPv4 traffic exits at home) or split-tunnel (only the home LAN and this NAS), so the NAS and the devices behind it are reachable from anywhere without opening a single extra port. Kernel WireGuard, automatic per-peer keys and preshared keys, live handshake and transfer counters.",
+      "icon": "🛡️",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/icon.svg",
+      "category": "network",
+      "author": "SyncHot",
+      "homepage": "https://github.com/SyncHot/ethos-packages",
+      "license": "MIT",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose",
+        "net_admin"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "screenshots": [],
+      "changelog": "1.0.0: first release — kernel WireGuard endpoint on UDP 51820 with the linuxserver/wireguard 1.0.20260223 image, a python control plane and a native EthOS window. Peers are full-tunnel (all IPv4 traffic through home) or split-tunnel (home LAN + NAS only), each with its own X25519 keypair and preshared key; the configuration downloads as a .conf for the WireGuard Android/iOS app. Peer changes are applied live by a watcher with wg setconf — no container restart — and the window shows handshake and transfer counters. Needs the EthOS net_admin capability (2.52.0) so the container can create its own wg0 inside its own network namespace; host networking, privileged mode and devices stay rejected.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/manifest.json",
+      "manifest_sha256": "1f9f82466bc5bdc666de90e56d08092f6c5932c2916a23bbadea14b7dbcb882a",
+      "size_bytes": 95912
     },
     {
       "id": "ethos-welcome",

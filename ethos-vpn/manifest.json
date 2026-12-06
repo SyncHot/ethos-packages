@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "ethos-vpn",
+  "name": "WireGuard VPN",
+  "version": "1.0.0",
+  "description": "A WireGuard VPN endpoint on your NAS: add a peer, download its configuration and import it into the WireGuard app on your phone, and every byte travels home through the tunnel. Each peer is full-tunnel (all IPv4 traffic exits at home) or split-tunnel (only the home LAN and this NAS), so the NAS and the devices behind it are reachable from anywhere without opening a single extra port. Kernel WireGuard, automatic per-peer keys and preshared keys, live handshake and transfer counters.",
+  "icon": "🛡️",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/icon.svg",
+  "category": "network",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.52.0",
+  "capabilities": [
+    "compose",
+    "net_admin"
+  ],
+  "ui": {
+    "mode": "native",
+    "entry": "frontend/app.js",
+    "port": 8105
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8105,
+    "path": "/health"
+  },
+  "system_requires": [
+    "docker"
+  ],
+  "changelog": "1.0.0: first release — kernel WireGuard endpoint on UDP 51820 with the linuxserver/wireguard 1.0.20260223 image, a python control plane and a native EthOS window. Peers are full-tunnel (all IPv4 traffic through home) or split-tunnel (home LAN + NAS only), each with its own X25519 keypair and preshared key; the configuration downloads as a .conf for the WireGuard Android/iOS app. Peer changes are applied live by a watcher with wg setconf — no container restart — and the window shows handshake and transfer counters. Needs the EthOS net_admin capability (2.52.0) so the container can create its own wg0 inside its own network namespace; host networking, privileged mode and devices stay rejected.",
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/docker-compose.yml",
+    "sha256": "e1d37ff8812be4d006f14e9f9a2b4ac09763df7fd6daa613b505317a7766f705"
+  },
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/icon.svg",
+      "sha256": "ca5944e2f8969140ecedac0d244376101c1b5c5b2bb7d2b86096c83e6565ac81",
+      "path": "icon.svg",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/frontend/app.js",
+      "sha256": "8066820ee94d222bb929b0b7fe742db917635428b409565bbf8e55e43de9769b",
+      "path": "frontend/app.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/server/app.py",
+      "sha256": "cfdbd4e92e2b27f83ba4bf663f34e31d43c6c59a53d58cf08e224f19e614a40d",
+      "path": "server/app.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/server/peers.py",
+      "sha256": "411741cf3b76f80cb3f33af52b17b84797ea6d51717515c134b3b9df57914794",
+      "path": "server/peers.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/server/keys.py",
+      "sha256": "531d07a6ebde286ec30586ba1696e4d428289e480768906ffa7527fe69da8174",
+      "path": "server/keys.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/server/apply-peers",
+      "sha256": "6602e222b2405eef777bb8e013a31661cc0db3b5f7120ebd9a197fa1cb2d0ac9",
+      "path": "server/apply-peers",
+      "mode": 493
+    }
+  ]
+}
