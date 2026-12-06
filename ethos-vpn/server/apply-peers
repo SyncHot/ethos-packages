@@ -21,6 +21,7 @@ PEERS_FILE="${CONF_DIR}/peers.conf"
 STATUS_FILE="${CONF_DIR}/status.txt"
 APPLY_LOG="${CONF_DIR}/apply.log"
 IFACE="${ETHOS_VPN_IFACE:-wg0}"
+SUBNET="${ETHOS_VPN_SUBNET:-10.8.0.0/24}"
 
 mkdir -p "${CONF_DIR}"
 touch "${PEERS_FILE}" "${APPLY_LOG}"
@@ -58,6 +59,27 @@ apply_peers() {
     return 1
 }
 
+# The WireGuard service brings the interface up with `ip -4 address add
+# 10.8.0.1 dev wg0` (no prefix), so the container holds a /32 and has NO route
+# back to the tunnel subnet. Without that route, replies un-NAT-ed to 10.8.0.x
+# fall through the default route, out of eth0, and the peer "connects" but can
+# reach nothing. Re-asserting it every cycle is cheap and heals a restart.
+ensure_route() {
+    local out
+    if ! wg show "${IFACE}" >/dev/null 2>&1; then
+        return 1
+    fi
+    if ip -4 route show "${SUBNET}" dev "${IFACE}" 2>/dev/null | grep -q .; then
+        return 0
+    fi
+    if out="$(ip -4 route replace "${SUBNET}" dev "${IFACE}" 2>&1)"; then
+        log "route ${SUBNET} dev ${IFACE} added"
+        return 0
+    fi
+    log "route ${SUBNET} failed: ${out}"
+    return 1
+}
+
 write_status() {
     if wg show "${IFACE}" dump > "${STATUS_FILE}.tmp" 2>/dev/null; then
         chmod 0644 "${STATUS_FILE}.tmp" 2>/dev/null || true
@@ -68,6 +90,7 @@ write_status() {
 log "watcher started (interface ${IFACE}, peers file ${PEERS_FILE})"
 last_stamp=""
 while true; do
+    ensure_route
     stamp="$(stat -c '%Y:%s' "${PEERS_FILE}" 2>/dev/null || echo '')"
     if [ -n "${stamp}" ] && [ "${stamp}" != "${last_stamp}" ]; then
         # A save can land just after the mtime changed; give it a moment.

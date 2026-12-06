@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-vpn",
   "name": "WireGuard VPN",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A WireGuard VPN endpoint on your NAS: add a peer, download its configuration and import it into the WireGuard app on your phone, and every byte travels home through the tunnel. Each peer is full-tunnel (all IPv4 traffic exits at home) or split-tunnel (only the home LAN and this NAS), so the NAS and the devices behind it are reachable from anywhere without opening a single extra port. Kernel WireGuard, automatic per-peer keys and preshared keys, live handshake and transfer counters.",
   "icon": "🛡️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/icon.svg",
@@ -29,10 +29,10 @@
   "system_requires": [
     "docker"
   ],
-  "changelog": "1.0.0: first release — kernel WireGuard endpoint on UDP 51820 with the linuxserver/wireguard 1.0.20260223 image, a python control plane and a native EthOS window. Peers are full-tunnel (all IPv4 traffic through home) or split-tunnel (home LAN + NAS only), each with its own X25519 keypair and preshared key; the configuration downloads as a .conf for the WireGuard Android/iOS app. Peer changes are applied live by a watcher with wg setconf — no container restart — and the window shows handshake and transfer counters. Needs the EthOS net_admin capability (2.52.0) so the container can create its own wg0 inside its own network namespace; host networking, privileged mode and devices stay rejected.",
+  "changelog": "1.0.1: fix — a connected peer could not reach anything. The WireGuard image adds the server address as a /32, so the container had no route back into the tunnel subnet and replies were dropped after NAT (handshake fine, zero data). The watcher now re-asserts `ip route replace 10.8.0.0/24 dev wg0` every cycle, which also heals a container restart. 1.0.0: first release — kernel WireGuard endpoint on UDP 51820 with the linuxserver/wireguard 1.0.20260223 image, a python control plane and a native EthOS window. Peers are full-tunnel (all IPv4 traffic through home) or split-tunnel (home LAN + NAS only), each with its own X25519 keypair and preshared key; the configuration downloads as a .conf for the WireGuard Android/iOS app. Peer changes are applied live by a watcher with wg setconf — no container restart — and the window shows handshake and transfer counters. Needs the EthOS net_admin capability (2.52.0) so the container can create its own wg0 inside its own network namespace; host networking, privileged mode and devices stay rejected.",
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/docker-compose.yml",
-    "sha256": "e1d37ff8812be4d006f14e9f9a2b4ac09763df7fd6daa613b505317a7766f705"
+    "sha256": "da5c3278cfcdf5dabf1e43cb4e093a6de0671ace935a8f904b471a25ca170f6d"
   },
   "files": [
     {
@@ -67,7 +67,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/server/apply-peers",
-      "sha256": "6602e222b2405eef777bb8e013a31661cc0db3b5f7120ebd9a197fa1cb2d0ac9",
+      "sha256": "6d2c309a5dda39dde4a4300687d95453b504e040a33a478fe660bd107f9486c1",
       "path": "server/apply-peers",
       "mode": 493
     }

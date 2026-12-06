@@ -24,6 +24,9 @@ services:
       INTERNAL_SUBNET: 10.8.0.0
       SERVERURL: vpn.myserver.pl
       SERVERPORT: "51820"
+      # The watcher re-asserts the route back to this subnet: the image adds the
+      # server address as a /32, so reply traffic has no route into wg0 without it.
+      ETHOS_VPN_SUBNET: 10.8.0.0/24
       # Peers get their DNS from their own generated config, not from here.
       PEERDNS: 1.1.1.1
     ports:

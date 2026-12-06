@@ -43,8 +43,10 @@ itself is reachable over HTTPS from abroad.
 | `ethos-vpn-ui` | `python:3.12-alpine` | peer list, `.conf` generation, live status. No capability at all; reachable only through `/api/packages/ethos-vpn/proxy/` on loopback 8105 |
 
 A small watcher (`server/apply-peers`, the WireGuard container's `command`) applies the rendered peer
-list with `wg setconf` within ~2 s of a change and writes `wg show wg0 dump` back into the shared
-volume. No container restart per peer, and the window shows handshakes and transfer counters.
+list with `wg setconf` within ~2 s of a change, re-asserts the route back into the tunnel subnet
+(`ip route replace 10.8.0.0/24 dev wg0` — the image only adds the server address as a /32) and writes
+`wg show wg0 dump` back into the shared volume. No container restart per peer, and the window shows
+handshakes and transfer counters.
 
 Keys: every peer gets its own X25519 keypair and a preshared key, generated on the NAS. The `.conf`
 is the only copy you need; the private key stays in the package volume (`peers.json`, mode 0600) and
@@ -70,7 +72,7 @@ docker-compose.yml   wireguard + control plane, pinned image, caps and limits
 server/app.py        control-plane API (stdlib http.server)
 server/peers.py      peer store, validation, config rendering
 server/keys.py       X25519 + WireGuard key encoding (RFC 7748: tests/test_vpn.py:19)
-server/apply-peers   watcher: wg setconf + status dump (the container's command)
+server/apply-peers   watcher: wg setconf, tunnel route + status dump (the container command)
 frontend/app.js      native EthOS window (shared package shell, light + dark)
 tests/test_vpn.py    84 checks — no Docker, no network
 ```
