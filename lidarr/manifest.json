@@ -2,9 +2,10 @@
   "schema": 2,
   "id": "lidarr",
   "name": "Lidarr",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Music library manager and downloader for artists and albums — monitors releases, talks to your download client and files everything into your music library. Runs the LinuxServer build (no vendor image exists) with a config folder that survives updates.",
   "icon": "🎧",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/lidarr/icon.svg",
   "category": "media",
   "author": "SyncHot",
   "homepage": "https://lidarr.audio",
@@ -38,7 +39,7 @@
       "max_length": 64
     }
   ],
-  "changelog": "1.0.0: first release — Lidarr 3.1.6 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
+  "changelog": "1.0.1: catalog icon (256 px package-icon template) so the Package Center does not fall back to the emoji. 1.0.0: first release — Lidarr 3.1.6 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
   "system_requires": [
     "docker"
   ],
@@ -46,5 +47,12 @@
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/lidarr/docker-compose.yml",
     "sha256": "3a0dfb02562459fe516a723b070a941d0f0dc2bb227b55a11e734dab4673db3a"
   },
-  "files": []
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/lidarr/icon.svg",
+      "sha256": "81a209065e12fe69c4a0515f9d73aa8878e4c7c4a955fc7a6ec585510e2cc694",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
 }

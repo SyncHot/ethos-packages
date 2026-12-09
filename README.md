@@ -7,7 +7,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 <!-- catalog:start -->
 | Package | Version | UI | What it is |
 |---|---|---|---|
-| `aurral` 🎵 | 1.0.0 | window 3001 | Self-hosted music discovery, downloads and playback — one container, no API keys. Runs the official Aurral container (ghcr.io/lklynet/aurral:2.10.0)… |
+| `aurral` 🎵 | 1.0.1 | window 3001 | Self-hosted music discovery, downloads and playback — one container, no API keys. Runs the official Aurral container (ghcr.io/lklynet/aurral:2.10.0)… |
 | `backup-manager` 🔄 | 1.0.3 | native | Versioned backups for folders and Docker Compose projects. Dated hardlink snapshots, GFS retention, quick/deep verify, a restore wizard and optional… |
 | `domains` 🌐 | 1.2.3 | native | Reverse proxy with free, automatically renewed HTTPS certificates. Point your own domains at this NAS and forward them to any host and port - another… |
 | `download-manager` ⬇️ | 1.1.4 | native | HTTP, magnet and debrid downloads with a priority queue, categories, a daily schedule, bandwidth limits and RSS rules — in a native EthOS window. |
@@ -16,7 +16,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `ethos-cleaner` 🧹 | 2.0.0 | native | Find what is eating your disk — folder sizes, biggest files, junk cleanup, EthOS caches and Docker leftovers — with recoverable deletes. |
 | `ethos-docker` 🐳 | 1.0.5 | native | Engine status, containers, images, volumes and Compose projects in one place: start, stop, restart, inspect logs, prune and install Docker Engine on… |
 | `ethos-editor` ⌨️ | 1.0.2 | native | A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split… |
-| `ethos-git` 🦊 | 1.0.1 | window 3005 | Self-hosted Git for your NAS: repositories, issues, pull requests, releases and a web editor, reachable on your LAN or through the Domains package. G… |
+| `ethos-git` 🦊 | 1.0.2 | window 3005 | Self-hosted Git for your NAS: repositories, issues, pull requests, releases and a web editor, reachable on your LAN or through the Domains package. G… |
 | `ethos-git-diff` ⎇ | 1.0.1 | native | Side-by-side diff with partial (hunk and line) staging, commit box, pull/push and recent history for any Git repository on your shares. Opening a dif… |
 | `ethos-kanban` 🗂️ | 1.0.3 | native | Boards, columns and cards with drag and drop, labels, due dates and a card editor. Now a Packages app: the board lives in the package's own service a… |
 | `ethos-media-enhance` 🎯 | 1.0.2 | engine | Face-aware video thumbnails for Files: picks the frame with the largest face and crops around it instead of using a random shot. OpenCV runs in a pri… |
@@ -34,11 +34,11 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `ethos-vpn` 🛡️ | 1.0.1 | native | A WireGuard VPN endpoint on your NAS: add a peer, download its configuration and import it into the WireGuard app on your phone, and every byte trave… |
 | `ethos-welcome` 🌅 | 1.0.4 | window 8090 | A tiny static welcome page for your NAS, served by nginx on port 8090. |
 | `grafana` 📈 | 1.3.1 | window 3010 | Dashboards for the metrics that already live on the NAS: point Grafana at InfluxDB (or Prometheus, SQL and other sources) and build graphs, alerts an… |
-| `homeassistant` 🏠 | 1.0.0 | window 8123 | Open-source home automation hub: lights, switches, sensors, scenes and automations in one dashboard. Runs the official Home Assistant container (ghcr… |
+| `homeassistant` 🏠 | 1.0.1 | window 8123 | Open-source home automation hub: lights, switches, sensors, scenes and automations in one dashboard. Runs the official Home Assistant container (ghcr… |
 | `influxdb` 📊 | 1.0.1 | window 8086 | Store metrics, sensor readings and events from your NAS, Home Assistant and other devices in a time-series database that lives on the NAS. InfluxDB 2… |
-| `jellyfin` 🎬 | 1.0.1 | window 8094 | Free media server for your NAS: movies, series, music and photos with posters, subtitles and Chromecast. Hardware transcoding uses the NAS's Intel/AM… |
-| `lidarr` 🎧 | 1.0.0 | window 8686 | Music library manager and downloader for artists and albums — monitors releases, talks to your download client and files everything into your music l… |
-| `plex` ▶️ | 1.0.2 | window 32400 | Plex for the NAS: films, series, music and photos with rich metadata, apps on every TV and phone, and hardware transcoding on the host GPU (Intel/AMD… |
+| `jellyfin` 🎬 | 1.0.2 | window 8094 | Free media server for your NAS: movies, series, music and photos with posters, subtitles and Chromecast. Hardware transcoding uses the NAS's Intel/AM… |
+| `lidarr` 🎧 | 1.0.1 | window 8686 | Music library manager and downloader for artists and albums — monitors releases, talks to your download client and files everything into your music l… |
+| `plex` ▶️ | 1.0.3 | window 32400 | Plex for the NAS: films, series, music and photos with rich metadata, apps on every TV and phone, and hardware transcoding on the host GPU (Intel/AMD… |
 | `tic-tac-toe` ❌ | 2.1.1 | native | A tiny two-player tic-tac-toe game that opens directly in an EthOS window. No container, no port. |
 | `vmm` 🖥️ | 1.2.2 | native | Run Windows and Linux virtual machines on this NAS with hardware acceleration. Create a VM from an ISO or boot a ready-made system image such as the… |
 | `webbrowser` 🧭 | 1.4.3 | window 8091 | A real Chromium browser inside an EthOS window, installable as a home-screen PWA on a phone. Pages render on the NAS and stream to whatever device yo… |

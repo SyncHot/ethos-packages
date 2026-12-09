@@ -4,15 +4,15 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-09T08:56:24+00:00",
+  "generated_at": "2026-12-09T09:17:03+00:00",
   "packages": [
     {
       "id": "aurral",
       "name": "Aurral",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Self-hosted music discovery, downloads and playback — one container, no API keys. Runs the official Aurral container (ghcr.io/lklynet/aurral:2.10.0) with its own config folder that survives updates.",
       "icon": "🎵",
-      "icon_url": null,
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/aurral/icon.svg",
       "category": "media",
       "author": "SyncHot",
       "homepage": "https://aurral.org",
@@ -27,10 +27,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.0: first release — official Aurral container 2.10.0, config folder that survives updates, library + downloads in the data folder, read-only NAS music shares.",
+      "changelog": "1.0.1: catalog icon (256 px package-icon template) so the Package Center does not fall back to the emoji. 1.0.0: first release — official Aurral container 2.10.0, config folder that survives updates, library + downloads in the data folder, read-only NAS music shares.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/aurral/manifest.json",
-      "manifest_sha256": "3b5dbf8fc5aebf80a1e05e6c669e45c21c7a59c6659b6e699a7699f2e1813fd1",
-      "size_bytes": 2617
+      "manifest_sha256": "920d1cbe68d03030529fe29b72c6790e2d226a40503741c1f24b26bdcf855167",
+      "size_bytes": 3241
     },
     {
       "id": "backup-manager",
@@ -650,10 +650,10 @@
     {
       "id": "homeassistant",
       "name": "Home Assistant",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Open-source home automation hub: lights, switches, sensors, scenes and automations in one dashboard. Runs the official Home Assistant container (ghcr.io/home-assistant/home-assistant:stable) with its own config folder that survives updates.",
       "icon": "🏠",
-      "icon_url": null,
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/homeassistant/icon.svg",
       "category": "automation",
       "author": "SyncHot",
       "homepage": "https://www.home-assistant.io",
@@ -668,10 +668,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.0: first release — official Home Assistant container (stable), config folder that survives updates, SQLite recorder, LAN UI on port 8123.",
+      "changelog": "1.0.1: the image is pinned to 2026.11.2 (the version the NAS runs) instead of the floating `stable` tag, and the catalog icon is added. 1.0.0: first release — official Home Assistant container (stable), config folder that survives updates, SQLite recorder, LAN UI on port 8123.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/homeassistant/manifest.json",
-      "manifest_sha256": "7552056a177e488582d4d83be5208a29109b3cbc3043eae1a0e6a221f36ce859",
-      "size_bytes": 1315
+      "manifest_sha256": "bbde3d90004b02a457920628908fe2f027e3388faf0b624c48b1149e8cacd1fd",
+      "size_bytes": 1980
     },
     {
       "id": "influxdb",
@@ -702,7 +702,7 @@
     {
       "id": "jellyfin",
       "name": "Jellyfin",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Free media server for your NAS: movies, series, music and photos with posters, subtitles and Chromecast. Hardware transcoding uses the NAS's Intel/AMD GPU (VAAPI/QuickSync) or an NVIDIA card when EthOS can pass one through, so 4K playback stays smooth without pinning the CPU. Data lives in a package folder that survives updates.",
       "icon": "🎬",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/jellyfin/icon.svg",
@@ -722,18 +722,18 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.1: UI on host port 8094 (8096/8098 belong to other packages) and the icon ships in files[]. 1.0.0: first release — Jellyfin 10.11.11, data folder that survives updates, read-only media, VAAPI/QuickSync via /dev/dri and NVENC, CPU fallback without a GPU.",
+      "changelog": "1.0.2: catalog icon moved to the 256 px package-icon template. 1.0.1: UI on host port 8094 (8096/8098 belong to other packages) and the icon ships in files[]. 1.0.0: first release — Jellyfin 10.11.11, data folder that survives updates, read-only media, VAAPI/QuickSync via /dev/dri and NVENC, CPU fallback without a GPU.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/jellyfin/manifest.json",
-      "manifest_sha256": "711cb4a75b69511fbe1b3831d85ced210d139025f34d6b10818a7daaa812afae",
-      "size_bytes": 2557
+      "manifest_sha256": "1bdc925621b8e21ab572650ea9d641bc2a3266bab416ff7f5476a2661944a52f",
+      "size_bytes": 2592
     },
     {
       "id": "lidarr",
       "name": "Lidarr",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Music library manager and downloader for artists and albums — monitors releases, talks to your download client and files everything into your music library. Runs the LinuxServer build (no vendor image exists) with a config folder that survives updates.",
       "icon": "🎧",
-      "icon_url": null,
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/lidarr/icon.svg",
       "category": "media",
       "author": "SyncHot",
       "homepage": "https://lidarr.audio",
@@ -748,15 +748,15 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.0: first release — Lidarr 3.1.6 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
+      "changelog": "1.0.1: catalog icon (256 px package-icon template) so the Package Center does not fall back to the emoji. 1.0.0: first release — Lidarr 3.1.6 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/lidarr/manifest.json",
-      "manifest_sha256": "01921730ddd3a700049f689a6610f26a69737cba45fcbd521f5a8dea392931fb",
-      "size_bytes": 2366
+      "manifest_sha256": "e8f580db6a8fe27a878ae7b4bbf348ba40931935fa6117e4d8961875019f6344",
+      "size_bytes": 3006
     },
     {
       "id": "plex",
       "name": "Plex Media Server",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "description": "Plex for the NAS: films, series, music and photos with rich metadata, apps on every TV and phone, and hardware transcoding on the host GPU (Intel/AMD Quick Sync via /dev/dri, NVIDIA when the Docker nvidia runtime is configured). The library is mounted read-only from the shares and the database lives in a package folder that survives updates.",
       "icon": "▶️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/plex/icon.svg",
@@ -776,10 +776,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.2: ALLOWED_NETWORKS setting (LAN + Docker ranges) so the claim/setup wizard can be reached without host networking, transcode scratch on its own volume, and a claim-token walkthrough. 1.0.1: the icon ships in files[]. 1.0.0: first release — Plex Media Server 1.43.5, data folder that survives updates, read-only media, VAAPI/QuickSync via /dev/dri and NVENC, CPU fallback without a GPU.",
+      "changelog": "1.0.3: catalog icon moved to the 256 px package-icon template (rounded-square background). 1.0.2: ALLOWED_NETWORKS setting (LAN + Docker ranges) so the claim/setup wizard can be reached without host networking, transcode scratch on its own volume, and a claim-token walkthrough. 1.0.1: the icon ships in files[]. 1.0.0: first release — Plex Media Server 1.43.5, data folder that survives updates, read-only media, VAAPI/QuickSync via /dev/dri and NVENC, CPU fallback without a GPU.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/plex/manifest.json",
-      "manifest_sha256": "5b77ec65408ac7cae424269c1bdbf9cfea7b479b26fad9f31be3df44f477c9c5",
-      "size_bytes": 2995
+      "manifest_sha256": "ea39348b6130bc634b1e36bbe1343363122f0a9118d1a53799e3d009831dac39",
+      "size_bytes": 3029
     },
     {
       "id": "tic-tac-toe",

@@ -2,9 +2,10 @@
   "schema": 2,
   "id": "homeassistant",
   "name": "Home Assistant",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Open-source home automation hub: lights, switches, sensors, scenes and automations in one dashboard. Runs the official Home Assistant container (ghcr.io/home-assistant/home-assistant:stable) with its own config folder that survives updates.",
   "icon": "🏠",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/homeassistant/icon.svg",
   "category": "automation",
   "author": "SyncHot",
   "homepage": "https://www.home-assistant.io",
@@ -39,13 +40,20 @@
       "max_length": 64
     }
   ],
-  "changelog": "1.0.0: first release — official Home Assistant container (stable), config folder that survives updates, SQLite recorder, LAN UI on port 8123.",
+  "changelog": "1.0.1: the image is pinned to 2026.11.2 (the version the NAS runs) instead of the floating `stable` tag, and the catalog icon is added. 1.0.0: first release — official Home Assistant container (stable), config folder that survives updates, SQLite recorder, LAN UI on port 8123.",
   "system_requires": [
     "docker"
   ],
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/homeassistant/docker-compose.yml",
-    "sha256": "a7f833cae75e2a5242b8486336b8f5d7ddd11e2720154a807e9026b071009bc2"
+    "sha256": "e22c7583776d12e1d75cb52857b1d91c5a535f552ee3488fd4c3dbfe72392b3d"
   },
-  "files": []
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/homeassistant/icon.svg",
+      "sha256": "83df8326f6088b6644d4e1c88044bead49f2d0865e258fa7259050a7a0fdb1a2",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
 }

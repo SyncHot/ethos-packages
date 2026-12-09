@@ -2,9 +2,10 @@
   "schema": 2,
   "id": "aurral",
   "name": "Aurral",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Self-hosted music discovery, downloads and playback — one container, no API keys. Runs the official Aurral container (ghcr.io/lklynet/aurral:2.10.0) with its own config folder that survives updates.",
   "icon": "🎵",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/aurral/icon.svg",
   "category": "media",
   "author": "SyncHot",
   "homepage": "https://aurral.org",
@@ -39,7 +40,7 @@
       "max_length": 64
     }
   ],
-  "changelog": "1.0.0: first release — official Aurral container 2.10.0, config folder that survives updates, library + downloads in the data folder, read-only NAS music shares.",
+  "changelog": "1.0.1: catalog icon (256 px package-icon template) so the Package Center does not fall back to the emoji. 1.0.0: first release — official Aurral container 2.10.0, config folder that survives updates, library + downloads in the data folder, read-only NAS music shares.",
   "system_requires": [
     "docker"
   ],
@@ -47,5 +48,12 @@
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/aurral/docker-compose.yml",
     "sha256": "0fc3d33891eeb7bc9cc031d9f08a8ee5b0724afa8d40e576c2dede675d71d96c"
   },
-  "files": []
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/aurral/icon.svg",
+      "sha256": "93b294faaea2bfc697e6f7de0f4507c152b08a7f5b8b14ab15b4d136bdf7332f",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
 }

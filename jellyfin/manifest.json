@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "jellyfin",
   "name": "Jellyfin",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Free media server for your NAS: movies, series, music and photos with posters, subtitles and Chromecast. Hardware transcoding uses the NAS's Intel/AMD GPU (VAAPI/QuickSync) or an NVIDIA card when EthOS can pass one through, so 4K playback stays smooth without pinning the CPU. Data lives in a package folder that survives updates.",
   "icon": "🎬",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/jellyfin/icon.svg",
@@ -48,7 +48,7 @@
   "system_requires": [
     "docker"
   ],
-  "changelog": "1.0.1: UI on host port 8094 (8096/8098 belong to other packages) and the icon ships in files[]. 1.0.0: first release — Jellyfin 10.11.11, data folder that survives updates, read-only media, VAAPI/QuickSync via /dev/dri and NVENC, CPU fallback without a GPU.",
+  "changelog": "1.0.2: catalog icon moved to the 256 px package-icon template. 1.0.1: UI on host port 8094 (8096/8098 belong to other packages) and the icon ships in files[]. 1.0.0: first release — Jellyfin 10.11.11, data folder that survives updates, read-only media, VAAPI/QuickSync via /dev/dri and NVENC, CPU fallback without a GPU.",
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/jellyfin/docker-compose.yml",
     "sha256": "db8995168d59d35cc2913982470868456fa2d69c235e2d0703f68b836595dd0c"
@@ -56,7 +56,7 @@
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/jellyfin/icon.svg",
-      "sha256": "1ecae6c1d0324425028556b65c206512222664b7919b10b6f8f054a802f9b5a6",
+      "sha256": "d85791ef5da5340a0e7913b74b1e39c89c52f524757fa5b75f34f3b40471ac13",
       "path": "icon.svg",
       "mode": 420
     }

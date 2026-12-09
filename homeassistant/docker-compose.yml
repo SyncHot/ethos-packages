@@ -1,7 +1,9 @@
 services:
   homeassistant:
-    # Official Home Assistant container (ghcr.io), rolling stable tag.
-    image: ghcr.io/home-assistant/home-assistant:stable
+    # Official Home Assistant container (ghcr.io), pinned: `stable` is a
+    # floating tag and the signed compose must describe exactly what runs.
+    # Bump this tag deliberately and rebuild/sign the index.
+    image: ghcr.io/home-assistant/home-assistant:2026.11.2
     container_name: ethos-homeassistant
     environment:
       # Chosen in the Package Center install dialog (Installed → Settings later).
