@@ -23,12 +23,13 @@ jobs:
     container:
       image: docker.io/library/python:3.12-bookworm
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Node.js for the ES module check
+      # actions/checkout@v4 is a Node action; install node before it runs.
+      - name: Node.js for actions/checkout and the ES module check
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends nodejs
+
+      - uses: actions/checkout@v4
 
       - name: Install dependencies
         run: |
@@ -64,6 +65,11 @@ jobs:
       group: publish-ethos-packages
       cancel-in-progress: false
     steps:
+      - name: Node.js for actions/checkout
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends nodejs
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
