@@ -10,10 +10,10 @@ services:
       USER_GID: "1000"
       FORGEJO__database__DB_TYPE: "sqlite3"
       FORGEJO__server__HTTP_PORT: "3000"
-      # SSH is served by Forgejo itself on 2222 (published), so clone URLs are
-      # complete and the host sshd keeps port 22.
-      FORGEJO__server__START_SSH_SERVER: "true"
-      FORGEJO__server__SSH_LISTEN_PORT: "22"
+      # SSH: the image already runs OpenSSH via its s6 service on container
+      # port 22 (published as 2222), so START_SSH_SERVER must stay off —
+      # enabling it starts a second SSH server that cannot bind :22 and the
+      # container crash-loops. SSH_PORT only shapes the clone URLs.
       FORGEJO__server__SSH_PORT: "2222"
       # The first visit creates the administrator; nobody else may sign up.
       FORGEJO__service__DISABLE_REGISTRATION: "true"

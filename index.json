@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-06T14:09:51+00:00",
+  "generated_at": "2026-12-09T08:56:24+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -221,7 +221,7 @@
     {
       "id": "ethos-git",
       "name": "Forgejo",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Self-hosted Git for your NAS: repositories, issues, pull requests, releases and a web editor, reachable on your LAN or through the Domains package. Give the Code Editor and Git Diff apps a remote to push to. Repositories live in a package volume, so no share permissions are involved; the first visit creates the administrator account and locks the instance.",
       "icon": "🦊",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-git/icon.svg",
@@ -239,10 +239,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.1: the web UI moved to host port 3005 — port 3000 is taken by many other compose projects, which made the first install fail with “port is already allocated”. 1.0.0: first release — Forgejo 17.0.2 pinned, SQLite in a package volume, web UI on port 3000 and SSH on 2222 (so it never collides with the NAS sshd). The first visit runs the installer with the database pre-filled; create the administrator account there. Self-registration is disabled.",
+      "changelog": "1.0.2: fix a crash loop right after install — the forgejo/forgejo image already runs OpenSSH on container port 22, and START_SSH_SERVER=true started a second SSH server that failed with “bind: address already in use”, exited, and kept restarting; the Domains proxy then answered 502. 1.0.1: the web UI moved to host port 3005 — port 3000 is taken by many other compose projects, which made the first install fail with “port is already allocated”. 1.0.0: first release — Forgejo 17.0.2 pinned, SQLite in a package volume, web UI on port 3000 and SSH on 2222 (so it never collides with the NAS sshd). The first visit runs the installer with the database pre-filled; create the administrator account there. Self-registration is disabled.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-git/manifest.json",
-      "manifest_sha256": "24cc22b50f827c510f8fe3c670c90eb7f60ef6f2341f71ef1de578f5bae77557",
-      "size_bytes": 2054
+      "manifest_sha256": "0e14a4970d12611b288c1d8c7ea7414d40554bf464495ff249dcc8b677a4dcdd",
+      "size_bytes": 2127
     },
     {
       "id": "ethos-git-diff",

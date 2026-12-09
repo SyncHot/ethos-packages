@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-git",
   "name": "Forgejo",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Self-hosted Git for your NAS: repositories, issues, pull requests, releases and a web editor, reachable on your LAN or through the Domains package. Give the Code Editor and Git Diff apps a remote to push to. Repositories live in a package volume, so no share permissions are involved; the first visit creates the administrator account and locks the instance.",
   "icon": "🦊",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-git/icon.svg",
@@ -28,10 +28,10 @@
   "system_requires": [
     "docker"
   ],
-  "changelog": "1.0.1: the web UI moved to host port 3005 — port 3000 is taken by many other compose projects, which made the first install fail with “port is already allocated”. 1.0.0: first release — Forgejo 17.0.2 pinned, SQLite in a package volume, web UI on port 3000 and SSH on 2222 (so it never collides with the NAS sshd). The first visit runs the installer with the database pre-filled; create the administrator account there. Self-registration is disabled.",
+  "changelog": "1.0.2: fix a crash loop right after install — the forgejo/forgejo image already runs OpenSSH on container port 22, and START_SSH_SERVER=true started a second SSH server that failed with “bind: address already in use”, exited, and kept restarting; the Domains proxy then answered 502. 1.0.1: the web UI moved to host port 3005 — port 3000 is taken by many other compose projects, which made the first install fail with “port is already allocated”. 1.0.0: first release — Forgejo 17.0.2 pinned, SQLite in a package volume, web UI on port 3000 and SSH on 2222 (so it never collides with the NAS sshd). The first visit runs the installer with the database pre-filled; create the administrator account there. Self-registration is disabled.",
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-git/docker-compose.yml",
-    "sha256": "4ece14f337a44d685ea8fb89fbf50a7048f1ed8679ad076565ecd62fbbf39c42"
+    "sha256": "23cf29fa9fdf291f932d51ac0ec9b9d104df8ba6d2cb7a90770e96c170452c63"
   },
   "files": [
     {
