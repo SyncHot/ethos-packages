@@ -1540,7 +1540,9 @@ function _psShareLinkModal(link) {
     // property assignment, so nothing here can inject markup.
     const overlay = document.createElement('div');
     overlay.id = 'ps-link-modal';
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;';
+    // 9600 like the PIN/share modals: app windows stack at z ≥ 502 (core window-manager),
+    // so a low z-index here renders the modal behind every other window (ethos-nas #1).
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;';
     const card = document.createElement('div');
     card.style.cssText = 'background:var(--surface-1);border:1px solid var(--border);border-radius:14px;width:min(480px,92vw);padding:16px;';
 
@@ -1639,7 +1641,8 @@ function _psAddToAlbumModal() {
             <span>${_svg('folder', 'width:14px;height:14px;color:var(--text-3);')}</span><span style="flex:1;">${_escHtml(a.name)}</span><span style="font-size:11px;color: var(--text-3);">${a.count}</span></div>`).join('');
     const m = document.createElement('div');
     m.id = 'ps-album-modal';
-    m.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;';
+    // 9600 like the PIN/share modals — app windows stack at z ≥ 502 (ethos-nas #1).
+    m.style.cssText = 'position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;';
     m.innerHTML = `
         <div style="background:var(--surface-1);border:1px solid var(--border);border-radius:14px;width:min(380px,92vw);max-height:70vh;display:flex;flex-direction:column;padding:16px;">
             <div style="font-size:14.5px;font-weight:700;color: var(--text-1);margin-bottom:4px;">Add to album</div>
