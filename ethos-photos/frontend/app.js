@@ -73,6 +73,7 @@ const ICONS = {
     arrowUp: '<path d="M12 19V5"/><path d="M6.5 10.5L12 5l5.5 5.5"/>',
     download: '<path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4.5 19.5h15"/>',
     share: '<path d="M9.5 13.5l5-3"/><path d="M9.5 10.5l5 3"/><circle cx="6.5" cy="12" r="2.4"/><circle cx="17.5" cy="7" r="2.4"/><circle cx="17.5" cy="17" r="2.4"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
     trash: '<path d="M4.5 7h15"/><path d="M9.5 7V5.2a1.2 1.2 0 0 1 1.2-1.2h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/><path d="M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12"/><path d="M10 11v5"/><path d="M14 11v5"/>',
     info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
     zoom: '<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9"/><path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9"/><path d="M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/>',
@@ -1031,6 +1032,7 @@ async function _renderSidebar() {
         `ps-nav-album-${a.id}`, 'folder', a.name, a.count, _albumView === a.id,
         `_psNavAlbum(${_jsArg(a.id)})`, a.name,
         `<button class="ps-nav-mini" data-testid="ps-album-share-${a.id}" onclick="_psShareAlbum(${_jsArg(a.id)}, event)" title="Share album with other users">${_svg('share')}</button>`
+        + `<button class="ps-nav-mini" data-testid="ps-album-link-${a.id}" onclick="_psShareAlbumLink(${_jsArg(a.id)}, event)" title="Create a public link (no account needed)">${_svg('link')}</button>`
         + `<button class="ps-nav-mini" data-testid="ps-album-del-${a.id}" onclick="_psAlbumDelete(${_jsArg(a.id)}, event)" title="Delete album (items stay on disk)">${_svg('close')}</button>`,
     )).join('');
     if (_sharedAlbums.length) {
@@ -1494,6 +1496,115 @@ async function _psShareAlbum(id, e) {
     await _ctx.share.open({ kind: 'album', resource: id, label: album.name });
     await _loadAlbums();
     _renderSidebar();
+}
+
+// Public share link for the album (issue #5): recipients need no EthOS
+// account. The core resolves the album live on every request and always
+// excludes private/encrypted items; the link dies with the album.
+let _shareLinkUrl = '';
+
+// Pin the shape of a share URL before it is stored, rendered or opened:
+// http(s), any host, exactly one /api/share-links/public/<token> path.
+function _isShareLinkUrl(u) {
+    return typeof u === 'string'
+        && /^https?:\/\/[^/\s]+\/api\/share-links\/public\/[A-Za-z0-9_-]+$/.test(u);
+}
+
+function _psToast(msg, kind) {
+    try { _ctx.notifications.toast(String(msg), kind); } catch (_) { /* window closing */ }
+}
+
+async function _psShareAlbumLink(id, e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const album = _albums.find(x => x.id === id);
+    if (!album) return;
+    let d = null;
+    try {
+        d = await apiFetch('/api/share-links', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ album_id: id }),
+        }).then(r => r.json());
+    } catch (err) { /* surfaced below */ }
+    if (!d || !d.token || !_isShareLinkUrl(d.url)) {
+        _psToast('Could not create the public link — update EthOS NAS first', 'error');
+        return;
+    }
+    _shareLinkUrl = d.url;
+    _psShareLinkModal(d);
+}
+
+function _psShareLinkModal(link) {
+    document.getElementById('ps-link-modal')?.remove();
+    // Built with the DOM API (no innerHTML): every value is a text node or a
+    // property assignment, so nothing here can inject markup.
+    const overlay = document.createElement('div');
+    overlay.id = 'ps-link-modal';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;';
+    const card = document.createElement('div');
+    card.style.cssText = 'background:var(--surface-1);border:1px solid var(--border);border-radius:14px;width:min(480px,92vw);padding:16px;';
+
+    const title = document.createElement('div');
+    title.style.cssText = 'font-size:14.5px;font-weight:700;color: var(--text-1);margin-bottom:4px;';
+    title.textContent = `Public link — ${link.name}`;
+
+    const note = document.createElement('div');
+    note.style.cssText = 'font-size:12px;color: var(--text-3);margin-bottom:10px;';
+    note.textContent = 'Anyone with this URL can view the album — no account needed. Private items are never included and the link follows the album live.';
+
+    const input = document.createElement('input');
+    input.dataset.testid = 'ps-link-url';
+    input.readOnly = true;
+    input.value = _shareLinkUrl;
+    input.addEventListener('click', () => input.select());
+    input.style.cssText = 'width:100%;box-sizing:border-box;background:var(--surface-2);border:1px solid var(--border);color: var(--text-1);font-size:12.5px;padding:8px 10px;border-radius:8px;font-family:ui-monospace,SFMono-Regular,monospace;';
+
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px;margin-top:12px;';
+    const copyBtn = document.createElement('button');
+    copyBtn.dataset.testid = 'ps-link-copy';
+    copyBtn.textContent = 'Copy link';
+    copyBtn.addEventListener('click', () => _psLinkCopy(copyBtn));
+    copyBtn.style.cssText = 'flex:1;background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.5);color:#60a5fa;font-size:13px;padding:8px;border-radius:8px;cursor:pointer;';
+    const openBtn = document.createElement('button');
+    openBtn.textContent = 'Open';
+    openBtn.addEventListener('click', _psLinkOpen);
+    openBtn.style.cssText = 'background:var(--surface-1);border:1px solid var(--border);color: var(--text-2);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;';
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = 'Close';
+    closeBtn.addEventListener('click', () => overlay.remove());
+    closeBtn.style.cssText = 'background:var(--surface-1);border:1px solid var(--border);color: var(--text-2);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;';
+
+    row.append(copyBtn, openBtn, closeBtn);
+    card.append(title, note, input, row);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+}
+
+async function _psLinkCopy(button) {
+    try {
+        await navigator.clipboard.writeText(_shareLinkUrl);
+        if (button) {
+            const original = button.textContent;
+            button.textContent = 'Copied';
+            setTimeout(() => { button.textContent = original; }, 1400);
+        }
+    } catch (err) {
+        _psToast('Could not copy — select the URL and copy manually', 'error');
+    }
+}
+
+function _psLinkOpen() {
+    // Only ever opens a validated same-shape share URL, via an anchor click
+    // (no window.open redirect surface).
+    if (!_isShareLinkUrl(_shareLinkUrl)) return;
+    const a = document.createElement('a');
+    a.href = _shareLinkUrl;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
 }
 
 async function _psAlbumCreate() {
@@ -3334,6 +3445,9 @@ window._psFavoriteSelected = _psFavoriteSelected;
 window._lbToggleFavorite = _lbToggleFavorite;
 window._psNavAlbum = _psNavAlbum;
 window._psShareAlbum = _psShareAlbum;
+window._psShareAlbumLink = _psShareAlbumLink;
+window._psLinkCopy = _psLinkCopy;
+window._psLinkOpen = _psLinkOpen;
 window._psAlbumCreate = _psAlbumCreate;
 window._psAlbumDelete = _psAlbumDelete;
 window._psAddToAlbumModal = _psAddToAlbumModal;
