@@ -1314,31 +1314,138 @@ async function _executePull(button) {
 }
 
 // Update one image: re-pull its exact reference from the registry
+// ── Image update helpers (pull + recreate compose services) ──────────────────
+
+// Docker treats a tagless reference as ":latest". Container Config.Image often
+// omits the tag while the image list always carries it — normalize both sides
+// so they can be matched. Registry ports ("localhost:5000/app") keep their
+// implicit tag because the last colon precedes the final slash.
+function _normImageRef(ref) {
+    if (!ref) return '';
+    const lastSlash = ref.lastIndexOf('/');
+    const lastColon = ref.lastIndexOf(':');
+    if (lastColon > lastSlash) return ref; // already tagged (or a digest)
+    return `${ref}:latest`;
+}
+
+// Docker reports "repository does not exist" / "manifest ... not found" when a
+// locally built image has no registry counterpart — that is a skip, not an error.
+function _isLocalOnlyPullError(message) {
+    const m = String(message || '').toLowerCase();
+    return m.includes('does not exist')
+        || m.includes('pull access denied')
+        || m.includes('manifest unknown')
+        || m.includes('not found');
+}
+
+// Map normalized image reference -> containers using it (running and stopped).
+async function _imageUsers() {
+    const map = new Map();
+    try {
+        const r = await apiFetch('/api/containers');
+        if (!r.ok) return map;
+        const d = await r.json().catch(() => ({}));
+        for (const c of d.containers || []) {
+            const key = _normImageRef(c.image);
+            if (!key) continue;
+            if (!map.has(key)) map.set(key, []);
+            map.get(key).push({
+                name: c.name || '',
+                compose_project: c.compose_project || '',
+                compose_service: c.compose_service || '',
+            });
+        }
+    } catch { /* listing unavailable — treat as "no known users" */ }
+    return map;
+}
+
+async function _pullImageRef(ref) {
+    const r = await apiFetch('/api/images/pull', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: ref }),
+    });
+    if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        throw new Error(d.detail || `HTTP ${r.status}`);
+    }
+    const d = await r.json().catch(() => ({}));
+    return d.status || 'pulled';
+}
+
+// `docker compose up -d` recreates containers whose image changed and leaves
+// untouched services running — safe to call even when nothing was updated.
+async function _composeProjectUp(project) {
+    const r = await apiFetch(`/api/compose/projects/${encodeURIComponent(project)}/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'up' }),
+    });
+    if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        throw new Error((d.detail || `HTTP ${r.status}`).slice(0, 200));
+    }
+    return r.json().catch(() => ({}));
+}
+
 async function _updateImage(ref, button) {
     if (!ref) return;
+    const usersMap = await _imageUsers();
+    const users = usersMap.get(_normImageRef(ref)) || [];
+    const projects = [...new Set(users.filter((u) => u.compose_project).map((u) => u.compose_project))];
+    const standalone = users.filter((u) => !u.compose_project);
+
+    let message;
+    if (projects.length) {
+        message = `Pull "${ref}" and, when a new version exists, recreate ${projects.join(', ')} so the running container(s) use it? Services will briefly restart.`;
+    } else if (standalone.length) {
+        message = `Pull "${ref}" from its registry? Note: ${standalone.map((u) => `"${u.name}"`).join(', ')} is a standalone container — it will NOT pick up the new image automatically.`;
+    } else {
+        message = `Pull "${ref}" from its registry? No local container uses this image.`;
+    }
+    if (!await confirmAction('Update image', message)) return;
+
     await _runTrackedAction(button, {
         title: 'Updating image',
         detail: ref,
         failurePrefix: 'Update failed',
-    }, async () => {
-        const r = await apiFetch('/api/images/pull', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ image: ref }),
-        });
-        if (!r.ok) {
-            const d = await r.json().catch(() => ({}));
-            throw new Error(d.detail || `HTTP ${r.status}`);
+    }, async (task) => {
+        let status;
+        try {
+            status = await _pullImageRef(ref);
+        } catch (e) {
+            if (_isLocalOnlyPullError(e.message)) {
+                return `"${ref}" is not available in any registry (locally built?) — nothing to pull`;
+            }
+            throw e;
         }
-        const d = await r.json().catch(() => ({}));
-        if (d.status === 'up_to_date') return `"${ref}" is already up to date`;
-        if (d.status === 'updated') return `"${ref}" updated — new version pulled`;
-        return `"${ref}" pulled successfully`;
+        if (status === 'up_to_date') return `"${ref}" is already up to date`;
+
+        if (!projects.length) {
+            const note = standalone.length
+                ? ` — ${standalone.map((u) => u.name).join(', ')} is standalone and was NOT recreated`
+                : '';
+            return `"${ref}" ${status === 'updated' ? 'updated — new version pulled' : 'pulled successfully'}${note}`;
+        }
+
+        const restarted = [];
+        for (let i = 0; i < projects.length; i++) {
+            task.update({ total: projects.length, index: i, detail: `restarting ${projects[i]}…` });
+            try {
+                await _composeProjectUp(projects[i]);
+                restarted.push(projects[i]);
+            } catch (e) {
+                addNotification(`Could not restart "${projects[i]}": ${e.message || 'compose up failed'}`, 'warning');
+            }
+        }
+        task.update({ index: projects.length });
+        const what = status === 'updated' ? 'updated to the new version' : 'pulled';
+        return restarted.length
+            ? `"${ref}" ${what} — ${restarted.join(', ')} recreated with it`
+            : `"${ref}" ${what}, but no compose project could be recreated`;
     }, _loadImagesTab);
 }
 
-// Bulk update: re-pull every local image tagged :latest, one by one,
-// reporting per-image progress through the shared task panel.
 async function _updateAllLatest(button) {
     const r = await apiFetch('/api/images');
     if (!r.ok) {
@@ -1353,13 +1460,38 @@ async function _updateAllLatest(button) {
         addNotification('No local images use the latest tag — nothing to update', 'info');
         return;
     }
+
+    // Work out which compose projects and standalone containers use these images
+    // so the confirmation can promise (or warn about) recreation up front.
+    const usersMap = await _imageUsers();
+    const affectedProjects = new Map(); // project -> [image refs]
+    const standaloneUsers = [];         // { name, ref }
+    for (const img of targets) {
+        for (const u of usersMap.get(_normImageRef(img.ref)) || []) {
+            if (u.compose_project) {
+                if (!affectedProjects.has(u.compose_project)) affectedProjects.set(u.compose_project, []);
+                affectedProjects.get(u.compose_project).push(img.ref);
+            } else if (u.name) {
+                standaloneUsers.push({ name: u.name, ref: img.ref });
+            }
+        }
+    }
+
     const names = targets.map((img) => img.ref);
     const preview = names.slice(0, 6).join(', ') + (names.length > 6 ? ` … (+${names.length - 6} more)` : '');
-    if (!await confirmAction('Update latest images', `Re-pull ${targets.length} image${targets.length > 1 ? 's' : ''} tagged "latest" from their registries? ${preview}`)) return;
+    let message = `Re-pull ${targets.length} image${targets.length > 1 ? 's' : ''} tagged "latest" from their registries? ${preview}`;
+    if (affectedProjects.size) {
+        const projPreview = [...affectedProjects.keys()].slice(0, 5).join(', ')
+            + (affectedProjects.size > 5 ? ` … (+${affectedProjects.size - 5} more)` : '');
+        message += ` Services in ${affectedProjects.size} compose project(s) — ${projPreview} — will be recreated when their image changed (brief downtime).`;
+    }
+    if (!await confirmAction('Update latest images', message)) return;
 
     let updated = 0;
     let upToDate = 0;
     let pulled = 0;
+    let skippedLocal = 0;
+    const updatedRefs = new Set();
     const failures = [];
 
     await _runTrackedAction(button, {
@@ -1372,37 +1504,49 @@ async function _updateAllLatest(button) {
             const ref = targets[i].ref;
             task.update({ index: i, detail: `${i + 1} / ${targets.length} — ${ref}` });
             try {
-                const pr = await apiFetch('/api/images/pull', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ image: ref }),
-                });
-                if (!pr.ok) {
-                    const pd = await pr.json().catch(() => ({}));
-                    throw new Error(pd.detail || `HTTP ${pr.status}`);
-                }
-                const pd = await pr.json().catch(() => ({}));
-                if (pd.status === 'updated') updated++;
-                else if (pd.status === 'up_to_date') upToDate++;
+                const status = await _pullImageRef(ref);
+                if (status === 'updated') { updated++; updatedRefs.add(_normImageRef(ref)); }
+                else if (status === 'up_to_date') upToDate++;
                 else pulled++;
             } catch (e) {
-                failures.push(`${ref}: ${e.message || 'pull failed'}`);
+                if (_isLocalOnlyPullError(e.message)) skippedLocal++;
+                else failures.push(`${ref}: ${e.message || 'pull failed'}`);
             }
         }
-        task.update({ index: targets.length });
-        if (updated + upToDate + pulled === 0 && failures.length > 0) {
+
+        // Recreate only the projects whose image actually changed; `up -d` is a
+        // no-op for services that did not change, so this stays surgical.
+        const projects = [...affectedProjects.keys()].filter((project) =>
+            (affectedProjects.get(project) || []).some((ref) => updatedRefs.has(_normImageRef(ref))));
+        const restarted = [];
+        for (let i = 0; i < projects.length; i++) {
+            task.update({ total: targets.length + projects.length, index: targets.length + i, detail: `restarting ${projects[i]}…` });
+            try {
+                await _composeProjectUp(projects[i]);
+                restarted.push(projects[i]);
+            } catch (e) {
+                failures.push(`compose up ${projects[i]}: ${e.message || 'failed'}`);
+            }
+        }
+
+        if (updated + upToDate + pulled + skippedLocal === 0 && failures.length > 0) {
             throw new Error(failures[0]);
         }
         const parts = [];
         if (updated) parts.push(`${updated} updated`);
         if (upToDate) parts.push(`${upToDate} already up to date`);
         if (pulled) parts.push(`${pulled} pulled`);
+        if (skippedLocal) parts.push(`${skippedLocal} local-only (not in a registry)`);
+        if (restarted.length) parts.push(`${restarted.length} project(s) recreated: ${restarted.join(', ')}`);
+        const staleStandalone = standaloneUsers.filter((u) => updatedRefs.has(_normImageRef(u.ref)));
+        if (staleStandalone.length) {
+            parts.push(`standalone ${[...new Set(staleStandalone.map((u) => u.name))].join(', ')} NOT recreated — update it manually`);
+        }
         if (failures.length) parts.push(`${failures.length} failed — first: ${failures[0]}`);
-        return `Latest images: ${parts.join(', ')}`;
+        return `Latest images: ${parts.join(' · ')}`;
     }, _loadImagesTab);
 }
 
-// Delete image
 async function _deleteImage(idOrTag) {
     const displayName = idOrTag.split(':')[0] || idOrTag;
     if (!await confirmAction('Delete Image', `Delete Docker image "${displayName}"?`)) return;
