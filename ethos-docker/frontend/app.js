@@ -1397,7 +1397,7 @@ async function _updateImage(ref, button) {
 
     let message;
     if (projects.length) {
-        message = `Pull "${ref}" and, when a new version exists, recreate ${projects.join(', ')} so the running container(s) use it? Services will briefly restart.`;
+        message = `Pull "${ref}" and reconcile ${projects.join(', ')} so the running container(s) use the current image? Containers restart only when their image changed (brief downtime).`;
     } else if (standalone.length) {
         message = `Pull "${ref}" from its registry? Note: ${standalone.map((u) => `"${u.name}"`).join(', ')} is a standalone container — it will NOT pick up the new image automatically.`;
     } else {
@@ -1419,29 +1419,38 @@ async function _updateImage(ref, button) {
             }
             throw e;
         }
-        if (status === 'up_to_date') return `"${ref}" is already up to date`;
-
         if (!projects.length) {
+            if (status === 'up_to_date') return `"${ref}" is already up to date`;
             const note = standalone.length
                 ? ` — ${standalone.map((u) => u.name).join(', ')} is standalone and was NOT recreated`
                 : '';
             return `"${ref}" ${status === 'updated' ? 'updated — new version pulled' : 'pulled successfully'}${note}`;
         }
 
-        const restarted = [];
+        // Reconcile compose projects even when the tag is already current locally:
+        // containers may still run an older image (pulled earlier, outside this action).
+        // `docker compose up -d` recreates exactly the containers whose image changed.
+        const reconciled = [];
+        const recreatedKnown = [];
         for (let i = 0; i < projects.length; i++) {
-            task.update({ total: projects.length, index: i, detail: `restarting ${projects[i]}…` });
+            task.update({ total: projects.length, index: i, detail: `reconciling ${projects[i]}…` });
             try {
-                await _composeProjectUp(projects[i]);
-                restarted.push(projects[i]);
+                const res = await _composeProjectUp(projects[i]);
+                reconciled.push(projects[i]);
+                if (/Recreated/.test(res.output || '')) recreatedKnown.push(projects[i]);
             } catch (e) {
                 addNotification(`Could not restart "${projects[i]}": ${e.message || 'compose up failed'}`, 'warning');
             }
         }
         task.update({ index: projects.length });
+        if (status === 'up_to_date') {
+            return recreatedKnown.length
+                ? `"${ref}" was already up to date — ${recreatedKnown.join(', ')} ran an older image and ${recreatedKnown.length > 1 ? 'have' : 'has'} been recreated`
+                : `"${ref}" is already up to date — no container needed recreating`;
+        }
         const what = status === 'updated' ? 'updated to the new version' : 'pulled';
-        return restarted.length
-            ? `"${ref}" ${what} — ${restarted.join(', ')} recreated with it`
+        return reconciled.length
+            ? `"${ref}" ${what} — ${reconciled.join(', ')} recreated with it`
             : `"${ref}" ${what}, but no compose project could be recreated`;
     }, _loadImagesTab);
 }
@@ -1483,7 +1492,7 @@ async function _updateAllLatest(button) {
     if (affectedProjects.size) {
         const projPreview = [...affectedProjects.keys()].slice(0, 5).join(', ')
             + (affectedProjects.size > 5 ? ` … (+${affectedProjects.size - 5} more)` : '');
-        message += ` Services in ${affectedProjects.size} compose project(s) — ${projPreview} — will be recreated when their image changed (brief downtime).`;
+        message += ` Services in ${affectedProjects.size} compose project(s) — ${projPreview} — will be checked and recreated where their image changed (brief downtime).`;
     }
     if (!await confirmAction('Update latest images', message)) return;
 
@@ -1516,14 +1525,17 @@ async function _updateAllLatest(button) {
 
         // Recreate only the projects whose image actually changed; `up -d` is a
         // no-op for services that did not change, so this stays surgical.
-        const projects = [...affectedProjects.keys()].filter((project) =>
-            (affectedProjects.get(project) || []).some((ref) => updatedRefs.has(_normImageRef(ref))));
-        const restarted = [];
+        // Reconcile every affected project — not only ones updated during this run:
+        // images pulled earlier may still leave containers on an older image.
+        const projects = [...affectedProjects.keys()];
+        const reconciled = [];
+        const recreatedKnown = [];
         for (let i = 0; i < projects.length; i++) {
-            task.update({ total: targets.length + projects.length, index: targets.length + i, detail: `restarting ${projects[i]}…` });
+            task.update({ total: targets.length + projects.length, index: targets.length + i, detail: `reconciling ${projects[i]}…` });
             try {
-                await _composeProjectUp(projects[i]);
-                restarted.push(projects[i]);
+                const res = await _composeProjectUp(projects[i]);
+                reconciled.push(projects[i]);
+                if (/Recreated/.test(res.output || '')) recreatedKnown.push(projects[i]);
             } catch (e) {
                 failures.push(`compose up ${projects[i]}: ${e.message || 'failed'}`);
             }
@@ -1537,7 +1549,11 @@ async function _updateAllLatest(button) {
         if (upToDate) parts.push(`${upToDate} already up to date`);
         if (pulled) parts.push(`${pulled} pulled`);
         if (skippedLocal) parts.push(`${skippedLocal} local-only (not in a registry)`);
-        if (restarted.length) parts.push(`${restarted.length} project(s) recreated: ${restarted.join(', ')}`);
+        if (reconciled.length) {
+            parts.push(recreatedKnown.length
+                ? `${recreatedKnown.length}/${reconciled.length} project(s) recreated: ${recreatedKnown.join(', ')}`
+                : `${reconciled.length} project(s) checked — all containers already current`);
+        }
         const staleStandalone = standaloneUsers.filter((u) => updatedRefs.has(_normImageRef(u.ref)));
         if (staleStandalone.length) {
             parts.push(`standalone ${[...new Set(staleStandalone.map((u) => u.name))].join(', ')} NOT recreated — update it manually`);
