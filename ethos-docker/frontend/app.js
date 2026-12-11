@@ -287,7 +287,7 @@ const ENGINE_STEP_LABELS = {
 const ADMIN_REQUIRED_ACTIONS = new Set([
     'engine-install', 'engine-restart', 'container-action', 'container-remove',
     'compose-action', 'execute-pull', 'delete-image', 'prune-images',
-    'delete-volume', 'prune-volumes',
+    'delete-volume', 'prune-volumes', 'update-image', 'update-all-latest',
 ]);
 
 // ── Small helpers ────────────────────────────────────────────────
@@ -851,6 +851,7 @@ async function _loadImagesTab() {
         panelSub: 'Reading images…',
         actions: `
             <button class="dk-btn primary small" data-action="toggle-pull" data-testid="images-pull-btn">Pull image</button>
+            <button class="dk-btn small" data-action="update-all-latest" data-testid="images-update-all-btn" title="Re-pull every local image tagged :latest from its registry">Update latest</button>
             <button class="dk-btn danger small" data-action="prune-images" data-testid="images-prune-btn" title="Remove all unused images">Prune</button>
             <button class="dk-btn small" data-action="refresh" data-testid="images-refresh-btn">Refresh</button>`,
     });
@@ -869,6 +870,7 @@ async function _loadImagesTab() {
             panelSub: `${imgs.length} image${imgs.length !== 1 ? 's' : ''}${d.total_size_bytes ? ` · ${formatBytes(d.total_size_bytes)}` : ''}`,
             actions: `
                 <button class="dk-btn primary small" data-action="toggle-pull" data-testid="images-pull-btn">Pull image</button>
+                <button class="dk-btn small" data-action="update-all-latest" data-testid="images-update-all-btn" title="Re-pull every local image tagged :latest from its registry">Update latest</button>
                 <button class="dk-btn danger small" data-action="prune-images" data-testid="images-prune-btn" title="Remove all unused images">Prune</button>
                 <button class="dk-btn small" data-action="refresh" data-testid="images-refresh-btn">Refresh</button>`,
         });
@@ -889,7 +891,7 @@ async function _loadImagesTab() {
         }
 
         html += `<table class="dk-table"><thead><tr>
-            <th>Repository</th><th>Size</th><th>Created</th><th>Status</th><th style="width:50px;"></th>
+            <th>Repository</th><th>Size</th><th>Created</th><th>Status</th><th style="width:140px;"></th>
         </tr></thead><tbody>`;
 
         for (const img of imgs) {
@@ -914,7 +916,7 @@ async function _loadImagesTab() {
                 <td class="dk-mono">${sizeStr}</td>
                 <td style="color:var(--dk-muted);white-space:nowrap;">${createdDate}</td>
                 <td>${statusTag}</td>
-                <td><div class="dk-actions"><button class="dk-btn small danger" data-testid="image-delete-${escapeAttr(img.id || img.repository)}" data-action="delete-image" data-image="${escapeAttr(img.id || img.repository)}" title="Delete image">Delete</button></div></td>
+                <td><div class="dk-actions">${!isDangling && img.ref ? `<button class="dk-btn small" data-testid="image-update-${escapeAttr(img.id)}" data-action="update-image" data-ref="${escapeAttr(img.ref)}" title="Re-pull ${escapeAttr(img.ref)} from its registry">Update</button>` : ''}<button class="dk-btn small danger" data-testid="image-delete-${escapeAttr(img.id || img.repository)}" data-action="delete-image" data-image="${escapeAttr(img.id || img.repository)}" title="Delete image">Delete</button></div></td>
             </tr>`;
         }
         html += '</tbody></table>';
@@ -1028,7 +1030,7 @@ async function _handleRootClick(event) {
 
     const actionElement = target.closest('[data-action]');
     if (actionElement && root.contains(actionElement)) {
-        const { action, name, verb, project, image } = actionElement.dataset;
+        const { action, name, verb, project, image, ref } = actionElement.dataset;
         if (ADMIN_REQUIRED_ACTIONS.has(action) && !await _adminCheck()) {
             const message = 'Administrator access is required for Docker actions.';
             addNotification(message, 'error');
@@ -1065,6 +1067,12 @@ async function _handleRootClick(event) {
                 break;
             case 'cancel-pull':
                 _cancelPullImage();
+                break;
+            case 'update-image':
+                _updateImage(ref, actionElement);
+                break;
+            case 'update-all-latest':
+                _updateAllLatest(actionElement);
                 break;
             case 'delete-image':
                 _deleteImage(image);
@@ -1252,7 +1260,9 @@ async function _runTrackedAction(button, { title, detail, failurePrefix }, work,
 
     const task = startTask({ appId: 'docker', title, detail, testIdPrefix: 'docker-action' });
     try {
-        const message = await work();
+        // The task handle is passed to work() so long-running operations
+        // (e.g. bulk "update all latest") can stream progress via task.update().
+        const message = await work(task);
         task.finish('done', { detail: message });
         addNotification(message, 'success');
         if (root) _setStatus(root, message);
@@ -1300,6 +1310,95 @@ async function _executePull(button) {
         }
         _pullVisible = false;
         return `Image "${name}" pulled successfully`;
+    }, _loadImagesTab);
+}
+
+// Update one image: re-pull its exact reference from the registry
+async function _updateImage(ref, button) {
+    if (!ref) return;
+    await _runTrackedAction(button, {
+        title: 'Updating image',
+        detail: ref,
+        failurePrefix: 'Update failed',
+    }, async () => {
+        const r = await apiFetch('/api/images/pull', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: ref }),
+        });
+        if (!r.ok) {
+            const d = await r.json().catch(() => ({}));
+            throw new Error(d.detail || `HTTP ${r.status}`);
+        }
+        const d = await r.json().catch(() => ({}));
+        if (d.status === 'up_to_date') return `"${ref}" is already up to date`;
+        if (d.status === 'updated') return `"${ref}" updated — new version pulled`;
+        return `"${ref}" pulled successfully`;
+    }, _loadImagesTab);
+}
+
+// Bulk update: re-pull every local image tagged :latest, one by one,
+// reporting per-image progress through the shared task panel.
+async function _updateAllLatest(button) {
+    const r = await apiFetch('/api/images');
+    if (!r.ok) {
+        addNotification('Could not read the local image list', 'error');
+        return;
+    }
+    const d = await r.json().catch(() => ({}));
+    const targets = (d.images || []).filter(
+        (img) => !img.is_dangling && img.ref && img.ref.endsWith(':latest'),
+    );
+    if (targets.length === 0) {
+        addNotification('No local images use the latest tag — nothing to update', 'info');
+        return;
+    }
+    const names = targets.map((img) => img.ref);
+    const preview = names.slice(0, 6).join(', ') + (names.length > 6 ? ` … (+${names.length - 6} more)` : '');
+    if (!await confirmAction('Update latest images', `Re-pull ${targets.length} image${targets.length > 1 ? 's' : ''} tagged "latest" from their registries? ${preview}`)) return;
+
+    let updated = 0;
+    let upToDate = 0;
+    let pulled = 0;
+    const failures = [];
+
+    await _runTrackedAction(button, {
+        title: 'Updating latest images',
+        detail: `0 / ${targets.length}`,
+        failurePrefix: 'Update failed',
+    }, async (task) => {
+        task.update({ total: targets.length });
+        for (let i = 0; i < targets.length; i++) {
+            const ref = targets[i].ref;
+            task.update({ index: i, detail: `${i + 1} / ${targets.length} — ${ref}` });
+            try {
+                const pr = await apiFetch('/api/images/pull', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image: ref }),
+                });
+                if (!pr.ok) {
+                    const pd = await pr.json().catch(() => ({}));
+                    throw new Error(pd.detail || `HTTP ${pr.status}`);
+                }
+                const pd = await pr.json().catch(() => ({}));
+                if (pd.status === 'updated') updated++;
+                else if (pd.status === 'up_to_date') upToDate++;
+                else pulled++;
+            } catch (e) {
+                failures.push(`${ref}: ${e.message || 'pull failed'}`);
+            }
+        }
+        task.update({ index: targets.length });
+        if (updated + upToDate + pulled === 0 && failures.length > 0) {
+            throw new Error(failures[0]);
+        }
+        const parts = [];
+        if (updated) parts.push(`${updated} updated`);
+        if (upToDate) parts.push(`${upToDate} already up to date`);
+        if (pulled) parts.push(`${pulled} pulled`);
+        if (failures.length) parts.push(`${failures.length} failed — first: ${failures[0]}`);
+        return `Latest images: ${parts.join(', ')}`;
     }, _loadImagesTab);
 }
 
