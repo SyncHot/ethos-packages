@@ -50,6 +50,18 @@ class EditorChatFrontendTests(unittest.TestCase):
         self.assertIn("_chatToggle(proj)", self.source)
         self.assertIn("_initChat(proj)", self.source)
 
+    def test_chat_sends_automatic_project_context(self):
+        for needle in ('data-chat="ctx-auto"', "CHAT_AUTO_SKIP", "_chatAutoContext(proj)", "/api/files?path="):
+            self.assertIn(needle, self.source, f"missing {needle}")
+        self.assertIn("_chatPrompt(proj, auto)", self.source)
+        self.assertIn("const auto = st.auto ? await _chatAutoContext(proj)", self.source)
+        self.assertIn("[tree]", self.chat)
+
+    def test_project_root_comes_from_the_dom_not_a_missing_field(self):
+        # regression: the workbench keeps the folder in data-root; proj.__root never existed
+        self.assertNotIn("proj.__root", self.source)
+        self.assertIn("proj.dataset.root", self.source)
+
     def test_chat_never_uses_innerHTML(self):
         self.assertIn("_chatRenderBody", self.chat)
         self.assertNotIn("innerHTML", self.chat)

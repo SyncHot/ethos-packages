@@ -24,8 +24,11 @@ nothing is relayed through EthOS and no key leaves the machine except to the pro
   Any other OpenAI-compatible endpoint can be added in the ⚙ panel (id, base URL, API key, models).
 - **Models:** discovered from the provider (`/v1/models`, `/v1/messages` contract, Gemini
   `models?key=`, Ollama `/api/tags`) and cached; the ⚙ panel can force a refresh.
-- **Context:** `@file` attaches the active buffer (truncated to 20 000 characters) and
-  `@selection` the current selection; both are appended to the prompt as fenced blocks.
+- **Context:** the ⚡ *auto* toggle (on by default) sends the project on every message — root path,
+  a two-level file tree (128 entries, `.git`/`node_modules`/`venv` skipped), the open tabs and the
+  active file (head 12 000 characters) — so the model sees what you are looking at without attaching
+  anything. `@file` still attaches the whole active buffer (20 000 characters) and `@selection` the
+  current selection; both are appended as fenced blocks next to the automatic context.
 - **Answers stream** token by token (SSE through the EthOS package proxy), render markdown inline,
   and every fenced code block gets **Copy** and **Insert at cursor**.
 - **History:** every conversation is stored in `assistant.json` (mode `0600`) next to the package

@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-13T18:52:41+00:00",
+  "generated_at": "2026-12-13T19:09:44+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -199,7 +199,7 @@
     {
       "id": "ethos-editor",
       "name": "Code Editor",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
       "icon": "⌨️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -215,8 +215,8 @@
       "screenshots": [],
       "changelog": "1.1.1: the seeded local model entry now points at the EthOS LLM broker on the LAN (`http://192.168.50.119:8080/v1`) instead of loopback, so the chat works from the NAS window out of the box. 1.1.0: AI chat dock in the workbench — provider picker (OpenAI, Anthropic, Gemini, Ollama, DeepSeek, Mistral and a local qwen4 entry), model discovery, streamed answers with markdown and code blocks (Copy / Insert at cursor), attach file or selection as context, conversation history and an inline settings form for API keys. The chat service is a stdlib-only loopback process (port 8107) reached through the EthOS package proxy. 1.0.2: the window ships its own stylesheet (the `.ed-*` workbench rules were only in the core index.html) and injects it once on render — no visual change, and the package no longer depends on core CSS. 1.0.1: light code theme (VS Code Light+ tokens and chrome), the terminal follows the appearance toggle, and unsaved changes show in the status bar instead of overriding the window title; requires EthOS 2.0. 1.0.0: first release.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/manifest.json",
-      "manifest_sha256": "b394356f0ea7255d112e7dc4cbad3f6687ce42b256f82e70869f06815ac6723e",
-      "size_bytes": 330387
+      "manifest_sha256": "f1d9724d85189c7b0be224f4b92fdf8a9b4eb1bbcc7419d9b1b67df205ec0a84",
+      "size_bytes": 334498
     },
     {
       "id": "ethos-git",

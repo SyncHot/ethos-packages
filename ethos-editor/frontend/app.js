@@ -1025,12 +1025,15 @@ async function _openProject(content, root) {
                     </div>
                     <div class="ed-chat-ctx" data-chat-ctx hidden></div>
                     <div class="ed-chat-msgs" data-testid="ed-chat-msgs">
-                        <div class="ed-chat-empty">Ask about the code. Attach the active file or a selection, then send.
+                        <div class="ed-chat-empty">Ask about this project. With <b>⚡ auto</b> on, every message carries
+                            the project tree, the open tabs and the active file; ＋ file / ＋ selection add more.
                             <kbd>Ctrl+Alt+I</kbd> toggles this panel.</div>
                     </div>
                     <div class="ed-chat-set" data-testid="ed-chat-settings" hidden></div>
                     <div class="ed-chat-composer">
                         <div class="ed-chat-tools">
+                            <button class="ed-tb-btn ed-chat-auto" data-chat="ctx-auto"
+                                title="Send the project tree, the open tabs and the active file with every message">⚡ auto</button>
                             <button class="ed-tb-btn" data-chat="ctx-file" title="Attach the active file">＋ file</button>
                             <button class="ed-tb-btn" data-chat="ctx-sel" title="Attach the current selection">＋ selection</button>
                             <button class="ed-tb-btn" data-chat="ctx-clear" title="Clear the attachments">✕ context</button>
@@ -1193,6 +1196,7 @@ function _initChat(proj) {
     proj.__chat = {
         open: false, provider: '', model: '', messages: [], conversationId: '',
         streaming: false, abort: null, context: [], view: 'chat',
+        auto: _chatAutoPref(), autoInfo: null,
     };
     const st = proj.__chat;
 
@@ -1207,6 +1211,12 @@ function _initChat(proj) {
         else if (action === 'history') _chatHistory(proj);
         else if (action === 'settings') _chatSettings(proj);
         else if (action === 'models') _chatLoadModels(proj, st.provider, true).catch(() => {});
+        else if (action === 'ctx-auto') {
+            st.auto = !st.auto;
+            _chatAutoPref(st.auto);
+            _chatRenderContext(proj);
+            _chatHint(proj, st.auto ? 'Auto context on — tree, tabs and the active file go with every message' : 'Auto context off');
+        }
         else if (action === 'ctx-file') _chatAttach(proj, 'file');
         else if (action === 'ctx-sel') _chatAttach(proj, 'selection');
         else if (action === 'ctx-clear') { st.context = []; _chatRenderContext(proj); }
@@ -1458,6 +1468,72 @@ function _chatRender(proj) {
     list.scrollTop = list.scrollHeight;
 }
 
+const CHAT_AUTO_KEY = 'ed-chat-auto';
+const CHAT_AUTO_SKIP = new Set(['.git', 'node_modules', '__pycache__', '.venv', 'venv', 'dist', 'build', '.next', 'target']);
+
+function _chatAutoPref(value) {
+    try {
+        if (value === undefined) return localStorage.getItem(CHAT_AUTO_KEY) !== '0';
+        localStorage.setItem(CHAT_AUTO_KEY, value ? '1' : '0');
+    } catch { /* private mode */ }
+    return Boolean(value);
+}
+
+/** Breadth-first listing of the project, small enough to send with every message. */
+async function _chatTree(proj, maxDepth = 2, maxEntries = 128) {
+    const root = proj.dataset.root;
+    if (!root) return '';
+    const lines = [];
+    let budget = maxEntries;
+    let level = [{ dir: root, depth: 0, indent: 0 }];
+    while (level.length && budget > 0) {
+        const next = [];
+        for (const node of level) {
+            if (budget <= 0) break;
+            let files = [];
+            try {
+                const resp = apiFetch(`/api/files?path=${encodeURIComponent(node.dir)}`);
+                const data = await resp.then((r) => (r.ok ? r.json() : { files: [] }));
+                files = data.files || [];
+            } catch { files = []; }
+            files = files
+                .filter((f) => !f.name.startsWith('.git') && !CHAT_AUTO_SKIP.has(f.name))
+                .sort((a, b) => (b.is_dir - a.is_dir) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+            for (const f of files) {
+                if (budget <= 0) break;
+                budget -= 1;
+                lines.push(`${'  '.repeat(node.indent)}${f.name}${f.is_dir ? '/' : ''}`);
+                if (f.is_dir && node.depth + 1 < maxDepth) next.push({ dir: f.path, depth: node.depth + 1, indent: node.indent + 1 });
+            }
+        }
+        level = next;
+    }
+    return lines.join('\n');
+}
+
+/** What the chat sends automatically: tree + open tabs + active file. */
+async function _chatAutoContext(proj) {
+    const root = proj.dataset.root || '';
+    const tabs = (proj.__tabs || []).map((t) => `${t.path}${t.dirty ? ' (unsaved)' : ''}`);
+    const active = proj.__active;
+    const activeText = active?.st?.getValue ? active.st.getValue() : '';
+    const parts = [`[project ${root || '(none)'}]`];
+    const tree = await _chatTree(proj);
+    if (tree) parts.push(`[tree]\n${tree}`);
+    if (tabs.length) parts.push(`[open tabs]\n${tabs.join('\n')}`);
+    if (activeText) {
+        const cut = activeText.slice(0, 12000);
+        parts.push(`[active file ${active.path}${activeText.length > cut.length ? ' (head 12k)' : ''}]\n\`\`\`\n${cut}\n\`\`\``);
+    }
+    const text = parts.join('\n\n');
+    const info = {
+        label: `${root.split('/').filter(Boolean).pop() || 'project'} · ${tabs.length} tab(s)` +
+            (active ? ` · ${active.path.split('/').pop()}` : '') + ` · ${text.length} znaków`,
+    };
+    proj.__chat.autoInfo = info;
+    return { text, label: info.label };
+}
+
 function _chatAttach(proj, kind) {
     const st = proj.__chat;
     const tab = proj.__active;
@@ -1480,7 +1556,14 @@ function _chatRenderContext(proj) {
     const box = proj.querySelector('[data-chat-ctx]');
     if (!box) return;
     box.replaceChildren();
-    box.hidden = !st.context.length;
+    if (st.auto) {
+        const autoChip = document.createElement('span');
+        autoChip.className = 'ed-chat-chip ed-chat-chip-auto';
+        autoChip.textContent = `⚡ ${st.autoInfo?.label || 'auto context'}`;
+        autoChip.title = 'Sent automatically with every message';
+        box.appendChild(autoChip);
+    }
+    box.hidden = !st.auto && !st.context.length;
     st.context.forEach((item, index) => {
         const chip = document.createElement('span');
         chip.className = 'ed-chat-chip';
@@ -1516,9 +1599,10 @@ function _chatInsert(proj, code) {
     return true;
 }
 
-function _chatPrompt(proj) {
+function _chatPrompt(proj, auto) {
     const st = proj.__chat;
     const body = []
+        .concat(auto ? [auto.text] : [])
         .concat(st.context.map((c) => (c.kind === 'selection'
             ? `[selection from ${c.path}]\n\`\`\`\n${c.text}\n\`\`\``
             : `[file ${c.path}]\n\`\`\`\n${c.text}\n\`\`\``)))
@@ -1551,7 +1635,9 @@ async function _chatSend(proj) {
     }
     const display = text;
     st.draft = text;
-    const content = _chatPrompt(proj);
+    const auto = st.auto ? await _chatAutoContext(proj).catch(() => null) : null;
+    _chatRenderContext(proj);
+    const content = _chatPrompt(proj, auto);
     const userMsg = { role: 'user', content, display };
     st.messages.push(userMsg);
     st.context = [];
