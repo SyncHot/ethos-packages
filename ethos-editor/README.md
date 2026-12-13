@@ -31,6 +31,20 @@ nothing is relayed through EthOS and no key leaves the machine except to the pro
   current selection; both are appended as fenced blocks next to the automatic context.
 - **Answers stream** token by token (SSE through the EthOS package proxy), render markdown inline,
   and every fenced code block gets **Copy** and **Insert at cursor**.
+
+### Ask mode vs. agent mode
+
+The chat is a *completion*: it reads, it explains, it writes code into the answer — it never touches
+files or runs commands. Editing a project on its own needs an agent loop (tools, approvals, context
+compaction), and that is exactly what `pi` already does on the EthOS host.
+
+- **⚡pi** in the chat header hands the draft (or the last question) to `pi` opened in a terminal
+  pane of the current project: the pane starts in the project folder and runs
+  `pi '<your prompt>'`, so the agent starts from the same question you just asked the model and
+  works with the project's own files, permissions and your whole `pi` toolset.
+- Empty composer → plain `pi`, nothing typed in.
+- Nothing is shared behind your back: the chat never runs commands, and the hand-off is one click you
+  always make yourself.
 - **History:** every conversation is stored in `assistant.json` (mode `0600`) next to the package
   data directory; the history button reloads one into the dock.
 - **Keys** are never returned by the API — the settings form only shows whether one is stored

@@ -62,6 +62,11 @@ class EditorChatFrontendTests(unittest.TestCase):
         self.assertNotIn("proj.__root", self.source)
         self.assertIn("proj.dataset.root", self.source)
 
+    def test_chat_hands_the_prompt_to_pi_in_the_project_terminal(self):
+        for needle in ('data-chat="pi"', "_chatToPi(proj)", "sess.pendingCommand", "_termFlushPendingCommand(sess)"):
+            self.assertIn(needle, self.source, f"missing {needle}")
+        self.assertIn("_chatShellQuote", self.source)
+
     def test_chat_never_uses_innerHTML(self):
         self.assertIn("_chatRenderBody", self.chat)
         self.assertNotIn("innerHTML", self.chat)

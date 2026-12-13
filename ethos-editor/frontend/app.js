@@ -1014,6 +1014,7 @@ async function _openProject(content, root) {
                         <span class="ed-chat-head-actions">
                             <button class="ed-tb-btn" data-chat="new" title="New chat">＋</button>
                             <button class="ed-tb-btn" data-chat="history" title="History">☰</button>
+                            <button class="ed-tb-btn" data-chat="pi" title="Hand this prompt to pi, the local coding agent, in this project">⚡pi</button>
                             <button class="ed-tb-btn" data-chat="settings" title="Providers and API keys">⚙</button>
                             <button class="ed-tb-btn" data-chat="close" title="Close (Ctrl+Alt+I)">✕</button>
                         </span>
@@ -1210,6 +1211,7 @@ function _initChat(proj) {
         else if (action === 'new') _chatNew(proj);
         else if (action === 'history') _chatHistory(proj);
         else if (action === 'settings') _chatSettings(proj);
+        else if (action === 'pi') _chatToPi(proj);
         else if (action === 'models') _chatLoadModels(proj, st.provider, true).catch(() => {});
         else if (action === 'ctx-auto') {
             st.auto = !st.auto;
@@ -1608,6 +1610,42 @@ function _chatPrompt(proj, auto) {
             : `[file ${c.path}]\n\`\`\`\n${c.text}\n\`\`\``)))
         .concat([st.draft]);
     return body.join('\n\n');
+}
+
+function _chatShellQuote(text) {
+    return `'${String(text).replace(/'/g, `'\\''`)}'`;
+}
+
+/** Hand the draft (or the last question) to pi in a terminal pane of this project. */
+function _chatToPi(proj) {
+    const st = proj.__chat;
+    const shell = proj.closest('.ed-shell');
+    const tst = shell ? _termStates.get(shell) : null;
+    if (!tst) { _ctx.notifications.toast('Open the terminal panel first', 'warning'); return; }
+    const draft = (st.draft || '').trim();
+    const last = [...st.messages].reverse().find((m) => m.role === 'user');
+    // `display` is the text the user typed; `content` carries the injected context.
+    const prompt = draft || String(last?.display || '').trim();
+    if (tst.panel.querySelector('[data-testid="ed-panel-body"]').hasAttribute('hidden')) _termToggle(tst);
+    _termAddSession(tst);
+    const sess = tst.sessions[tst.sessions.length - 1];
+    if (!sess) return;
+    // pi takes the first message as its opening prompt; without one it just runs.
+    sess.pendingCommand = prompt ? `pi ${_chatShellQuote(prompt)}` : 'pi';
+    if (sess.ws && sess.ws.readyState === WebSocket.OPEN) _termFlushPendingCommand(sess);
+    _ctx.notifications.toast(prompt ? 'Starting pi with this prompt…' : 'Starting pi…', 'info');
+}
+
+function _termFlushPendingCommand(sess) {
+    const cmd = sess.pendingCommand;
+    if (!cmd) return;
+    sess.pendingCommand = null;
+    // Give the login shell a moment to print its prompt before typing.
+    setTimeout(() => {
+        try {
+            if (sess.ws && sess.ws.readyState === WebSocket.OPEN) sess.ws.send(`${cmd}\r`);
+        } catch { /* socket went away */ }
+    }, 900);
 }
 
 function _chatStop(proj) {
@@ -4657,6 +4695,7 @@ function _termConnectWs(sess) {
             _termStatus(st, 'connected', '');
             try { sess.fit.fit(); } catch {}
             _termSendResize(sess);
+            _termFlushPendingCommand(sess);
             // Do not steal focus: the terminal is created in the background and
             // the user is typing in the code editor. Focus happens on click.
         },
