@@ -24,11 +24,111 @@ const _windowId = () => `pkg-${_ctx.pkg.id}`;
 // `.ed-*` rules in index.html still renders the workbench correctly.
 const _EDITOR_CSS = "        /* \u2500\u2500 Code Editor App (VS Code Dark+ look & feel) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */\n        /* Palette: editor #1E1E1E \u00b7 sidebar #252526 \u00b7 activity bar #333333 \u00b7\n           status bar #007ACC \u00b7 tabs #252526/#2D2D2D \u00b7 accent #007ACC. */\n        .ed-shell {\n            display:flex; flex-direction:column; height:100%; min-height:0;\n            --vs-editor:#1E1E1E; --vs-sidebar:#252526; --vs-activitybar:#333333;\n            --vs-panel:#1E1E1E; --vs-statusbar:#007ACC; --vs-tabbar:#252526;\n            --vs-tab-inactive:#2D2D2D; --vs-text:#CCCCCC; --vs-text-dim:#858585; --vs-text-bright:#FFFFFF;\n            --vs-border:rgba(128,128,128,.25); --vs-hover:rgba(90,93,94,.35);\n            --vs-active:#04395E; --vs-focus:#007FD4;\n            --vs-btn:#0E639C; --vs-btn-hover:#1177BB;\n            --vs-input:#3C3C3C;\n            --vs-git-mod:#E2C089; --vs-git-add:#81B88B; --vs-git-del:#E06C75;\n            --vs-diff-add:rgba(60,151,105,.22); --vs-diff-del:rgba(245,120,120,.25);\n            --vs-diff-gutter-add:#357A3F; --vs-diff-gutter-del:#5A1D1D;\n            --vs-font-ui:\"Segoe UI\",system-ui,-apple-system,\"Helvetica Neue\",sans-serif;\n            --vs-font-mono:\"Cascadia Code\",\"JetBrains Mono\",Consolas,Menlo,\"Courier New\",monospace;\n            background:var(--vs-editor);\n            font-family:var(--vs-font-ui);\n        }\n        .ed-content { flex:1; min-height:0; display:flex; flex-direction:column; }\n        .ed-root { flex:1; min-height:0; display:flex; flex-direction:column; background:var(--vs-editor); }\n\n        /* \u2500\u2500 Menu bar (File / Edit / View / Terminal / Help) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */\n        .ed-menubar {\n            flex:none; height:27px; display:flex; align-items:center; gap:1px;\n            background:#3C3C3C; border-bottom:1px solid var(--vs-border);\n            padding:0 4px; font-family:var(--vs-font-ui);\n        }\n        .ed-menu-btn {\n            border:none; background:none; color:var(--vs-text); font-size:12.5px;\n            font-family:var(--vs-font-ui); padding:4px 8px; cursor:pointer; border-radius:3px;\n        }\n        .ed-menu-btn:hover, .ed-menu-btn.open { background:var(--vs-hover); color:var(--vs-text-bright); }\n        .ed-menu {\n            position:fixed; min-width:240px; max-height:70vh; overflow-y:auto;\n            background:#2D2D2D; border:1px solid var(--vs-border);\n            box-shadow:0 4px 14px rgba(0,0,0,.5); padding:4px 0; z-index:990;\n        }\n        .ed-menu-item {\n            display:flex; align-items:center; justify-content:space-between; gap:28px;\n            padding:5px 16px 5px 20px; font-size:12.5px; color:var(--vs-text);\n            cursor:pointer; white-space:nowrap; font-family:var(--vs-font-ui);\n        }\n        .ed-menu-item:hover, .ed-menu-item.hl { background:var(--vs-active); color:var(--vs-text-bright); }\n        .ed-menu-item[disabled] { color:var(--vs-text-dim); opacity:.55; cursor:default; }\n        .ed-menu-item[disabled]:hover, .ed-menu-item[disabled].hl { background:none; color:var(--vs-text-dim); }\n        .ed-menu-hint { color:var(--vs-text-dim); font-size:11px; }\n        .ed-menu-item:hover .ed-menu-hint, .ed-menu-item.hl .ed-menu-hint { color:#B9B9B9; }\n\n        /* In-file find / replace widget (Ctrl+F, Ctrl+Shift+F) */\n        .ed-findbar {\n            position:absolute; top:6px; right:12px; z-index:40;\n            display:flex; align-items:center; gap:6px; flex-wrap:wrap;\n            background:#252526; border:1px solid rgba(128,128,128,.35); border-radius:4px;\n            box-shadow:0 4px 14px rgba(0,0,0,.45); padding:5px 8px;\n            font-family:var(--vs-font-ui); max-width:calc(100% - 24px);\n        }\n        .ed-findbar[hidden] { display:none; }\n        .ed-findbar-input {\n            background:#3C3C3C; border:1px solid transparent; border-radius:3px;\n            color:var(--vs-text); font-size:12px; padding:3px 8px; width:180px; outline:none;\n        }\n        .ed-findbar-input:focus { border-color:var(--vs-focus); }\n        .ed-findbar-count { color:var(--vs-text-dim); font-size:11px; min-width:44px; text-align:center; }\n        .ed-findbar-opt { font-size:12px; color:var(--vs-text-dim); cursor:pointer; user-select:none; }\n        .ed-findbar-opt.on { color:var(--vs-text-bright); }\n        .ed-findbar-replace-row { width:100%; display:flex; align-items:center; gap:6px; margin-top:2px; }\n        .ed-findbar-replace-row[hidden] { display:none; }\n        .ed-findbar-row { display:flex; align-items:center; gap:4px; width:100%; }\n        .ed-findbar .ed-tb-btn[data-find] { min-width:22px; text-align:center; }\n        .ed-findbar .ed-findbar-opt {\n            border:1px solid transparent; background:none; border-radius:3px;\n            padding:2px 5px; color:var(--vs-text-dim); cursor:pointer;\n            font-size:11px; font-weight:600; font-family:var(--vs-font-ui); line-height:1.2;\n        }\n        .ed-findbar .ed-findbar-opt:hover { background:var(--vs-hover); color:var(--vs-text); }\n        .ed-findbar .ed-findbar-opt.on {\n            color:var(--vs-text-bright); border-color:var(--vs-focus);\n            background:rgba(0,122,204,.18);\n        }\n        .ed-findbar-count.bad { color:#F48771; }\n        .ed-crumb-actions .ed-tb-btn {\n            border:1px solid var(--vs-border); border-radius:3px; padding:1px 8px;\n            color:var(--vs-text); background:rgba(255,255,255,.03);\n        }\n        .ed-crumb-actions .ed-tb-btn:hover { background:var(--vs-hover); color:var(--vs-text-bright); }\n        .ed-editors-empty-keys {\n            display:flex; flex-wrap:wrap; gap:14px; margin-top:14px;\n            font-size:11.5px; color:var(--vs-text-dim);\n        }\n        .ed-editors-empty-keys kbd {\n            background:var(--vs-input); border:1px solid var(--vs-border); border-bottom-width:2px;\n            border-radius:3px; padding:1px 6px; margin-right:5px;\n            font-family:var(--vs-font-mono); font-size:10.5px; color:var(--vs-text);\n        }\n        .ed-menu-sep { height:1px; background:var(--vs-border); margin:4px 10px; }\n        .ed-kbd-table { display:flex; flex-direction:column; gap:7px; min-width:320px; }\n        .ed-kbd-row { display:flex; align-items:center; justify-content:space-between; gap:24px; font-size:13px; color:var(--vs-text); }\n        .ed-kbd-row kbd {\n            background:var(--vs-input); border:1px solid var(--vs-border); border-bottom-width:2px;\n            border-radius:3px; padding:2px 7px; font-size:11.5px; font-family:var(--vs-font-mono);\n            color:var(--vs-text-bright); white-space:nowrap;\n        }\n        .ed-about { display:flex; flex-direction:column; gap:10px; min-width:340px; }\n        .ed-about-name { font-size:16px; font-weight:700; color:var(--vs-text-bright); }\n        .ed-about-desc { font-size:13px; line-height:1.55; color:var(--vs-text); }\n\n        /* \u2500\u2500 Workbench: activity bar + sidebar + editor column \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */\n        .ed-workbench { flex:1; display:flex; min-height:0; }\n        .ed-activitybar {\n            width:48px; flex:none; background:var(--vs-activitybar);\n            display:flex; flex-direction:column; align-items:center; padding-top:2px;\n        }\n        .ed-ab-item {\n            position:relative; width:48px; height:44px; border:none; background:none;\n            color:#858585; cursor:pointer; display:flex; align-items:center; justify-content:center;\n            border-left:2px solid transparent;\n        }\n        .ed-ab-item svg { width:24px; height:24px; fill:currentColor; }\n        .ed-ab-item:hover { color:#ffffff; }\n        .ed-ab-item.active { color:#ffffff; border-left-color:#ffffff; }\n        .ed-ab-badge {\n            position:absolute; right:5px; bottom:4px; min-width:15px; height:15px; padding:0 3px;\n            border-radius:8px; background:var(--vs-focus); color:#fff; font-size:9.5px; font-weight:600;\n            display:flex; align-items:center; justify-content:center;\n        }\n        .ed-sidebar {\n            width:264px; flex:none; background:var(--vs-sidebar);\n            border-right:1px solid var(--vs-border); display:flex; flex-direction:column; min-height:0;\n        }\n        .ed-sidebar.collapsed { display:none; }\n        .ed-side-resize { flex:none; width:4px; cursor:col-resize; z-index:2; background:transparent; }\n        .ed-side-resize:hover, .ed-side-resize.active { background:var(--vs-focus); }\n        .ed-sidebar.collapsed + .ed-side-resize { display:none; }\n        body.ed-side-dragging, body.ed-side-dragging * { cursor:col-resize !important; user-select:none !important; }\n        .ed-side-view { flex:1; min-height:0; display:flex; flex-direction:column; }\n        .ed-side-view[hidden] { display:none; }\n        .ed-side-header {\n            flex:none; height:32px; display:flex; align-items:center; justify-content:space-between;\n            padding:0 14px 0 18px; font-size:11px; letter-spacing:.08em; color:var(--vs-text-dim);\n        }\n        .ed-side-empty {\n            flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;\n            gap:8px; padding:20px; text-align:center; color:var(--vs-text-dim); font-size:12.5px; line-height:1.5;\n        }\n        .ed-side-empty-icon { font-size:28px; opacity:.6; }\n\n        /* Explorer */\n        .ed-explorer-section {\n            flex:none; display:flex; align-items:center; gap:4px;\n            padding:3px 8px 3px 14px; font-size:11px; font-weight:700; letter-spacing:.05em;\n        }\n        .ed-explorer-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\n        .ed-explorer-actions { margin-left:auto; display:flex; gap:2px; }\n        .ed-tree { flex:1; min-height:0; overflow-y:auto; padding:2px 0; font-size:13px; }\n        .ed-tree-row {\n            display:flex; align-items:center; gap:5px; padding:3px 10px 3px 14px;\n            cursor:pointer; white-space:nowrap; color:var(--vs-text); user-select:none;\n        }\n        .ed-tree-row:hover { background:var(--vs-hover); }\n        .ed-tree-row.selected { background:var(--vs-active); }\n        .ed-tree-caret { flex:none; width:12px; font-size:9px; color:var(--vs-text-dim); text-align:center; }\n        .ed-tree-kids .ed-tree-row { padding-left:30px; }\n        .ed-tree-kids .ed-tree-kids .ed-tree-row { padding-left:46px; }\n        .ed-tree-kids .ed-tree-kids .ed-tree-kids .ed-tree-row { padding-left:62px; }\n        .ed-tree-icon {\n            flex:none; width:16px; height:16px; display:flex; align-items:center; justify-content:center;\n            color:var(--vs-text-dim);\n        }\n        .ed-tree-icon.dir { color:#dcb67a; }\n        .ed-tree-icon svg { width:14px; height:14px; fill:currentColor; }\n        .ed-file-badge {\n            flex:none; width:16px; height:16px; border-radius:3px;\n            display:flex; align-items:center; justify-content:center;\n            color:#fff; font-size:7px; font-weight:800; letter-spacing:-.02em;\n            font-family:var(--vs-font-ui); line-height:1; user-select:none;\n        }\n        .ed-tab .ed-file-badge, .ed-search-row .ed-file-badge,\n        .ed-search-file .ed-file-badge, .ed-quickopen-row .ed-file-badge {\n            width:14px; height:14px; font-size:6.5px; border-radius:2px;\n        }\n        .ed-explorer-section { cursor:pointer; }\n        .ed-explorer-section:hover { background:var(--vs-hover); }\n        .ed-explorer-actions .ed-icon-btn { padding:2px 4px; }\n        .ed-explorer-actions .ed-icon-btn svg { width:15px; height:15px; fill:currentColor; display:block; }\n        .ed-tree-name { overflow:hidden; text-overflow:ellipsis; }\n        .ed-tree-empty, .ed-tree-error { padding:8px 16px; font-size:12px; color:var(--vs-text-dim); }\n\n        /* Search view */\n        .ed-search-wrap { flex:none; padding:0 10px 8px; }\n        .ed-search-input {\n            width:100%; box-sizing:border-box; background:var(--vs-input);\n            border:1px solid transparent; border-radius:2px; padding:5px 8px;\n            font-size:12.5px; color:var(--vs-text); outline:none; font-family:var(--vs-font-ui);\n        }\n        .ed-search-input:focus { border-color:var(--vs-focus); }\n        .ed-search-results { flex:1; min-height:0; overflow-y:auto; }\n        .ed-search-row {\n            display:flex; align-items:center; gap:6px; padding:3px 14px 3px 22px;\n            font-size:12.5px; color:var(--vs-text); cursor:pointer;\n        }\n        .ed-search-row:hover { background:var(--vs-hover); }\n        .ed-search-name { flex:none; max-width:45%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\n        .ed-search-dir {\n            flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;\n            direction:rtl; text-align:left; color:var(--vs-text-dim); font-size:11px;\n        }\n        .ed-search-count { padding:6px 14px; font-size:11.5px; color:var(--vs-text-dim); }\n\n        /* Search \u2014 mode toggles + content matches */\n        .ed-search-opts {\n            display:flex; align-items:center; gap:6px; margin-top:6px;\n            font-size:11px; color:var(--vs-text-dim);\n        }\n        .ed-search-mode { opacity:.65; }\n        .ed-search-mode.active {\n            opacity:1; background:var(--vs-active); color:var(--vs-text-bright);\n            box-shadow:inset 0 0 0 1px var(--vs-focus);\n        }\n        .ed-search-opt { display:flex; align-items:center; gap:3px; cursor:pointer; user-select:none; }\n        .ed-search-opt input { accent-color:var(--vs-focus); margin:0; }\n        .ed-search-file {\n            display:flex; align-items:baseline; gap:6px; padding:4px 14px;\n            font-size:12.5px; color:var(--vs-text-bright); cursor:pointer;\n            background:rgba(255,255,255,.03); border-top:1px solid var(--vs-border);\n        }\n        .ed-search-file:hover { background:var(--vs-hover); }\n        .ed-search-line {\n            display:flex; align-items:baseline; gap:8px; padding:2px 14px 2px 28px;\n            font-size:12px; font-family:var(--vs-font-mono); color:var(--vs-text);\n            cursor:pointer; white-space:nowrap; overflow:hidden;\n        }\n        .ed-search-line:hover { background:var(--vs-hover); }\n        .ed-search-ln { flex:none; width:34px; text-align:right; color:var(--vs-text-dim); font-size:11px; }\n        .ed-search-text { overflow:hidden; text-overflow:ellipsis; }\n\n        /* Inline rename / new entry input in the Explorer */\n        .ed-tree-row.ed-tree-inline { background:var(--vs-active); }\n        .ed-tree-input {\n            flex:1; min-width:0; background:var(--vs-input); color:var(--vs-text-bright);\n            border:1px solid var(--vs-focus); border-radius:2px; padding:1px 4px;\n            font-size:12.5px; font-family:var(--vs-font-ui); outline:none;\n        }\n        .ed-tree-row.ed-flash { animation:ed-flash-row .9s ease-out; }\n        @keyframes ed-flash-row {\n            0% { background:rgba(0,122,204,.45); }\n            100% { background:transparent; }\n        }\n\n        /* Quick Open overlay (Ctrl+P) */\n        .ed-quickopen {\n            position:fixed; inset:0; z-index:9998; background:rgba(0,0,0,.35);\n            display:flex; align-items:flex-start; justify-content:center; padding-top:12vh;\n        }\n        .ed-quickopen-box {\n            width:min(620px, 92vw); max-height:60vh; display:flex; flex-direction:column;\n            background:var(--vs-sidebar); border:1px solid var(--vs-focus); border-radius:4px;\n            box-shadow:0 24px 80px rgba(0,0,0,.65); overflow:hidden;\n        }\n        .ed-quickopen-input {\n            width:100%; box-sizing:border-box; background:var(--vs-input); color:var(--vs-text-bright);\n            border:none; border-bottom:1px solid var(--vs-border); padding:10px 12px;\n            font-size:14px; font-family:var(--vs-font-ui); outline:none;\n        }\n        .ed-quickopen-list { overflow-y:auto; min-height:0; }\n        .ed-quickopen-row {\n            display:flex; align-items:baseline; gap:10px; padding:6px 12px;\n            font-size:12.5px; color:var(--vs-text); cursor:pointer;\n        }\n        .ed-quickopen-row.active, .ed-quickopen-row:hover { background:var(--vs-focus); color:#fff; }\n        .ed-quickopen-name { flex:none; color:inherit; }\n        .ed-quickopen-path {\n            flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;\n            color:var(--vs-text-dim); font-size:11px;\n        }\n        .ed-quickopen-row.active .ed-quickopen-path { color:rgba(255,255,255,.8); }\n        .ed-quickopen-empty { padding:10px 12px; font-size:12px; color:var(--vs-text-dim); }\n        .ed-quickopen-hint {\n            margin-left:auto; flex:none; font-size:11px; color:var(--vs-text-dim);\n            font-family:var(--vs-font-mono);\n        }\n        .ed-quickopen-row.active .ed-quickopen-hint { color:rgba(255,255,255,.8); }\n\n        /* Outline view */\n        .ed-outline { flex:1; min-height:0; overflow-y:auto; padding:4px 0; }\n        .ed-outline-row {\n            display:flex; align-items:center; gap:6px; padding:3px 12px;\n            font-size:12.5px; color:var(--vs-text); cursor:pointer;\n            white-space:nowrap; user-select:none;\n        }\n        .ed-outline-row:hover { background:var(--vs-hover); }\n        .ed-outline-kind {\n            flex:none; width:16px; height:16px; border-radius:3px;\n            display:flex; align-items:center; justify-content:center;\n            font-size:10px; font-weight:700; font-family:var(--vs-font-mono);\n            background:rgba(255,255,255,.06); color:var(--vs-text-dim);\n        }\n        .ed-outline-kind.k-function, .ed-outline-kind.k-method { color:#DCDCAA; }\n        .ed-outline-kind.k-class { color:#4EC9B0; }\n        .ed-outline-kind.k-type { color:#4EC9B0; }\n        .ed-outline-kind.k-heading { color:#569CD6; }\n        .ed-outline-kind.k-property { color:#9CDCFE; }\n        .ed-outline-name { overflow:hidden; text-overflow:ellipsis; }\n        .ed-outline-empty { padding:12px 16px; font-size:12px; color:var(--vs-text-dim); }\n\n        /* Markdown preview */\n        .ed-md-preview {\n            position:absolute; inset:0; overflow:auto; background:var(--vs-editor);\n            color:var(--vs-text); padding:18px 28px 60px; z-index:2;\n        }\n        .ed-md-body { max-width:900px; margin:0 auto; font-size:14px; line-height:1.65; }\n        .ed-md-body h1, .ed-md-body h2, .ed-md-body h3,\n        .ed-md-body h4, .ed-md-body h5, .ed-md-body h6 {\n            color:var(--vs-text-bright); margin:1.2em 0 .5em; line-height:1.25;\n        }\n        .ed-md-body h1 { font-size:1.9em; border-bottom:1px solid var(--vs-border); padding-bottom:.3em; }\n        .ed-md-body h2 { font-size:1.45em; border-bottom:1px solid var(--vs-border); padding-bottom:.25em; }\n        .ed-md-body a { color:#4daafc; }\n        .ed-md-body code {\n            background:rgba(255,255,255,.08); padding:1px 5px; border-radius:3px;\n            font-family:var(--vs-font-mono); font-size:.92em;\n        }\n        .ed-md-body pre {\n            background:#252526; border:1px solid var(--vs-border); border-radius:4px;\n            padding:12px 14px; overflow-x:auto;\n        }\n        .ed-md-body pre code { background:none; padding:0; }\n        .ed-md-body blockquote {\n            margin:.8em 0; padding:.2em 0 .2em 14px; border-left:3px solid var(--vs-focus);\n            color:var(--vs-text-dim);\n        }\n        .ed-md-body table { border-collapse:collapse; margin:.8em 0; }\n        .ed-md-body th, .ed-md-body td { border:1px solid var(--vs-border); padding:6px 10px; }\n        .ed-md-body img { max-width:100%; }\n        .ed-md-body hr { border:none; border-top:1px solid var(--vs-border); margin:1.4em 0; }\n\n        /* CodeMirror search / jump dialogs (Ctrl+F / Ctrl+H / Ctrl+G) */\n        .ed-cm .CodeMirror-dialog {\n            background:#252526; color:var(--vs-text-bright); border-bottom:1px solid var(--vs-border);\n            font-family:var(--vs-font-ui); font-size:12.5px; padding:4px 8px;\n        }\n        .ed-cm .CodeMirror-dialog-top { border-top:1px solid var(--vs-border); border-bottom:none; }\n        .ed-cm .CodeMirror-dialog input {\n            background:var(--vs-input); color:var(--vs-text-bright); border:1px solid var(--vs-focus);\n            border-radius:2px; padding:2px 6px; font-family:var(--vs-font-mono); font-size:12.5px;\n            outline:none;\n        }\n        .ed-cm .CodeMirror-dialog button {\n            background:var(--vs-btn); color:#fff; border:none; border-radius:2px;\n            padding:3px 8px; font-size:12px; cursor:pointer; margin-left:4px;\n        }\n        .ed-cm .CodeMirror-search-hint { color:var(--vs-text-dim); }\n        .ed-cm .CodeMirror-search-field { width:220px; }\n\n        /* Source Control view */\n        .ed-scm-commit { flex:none; padding:0 10px 8px; display:flex; flex-direction:column; gap:6px; }\n        .ed-scm-msg {\n            width:100%; box-sizing:border-box; background:var(--vs-input);\n            border:1px solid transparent; border-radius:2px; padding:6px 8px;\n            font-size:12.5px; color:var(--vs-text); outline:none; font-family:var(--vs-font-ui);\n            resize:none; line-height:1.4;\n        }\n        .ed-scm-msg:focus { border-color:var(--vs-focus); }\n        .ed-scm-commit-btn {\n            display:flex; align-items:center; justify-content:center; gap:6px;\n            background:var(--vs-btn); border:none; border-radius:2px; color:#fff;\n            font-size:12.5px; padding:6px 10px; cursor:pointer; font-family:var(--vs-font-ui);\n        }\n        .ed-scm-commit-btn:hover { background:var(--vs-btn-hover); }\n        .ed-scm-commit-btn:disabled { opacity:.5; cursor:default; }\n        .ed-scm-body { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; }\n        .ed-scm-section {\n            flex:none; display:flex; align-items:center; gap:6px;\n            padding:7px 14px 3px; font-size:11px; font-weight:700; letter-spacing:.05em;\n        }\n        .ed-scm-count { color:var(--vs-text-dim); font-weight:400; }\n        .ed-scm-files { flex:none; }\n        .ed-scm-file {\n            display:flex; align-items:center; gap:6px; padding:3px 14px 3px 26px;\n            font-size:12.5px; color:var(--vs-text); cursor:pointer;\n        }\n        .ed-scm-file:hover { background:var(--vs-hover); }\n        .ed-scm-file.selected { background:var(--vs-active); }\n        .ed-scm-letter {\n            flex:none; width:14px; text-align:center; font-size:11px; font-weight:700;\n            font-family:var(--vs-font-mono);\n        }\n        .ed-scm-letter.M, .ed-scm-letter.R { color:var(--vs-git-mod); }\n        .ed-scm-letter.A, .ed-scm-letter.U { color:var(--vs-git-add); }\n        .ed-scm-letter.D, .ed-scm-letter.C { color:var(--vs-git-del); }\n        .ed-scm-path { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\n        .ed-scm-dir { color:var(--vs-text-dim); }\n        .ed-scm-file-actions { display:none; gap:2px; }\n        .ed-scm-file:hover .ed-scm-file-actions { display:flex; }\n        .ed-scm-history { flex:1; min-height:40px; }\n        .ed-scm-log { display:flex; flex-direction:column; gap:2px; padding:5px 14px; cursor:pointer; }\n        .ed-scm-log:hover { background:var(--vs-hover); }\n        .ed-scm-log-subject {\n            font-size:12px; color:var(--vs-text);\n            white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\n        }\n        .ed-scm-log-meta { font-size:10.5px; color:var(--vs-text-dim); display:flex; gap:8px; }\n\n        /* Pro sections: BRANCHES / REMOTES / STASH */\n        .ed-scm-sec { cursor:pointer; user-select:none; }\n        .ed-scm-sec:hover { background:var(--vs-hover); }\n        .ed-scm-caret { font-size:9px; color:var(--vs-text-dim); width:10px; flex:none; }\n        .ed-scm-sec-actions { margin-left:auto; display:flex; gap:2px; }\n        .ed-scm-sec-actions .ed-tb-btn { padding:2px 5px; font-size:11px; }\n        .ed-scm-sublabel { padding:6px 14px 2px 26px; font-size:10px; font-weight:700; letter-spacing:.08em; color:var(--vs-text-dim); }\n        .ed-scm-file-current .ed-scm-file-label { color:var(--vs-git-add); }\n        .ed-scm-row-btn { font-size:11px; padding:2px 5px; opacity:0; }\n        .ed-scm-file:hover .ed-scm-row-btn { opacity:1; }\n        .ed-scm-url { font-family:var(--vs-font-mono); font-size:11.5px; color:var(--vs-text-dim); }\n        .ed-scm-stash-clear { color:var(--vs-text-dim); font-size:11.5px; font-style:italic; }\n        .ed-scm-merge-warn {\n            flex:none; display:flex; align-items:center; gap:6px; padding:6px 12px;\n            font-size:11.5px; color:#CCA700; background:rgba(204,167,0,.12);\n            border-bottom:1px solid rgba(204,167,0,.3);\n        }\n\n        /* Clone / new-project form inside modals */\n        .ed-np-form { display:flex; flex-direction:column; gap:6px; }\n        .ed-np-form label { font-size:11.5px; color:var(--text-2, #64748b); margin-top:4px; }\n        .ed-np-parent-row { display:flex; gap:6px; align-items:center; }\n        .ed-np-parent-row .ethos-modal-input { flex:1; min-width:0; }\n\n        /* Editor column: tabs + breadcrumbs + editor surface */\n        .ed-maincol { flex:1; min-width:0; display:flex; flex-direction:column; min-height:0; }\n        .ed-tabs {\n            flex:none; display:flex; align-items:stretch; background:var(--vs-tabbar);\n            height:34px; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin;\n        }\n        .ed-tabs::-webkit-scrollbar { height:3px; }\n        .ed-tab {\n            display:flex; align-items:center; gap:6px; padding:0 8px 0 12px; min-width:0; max-width:220px;\n            background:var(--vs-tab-inactive); color:var(--vs-text-dim);\n            border-right:1px solid rgba(0,0,0,.35); cursor:pointer; font-size:12.5px;\n            position:relative; flex:none;\n        }\n        .ed-tab:hover { color:var(--vs-text); }\n        .ed-tab.active { background:var(--vs-editor); color:var(--vs-text-bright); }\n        .ed-tab.active::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:var(--vs-focus); }\n        .ed-tab-icon { flex:none; width:14px; height:14px; display:flex; align-items:center; justify-content:center; color:var(--vs-text-dim); }\n        .ed-tab-icon svg { width:13px; height:13px; fill:currentColor; }\n        .ed-tab-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }\n        .ed-tab-dot {\n            width:8px; height:8px; border-radius:50%; background:#CCCCCC; flex:none;\n        }\n        .ed-tab-close {\n            border:none; background:none; color:var(--vs-text-dim); font-size:14px; line-height:1;\n            padding:2px 4px; border-radius:4px; cursor:pointer; flex:none;\n        }\n        .ed-tab-close:hover { background:rgba(255,255,255,.18); color:#fff; }\n        .ed-tabs .ed-tab-save {\n            margin-left:auto; margin-right:8px; align-self:center; flex:none;\n            border:1px solid var(--vs-border); border-radius:3px;\n            padding:2px 9px; color:var(--vs-text); background:rgba(255,255,255,.03);\n            font-size:11.5px;\n        }\n        .ed-tabs .ed-tab-save:hover { background:var(--vs-hover); color:var(--vs-text-bright); }\n\n        .ed-breadcrumbs {\n            flex:none; min-height:22px; display:flex; align-items:center; gap:0; padding:0 10px;\n            background:var(--vs-editor); border-bottom:1px solid var(--vs-border);\n            font-size:11.5px; color:var(--vs-text-dim); overflow:hidden; white-space:nowrap;\n        }\n        .ed-breadcrumbs[hidden] { display:none; }\n        .ed-crumb { padding:2px 4px; border-radius:3px; cursor:pointer; }\n        .ed-crumb:hover { background:var(--vs-hover); color:var(--vs-text); }\n        .ed-crumb.current { color:var(--vs-text); cursor:default; }\n        .ed-crumb-sep { margin:0 1px; opacity:.7; }\n        .ed-crumb-actions { margin-left:auto; display:flex; gap:2px; }\n\n        .ed-editors { flex:1; min-height:0; position:relative; overflow:hidden; background:var(--vs-editor); }\n        .ed-editor-pane { position:absolute; inset:0; display:flex; flex-direction:column; }\n        .ed-editor-pane[hidden] { display:none; }\n        .ed-editor-pane .ed-cm { flex:1; min-height:0; }\n        .ed-pane-loading { margin:auto; color:var(--vs-text-dim); font-size:12.5px; }\n        .ed-pane-error {\n            position:absolute; inset:0; display:flex; flex-direction:column;\n            align-items:center; justify-content:center; gap:10px;\n            text-align:center; padding:24px;\n        }\n        .ed-editors-empty {\n            position:absolute; inset:0; display:flex; flex-direction:column;\n            align-items:center; justify-content:center; gap:6px; color:var(--vs-text-dim);\n        }\n        .ed-editors-empty-icon { font-size:44px; opacity:.35; }\n        .ed-editors-empty-hint { font-size:12px; opacity:.8; }\n        .ed-main { flex:1; position:relative; min-height:0; overflow:hidden; }\n        .ed-main .ed-cm, .ed-main .ed-textarea-fb { position:absolute; inset:0; }\n\n        /* CodeMirror (VS Code Dark+) */\n        .ed-cm .CodeMirror {\n            height:100%; background:transparent; color:#D4D4D4;\n            font-family:var(--vs-font-mono); font-size:13.5px; line-height:1.5;\n        }\n        .ed-cm .CodeMirror-gutters { background:transparent; border-right:1px solid var(--vs-border); width:auto; }\n        .ed-cm .CodeMirror-linenumber { color:#858585; }\n        .ed-cm .CodeMirror-cursor { border-left:2px solid #AEAFAD; }\n        .ed-cm .CodeMirror-activeline-background { background:rgba(255,255,255,.045); }\n        .ed-cm .CodeMirror-selected { background:#264F78; }\n        .ed-cm .CodeMirror-matchingbracket { color:#FFD700; }\n        .ed-cm .CodeMirror-foldGutter { border-right:none; }\n        /* VS Code Dark+ token colors \u2014 the editor mounts with theme:'ed-vscode',\n           which makes CodeMirror add the .cm-s-ed-vscode class; CM5 themes are\n           plain CSS (there is no CodeMirror.defineTheme API). */\n        .ed-cm .cm-s-ed-vscode .cm-comment { color:#6A9955; }\n        .ed-cm .cm-s-ed-vscode .cm-string { color:#CE9178; }\n        .ed-cm .cm-s-ed-vscode .cm-number { color:#B5CEA8; }\n        .ed-cm .cm-s-ed-vscode .cm-atom { color:#569CD6; }\n        .ed-cm .cm-s-ed-vscode .cm-keyword { color:#569CD6; }\n        .ed-cm .cm-s-ed-vscode .cm-builtin { color:#4EC9B0; }\n        .ed-cm .cm-s-ed-vscode .cm-variable,\n        .ed-cm .cm-s-ed-vscode .cm-variable-2,\n        .ed-cm .cm-s-ed-vscode .cm-def,\n        .ed-cm .cm-s-ed-vscode .cm-property { color:#9CDCFE; }\n        .ed-cm .cm-s-ed-vscode .cm-function { color:#DCDCAA; }\n        .ed-cm .cm-s-ed-vscode .cm-qualifier { color:#D4D4D4; }\n        .ed-cm .cm-s-ed-vscode .cm-operator { color:#D4D4D4; }\n        .ed-cm .cm-s-ed-vscode .cm-tag { color:#569CD6; }\n        .ed-cm .cm-s-ed-vscode .cm-attribute { color:#9CDCFE; }\n        .ed-cm .cm-s-ed-vscode .cm-bracket { color:#FF00FF; }\n        .ed-cm .cm-s-ed-vscode .cm-punctuation { color:#D4D4D4; }\n        .ed-cm .cm-s-ed-vscode .cm-meta { color:#D4D4D4; }\n        .ed-cm .cm-s-ed-vscode .cm-error { color:#F44747; }\n        .ed-cm .cm-s-ed-vscode .CodeMirror-selectedtext { background:#264F78; }\n        .ed-cm .cm-s-ed-vscode ::selection,\n        .ed-cm .cm-s-ed-vscode ::-moz-selection { background:#264F78; color:inherit; }\n        .ed-textarea-fb {\n            width:100%; height:100%; box-sizing:border-box; resize:none; border:none; outline:none;\n            background:transparent; color:#D4D4D4; font-family:var(--vs-font-mono);\n            font-size:13.5px; line-height:1.5; padding:4px 8px;\n        }\n\n        /* Git diff gutter + line backgrounds */\n        .ed-cm .CodeMirror-gutter-wrapper .ed-diff-gutter { width:auto; }\n        .ed-diff-mark { display:block; width:4px; height:100%; }\n        .ed-diff-mark.add { background:var(--vs-diff-gutter-add); }\n        .ed-diff-mark.del { background:var(--vs-diff-gutter-del); }\n        .ed-diff-line-add { background:var(--vs-diff-add); }\n        .ed-diff-line-del { background:var(--vs-diff-del); }\n\n        /* Bottom panel (tabs on top, body below) */\n        .ed-panel {\n            flex:none; display:flex; flex-direction:column;\n            border-top:1px solid var(--vs-border); background:var(--vs-panel);\n            position:relative; min-height:0;\n        }\n        /* Closed panel takes no space at all (the tab strip is part of the panel). */\n        .ed-panel[hidden] { display:none; }\n        /* Maximized: the panel fills the workbench and the editor area is hidden. */\n        .ed-panel.ed-panel-max { flex:1 1 auto; height:auto; min-height:0; border-top:none; }\n        .ed-panel-max .ed-panel-resize { display:none; }\n        .ed-content[hidden] { display:none; }\n        .ed-panel-resize { flex:none; height:4px; margin-top:-2px; cursor:row-resize; z-index:2; }\n        .ed-panel-tabs {\n            flex:none; display:flex; align-items:center; gap:0; height:32px; padding:0 6px;\n            border-bottom:1px solid var(--vs-border); background:var(--vs-panel);\n        }\n        .ed-panel-tab {\n            height:100%; border:none; background:none; color:var(--vs-text-dim);\n            font-size:11px; font-weight:600; letter-spacing:.06em; padding:0 10px;\n            cursor:pointer; border-bottom:2px solid transparent; font-family:var(--vs-font-ui);\n            display:flex; align-items:center; gap:6px;\n        }\n        .ed-panel-tab:hover { color:var(--vs-text); }\n        .ed-panel-tab.active { color:var(--vs-text-bright); border-bottom-color:var(--vs-focus); }\n        .ed-panel-tab-dot {\n            width:7px; height:7px; border-radius:50%; background:#4EC9B0; flex:none;\n        }\n        .ed-panel-tab-dot[data-kind=\"connecting\"] { background:#E2C089; }\n        .ed-panel-tab-dot[data-kind=\"reconnecting\"] { background:#E2C089; }\n        .ed-panel-tab-dot[data-kind=\"disconnected\"] { background:#858585; }\n        .ed-panel-tab-dot[data-kind=\"error\"] { background:#E06C75; }\n        .ed-panel-status { font-size:11px; color:var(--vs-text-dim); margin-left:4px; white-space:nowrap; }\n        .ed-panel-status[data-kind=\"error\"] { color:#E06C75; }\n        .ed-panel-cwd {\n            font-size:11px; color:var(--vs-text-dim); margin-left:8px;\n            overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:220px;\n        }\n        .ed-panel-body { flex:1; min-height:0; overflow:hidden; background:var(--vs-editor); }\n        .ed-panel-body[hidden] { display:none; }\n        .ed-panel-view { width:100%; height:100%; }\n        .ed-panel-view[hidden] { display:none; }\n\n        /* Terminal (split panes) */\n        .ed-term-splits { display:flex; width:100%; height:100%; }\n        .ed-term-pane { flex:1; min-width:0; position:relative; display:flex; flex-direction:column; }\n        .ed-term-pane + .ed-term-pane { border-left:1px solid var(--vs-border); }\n        .ed-term-body { flex:1; min-height:0; width:100%; }\n        .ed-term-body .xterm { padding:4px 8px; }\n        .ed-term-body .xterm-viewport { background:var(--vs-editor) !important; }\n        .ed-term-panebar {\n            position:absolute; top:0; right:0; display:none; align-items:center; gap:4px;\n            padding:2px 6px; background:rgba(37,37,38,.92); border-bottom-left-radius:4px; z-index:5;\n        }\n        .ed-term-pane:hover .ed-term-panebar { display:flex; }\n        .ed-term-pane-label { font-size:10.5px; color:var(--vs-text-dim); font-family:var(--vs-font-mono); }\n        .ed-term-pane-kill {\n            border:none; background:none; color:var(--vs-text-dim); cursor:pointer;\n            font-size:12px; padding:1px 4px; border-radius:3px; line-height:1;\n        }\n        .ed-term-pane-kill:hover { color:#fff; background:rgba(255,255,255,.18); }\n        .ed-term-error { padding:10px 14px; font-size:12.5px; color:#E06C75; }\n\n        /* Problems view (real per-file diagnostics) */\n        .ed-out-scroll { width:100%; height:100%; overflow-y:auto; padding:6px 12px; font-family:var(--vs-font-mono); font-size:12px; }\n        .ed-out-row { display:flex; gap:10px; padding:2px 0; align-items:baseline; }\n        .ed-out-msg { color:var(--vs-text); white-space:pre-wrap; word-break:break-word; }\n        .ed-out-src { color:var(--vs-text-dim); font-size:11px; flex:none; }\n        .ed-out-empty { color:var(--vs-text-dim); font-size:12.5px; padding:10px 4px; font-family:var(--vs-font-ui); }\n        .ed-prob-row {\n            display:flex; gap:8px; padding:2px 4px; align-items:baseline;\n            cursor:pointer; border-radius:3px;\n        }\n        .ed-prob-row:hover { background:rgba(255,255,255,.07); }\n        .ed-prob-icon { flex:none; width:12px; text-align:center; font-size:11px; }\n        .ed-prob-icon.error { color:#F48771; }\n        .ed-prob-icon.warning { color:#CCA700; }\n        .ed-prob-msg { color:var(--vs-text); white-space:pre-wrap; word-break:break-word; }\n        .ed-prob-loc { color:var(--vs-text-dim); font-size:11px; flex:none; margin-left:auto; }\n        .ed-prob-src { color:var(--vs-text-dim); font-size:11px; flex:none; }\n        .ed-problem-line { background:rgba(244,135,113,.10) !important; }\n        .ed-problem-line.warn { background:rgba(204,167,0,.10) !important; }\n        .ed-sb-item.has-errors { color:#F48771; }\n        .ed-sb-item.has-warnings { color:#CCA700; }\n\n        /* Status bar (VS Code blue) */\n        .ed-statusbar {\n            flex:none; height:22px; background:var(--vs-statusbar); color:#fff;\n            display:flex; align-items:center; justify-content:space-between;\n            padding:0 6px; font-size:11.5px; font-family:var(--vs-font-ui);\n        }\n        .ed-sb-left, .ed-sb-right { display:flex; align-items:center; height:100%; min-width:0; }\n        .ed-sb-item {\n            display:inline-flex; align-items:center; gap:4px; padding:0 6px; height:100%;\n            cursor:default; white-space:nowrap;\n        }\n        .ed-sb-item:hover { background:rgba(255,255,255,.14); }\n        .ed-sb-item.clickable { cursor:pointer; }\n        .ed-sb-branch { font-family:var(--vs-font-mono); }\n\n        /* Shared small buttons */\n        .ed-tb-btn {\n            flex:none; border:none; background:none; color:var(--vs-text-dim); font-size:12px;\n            padding:3px 7px; border-radius:4px; cursor:pointer; line-height:1; font-family:var(--vs-font-ui);\n        }\n        .ed-tb-btn:hover { color:var(--vs-text-bright); background:var(--vs-hover); }\n        .ed-tb-btn.active { color:var(--vs-focus); }\n        .ed-tb-btn:disabled { opacity:.5; cursor:default; }\n\n        /* Loading / error states */\n        .ed-root > .ed-loading { margin:auto; color:var(--vs-text-dim); font-size:13px; }\n        .ed-root[data-testid=\"editor-error\"] { align-items:center; justify-content:center; gap:10px; text-align:center; }\n\n        /* Welcome screen */\n        .ed-welcome {\n            align-items:center; justify-content:flex-start; text-align:center;\n            gap:10px; padding:28px 24px; overflow-y:auto;\n        }\n        .ed-prompt-icon { font-size:36px; line-height:1; }\n        .ed-prompt-title { font-weight:600; font-size:16px; color:var(--vs-text-bright); }\n        .ed-welcome-actions { display:flex; gap:8px; margin-top:4px; }\n        .ed-welcome-divider {\n            display:flex; align-items:center; gap:10px; width:100%; max-width:460px;\n            color:var(--vs-text-dim); font-size:11.5px; margin-top:8px;\n        }\n        .ed-welcome-divider::before, .ed-welcome-divider::after { content:''; flex:1; height:1px; background:var(--vs-border); }\n        .ed-prompt-form { display:flex; gap:8px; width:100%; max-width:460px; }\n        .ed-prompt-input {\n            flex:1; min-width:0; background:var(--vs-input); border:1px solid transparent;\n            border-radius:2px; padding:8px 12px; font-family:var(--vs-font-mono);\n            font-size:13px; color:var(--vs-text); outline:none;\n        }\n        .ed-prompt-input:focus { border-color:var(--vs-focus); }\n        .ed-recents { width:100%; max-width:460px; text-align:left; }\n        .ed-recents-title { font-size:11px; letter-spacing:.08em; color:var(--vs-text-dim); margin-bottom:6px; }\n        .ed-recent-row {\n            display:flex; align-items:center; gap:8px; padding:6px 10px;\n            border-radius:3px; cursor:pointer; font-size:13px; color:var(--vs-text);\n        }\n        .ed-recent-row:hover { background:var(--vs-hover); }\n        .ed-recent-empty { font-size:12px; color:var(--vs-text-dim); padding:4px 10px; }\n        .ed-recent-name { flex:none; font-weight:600; }\n        .ed-recent-path { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--vs-text-dim); font-size:11.5px; }\n        .ed-recent-x { border:none; background:none; color:var(--vs-text-dim); font-size:14px; cursor:pointer; padding:2px 5px; border-radius:3px; }\n        .ed-recent-x:hover { color:#fff; background:rgba(255,255,255,.18); }\n\n        /* Binary / too-large states */\n        .ed-root[data-testid=\"editor-binary\"], .ed-root[data-testid=\"editor-toolarge\"] {\n            align-items:center; justify-content:center; gap:10px; text-align:center; padding:24px;\n        }\n        .ed-bin-icon { font-size:36px; line-height:1; }\n        .ed-bin-title { font-weight:600; font-size:15px; color:var(--vs-text-bright); }\n        .ed-bin-msg { font-size:13px; color:var(--vs-text-dim); line-height:1.5; max-width:420px; }\n\n        /* Buttons inside the editor (VS Code style) */\n        .ed-shell .btn-primary { background:var(--vs-btn); border:1px solid transparent; color:#fff; border-radius:2px; }\n        .ed-shell .btn-primary:hover { background:var(--vs-btn-hover); }\n        .ed-shell .btn-primary:disabled { opacity:.5; }\n        .ed-shell .btn-ghost { background:transparent; border:1px solid var(--vs-border); color:var(--vs-text); border-radius:2px; }\n        .ed-shell .btn-ghost:hover { background:var(--vs-hover); }\n\n        /* Unsaved-changes dialog */\n        .ed-unsaved-overlay {\n            position:fixed; inset:0; z-index:9500; background:rgba(0,0,0,.45);\n            display:flex; align-items:center; justify-content:center;\n        }\n        .ed-unsaved-box {\n            background:#252526; border:1px solid rgba(128,128,128,.35); border-radius:6px;\n            padding:18px 20px; min-width:340px; max-width:460px;\n            box-shadow:0 24px 64px rgba(0,0,0,.5); font-family:var(--vs-font-ui);\n        }\n        .ed-unsaved-title { font-weight:600; font-size:14px; color:#fff; margin-bottom:6px; }\n        .ed-unsaved-msg { font-size:13px; color:var(--vs-text-dim); margin-bottom:14px; word-break:break-word; }\n        .ed-unsaved-actions { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }\n        .ed-unsaved-actions .ed-ask-saveclose {\n            background:var(--vs-btn); color:#fff; border:none; border-radius:2px;\n            padding:6px 14px; font-size:12.5px; cursor:pointer;\n        }\n        .ed-unsaved-actions .ed-ask-saveclose:hover { background:var(--vs-btn-hover); }\n        .ed-unsaved-actions .ed-ask-discard, .ed-unsaved-actions .ed-ask-cancel {\n            background:transparent; color:var(--vs-text); border:1px solid var(--vs-border);\n            border-radius:2px; padding:6px 14px; font-size:12.5px; cursor:pointer;\n        }\n        .ed-unsaved-actions .ed-ask-discard:hover, .ed-unsaved-actions .ed-ask-cancel:hover { background:var(--vs-hover); }\n\n        /* Context menus (tree, terminal target) */\n        .ed-tree-menu {\n            position:fixed; z-index:9600; background:#2D2D2D;\n            border:1px solid rgba(128,128,128,.35); border-radius:5px;\n            box-shadow:0 8px 24px rgba(0,0,0,.5); padding:4px; min-width:170px;\n            font-family:var(--vs-font-ui);\n        }\n        .ed-tree-menu-item {\n            display:block; width:100%; text-align:left; border:none; background:none;\n            color:var(--vs-text); font-size:12.5px; padding:5px 10px; border-radius:3px;\n            cursor:pointer; white-space:nowrap;\n        }\n        .ed-tree-menu-item:hover { background:var(--vs-focus); color:#fff; }\n        .ed-tree-menu-item.danger { color:#F48771; }\n        .ed-tree-menu-item.danger:hover { background:#F48771; color:#fff; }\n        .ed-tree-menu-item.disabled { opacity:.45; cursor:default; }\n        .ed-tree-menu-item.disabled:hover { background:none; color:var(--vs-text); }\n        .ed-tree-menu-sep { height:1px; background:var(--vs-border); margin:4px 6px; }\n\n        /* \u2500\u2500 Code Editor \u2014 light theme (VS Code Light+) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n           The editor moved to the `ethos-editor` package, but its stylesheet\n           still lives here (see docs/apps.md). Light is the EthOS default, so\n           every surface and token needs a light variant. */\n        :root.light .ed-shell {\n            --vs-editor:#ffffff; --vs-sidebar:#f3f3f3; --vs-activitybar:#ececec;\n            --vs-panel:#ffffff; --vs-tabbar:#f3f3f3; --vs-tab-inactive:#ececec;\n            --vs-text:#333333; --vs-text-dim:#6b7280; --vs-text-bright:#111827;\n            --vs-border:rgba(0,0,0,.12); --vs-hover:rgba(0,0,0,.06);\n            --vs-active:#dbeafe; --vs-focus:#007FD4;\n            --vs-input:#ffffff;\n            --vs-diff-add:rgba(46,160,67,.15); --vs-diff-del:rgba(248,81,73,.15);\n            --vs-diff-gutter-add:#2ea043; --vs-diff-gutter-del:#d1242f;\n        }\n        :root.light .ed-menubar { background:#ececec; }\n        :root.light .ed-menu { background:#ffffff; box-shadow:0 6px 18px rgba(15,23,42,.18); }\n        :root.light .ed-findbar { background:#f3f3f3; border-color:rgba(0,0,0,.15); }\n        :root.light .ed-findbar-input { background:#ffffff; color:#333333; }\n        :root.light .ed-md-body code { background:rgba(0,0,0,.05); }\n        :root.light .ed-md-body pre { background:#f3f3f3; }\n        :root.light .ed-cm .CodeMirror-dialog { background:#f3f3f3; color:#111827; }\n        :root.light .ed-unsaved-box { background:#ffffff; box-shadow:0 24px 64px rgba(15,23,42,.25); }\n        :root.light .ed-unsaved-title { color:#111827; }\n        :root.light .ed-tree-menu { background:#ffffff; box-shadow:0 8px 24px rgba(15,23,42,.2); }\n        :root.light .ed-cm .CodeMirror { color:#1f2430; }\n        :root.light .ed-cm .CodeMirror-linenumber { color:#8a8f98; }\n        :root.light .ed-cm .CodeMirror-cursor { border-left-color:#1f2430; }\n        :root.light .ed-cm .CodeMirror-activeline-background { background:rgba(0,0,0,.04); }\n        :root.light .ed-cm .CodeMirror-selected { background:#b3d4fc; }\n        :root.light .ed-cm .CodeMirror-matchingbracket { color:#0b6e99; }\n        :root.light .ed-textarea-fb { color:#1f2430; }\n        :root.light .ed-cm .cm-s-ed-vscode .cm-comment { color:#008000; }\n        :root.light .ed-cm .cm-s-ed-vscode .cm-string { color:#a31515; }\n        :root.light .ed-cm .cm-s-ed-vscode .cm-number { color:#098658; }\n        :root.light .ed-cm .cm-s-ed-vscode .cm-atom,\n        :root.light .ed-cm .cm-s-ed-vscode .cm-keyword,\n        :root.light .ed-cm .cm-s-ed-vscode .cm-tag { color:#0000ff; }\n        :root.light .ed-cm .cm-s-ed-vscode .cm-builtin { color:#267f99; }\n        :root.light .ed-cm .cm-s-ed-vscode .cm-variable,\n        :root.light .ed-cm .cm-s-ed-vscode .cm-variable-2,\n        :root.light .ed-cm .cm-s-ed-vscode .cm-def,\n        :root.light .ed-cm .cm-s-ed-vscode .cm-property,\n        :root.light .ed-cm .cm-s-ed-vscode .cm-attribute { color:#001080; }\n        :root.light .ed-cm .cm-s-ed-vscode .cm-function { color:#795e26; }\n        :root.light .ed-cm .cm-s-ed-vscode .cm-qualifier,\n        :root.light .ed-cm .cm-s-ed-vscode .cm-operator,\n        :root.light .ed-cm .cm-s-ed-vscode .cm-punctuation,\n        :root.light .ed-cm .cm-s-ed-vscode .cm-meta { color:#1f2430; }\n        :root.light .ed-cm .cm-s-ed-vscode .cm-bracket { color:#af00db; }\n        :root.light .ed-cm .cm-s-ed-vscode .cm-error { color:#cd3131; }\n        :root.light .ed-cm .cm-s-ed-vscode .CodeMirror-selectedtext,\n        :root.light .ed-cm .cm-s-ed-vscode ::selection,\n        :root.light .ed-cm .cm-s-ed-vscode ::-moz-selection { background:#b3d4fc; }\n\n    \n";
 
+/* Chat dock (the VS Code style assistant panel). Kept apart from _EDITOR_CSS so
+   the editor stylesheet stays reviewable: everything here is new surface. */
+const _CHAT_CSS = `
+        .ed-chat {
+            flex:none; width:360px; min-width:260px; display:flex; flex-direction:column;
+            background:var(--vs-sidebar); border-left:1px solid var(--vs-border); min-height:0;
+        }
+        .ed-chat[hidden] { display:none; }
+        .ed-chat-resize { flex:none; width:4px; cursor:col-resize; background:transparent; z-index:2; }
+        .ed-chat-resize[hidden] { display:none; }
+        .ed-chat-resize:hover, .ed-chat-resize.active { background:var(--vs-focus); }
+        body.ed-chat-dragging, body.ed-chat-dragging * { cursor:col-resize !important; user-select:none !important; }
+        .ed-chat-head {
+            flex:none; height:32px; display:flex; align-items:center; justify-content:space-between;
+            padding:0 8px 0 14px; font-size:11px; letter-spacing:.08em; color:var(--vs-text-dim);
+        }
+        .ed-chat-head-actions { display:flex; gap:2px; }
+        .ed-chat-pickers { flex:none; display:flex; gap:4px; padding:0 10px 8px; }
+        .ed-chat-select {
+            flex:1; min-width:0; background:var(--vs-input); color:var(--vs-text);
+            border:1px solid var(--vs-border); border-radius:2px; font-size:11.5px;
+            font-family:var(--vs-font-ui); padding:3px 4px; outline:none;
+        }
+        .ed-chat-select:focus { border-color:var(--vs-focus); }
+        .ed-chat-ctx { flex:none; display:flex; flex-wrap:wrap; gap:4px; padding:0 10px 6px; }
+        .ed-chat-ctx[hidden] { display:none; }
+        .ed-chat-chip {
+            display:inline-flex; align-items:center; gap:5px; max-width:100%;
+            background:rgba(0,122,204,.16); border:1px solid rgba(0,122,204,.5); border-radius:10px;
+            padding:1px 8px; font-size:11px; color:var(--vs-text);
+        }
+        .ed-chat-chip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .ed-chat-chip button { border:none; background:none; color:var(--vs-text-dim); cursor:pointer; font-size:11px; padding:0; }
+        .ed-chat-chip button:hover { color:#fff; }
+        .ed-chat-msgs {
+            flex:1; min-height:0; overflow-y:auto; padding:6px 10px 10px;
+            display:flex; flex-direction:column; gap:10px;
+        }
+        .ed-chat-empty { color:var(--vs-text-dim); font-size:12.5px; line-height:1.55; padding:8px 4px; }
+        .ed-chat-turn { display:flex; flex-direction:column; gap:4px; }
+        .ed-chat-role { font-size:10.5px; letter-spacing:.06em; color:var(--vs-text-dim); text-transform:uppercase; }
+        .ed-chat-body { font-size:12.5px; line-height:1.55; color:var(--vs-text); white-space:pre-wrap; word-break:break-word; }
+        .ed-chat-turn.user .ed-chat-body {
+            background:rgba(0,122,204,.12); border:1px solid rgba(0,122,204,.28);
+            border-radius:4px; padding:6px 9px;
+        }
+        .ed-chat-turn.error .ed-chat-body { color:#F48771; }
+        .ed-chat-code { margin:6px 0; border:1px solid var(--vs-border); border-radius:4px; overflow:hidden; }
+        .ed-chat-code-head {
+            display:flex; align-items:center; gap:6px; padding:3px 8px;
+            background:rgba(255,255,255,.05); font-size:10.5px; color:var(--vs-text-dim);
+        }
+        .ed-chat-code-head .ed-chat-lang { flex:1; font-family:var(--vs-font-mono); }
+        .ed-chat-code pre {
+            margin:0; padding:8px 10px; overflow-x:auto; background:#1b1b1b;
+            font-family:var(--vs-font-mono); font-size:11.5px; line-height:1.5; color:#D4D4D4;
+        }
+        .ed-chat-code pre code { font-family:inherit; }
+        .ed-chat-meta { font-size:10.5px; color:var(--vs-text-dim); }
+        .ed-chat-composer { flex:none; border-top:1px solid var(--vs-border); padding:6px 10px 8px; display:flex; flex-direction:column; gap:5px; }
+        .ed-chat-tools { display:flex; gap:2px; }
+        .ed-chat-input {
+            width:100%; box-sizing:border-box; resize:vertical; min-height:58px; max-height:40vh;
+            background:var(--vs-input); border:1px solid var(--vs-border); border-radius:3px;
+            color:var(--vs-text); font-family:var(--vs-font-ui); font-size:12.5px; line-height:1.5;
+            padding:6px 8px; outline:none;
+        }
+        .ed-chat-input:focus { border-color:var(--vs-focus); }
+        .ed-chat-actions { display:flex; align-items:center; gap:6px; }
+        .ed-chat-hint { flex:1; min-width:0; font-size:10.5px; color:var(--vs-text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .ed-chat-send, .ed-chat-stop {
+            border:none; border-radius:2px; color:#fff; font-size:12px; padding:5px 12px;
+            cursor:pointer; font-family:var(--vs-font-ui); background:var(--vs-btn);
+        }
+        .ed-chat-send:hover { background:var(--vs-btn-hover); }
+        .ed-chat-send:disabled { opacity:.5; cursor:default; }
+        .ed-chat-stop { background:#a1260d; }
+        .ed-chat-stop[hidden] { display:none; }
+        .ed-chat-conn { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--vs-text-dim); }
+        .ed-chat-conn.ok { background:#4EC9B0; }
+        .ed-chat-conn.bad { background:#E06C75; }
+        .ed-chat-set { flex:1; min-height:0; overflow-y:auto; padding:4px 12px 12px; display:flex; flex-direction:column; gap:8px; }
+        .ed-chat-set[hidden] { display:none; }
+        .ed-chat-set label { font-size:11px; color:var(--vs-text-dim); display:flex; flex-direction:column; gap:3px; }
+        .ed-chat-set input, .ed-chat-set select {
+            background:var(--vs-input); color:var(--vs-text); border:1px solid var(--vs-border);
+            border-radius:2px; padding:4px 6px; font-size:12px; outline:none;
+            font-family:var(--vs-font-ui);
+        }
+        .ed-chat-set input:focus { border-color:var(--vs-focus); }
+        .ed-chat-set-row { display:flex; gap:6px; }
+        .ed-chat-set-row > * { flex:1; min-width:0; }
+        .ed-chat-set-hint { font-size:11px; color:var(--vs-text-dim); line-height:1.5; }
+        .ed-chat-set-actions { display:flex; gap:6px; margin-top:2px; }
+        .ed-chat-ab { margin-top:auto; margin-bottom:2px; }
+        .ed-chat-ab.on { color:#ffffff; box-shadow:inset 2px 0 0 #ffffff; }
+        :root.light .ed-chat-code pre { background:#f6f8fa; color:#1f2430; }
+        :root.light .ed-chat-turn.user .ed-chat-body { background:rgba(0,122,204,.08); }
+`;
+
 function _ensureStyles() {
     if (document.getElementById('ethos-editor-styles')) return;
     const tag = document.createElement('style');
     tag.id = 'ethos-editor-styles';
-    tag.textContent = _EDITOR_CSS;
+    tag.textContent = _EDITOR_CSS + _CHAT_CSS;
     document.head.appendChild(tag);
 }
 
@@ -804,6 +904,7 @@ async function _openProject(content, root) {
                     <button class="ed-ab-item" data-view="search" data-testid="ed-ab-search" title="Search">${_abIcon('search')}</button>
                     <button class="ed-ab-item" data-view="outline" data-testid="ed-ab-outline" title="Outline">${_abIcon('outline')}</button>
                     <button class="ed-ab-item" data-view="scm" data-testid="ed-ab-scm" title="Source Control">${_abIcon('scm')}<span class="ed-ab-badge" data-testid="ed-scm-badge" hidden>0</span></button>
+                    <button class="ed-ab-item ed-chat-ab" data-view="chat" data-testid="ed-ab-chat" title="Chat (Ctrl+Alt+I)">${_abIcon('chat')}</button>
                 </div>
                 <div class="ed-sidebar" data-testid="ed-sidebar">
                     <div class="ed-side-view" data-view="explorer" data-testid="ed-side-explorer">
@@ -906,6 +1007,43 @@ async function _openProject(content, root) {
                         </div>
                     </div>
                 </div>
+                <div class="ed-chat-resize" data-testid="ed-chat-resize" title="Drag to resize the chat" hidden></div>
+                <aside class="ed-chat" data-testid="ed-chat" hidden>
+                    <div class="ed-chat-head">
+                        <span>CHAT <span class="ed-chat-conn" data-chat-conn title="Provider reachable"></span></span>
+                        <span class="ed-chat-head-actions">
+                            <button class="ed-tb-btn" data-chat="new" title="New chat">＋</button>
+                            <button class="ed-tb-btn" data-chat="history" title="History">☰</button>
+                            <button class="ed-tb-btn" data-chat="settings" title="Providers and API keys">⚙</button>
+                            <button class="ed-tb-btn" data-chat="close" title="Close (Ctrl+Alt+I)">✕</button>
+                        </span>
+                    </div>
+                    <div class="ed-chat-pickers">
+                        <select class="ed-chat-select" data-chat-provider title="Provider"></select>
+                        <select class="ed-chat-select" data-chat-model title="Model"></select>
+                        <button class="ed-tb-btn" data-chat="models" title="Refresh the model list">⟳</button>
+                    </div>
+                    <div class="ed-chat-ctx" data-chat-ctx hidden></div>
+                    <div class="ed-chat-msgs" data-testid="ed-chat-msgs">
+                        <div class="ed-chat-empty">Ask about the code. Attach the active file or a selection, then send.
+                            <kbd>Ctrl+Alt+I</kbd> toggles this panel.</div>
+                    </div>
+                    <div class="ed-chat-set" data-testid="ed-chat-settings" hidden></div>
+                    <div class="ed-chat-composer">
+                        <div class="ed-chat-tools">
+                            <button class="ed-tb-btn" data-chat="ctx-file" title="Attach the active file">＋ file</button>
+                            <button class="ed-tb-btn" data-chat="ctx-sel" title="Attach the current selection">＋ selection</button>
+                            <button class="ed-tb-btn" data-chat="ctx-clear" title="Clear the attachments">✕ context</button>
+                        </div>
+                        <textarea class="ed-chat-input" data-testid="ed-chat-input" rows="3" spellcheck="false"
+                            placeholder="Ask about the code — Enter sends, Shift+Enter adds a line"></textarea>
+                        <div class="ed-chat-actions">
+                            <span class="ed-chat-hint" data-chat-hint></span>
+                            <button class="ed-chat-send" data-chat="send">Send</button>
+                            <button class="ed-chat-stop" data-chat="stop" hidden>Stop</button>
+                        </div>
+                    </div>
+                </aside>
             </div>
             <div class="ed-statusbar" data-testid="ed-statusbar">
                 <span class="ed-sb-left">
@@ -963,8 +1101,10 @@ async function _openProject(content, root) {
     _initOutlineView(proj);
     _initSideResize(proj);
     for (const btn of proj.querySelectorAll('.ed-ab-item')) {
+        if (btn.dataset.view === 'chat') { btn.onclick = () => _chatToggle(proj); continue; }
         btn.onclick = () => _setSideView(proj, btn.dataset.view);
     }
+    _initChat(proj);
     _initScmView(proj);
 
     const problemsEl = proj.querySelector('[data-testid="ed-sb-problems"]');
@@ -982,6 +1122,747 @@ async function _openProject(content, root) {
     _updateWindowTitle(proj);
 }
 
+/* ── Chat dock ────────────────────────────────────────────────────────────────
+   A VS Code style assistant panel: pick a provider and a model, attach the
+   active file or a selection, stream the answer and insert any code block back
+   into the editor. The model call goes through this package's own service (see
+   `server/main.py`), reachable at `<proxy>/chat`; the core relays the SSE frames
+   unbuffered, so tokens arrive while the model is still talking. */
+const CHAT_BASE = '/api/packages/ethos-editor/proxy';
+const CHAT_WIDTH_KEY = 'ed-chat-width';
+const CHAT_PICK_KEY = 'ed-chat-pick';
+let _chatProviders = null;
+
+function _chatToggle(proj) {
+    const st = proj.__chat;
+    _chatSetOpen(proj, !(st && st.open));
+}
+
+function _chatSetOpen(proj, open) {
+    const dock = proj.querySelector('[data-testid="ed-chat"]');
+    const grip = proj.querySelector('[data-testid="ed-chat-resize"]');
+    const ab = proj.querySelector('[data-testid="ed-ab-chat"]');
+    const st = proj.__chat;
+    if (!dock || !st) return;
+    st.open = !!open;
+    dock.hidden = !st.open;
+    if (grip) grip.hidden = !st.open;
+    if (ab) ab.classList.toggle('on', st.open);
+    if (st.open) {
+        _chatRestoreWidth(proj);
+        if (!_chatProviders) _chatLoadProviders(proj).catch(() => {});
+        const input = dock.querySelector('[data-testid="ed-chat-input"]');
+        setTimeout(() => { input?.focus(); _chatRefreshEditors(proj); }, 30);
+    } else {
+        _chatRefreshEditors(proj);
+    }
+}
+
+function _chatRefreshEditors(proj) {
+    for (const t of proj.__tabs || []) { try { t.st?.cm?.refresh(); } catch { /* detached */ } }
+}
+
+function _chatRestoreWidth(proj) {
+    const dock = proj.querySelector('[data-testid="ed-chat"]');
+    if (!dock || dock.style.width) return;
+    try {
+        const v = parseInt(localStorage.getItem(CHAT_WIDTH_KEY) || '', 10);
+        if (v >= 260) dock.style.width = `${v}px`;
+    } catch { /* storage disabled */ }
+}
+
+function _chatToken() {
+    try { return localStorage.getItem('token') || ''; } catch { return ''; }
+}
+
+async function _chatJson(proj, path, options) {
+    return _ctx.proxy(path, options);
+}
+
+function _chatHint(proj, text, kind = '') {
+    const el = proj.querySelector('[data-chat-hint]');
+    if (!el) return;
+    el.textContent = text || '';
+    el.style.color = kind === 'error' ? '#F48771' : '';
+}
+
+function _initChat(proj) {
+    const dock = proj.querySelector('[data-testid="ed-chat"]');
+    const grip = proj.querySelector('[data-testid="ed-chat-resize"]');
+    if (!dock) return;
+    proj.__chat = {
+        open: false, provider: '', model: '', messages: [], conversationId: '',
+        streaming: false, abort: null, context: [], view: 'chat',
+    };
+    const st = proj.__chat;
+
+    dock.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-chat]');
+        if (!btn || !dock.contains(btn)) return;
+        const action = btn.dataset.chat;
+        if (action === 'send') _chatSend(proj);
+        else if (action === 'stop') _chatStop(proj);
+        else if (action === 'close') _chatSetOpen(proj, false);
+        else if (action === 'new') _chatNew(proj);
+        else if (action === 'history') _chatHistory(proj);
+        else if (action === 'settings') _chatSettings(proj);
+        else if (action === 'models') _chatLoadModels(proj, st.provider, true).catch(() => {});
+        else if (action === 'ctx-file') _chatAttach(proj, 'file');
+        else if (action === 'ctx-sel') _chatAttach(proj, 'selection');
+        else if (action === 'ctx-clear') { st.context = []; _chatRenderContext(proj); }
+    });
+
+    const providerSel = dock.querySelector('[data-chat-provider]');
+    providerSel?.addEventListener('change', () => {
+        st.provider = providerSel.value;
+        st.model = '';
+        _chatRemember(proj);
+        _chatLoadModels(proj, st.provider, false).catch(() => {});
+        if (st.view === 'settings') _chatSettings(proj);
+    });
+    const modelSel = dock.querySelector('[data-chat-model]');
+    modelSel?.addEventListener('change', () => { st.model = modelSel.value; _chatRemember(proj); });
+
+    const input = dock.querySelector('[data-testid="ed-chat-input"]');
+    input?.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); _chatSend(proj); }
+    });
+
+    if (grip) {
+        grip.addEventListener('mousedown', (ev) => {
+            ev.preventDefault();
+            const startX = ev.clientX;
+            const startW = dock.getBoundingClientRect().width;
+            const maxW = Math.max(320, Math.floor(proj.getBoundingClientRect().width * 0.7));
+            const move = (e) => {
+                const w = Math.min(maxW, Math.max(260, startW - (e.clientX - startX)));
+                dock.style.width = `${Math.round(w)}px`;
+            };
+            const up = () => {
+                document.removeEventListener('mousemove', move);
+                document.removeEventListener('mouseup', up);
+                document.body.classList.remove('ed-chat-dragging');
+                grip.classList.remove('active');
+                try { localStorage.setItem(CHAT_WIDTH_KEY, String(Math.round(dock.getBoundingClientRect().width))); } catch { /* ignore */ }
+                _chatRefreshEditors(proj);
+            };
+            document.body.classList.add('ed-chat-dragging');
+            grip.classList.add('active');
+            document.addEventListener('mousemove', move);
+            document.addEventListener('mouseup', up);
+        });
+    }
+
+    proj.__chatKeys = (ev) => {
+        if (!proj.isConnected) { document.removeEventListener('keydown', proj.__chatKeys); return; }
+        if (ev.ctrlKey && ev.altKey && (ev.key === 'i' || ev.key === 'I')) {
+            ev.preventDefault();
+            _chatToggle(proj);
+        }
+    };
+    document.addEventListener('keydown', proj.__chatKeys);
+}
+
+function _chatRemember(proj) {
+    const st = proj.__chat;
+    try { localStorage.setItem(CHAT_PICK_KEY, JSON.stringify({ provider: st.provider, model: st.model })); } catch { /* ignore */ }
+}
+
+async function _chatLoadProviders(proj, force = false) {
+    if (_chatProviders && !force) { _chatApplyProviders(proj); return _chatProviders; }
+    const data = await _chatJson(proj, '/providers');
+    _chatProviders = data;
+    _chatApplyProviders(proj);
+    return data;
+}
+
+function _chatApplyProviders(proj) {
+    const st = proj.__chat;
+    const dock = proj.querySelector('[data-testid="ed-chat"]');
+    const sel = dock?.querySelector('[data-chat-provider]');
+    if (!sel || !_chatProviders) return;
+    const list = _chatProviders.providers || [];
+    let remembered = null;
+    try { remembered = JSON.parse(localStorage.getItem(CHAT_PICK_KEY) || 'null'); } catch { /* ignore */ }
+    const preferred = st.provider || remembered?.provider || '';
+    sel.replaceChildren(...list.map((p) => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.has_key || /local|ollama/.test(p.id) ? p.label : `${p.label} (no key)`;
+        return opt;
+    }));
+    const chosen = list.find((p) => p.id === preferred) || list[0];
+    if (!chosen) return;
+    st.provider = chosen.id;
+    sel.value = chosen.id;
+    _chatLoadModels(proj, chosen.id, false).catch(() => {});
+}
+
+async function _chatLoadModels(proj, providerId, refresh) {
+    const st = proj.__chat;
+    const dock = proj.querySelector('[data-testid="ed-chat"]');
+    const sel = dock?.querySelector('[data-chat-model]');
+    if (!sel || !providerId) return;
+    const conf = _chatProviders?.providers?.find((p) => p.id === providerId);
+    let models = conf?.models || [];
+    if (refresh || !models.length) {
+        try {
+            const data = await _chatJson(proj, `/models?provider=${encodeURIComponent(providerId)}${refresh ? '&refresh=1' : ''}`);
+            models = data.models || models;
+        } catch (err) {
+            _chatHint(proj, `Model list failed: ${err?.detail || err?.message || err}`, 'error');
+        }
+    }
+    let remembered = null;
+    try { remembered = JSON.parse(localStorage.getItem(CHAT_PICK_KEY) || 'null'); } catch { /* ignore */ }
+    const preferred = st.model || (remembered?.provider === providerId ? remembered.model : '') || conf?.default_model || '';
+    sel.replaceChildren(...models.map((m) => {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        return opt;
+    }));
+    if (!models.length) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '(no models — refresh or add one in settings)';
+        sel.appendChild(opt);
+    }
+    const chosen = models.includes(preferred) ? preferred : (models[0] || '');
+    st.model = chosen;
+    sel.value = chosen;
+    const conn = dock.querySelector('[data-chat-conn]');
+    if (conn) conn.className = `ed-chat-conn ${models.length ? 'ok' : 'bad'}`;
+    _chatRemember(proj);
+}
+
+function _chatNew(proj) {
+    const st = proj.__chat;
+    _chatStop(proj);
+    st.messages = [];
+    st.conversationId = '';
+    st.context = [];
+    st.view = 'chat';
+    _chatRender(proj);
+    _chatRenderContext(proj);
+    const set = proj.querySelector('[data-testid="ed-chat-settings"]');
+    if (set) { set.hidden = true; set.replaceChildren(); }
+    _chatHint(proj, '');
+}
+
+function _chatInline(parent, text) {
+    const re = /`([^`\n]+)`|\*\*([^*\n]+)\*\*/g;
+    let last = 0;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+        if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+        const node = document.createElement(m[1] ? 'code' : 'strong');
+        node.textContent = m[1] || m[2];
+        parent.appendChild(node);
+        last = re.lastIndex;
+    }
+    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+}
+
+function _chatRenderBody(proj, container, text) {
+    container.replaceChildren();
+    const fence = /```([\w+#.\-]*)[^\n]*\n?([\s\S]*?)(?:```|$)/g;
+    let last = 0;
+    let m;
+    const addText = (chunk) => {
+        if (!chunk) return;
+        const div = document.createElement('div');
+        div.className = 'ed-chat-body';
+        _chatInline(div, chunk);
+        container.appendChild(div);
+    };
+    while ((m = fence.exec(text)) !== null) {
+        addText(text.slice(last, m.index).trim());
+        const lang = (m[1] || '').trim();
+        const code = (m[2] || '').replace(/\n$/, '');
+        const box = document.createElement('div');
+        box.className = 'ed-chat-code';
+        const head = document.createElement('div');
+        head.className = 'ed-chat-code-head';
+        const langEl = document.createElement('span');
+        langEl.className = 'ed-chat-lang';
+        langEl.textContent = lang || 'code';
+        const copy = document.createElement('button');
+        copy.className = 'ed-tb-btn';
+        copy.textContent = 'Copy';
+        copy.onclick = () => {
+            const done = () => { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy'; }, 1200); };
+            if (!navigator.clipboard) { _ctx.notifications.toast('Clipboard is not available here', 'warning'); return; }
+            navigator.clipboard.writeText(code).then(done).catch(() => _ctx.notifications.toast('Copy failed', 'error'));
+        };
+        const insert = document.createElement('button');
+        insert.className = 'ed-tb-btn';
+        insert.textContent = 'Insert';
+        insert.title = 'Insert at the cursor of the active editor';
+        insert.onclick = () => {
+            if (!_chatInsert(proj, code)) _ctx.notifications.toast('Open a file in the editor first', 'warning');
+        };
+        head.append(langEl, copy, insert);
+        const pre = document.createElement('pre');
+        const codeEl = document.createElement('code');
+        codeEl.textContent = code;
+        pre.appendChild(codeEl);
+        box.append(head, pre);
+        container.appendChild(box);
+        last = fence.lastIndex;
+    }
+    addText(text.slice(last).trim());
+}
+
+function _chatTurnEl(role, text, meta) {
+    const wrap = document.createElement('div');
+    wrap.className = `ed-chat-turn ${role}`;
+    const label = document.createElement('div');
+    label.className = 'ed-chat-role';
+    label.textContent = role === 'user' ? 'you' : role === 'error' ? 'error' : 'assistant';
+    const body = document.createElement('div');
+    body.className = 'ed-chat-body';
+    body.textContent = text || '';
+    wrap.append(label, body);
+    if (meta) {
+        const metaEl = document.createElement('div');
+        metaEl.className = 'ed-chat-meta';
+        metaEl.textContent = meta;
+        wrap.appendChild(metaEl);
+    }
+    return { wrap, body };
+}
+
+function _chatRender(proj) {
+    const st = proj.__chat;
+    const list = proj.querySelector('[data-testid="ed-chat-msgs"]');
+    if (!list) return;
+    list.replaceChildren();
+    if (!st.messages.length) {
+        const empty = document.createElement('div');
+        empty.className = 'ed-chat-empty';
+        empty.textContent = 'Ask about the code. Attach the active file or a selection, then send. Ctrl+Alt+I toggles this panel.';
+        list.appendChild(empty);
+        return;
+    }
+    for (const msg of st.messages) {
+        const isAssistant = msg.role === 'assistant';
+        const meta = msg.usage ? `${msg.model || ''} · ${msg.usage.output_tokens ?? msg.usage.completion_tokens ?? '?'} tok · ${msg.seconds ?? '?'}s` : '';
+        const turn = _chatTurnEl(msg.role, isAssistant ? '' : (msg.display ?? msg.content), meta);
+        if (isAssistant) {
+            turn.body.remove();
+            _chatRenderBody(proj, turn.wrap, msg.content);
+        }
+        list.appendChild(turn.wrap);
+    }
+    list.scrollTop = list.scrollHeight;
+}
+
+function _chatAttach(proj, kind) {
+    const st = proj.__chat;
+    const tab = proj.__active;
+    const text = tab?.st?.getValue ? tab.st.getValue() : '';
+    if (!tab || !text) { _ctx.notifications.toast('Open a file first', 'warning'); return; }
+    if (kind === 'selection') {
+        const sel = tab.st.cm ? tab.st.cm.getSelection() : '';
+        if (!sel || !sel.trim()) { _ctx.notifications.toast('Select some code first', 'warning'); return; }
+        st.context.push({ kind: 'selection', path: tab.path, text: sel });
+    } else {
+        const label = `${tab.path}${text.length > 20000 ? ' (head 20k)' : ''}`;
+        st.context.push({ kind: 'file', path: tab.path, text: text.slice(0, 20000), label });
+        if (text.length > 20000) _ctx.notifications.toast('File attached truncated to 20 000 characters', 'warning');
+    }
+    _chatRenderContext(proj);
+}
+
+function _chatRenderContext(proj) {
+    const st = proj.__chat;
+    const box = proj.querySelector('[data-chat-ctx]');
+    if (!box) return;
+    box.replaceChildren();
+    box.hidden = !st.context.length;
+    st.context.forEach((item, index) => {
+        const chip = document.createElement('span');
+        chip.className = 'ed-chat-chip';
+        const name = document.createElement('span');
+        name.textContent = `${item.kind === 'selection' ? '✂' : '📄'} ${item.path}`;
+        name.title = item.path;
+        const x = document.createElement('button');
+        x.textContent = '✕';
+        x.title = 'Remove';
+        x.onclick = () => { st.context.splice(index, 1); _chatRenderContext(proj); };
+        chip.append(name, x);
+        box.appendChild(chip);
+    });
+}
+
+function _chatInsert(proj, code) {
+    const tab = proj.__active;
+    const st = tab?.st;
+    if (!st) return false;
+    if (st.cm) {
+        st.cm.replaceSelection(code, 'end');
+        st.cm.focus();
+        return true;
+    }
+    const ta = st.__container?.querySelector('.ed-textarea-fb');
+    if (!ta) return false;
+    const start = ta.selectionStart ?? ta.value.length;
+    const end = ta.selectionEnd ?? start;
+    ta.value = ta.value.slice(0, start) + code + ta.value.slice(end);
+    ta.selectionStart = ta.selectionEnd = start + code.length;
+    ta.focus();
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+}
+
+function _chatPrompt(proj) {
+    const st = proj.__chat;
+    const body = []
+        .concat(st.context.map((c) => (c.kind === 'selection'
+            ? `[selection from ${c.path}]\n\`\`\`\n${c.text}\n\`\`\``
+            : `[file ${c.path}]\n\`\`\`\n${c.text}\n\`\`\``)))
+        .concat([st.draft]);
+    return body.join('\n\n');
+}
+
+function _chatStop(proj) {
+    const st = proj.__chat;
+    if (st?.abort) { try { st.abort.abort(); } catch { /* already gone */ } }
+    st.streaming = false;
+    st.abort = null;
+    const dock = proj.querySelector('[data-testid="ed-chat"]');
+    const send = dock?.querySelector('[data-chat="send"]');
+    const stop = dock?.querySelector('[data-chat="stop"]');
+    if (send) send.disabled = false;
+    if (stop) stop.hidden = true;
+}
+
+async function _chatSend(proj) {
+    const st = proj.__chat;
+    if (!st || st.streaming) return;
+    const dock = proj.querySelector('[data-testid="ed-chat"]');
+    const input = dock?.querySelector('[data-testid="ed-chat-input"]');
+    const text = (input?.value || '').trim();
+    if (!text) return;
+    if (!st.provider || !st.model) {
+        _chatHint(proj, 'Pick a provider and a model first (⚙ for keys)', 'error');
+        return;
+    }
+    const display = text;
+    st.draft = text;
+    const content = _chatPrompt(proj);
+    const userMsg = { role: 'user', content, display };
+    st.messages.push(userMsg);
+    st.context = [];
+    _chatRenderContext(proj);
+    if (input) input.value = '';
+    const list = dock.querySelector('[data-testid="ed-chat-msgs"]');
+    const userEl = _chatTurnEl('user', display);
+    if (list?.querySelector('.ed-chat-empty')) list.replaceChildren();
+    list?.appendChild(userEl.wrap);
+    const assistant = _chatTurnEl('assistant', '');
+    list?.appendChild(assistant.wrap);
+    if (list) list.scrollTop = list.scrollHeight;
+
+    st.streaming = true;
+    st.abort = new AbortController();
+    const send = dock.querySelector('[data-chat="send"]');
+    const stop = dock.querySelector('[data-chat="stop"]');
+    if (send) send.disabled = true;
+    if (stop) stop.hidden = false;
+    _chatHint(proj, `Streaming from ${st.provider}/${st.model}…`);
+
+    let collected = '';
+    let usage = null;
+    let seconds = null;
+    try {
+        const res = await fetch(`${CHAT_BASE}/chat`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'text/event-stream',
+                Authorization: `Bearer ${_chatToken()}`,
+            },
+            body: JSON.stringify({
+                provider: st.provider,
+                model: st.model,
+                conversation_id: st.conversationId,
+                messages: st.messages.map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content })),
+            }),
+            signal: st.abort.signal,
+        });
+        if (!res.ok) {
+            let detail = `HTTP ${res.status}`;
+            try { const data = await res.json(); detail = data.detail || data.error || detail; } catch { /* not json */ }
+            throw new Error(detail);
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        for (;;) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            let cut;
+            while ((cut = buffer.indexOf('\n\n')) !== -1) {
+                const frame = buffer.slice(0, cut).trim();
+                buffer = buffer.slice(cut + 2);
+                if (!frame.startsWith('data:')) continue;
+                let event = null;
+                try { event = JSON.parse(frame.slice(5).trim()); } catch { continue; }
+                if (event.conversation_id) st.conversationId = event.conversation_id;
+                if (typeof event.delta === 'string') {
+                    collected += event.delta;
+                    assistant.body.textContent = collected;
+                    if (list) list.scrollTop = list.scrollHeight;
+                }
+                if (event.usage) usage = event.usage;
+                if (event.seconds) seconds = event.seconds;
+                if (event.error) throw new Error(event.error);
+                if (event.done) {
+                    if (event.conversation_id) st.conversationId = event.conversation_id;
+                    if (event.chars != null && !collected) collected = '';
+                }
+            }
+        }
+        const msg = { role: 'assistant', content: collected, usage, seconds, model: st.model };
+        st.messages.push(msg);
+        _chatRenderBody(proj, assistant.wrap, collected);
+        if (usage || seconds) {
+            const meta = document.createElement('div');
+            meta.className = 'ed-chat-meta';
+            const out = usage?.output_tokens ?? usage?.completion_tokens ?? '?';
+            meta.textContent = `${st.model} · ${out} tok · ${seconds ?? '?'}s`;
+            assistant.wrap.appendChild(meta);
+        }
+        _chatHint(proj, '');
+    } catch (err) {
+        if (err?.name === 'AbortError') {
+            if (collected) st.messages.push({ role: 'assistant', content: collected, display: `${collected}\n\n[stopped]` });
+            assistant.body.textContent = `${collected}\n\n[stopped]`;
+            _chatHint(proj, 'Stopped');
+        } else {
+            const reason = err?.message || String(err);
+            const errEl = _chatTurnEl('error', reason);
+            assistant.wrap.replaceWith(errEl.wrap);
+            _chatHint(proj, reason, 'error');
+        }
+    } finally {
+        st.streaming = false;
+        st.abort = null;
+        if (send) send.disabled = false;
+        if (stop) stop.hidden = true;
+        if (list) list.scrollTop = list.scrollHeight;
+    }
+}
+
+async function _chatHistory(proj) {
+    const st = proj.__chat;
+    const list = proj.querySelector('[data-testid="ed-chat-msgs"]');
+    if (!list) return;
+    list.replaceChildren();
+    const head = document.createElement('div');
+    head.className = 'ed-chat-empty';
+    head.textContent = 'Conversations on this NAS — click one to continue it.';
+    list.appendChild(head);
+    let items = [];
+    try {
+        const data = await _chatJson(proj, '/conversations');
+        items = data.conversations || [];
+    } catch (err) {
+        _chatHint(proj, `History unavailable: ${err?.detail || err?.message || err}`, 'error');
+        return;
+    }
+    if (!items.length) {
+        const none = document.createElement('div');
+        none.className = 'ed-chat-empty';
+        none.textContent = 'No conversations yet.';
+        list.appendChild(none);
+        return;
+    }
+    for (const item of items) {
+        const row = document.createElement('button');
+        row.className = 'ed-tree-menu-item';
+        row.style.textAlign = 'left';
+        row.textContent = `${item.title || '(untitled)'} — ${item.model || ''} · ${item.messages} msgs`;
+        row.onclick = async () => {
+            try {
+                const convo = await _chatJson(proj, `/conversations/${encodeURIComponent(item.id)}`);
+                st.conversationId = convo.id;
+                st.provider = convo.provider || st.provider;
+                st.model = convo.model || st.model;
+                st.messages = (convo.messages || []).map((m) => ({
+                    role: m.role,
+                    content: m.content,
+                    display: m.role === 'user' ? (m.display || m.content) : undefined,
+                    usage: m.usage,
+                    seconds: m.seconds,
+                    model: m.model,
+                }));
+                _chatRender(proj);
+                const ps = proj.querySelector('[data-chat-provider]');
+                if (ps && convo.provider) ps.value = convo.provider;
+                await _chatLoadModels(proj, convo.provider || st.provider, false);
+            } catch (err) {
+                _chatHint(proj, `Cannot open: ${err?.detail || err?.message || err}`, 'error');
+            }
+        };
+        list.appendChild(row);
+    }
+}
+
+function _chatSettings(proj) {
+    const st = proj.__chat;
+    const box = proj.querySelector('[data-testid="ed-chat-settings"]');
+    const msgs = proj.querySelector('[data-testid="ed-chat-msgs"]');
+    if (!box) return;
+    if (st.view === 'settings') {
+        st.view = 'chat';
+        box.hidden = true;
+        box.replaceChildren();
+        if (msgs) msgs.hidden = false;
+        return;
+    }
+    st.view = 'settings';
+    box.hidden = false;
+    if (msgs) msgs.hidden = true;
+    const conf = _chatProviders?.providers?.find((p) => p.id === st.provider) || {};
+    const field = (labelText, name, value, type = 'text', placeholder = '') => {
+        const label = document.createElement('label');
+        label.textContent = labelText;
+        const input = document.createElement('input');
+        input.type = type;
+        input.dataset.field = name;
+        input.value = value || '';
+        if (placeholder) input.placeholder = placeholder;
+        label.appendChild(input);
+        return label;
+    };
+    const kindLabel = document.createElement('label');
+    kindLabel.textContent = 'Provider type';
+    const kindSel = document.createElement('select');
+    kindSel.dataset.field = 'kind';
+    for (const kind of (_chatProviders?.kinds || ['openai', 'anthropic', 'google', 'ollama'])) {
+        const opt = document.createElement('option');
+        opt.value = kind;
+        opt.textContent = kind;
+        kindSel.appendChild(opt);
+    }
+    kindSel.value = conf.kind || 'openai';
+    kindLabel.appendChild(kindSel);
+
+    const hint = document.createElement('div');
+    hint.className = 'ed-chat-set-hint';
+    hint.textContent = 'API keys stay in the package service on this NAS (assistant.json, mode 0600) and never reach the browser again. Leave the key field empty to keep the stored one.';
+
+    const actions = document.createElement('div');
+    actions.className = 'ed-chat-set-actions';
+    const save = document.createElement('button');
+    save.className = 'ed-chat-send';
+    save.textContent = 'Save';
+    const test = document.createElement('button');
+    test.className = 'ed-tb-btn';
+    test.textContent = 'Refresh models';
+    const del = document.createElement('button');
+    del.className = 'ed-tb-btn';
+    del.textContent = 'Delete';
+    del.style.color = '#F48771';
+    const add = document.createElement('button');
+    add.className = 'ed-tb-btn';
+    add.textContent = '＋ provider';
+    actions.append(save, test, del, add);
+
+    const newIdField = field('New provider id (openai, deepseek, gemini, …)', 'id', '', 'text', 'my-provider');
+
+    const fields = document.createElement('div');
+    fields.className = 'ed-chat-set-fields';
+    fields.append(
+        field('Label', 'label', conf.label, 'text', 'OpenAI'),
+        kindLabel,
+        field('Base URL', 'base_url', conf.base_url, 'text', 'https://api.openai.com/v1'),
+        field('API key', 'api_key', '', 'password', conf.has_key ? `stored (${conf.key_hint})` : 'sk-…'),
+        field('Models (comma separated)', 'models', (conf.models || []).join(', '), 'text', 'gpt-5.4, gpt-5.4-mini'),
+        field('Default model', 'default_model', conf.default_model, 'text', 'gpt-5.4'),
+        field('New provider id (openai, deepseek, gemini, …)', 'id', '', 'text', 'my-provider'),
+    );
+    fields.style.display = 'flex';
+    fields.style.flexDirection = 'column';
+    fields.style.gap = '8px';
+    box.replaceChildren(fields, hint, actions);
+
+    const readFields = () => {
+        const out = {};
+        for (const input of box.querySelectorAll('[data-field]')) out[input.dataset.field] = input.value;
+        return out;
+    };
+    save.onclick = async () => {
+        const values = readFields();
+        const payload = {
+            id: st.provider,
+            label: values.label,
+            kind: values.kind,
+            base_url: values.base_url,
+            models: values.models.split(',').map((m) => m.trim()).filter(Boolean),
+            default_model: values.default_model,
+        };
+        if (values.api_key.trim()) payload.api_key = values.api_key.trim();
+        try {
+            await _chatJson(proj, '/providers', { method: 'POST', body: JSON.stringify(payload) });
+            await _chatLoadProviders(proj, true);
+            _chatHint(proj, 'Saved');
+            _chatSettings(proj);
+        } catch (err) {
+            _chatHint(proj, `Save failed: ${err?.detail || err?.message || err}`, 'error');
+        }
+    };
+    test.onclick = () => {
+        const values = readFields();
+        _chatJson(proj, '/providers', { method: 'POST', body: JSON.stringify({ id: st.provider, models: values.models.split(',').map((m) => m.trim()).filter(Boolean) }) })
+            .then(() => _chatLoadModels(proj, st.provider, true))
+            .then(() => _chatHint(proj, 'Model list refreshed'))
+            .catch((err) => _chatHint(proj, `Refresh failed: ${err?.detail || err?.message || err}`, 'error'));
+    };
+    del.onclick = async () => {
+        try {
+            await _chatJson(proj, `/providers/${encodeURIComponent(st.provider)}`, { method: 'DELETE' });
+            _chatProviders = null;
+            st.provider = '';
+            st.model = '';
+            await _chatLoadProviders(proj, true);
+            _chatSettings(proj);
+            _chatHint(proj, 'Provider deleted');
+        } catch (err) {
+            _chatHint(proj, `Delete failed: ${err?.detail || err?.message || err}`, 'error');
+        }
+    };
+    add.onclick = async () => {
+        const id = (fields.querySelector('[data-field="id"]')?.value || '').trim();
+        if (!id) { _chatHint(proj, 'Type the id of the new provider first', 'error'); return; }
+        const values = readFields();
+        try {
+            await _chatJson(proj, '/providers', {
+                method: 'POST',
+                body: JSON.stringify({
+                    id,
+                    label: values.label || id,
+                    kind: values.kind || 'openai',
+                    base_url: values.base_url || '',
+                    models: values.models.split(',').map((m) => m.trim()).filter(Boolean),
+                    default_model: values.default_model || '',
+                    api_key: values.api_key.trim() || undefined,
+                }),
+            });
+            st.provider = id;
+            await _chatLoadProviders(proj, true);
+            _chatHint(proj, `Provider ${id} created`);
+            _chatSettings(proj);
+        } catch (err) {
+            _chatHint(proj, `Create failed: ${err?.detail || err?.message || err}`, 'error');
+        }
+    };
+}
+
 function _abIcon(kind) {
     const icons = {
         explorer: '<svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9h-9v8H6V5h8V3Zm1 1.4 5 5V3h-5v1.4Z"/></svg>',
@@ -990,6 +1871,7 @@ function _abIcon(kind) {
         scm: '<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="8" r="2.6"/><path d="M6 8.6v6.8M15.6 9.4c-.4 3.4-7 3.2-8.9 5.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
         debug: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>',
         extensions: '<svg viewBox="0 0 24 24"><path d="M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 3.5h7V24h-7v-7.5Z"/></svg>',
+        chat: '<svg viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4V5a1 1 0 0 1 1-1Zm2 2v10.9L9.1 15H19V6H6Zm2 2h9v2H8V8Zm0 4h6v2H8v-2Z"/></svg>',
     };
     return icons[kind] || '';
 }

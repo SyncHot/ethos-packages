@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-13T17:13:55+00:00",
+  "generated_at": "2026-12-13T18:31:29+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -199,8 +199,8 @@
     {
       "id": "ethos-editor",
       "name": "Code Editor",
-      "version": "1.0.3",
-      "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat tab. File access stays in EthOS behind its path scope, so this package ships the desktop app only.",
+      "version": "1.1.0",
+      "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
       "icon": "⌨️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
       "category": "tools",
@@ -209,14 +209,14 @@
       "license": "MIT",
       "channel": "stable",
       "requires": [],
-      "runtime": "files",
+      "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.0.2: the window ships its own stylesheet (the `.ed-*` workbench rules were only in the core index.html) and injects it once on render — no visual change, and the package no longer depends on core CSS. 1.0.1: light code theme (VS Code Light+ tokens and chrome), the terminal follows the appearance toggle, and unsaved changes show in the status bar instead of overriding the window title; requires EthOS 2.0. 1.0.0: first release. The Code Editor desktop app moves out of the core install; editing, git and terminal endpoints stay in EthOS, and File Station still opens files in it.",
+      "changelog": "1.1.0: AI chat dock in the workbench — provider picker (OpenAI, Anthropic, Gemini, Ollama, DeepSeek, Mistral and a local qwen4 entry), model discovery, streamed answers with markdown and code blocks (Copy / Insert at cursor), attach file or selection as context, conversation history and an inline settings form for API keys. The chat service is a stdlib-only loopback process (port 8107) reached through the EthOS package proxy. 1.0.2: the window ships its own stylesheet (the `.ed-*` workbench rules were only in the core index.html) and injects it once on render — no visual change, and the package no longer depends on core CSS. 1.0.1: light code theme (VS Code Light+ tokens and chrome), the terminal follows the appearance toggle, and unsaved changes show in the status bar instead of overriding the window title; requires EthOS 2.0. 1.0.0: first release.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/manifest.json",
-      "manifest_sha256": "0614ffbcc0e56a9b0bcfda58d9609a3c72e331f979fedaa2696eb9e7caa593ce",
-      "size_bytes": 258098
+      "manifest_sha256": "2c54a5ed213320eeed7c872559606ed880896e848462ec74866389b02deb2491",
+      "size_bytes": 330249
     },
     {
       "id": "ethos-git",
