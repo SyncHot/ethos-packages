@@ -20,7 +20,7 @@ The right-hand dock (activity-bar chat icon or `Ctrl+Alt+I`) talks directly to a
 nothing is relayed through EthOS and no key leaves the machine except to the provider you configure.
 
 - **Providers:** OpenAI, Anthropic, Gemini, Ollama, DeepSeek, Mistral are seeded, plus a
-  `qwen4-local` entry pointing at the loopback LLM on the box (`http://127.0.0.1:8081/v1`).
+  `qwen4` entry pointing at the EthOS LLM broker on the LAN (`http://192.168.50.119:8080/v1`).
   Any other OpenAI-compatible endpoint can be added in the ⚙ panel (id, base URL, API key, models).
 - **Models:** discovered from the provider (`/v1/models`, `/v1/messages` contract, Gemini
   `models?key=`, Ollama `/api/tags`) and cached; the ⚙ panel can force a refresh.

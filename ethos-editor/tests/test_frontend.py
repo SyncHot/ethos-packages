@@ -80,7 +80,7 @@ class EditorChatFrontendTests(unittest.TestCase):
             {name for name in imports if name.split(".")[0] in {"requests", "fastapi", "httpx", "aiohttp"}},
             "the assistant service must keep to the standard library",
         )
-        self.assertIn('"http://127.0.0.1:', self.service, "a local provider entry is expected")
+        self.assertIn('"http://', self.service, "a local provider entry is expected")
 
 
 if __name__ == "__main__":

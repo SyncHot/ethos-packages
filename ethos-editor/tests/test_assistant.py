@@ -39,9 +39,9 @@ class AssistantServiceTests(unittest.TestCase):
 
     def test_seeded_providers_include_a_local_model(self):
         self.assertIn("openai", self.state["providers"])
-        self.assertIn("qwen4-local", self.state["providers"])
-        local = self.state["providers"]["qwen4-local"]
-        self.assertTrue(local["base_url"].startswith("http://127.0.0.1:"))
+        self.assertIn("qwen4", self.state["providers"])
+        local = self.state["providers"]["qwen4"]
+        self.assertTrue(local["base_url"].startswith("http://"))
         self.assertIn("kind", local)
         self.assertIn(local["kind"], self.svc.KINDS)
 

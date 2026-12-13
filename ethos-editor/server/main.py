@@ -51,10 +51,12 @@ KINDS = ("openai", "anthropic", "google", "ollama")
 
 DEFAULT_PROVIDERS = [
     {
-        "id": "qwen4-local",
-        "label": "Qwen4 (this NAS)",
+        "id": "qwen4",
+        "label": "Qwen4 (EthOS LLM)",
         "kind": "openai",
-        "base_url": "http://127.0.0.1:8081/v1",
+        # The LLM box's broker: it listens on the LAN and fronts llama-server
+        # (which itself only binds 127.0.0.1 on that host).
+        "base_url": "http://192.168.50.119:8080/v1",
         "api_key": "",
         "models": ["qwen4-35b-a3b"],
         "default_model": "qwen4-35b-a3b",
