@@ -3587,6 +3587,22 @@ function _termAddSession(st) {
 
     kill.onclick = () => _termKillSession(st, sess);
     container.addEventListener('mousedown', () => term.focus());
+
+    // Clipboard image paste (parity with the core Terminal app): xterm handles
+    // text only, and its own `paste` handler on the helper textarea calls
+    // `ev.stopPropagation()`, so this listener has to run in the CAPTURE phase —
+    // otherwise it never fires while the terminal has focus. The image is
+    // uploaded via /api/terminal/paste-image and the returned path is typed into
+    // the prompt (never executed — the user presses Enter).
+    container.addEventListener('paste', (ev) => {
+        const cd = ev.clipboardData;
+        if (!cd) return;
+        const image = Array.from(cd.files || []).find((f) => f.type.startsWith('image/'));
+        if (!image) return; // no image — let xterm paste the text as usual
+        ev.preventDefault();
+        ev.stopPropagation();
+        _termPasteImage(sess, image);
+    }, true);
     term.onData((data) => {
         if (sess.ws && sess.ws.readyState === WebSocket.OPEN) sess.ws.send(sess.encoder.encode(data));
     });
@@ -3619,6 +3635,27 @@ function _termKillSession(st, sess) {
         st.cwd = '';
         _termShowCwd(st);
         _termStatus(st, 'disconnected', '');
+    }
+}
+
+/** Upload a pasted clipboard image and type its server-side path into the prompt. */
+async function _termPasteImage(sess, file) {
+    const st = sess.st;
+    try {
+        const body = new FormData();
+        body.append('target', st.target);
+        // The editor keeps no tmux sid, so the backend falls back to its temp dir
+        // (or the container's /tmp for `container:` targets).
+        body.append('sid', '');
+        body.append('file', file, file.name || 'pasted-image.png');
+        const res = await apiFetch('/api/terminal/paste-image', { method: 'POST', body });
+        if (!res || !res.path) throw new Error('no path returned');
+        if (sess.disposed || !sess.term) return;
+        sess.term.focus();
+        sess.term.paste(res.path);
+        addNotification(`Image pasted: ${res.path}`, 'success');
+    } catch (err) {
+        addNotification(`Image paste failed: ${err.detail || err.message}`, 'error');
     }
 }
 
