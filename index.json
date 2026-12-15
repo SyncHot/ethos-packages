@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-13T19:41:31+00:00",
+  "generated_at": "2026-12-15T23:38:48+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -457,7 +457,7 @@
     {
       "id": "ethos-sticky-notes",
       "name": "Sticky Notes",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "description": "Per-account notes and checklist tasks: search, pin, archive, due dates, reminders with browser push, and a collapsible right-edge desktop ribbon.",
       "icon": "🗒️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/icon.svg",
@@ -471,10 +471,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "2.0.0: checklist tasks, search, pin, archive, due dates and reminders with Web Push; a per-account right-edge desktop ribbon with quick capture; requires EthOS 2.14.1.",
+      "changelog": "2.0.1: ribbon tab clicks during settings load are no longer dropped — the open intent is queued and replayed once settings resolve. 2.0.0: checklist tasks, search, pin, archive, due dates and reminders with Web Push; a per-account right-edge desktop ribbon with quick capture; requires EthOS 2.14.1.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/manifest.json",
-      "manifest_sha256": "5b9d88c8c20c6d48f6d26de818fd96354ab051c4f6d44830b718b76cf7b4eed8",
-      "size_bytes": 132334
+      "manifest_sha256": "afbdc55df75ca8ee33707b262b13aade85237cc805634283b05822a84cc2c0a2",
+      "size_bytes": 133016
     },
     {
       "id": "ethos-surveillance",

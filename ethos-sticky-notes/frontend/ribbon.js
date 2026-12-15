@@ -157,6 +157,8 @@ export async function mount(host, ctx) {
         mode: 'note',
         open: false,
         pushSubscription: null,
+        settingsLoaded: false,
+        pendingOpen: false,
     };
 
     const style = document.createElement('style');
@@ -286,9 +288,10 @@ export async function mount(host, ctx) {
         try {
             const data = await api('/settings');
             state.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
-            applyEnabled();
         } catch (error) {
             ctx.log?.('warning', 'Sticky Notes ribbon: settings unavailable', String(error?.message || error));
+        } finally {
+            state.settingsLoaded = true;
             applyEnabled();
         }
     }
@@ -311,12 +314,26 @@ export async function mount(host, ctx) {
         tab.hidden = !enabled;
         if (!enabled) closePanel();
         try { ctx.setDesktopGutter?.(enabled ? 44 : 0); } catch { /* older core */ }
-        if (enabled) refresh();
-        else render();
+        // Replay an open intent queued before settings resolved (#42): a tab
+        // click during the mount window must not be silently dropped.
+        const queued = state.pendingOpen;
+        state.pendingOpen = false;
+        if (enabled) {
+            if (queued && !state.open) openPanel();
+            else refresh();
+        } else {
+            render();
+        }
     }
 
     // ── open / close ──────────────────────────────────────────────────────
     function openPanel() {
+        if (!state.settingsLoaded) {
+            // Settings still loading (service-worker race, ≤2.5 s): queue the
+            // intent and replay it from applyEnabled() once they resolve (#42).
+            state.pendingOpen = true;
+            return;
+        }
         if (!state.settings.ribbon_enabled) return;
         state.open = true;
         panel.classList.add('is-open');
