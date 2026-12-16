@@ -19,8 +19,9 @@ EthOS package; the web UI opens in a browser tab.
   `/media/mnt` and `/media/media`. Add them under **Settings → Library → Read-only folders** and
   Aurral plays them directly without downloading a second copy. “Browse folders” already offers
   `/config/downloads`, `/media/home`, `/media/mnt` and `/media/media`.
-- Web UI and API on host port **3001** (`ui.expose: lan`, Aurral's own login). If 3001 is already
-  in use, EthOS remaps the host side to a free port and records it in the package detail dialog.
+- Web UI and API on host port **3092** (`ui.expose: lan`, Aurral's own login). The container still
+  listens on 3001 internally; 3092 was chosen because 3001 collides with dev servers. If 3092 is
+  ever taken, EthOS remaps the host side to a free port and records it in the package detail dialog.
 - The container runs as the EthOS service account (`PUID`/`PGID`), so downloads and library scans
   stay readable by the NAS and its accounts. The shares are mounted read-only, so Aurral never
   modifies them.
@@ -30,13 +31,15 @@ EthOS package; the web UI opens in a browser tab.
 ## Notes and limits
 
 - **No host networking** (EthOS policy). Aurral is a web app, so nothing is lost; point the browser
-  or Subsonic apps at `http://<nas>:3001`.
+  or Subsonic apps at `http://<nas>:3092`.
 - The port has **no EthOS login**: Aurral authenticates its own users (local, SSO/OIDC). Keep the
-  NAS on a trusted network and do not forward port 3001 from the internet.
+  NAS on a trusted network and do not forward port 3092 from the internet.
 - Aurral's optional paid add-on (“Aurral Connect”) and any cloud login are entirely the operator's
   choice; the package installs the MIT, self-hosted container only.
 
 ## Changelog
 
+- **1.1.0** — Web UI moved from host port 3001 to **3092**: 3001 collides with dev servers and was
+  silently remapped on hosts where it is taken (#1). The container still listens on 3001 internally.
 - **1.0.0** — first release: official Aurral container 2.10.0, config folder that survives updates,
   library + downloads inside the data folder, read-only NAS music shares, `/api/health` probe.

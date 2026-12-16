@@ -14,9 +14,10 @@ services:
       # downloads folder plus the read-only NAS music shares.
       FILE_BROWSE_ROOTS: "/config/downloads,/media/home,/media/mnt,/media/media"
     ports:
-      # Web UI + API (own login). Aurral listens on 3001; EthOS remaps the host
-      # side automatically when 3001 is already taken.
-      - "3001:3001"
+      # Web UI + API (own login). Aurral listens on 3001 inside the container;
+      # the host side is 3092 — 3001 collides with dev servers and was silently
+      # remapped wherever it is taken (#1). Same pattern as ethos-monitor.
+      - "3092:3001"
     volumes:
       # Database, settings, users, jobs AND the downloaded Library (Aurral's
       # default /config/downloads/aurral) live in the folder chosen at install
