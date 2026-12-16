@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-15T23:38:48+00:00",
+  "generated_at": "2026-12-16T05:46:11+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -221,7 +221,7 @@
     {
       "id": "ethos-git",
       "name": "Forgejo",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "description": "Self-hosted Git for your NAS: repositories, issues, pull requests, releases and a web editor, reachable on your LAN or through the Domains package. Give the Code Editor and Git Diff apps a remote to push to. Repositories live in a package volume, so no share permissions are involved; the first visit creates the administrator account and locks the instance.",
       "icon": "🦊",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-git/icon.svg",
@@ -239,9 +239,9 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.2: fix a crash loop right after install — the forgejo/forgejo image already runs OpenSSH on container port 22, and START_SSH_SERVER=true started a second SSH server that failed with “bind: address already in use”, exited, and kept restarting; the Domains proxy then answered 502. 1.0.1: the web UI moved to host port 3005 — port 3000 is taken by many other compose projects, which made the first install fail with “port is already allocated”. 1.0.0: first release — Forgejo 17.0.2 pinned, SQLite in a package volume, web UI on port 3000 and SSH on 2222 (so it never collides with the NAS sshd). The first visit runs the installer with the database pre-filled; create the administrator account there. Self-registration is disabled.",
+      "changelog": "1.0.3: the Git window no longer shows an empty pane — Forgejo answers with X-Frame-Options: SAMEORIGIN and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card with a working button instead of a blank iframe. 1.0.2: fix a crash loop right after install — the forgejo/forgejo image already runs OpenSSH on container port 22, and START_SSH_SERVER=true started a second SSH server that failed with “bind: address already in use”, exited, and kept restarting; the Domains proxy then answered 502. 1.0.1: the web UI moved to host port 3005 — port 3000 is taken by many other compose projects, which made the first install fail with “port is already allocated”. 1.0.0: first release — Forgejo 17.0.2 pinned, SQLite in a package volume, web UI on port 3000 and SSH on 2222 (so it never collides with the NAS sshd). The first visit runs the installer with the database pre-filled; create the administrator account there. Self-registration is disabled.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-git/manifest.json",
-      "manifest_sha256": "0e14a4970d12611b288c1d8c7ea7414d40554bf464495ff249dcc8b677a4dcdd",
+      "manifest_sha256": "578da52bf5da2d7117f4279e54aa4f67ca0727c12e1e12743432b769442830cf",
       "size_bytes": 2127
     },
     {
@@ -407,7 +407,7 @@
     {
       "id": "ethos-rss",
       "name": "FreshRSS",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "A news reader that lives on the NAS and keeps your feeds, read state and stars in one place instead of in a phone app's silo. FreshRSS fetches RSS/Atom feeds on its own schedule and gives every device the same unread list. The first visit runs the installer and creates the administrator account; the UI opens in its own EthOS window on port 8085, and feeds and articles are stored in a package volume.",
       "icon": "📰",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-rss/icon.svg",
@@ -425,9 +425,9 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.1: the web UI listens on host port 8085 instead of 8080, which is claimed by many dev servers (the container still serves on 80). 1.0.0: first release — FreshRSS 1.30.4 pinned, SQLite database and feed cache in a package volume that survives updates, web UI on port 8080 (own login, created by the first-visit installer) and a container healthcheck. Needs outbound internet access to fetch feeds.",
+      "changelog": "1.0.2: the RSS window no longer shows an empty pane — FreshRSS sends Content-Security-Policy: frame-ancestors 'none' and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card instead of a blank iframe. 1.0.1: the web UI listens on host port 8085 instead of 8080, which is claimed by many dev servers (the container still serves on 80). 1.0.0: first release — FreshRSS 1.30.4 pinned, SQLite database and feed cache in a package volume that survives updates, web UI on port 8080 (own login, created by the first-visit installer) and a container healthcheck. Needs outbound internet access to fetch feeds.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-rss/manifest.json",
-      "manifest_sha256": "c5d826ac7a661893ffbabf0932dcb4a7e5b9ece249afe6c22c467f033e533428",
+      "manifest_sha256": "359c7cf93c6e9f39be6cafaf38abfcaac909b23424f236466ca656a2532d7d74",
       "size_bytes": 1494
     },
     {
@@ -501,7 +501,7 @@
     {
       "id": "ethos-sync",
       "name": "Syncthing",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "description": "Keep folders in sync between this NAS, laptops, phones and other servers. Syncthing transfers directly between devices — no cloud account in the middle — and the shared folders are your real shares under /mnt and /media. The web GUI opens in its own EthOS window; set a GUI username and password on the first visit, because port 8384 is reachable on your network.",
       "icon": "🔁",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sync/icon.svg",
@@ -519,9 +519,9 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.2: shorter release notes in Package Center (no behaviour change). 1.0.1: Syncthing runs with the NAS service uid/gid, so synced files stay editable by EthOS and share users; the healthcheck uses /rest/noauth/health. 1.0.0: first release — Syncthing 2.1.7 pinned, a config volume that survives updates, /mnt and /media mounted read-write for syncing, the sync protocol on 22000 tcp/udp and local discovery on 21027/udp. The GUI listens on port 8384 so the EthOS window can embed it; set a GUI username and password on the first visit.",
+      "changelog": "1.0.3: the Syncthing window no longer shows an empty pane — the Syncthing GUI answers with X-Frame-Options: SAMEORIGIN and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card instead of a blank iframe. The GUI itself is unchanged (port 8384, your own login). 1.0.2: shorter release notes in Package Center (no behaviour change). 1.0.1: Syncthing runs with the NAS service uid/gid, so synced files stay editable by EthOS and share users; the healthcheck uses /rest/noauth/health. 1.0.0: first release — Syncthing 2.1.7 pinned, a config volume that survives updates, /mnt and /media mounted read-write for syncing, the sync protocol on 22000 tcp/udp and local discovery on 21027/udp. The GUI listens on port 8384 so the EthOS window can embed it; set a GUI username and password on the first visit.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sync/manifest.json",
-      "manifest_sha256": "8a309d7317f640f6fdc34d3ade04ff41a786a34ba93b47b7ea9fd317f371a471",
+      "manifest_sha256": "7535fd3d5ff5b49e0ade8717956ddb08273c62ba45c4bcb30319a6412df16ea9",
       "size_bytes": 2470
     },
     {
