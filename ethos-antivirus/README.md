@@ -16,6 +16,18 @@ read-only. Do not expose port 8092 to the LAN — it is loopback-only.
 Scans report through the shared EthOS progress panel; diagnostics go to the unified Logs app
 (`pkg:ethos-antivirus`), never to a package-local log file.
 
+## Resource caps (bounded exception)
+
+Both containers are resource-capped (`mem_limit`, `cpus`, `pids_limit`, rotated json-file logs).
+The ClamD container is capped at **2 GB** — a deliberate, bounded exception per the repository
+hard rule: ClamAV keeps its signature database resident in RAM (typically ~1–1.5 GB RSS with the
+full daily + main databases) plus per-scan buffers, so it genuinely needs more than the 256–512 MB
+other packages use. 2 GB is the tightest cap that still completes a full scan of a typical share
+tree; if a workload ever exceeds it, the container is OOM-killed **inside its own cgroup** and
+restarted by `restart: unless-stopped` instead of exhausting the NAS host (the failure mode this
+cap exists to prevent). The control-plane container is capped at 256 MB — it only walks trees and
+forwards scan requests to ClamD.
+
 ## Development
 
 `manifest.json` + `docker-compose.yml` + `server/app.py` + `frontend/app.js` (native module

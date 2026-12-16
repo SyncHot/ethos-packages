@@ -11,6 +11,16 @@ services:
       # Third-party extensions survive updates too.
       - rss-extensions:/var/www/FreshRSS/extensions
     restart: unless-stopped
+    # FreshRSS on php:apache is light (SQLite + feed fetches); 512 MB covers
+    # update bursts with room to spare.
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       # The image is php:apache, so PHP is always available for the probe.
       test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/i/') === false ? 1 : 0);"]

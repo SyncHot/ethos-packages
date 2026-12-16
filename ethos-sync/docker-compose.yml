@@ -30,6 +30,16 @@ services:
       - /mnt:/mnt
       - /media:/media
     restart: unless-stopped
+    # Syncthing scales with folder count and index size; typical NAS use stays
+    # under 500 MB, so 1 GB is a generous but bounded cap.
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       # The image ships curl; /rest/noauth/health answers without a session.
       test: ["CMD-SHELL", "curl -fkLsS -m 2 http://127.0.0.1:8384/rest/noauth/health | grep -q OK"]

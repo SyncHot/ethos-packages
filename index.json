@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-16T19:05:27+00:00",
+  "generated_at": "2026-12-16T20:55:07+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -107,7 +107,7 @@
     {
       "id": "ethos-antivirus",
       "name": "EthOS AntiVirus",
-      "version": "2.1.6",
+      "version": "2.1.7",
       "description": "ClamAV antivirus with a native EthOS window: full, custom and scheduled scans, quarantine copies, scan logs and configurable scan options. Read-only scans of /home, /mnt and /media; signatures update automatically.",
       "icon": "🛡️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-antivirus/icon.svg",
@@ -125,10 +125,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "2.1.6: the ClamAV image is pinned to 1.5.5 instead of the floating :stable tag, and the control-plane container reports a healthcheck. 2.1.5: scans report progress in the shared task panel instead of only the status line; requires EthOS 2.0. 2.1.4: Browse… in the scan target and schedule forms uses the EthOS folder picker, restricted to /home, /mnt and /media. 2.1.3: health/status report which shares are visible in the scanner container and the UI warns instead of failing scans silently. 2.1.2: fix scans failing with 'not visible in the scanner container' — the UI container now mounts /home, /mnt and /media read-only at /scan. 2.1.1: light and dark themes follow the EthOS appearance toggle. 2.1.0: Synology-style options — quarantine copies, whitelist/file-type/size filters, smart scan, scan log, scheduled scans, definition info and a persistent package data volume. 2.0.1: Package Center icon. 2.0.0: native EthOS window UI; package service bound to loopback and reached through an authenticated proxy. 1.0.1: clearer first-start status and longer scan timeout.",
+      "changelog": "2.1.7: ClamAV and the control plane are now resource-capped (memory, CPU and PID limits plus rotated json-file logs), so a runaway scan is OOM-killed inside its own container instead of exhausting the NAS; the 2 GB ClamAV cap and its rationale are documented in the README. 2.1.6: the ClamAV image is pinned to 1.5.5 instead of the floating :stable tag, and the control-plane container reports a healthcheck. 2.1.5: scans report progress in the shared task panel instead of only the status line; requires EthOS 2.0. 2.1.4: Browse… in the scan target and schedule forms uses the EthOS folder picker, restricted to /home, /mnt and /media. 2.1.3: health/status report which shares are visible in the scanner container and the UI warns instead of failing scans silently. 2.1.2: fix scans failing with 'not visible in the scanner container' — the UI container now mounts /home, /mnt and /media read-only at /scan. 2.1.1: light and dark themes follow the EthOS appearance toggle. 2.1.0: Synology-style options — quarantine copies, whitelist/file-type/size filters, smart scan, scan log, scheduled scans, definition info and a persistent package data volume. 2.0.1: Package Center icon. 2.0.0: native EthOS window UI; package service bound to loopback and reached through an authenticated proxy. 1.0.1: clearer first-start status and longer scan timeout.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-antivirus/manifest.json",
-      "manifest_sha256": "2c88f3c875fda767eaa092e510cfe726c23781ef37ecf319d989254b125190b1",
-      "size_bytes": 94425
+      "manifest_sha256": "bde4c33e7caa7c2f6b6a18c0d5ac7a8343107e31d0c641623c49fdfdce0761e4",
+      "size_bytes": 95157
     },
     {
       "id": "ethos-books",
@@ -221,7 +221,7 @@
     {
       "id": "ethos-git",
       "name": "Forgejo",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "description": "Self-hosted Git for your NAS: repositories, issues, pull requests, releases and a web editor, reachable on your LAN or through the Domains package. Give the Code Editor and Git Diff apps a remote to push to. Repositories live in a package volume, so no share permissions are involved; the first visit creates the administrator account and locks the instance.",
       "icon": "🦊",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-git/icon.svg",
@@ -239,10 +239,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.3: the Git window no longer shows an empty pane — Forgejo answers with X-Frame-Options: SAMEORIGIN and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card with a working button instead of a blank iframe. 1.0.2: fix a crash loop right after install — the forgejo/forgejo image already runs OpenSSH on container port 22, and START_SSH_SERVER=true started a second SSH server that failed with “bind: address already in use”, exited, and kept restarting; the Domains proxy then answered 502. 1.0.1: the web UI moved to host port 3005 — port 3000 is taken by many other compose projects, which made the first install fail with “port is already allocated”. 1.0.0: first release — Forgejo 17.0.2 pinned, SQLite in a package volume, web UI on port 3000 and SSH on 2222 (so it never collides with the NAS sshd). The first visit runs the installer with the database pre-filled; create the administrator account there. Self-registration is disabled.",
+      "changelog": "1.0.4: Forgejo is now resource-capped (1 GB memory, CPU and PID limits plus rotated json-file logs) so a busy Git server cannot starve the NAS. 1.0.3: the Git window no longer shows an empty pane — Forgejo answers with X-Frame-Options: SAMEORIGIN and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card with a working button instead of a blank iframe. 1.0.2: fix a crash loop right after install — the forgejo/forgejo image already runs OpenSSH on container port 22, and START_SSH_SERVER=true started a second SSH server that failed with “bind: address already in use”, exited, and kept restarting; the Domains proxy then answered 502. 1.0.1: the web UI moved to host port 3005 — port 3000 is taken by many other compose projects, which made the first install fail with “port is already allocated”. 1.0.0: first release — Forgejo 17.0.2 pinned, SQLite in a package volume, web UI on port 3000 and SSH on 2222 (so it never collides with the NAS sshd). The first visit runs the installer with the database pre-filled; create the administrator account there. Self-registration is disabled.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-git/manifest.json",
-      "manifest_sha256": "578da52bf5da2d7117f4279e54aa4f67ca0727c12e1e12743432b769442830cf",
-      "size_bytes": 2127
+      "manifest_sha256": "1cc642fd48b83161b5fcb72109679436c362c1417469ff2d73232599a7e41fc0",
+      "size_bytes": 2535
     },
     {
       "id": "ethos-git-diff",
@@ -313,7 +313,7 @@
     {
       "id": "ethos-monitor",
       "name": "Uptime Monitor",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Watch the things a NAS is supposed to keep alive: web apps, routers, printers, cameras and other servers. Uptime Kuma pings HTTP, TCP, DNS and ICMP endpoints on a schedule, keeps response-time history and notifies you by email, Telegram, Discord, ntfy or webhook when something goes down. The first visit creates the administrator account and locks the instance; the UI opens in its own EthOS window on port 3091.",
       "icon": "📈",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-monitor/icon.svg",
@@ -331,10 +331,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.1: the web UI listens on host port 3091 instead of 3001, which collides with common compose projects and dev servers (the container still serves on 3001). 1.0.0: first release — Uptime Kuma 2.5.12 pinned, SQLite in a package volume that survives updates, web UI on port 3001 (own login, created on the first visit) and a container healthcheck. Monitors HTTP, TCP, DNS and ICMP targets and delivers alerts through its own notification integrations.",
+      "changelog": "1.0.2: Uptime Kuma is now resource-capped (768 MB memory, CPU and PID limits plus rotated json-file logs), and its healthcheck accepts the first-visit setup redirect (302) so a fresh install reports healthy instead of staying unhealthy until the wizard is completed. 1.0.1: the web UI listens on host port 3091 instead of 3001, which collides with common compose projects and dev servers (the container still serves on 3001). 1.0.0: first release — Uptime Kuma 2.5.12 pinned, SQLite in a package volume that survives updates, web UI on port 3001 (own login, created on the first visit) and a container healthcheck. Monitors HTTP, TCP, DNS and ICMP targets and delivers alerts through its own notification integrations.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-monitor/manifest.json",
-      "manifest_sha256": "09c9bdccac18bbf95f9905910e49f906d43bcae710c9412ef19ac90a4fa8f154",
-      "size_bytes": 1339
+      "manifest_sha256": "5ee5d7f6669854fa88a82ebe3cef57243e1ae24b73c7aacc314fda710eef1638",
+      "size_bytes": 1949
     },
     {
       "id": "ethos-music",
@@ -407,7 +407,7 @@
     {
       "id": "ethos-rss",
       "name": "FreshRSS",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "description": "A news reader that lives on the NAS and keeps your feeds, read state and stars in one place instead of in a phone app's silo. FreshRSS fetches RSS/Atom feeds on its own schedule and gives every device the same unread list. The first visit runs the installer and creates the administrator account; the UI opens in its own EthOS window on port 8085, and feeds and articles are stored in a package volume.",
       "icon": "📰",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-rss/icon.svg",
@@ -425,10 +425,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.2: the RSS window no longer shows an empty pane — FreshRSS sends Content-Security-Policy: frame-ancestors 'none' and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card instead of a blank iframe. 1.0.1: the web UI listens on host port 8085 instead of 8080, which is claimed by many dev servers (the container still serves on 80). 1.0.0: first release — FreshRSS 1.30.4 pinned, SQLite database and feed cache in a package volume that survives updates, web UI on port 8080 (own login, created by the first-visit installer) and a container healthcheck. Needs outbound internet access to fetch feeds.",
+      "changelog": "1.0.3: FreshRSS is now resource-capped (512 MB memory, CPU and PID limits plus rotated json-file logs). 1.0.2: the RSS window no longer shows an empty pane — FreshRSS sends Content-Security-Policy: frame-ancestors 'none' and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card instead of a blank iframe. 1.0.1: the web UI listens on host port 8085 instead of 8080, which is claimed by many dev servers (the container still serves on 80). 1.0.0: first release — FreshRSS 1.30.4 pinned, SQLite database and feed cache in a package volume that survives updates, web UI on port 8080 (own login, created by the first-visit installer) and a container healthcheck. Needs outbound internet access to fetch feeds.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-rss/manifest.json",
-      "manifest_sha256": "359c7cf93c6e9f39be6cafaf38abfcaac909b23424f236466ca656a2532d7d74",
-      "size_bytes": 1494
+      "manifest_sha256": "d17422c3400d67eab84d0175bcd408c601745652e1db09560d6d9340b0271482",
+      "size_bytes": 1763
     },
     {
       "id": "ethos-shares",
@@ -501,7 +501,7 @@
     {
       "id": "ethos-sync",
       "name": "Syncthing",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "description": "Keep folders in sync between this NAS, laptops, phones and other servers. Syncthing transfers directly between devices — no cloud account in the middle — and the shared folders are your real shares under /mnt and /media. The web GUI opens in its own EthOS window; set a GUI username and password on the first visit, because port 8384 is reachable on your network.",
       "icon": "🔁",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sync/icon.svg",
@@ -519,10 +519,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.3: the Syncthing window no longer shows an empty pane — the Syncthing GUI answers with X-Frame-Options: SAMEORIGIN and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card instead of a blank iframe. The GUI itself is unchanged (port 8384, your own login). 1.0.2: shorter release notes in Package Center (no behaviour change). 1.0.1: Syncthing runs with the NAS service uid/gid, so synced files stay editable by EthOS and share users; the healthcheck uses /rest/noauth/health. 1.0.0: first release — Syncthing 2.1.7 pinned, a config volume that survives updates, /mnt and /media mounted read-write for syncing, the sync protocol on 22000 tcp/udp and local discovery on 21027/udp. The GUI listens on port 8384 so the EthOS window can embed it; set a GUI username and password on the first visit.",
+      "changelog": "1.0.4: Syncthing is now resource-capped (1 GB memory, CPU and PID limits plus rotated json-file logs) so sync bursts stay bounded. 1.0.3: the Syncthing window no longer shows an empty pane — the Syncthing GUI answers with X-Frame-Options: SAMEORIGIN and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card instead of a blank iframe. The GUI itself is unchanged (port 8384, your own login). 1.0.2: shorter release notes in Package Center (no behaviour change). 1.0.1: Syncthing runs with the NAS service uid/gid, so synced files stay editable by EthOS and share users; the healthcheck uses /rest/noauth/health. 1.0.0: first release — Syncthing 2.1.7 pinned, a config volume that survives updates, /mnt and /media mounted read-write for syncing, the sync protocol on 22000 tcp/udp and local discovery on 21027/udp. The GUI listens on port 8384 so the EthOS window can embed it; set a GUI username and password on the first visit.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sync/manifest.json",
-      "manifest_sha256": "7535fd3d5ff5b49e0ade8717956ddb08273c62ba45c4bcb30319a6412df16ea9",
-      "size_bytes": 2470
+      "manifest_sha256": "39925b54be929449efc924e82d3d4de2a585fd13b848700c27e00cbfcb471b5d",
+      "size_bytes": 2758
     },
     {
       "id": "ethos-velvet",
@@ -598,7 +598,7 @@
     {
       "id": "ethos-welcome",
       "name": "EthOS Welcome",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "description": "A tiny static welcome page for your NAS, served by nginx on port 8090.",
       "icon": "🌅",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-welcome/icon.svg",
@@ -616,10 +616,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.4: nginx is pinned to a real version and the container has a healthcheck; the manifest states that port 8090 is reachable on your network and has no login. 1.0.3: Package Center now offers Open UI for the page on port 8090; requires EthOS 2.0. 1.0.2: light and dark themes, honours the ?theme= passed by EthOS and falls back to prefers-color-scheme. 1.0.1: Package Center icon. 1.0.0: initial release: static welcome page with a live clock.",
+      "changelog": "1.0.5: nginx is now resource-capped (64 MB memory, CPU and PID limits plus rotated json-file logs). 1.0.4: nginx is pinned to a real version and the container has a healthcheck; the manifest states that port 8090 is reachable on your network and has no login. 1.0.3: Package Center now offers Open UI for the page on port 8090; requires EthOS 2.0. 1.0.2: light and dark themes, honours the ?theme= passed by EthOS and falls back to prefers-color-scheme. 1.0.1: Package Center icon. 1.0.0: initial release: static welcome page with a live clock.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-welcome/manifest.json",
-      "manifest_sha256": "29ee764b1238719487014fe887bf5fb675c9b2d9cc6f647efc32ce2583ec32a1",
-      "size_bytes": 5754
+      "manifest_sha256": "2b40321b030a473256db731c9cb23c10d49ef104391c0e35485cbb889407fcc1",
+      "size_bytes": 5980
     },
     {
       "id": "grafana",

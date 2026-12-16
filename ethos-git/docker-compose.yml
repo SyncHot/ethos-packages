@@ -27,6 +27,18 @@ services:
       # Repositories, LFS objects, attachments, SQLite and configuration.
       - forgejo-data:/data
     restart: unless-stopped
+    # Forgejo (s6: web + sshd) with SQLite idles around 300–600 MB RSS; 1 GB
+    # leaves headroom for git operations without letting it starve the NAS.
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
+    logging:
+      # Small rotated logs (30 MB total) so a noisy container cannot fill the
+      # root filesystem.
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/healthz"]
       interval: 30s

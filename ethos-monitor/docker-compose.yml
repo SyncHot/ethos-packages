@@ -9,9 +9,29 @@ services:
       # Monitors, history and notification settings survive updates.
       - uptime-data:/app/data
     restart: unless-stopped
+    # Uptime Kuma (Node + SQLite history) idles around 300 MB; 768 MB covers
+    # many monitors and alert bursts without letting it starve the NAS.
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
-      # The image ships Node, not curl; hit the UI and require a 200.
-      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3001/',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      # The image ships Node, not curl; hit the UI and require any valid HTTP
+      # answer. A fresh install replies 302 (first-visit setup wizard) until an
+      # admin account exists — treating that as "server is up" keeps the
+      # container healthy instead of permanently unhealthy on a new host.
+      test:
+        - CMD
+        - node
+        - "-e"
+        - >-
+          require('http').get('http://127.0.0.1:3001/',
+          r => process.exit(r.statusCode < 400 ? 0 : 1)).on('error',
+          () => process.exit(1))
       interval: 30s
       timeout: 5s
       retries: 3
