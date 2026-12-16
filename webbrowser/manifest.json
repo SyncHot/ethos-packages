@@ -24,7 +24,8 @@
     "port": 8091,
     "path": "/",
     "expose": "lan",
-    "auth": "package"
+    "auth": "package",
+    "embed_note": "framing allowed by design (#4 audit): SELKIES_FRAME_ANCESTORS 'http: https:' in docker-compose.yml"
   },
   "healthcheck": {
     "scheme": "https",

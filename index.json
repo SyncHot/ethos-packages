@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-16T05:46:11+00:00",
+  "generated_at": "2026-12-16T19:05:27+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -333,7 +333,7 @@
       "screenshots": [],
       "changelog": "1.0.1: the web UI listens on host port 3091 instead of 3001, which collides with common compose projects and dev servers (the container still serves on 3001). 1.0.0: first release — Uptime Kuma 2.5.12 pinned, SQLite in a package volume that survives updates, web UI on port 3001 (own login, created on the first visit) and a container healthcheck. Monitors HTTP, TCP, DNS and ICMP targets and delivers alerts through its own notification integrations.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-monitor/manifest.json",
-      "manifest_sha256": "9e1c98adec3640b16c4628ecd9f4997afaea72ccd1af140a160367b2bc18d8d9",
+      "manifest_sha256": "09c9bdccac18bbf95f9905910e49f906d43bcae710c9412ef19ac90a4fa8f154",
       "size_bytes": 1339
     },
     {
@@ -618,7 +618,7 @@
       "screenshots": [],
       "changelog": "1.0.4: nginx is pinned to a real version and the container has a healthcheck; the manifest states that port 8090 is reachable on your network and has no login. 1.0.3: Package Center now offers Open UI for the page on port 8090; requires EthOS 2.0. 1.0.2: light and dark themes, honours the ?theme= passed by EthOS and falls back to prefers-color-scheme. 1.0.1: Package Center icon. 1.0.0: initial release: static welcome page with a live clock.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-welcome/manifest.json",
-      "manifest_sha256": "7a217d08300b78432a190bad3386c0eb070638842ff630dba78c92894eba6f49",
+      "manifest_sha256": "29ee764b1238719487014fe887bf5fb675c9b2d9cc6f647efc32ce2583ec32a1",
       "size_bytes": 5754
     },
     {
@@ -696,7 +696,7 @@
       "screenshots": [],
       "changelog": "1.0.1: resource guard — 2 GB memory, 1.5 CPUs, 256 processes and 10 MB × 3 rotated logs so InfluxDB cannot starve or fill the NAS. 1.0.0: first release — InfluxDB OSS 2.10.1 pinned, data and config in volumes that survive updates, the web UI and API on port 8086 (own login on the first visit) and a container healthcheck.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/influxdb/manifest.json",
-      "manifest_sha256": "3df98e18035648c679cad42107508fdd54b5ecdff770acd7f1f4bb9d95a050c2",
+      "manifest_sha256": "e510d5563e60d52c3bc34d4d0e644efd02b0a53f375d5af5a9adb4bbd96e4d3a",
       "size_bytes": 2095
     },
     {
@@ -750,7 +750,7 @@
       "screenshots": [],
       "changelog": "1.0.1: catalog icon (256 px package-icon template) so the Package Center does not fall back to the emoji. 1.0.0: first release — Lidarr 3.1.6 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/lidarr/manifest.json",
-      "manifest_sha256": "e8f580db6a8fe27a878ae7b4bbf348ba40931935fa6117e4d8961875019f6344",
+      "manifest_sha256": "9c6d6d6542cdeced45bef3695845eefb65b9e45602d9bfd399e4cb2efce23289",
       "size_bytes": 3006
     },
     {
@@ -855,7 +855,7 @@
       "screenshots": [],
       "changelog": "1.4.3: bring the browser back if it exits — closing the window (or a crash) used to leave an empty desktop, which is a black screen with nothing to click; RESTART_APP=true relaunches Chromium. 1.4.2: fix the black screen — the image defaults to the Wayland capture backend, which on this host streams a permanently black picture (the encoder runs, no usable frame ever reaches the client); the package now asks for the X11 backend (PIXELFLUX_WAYLAND=false), which captures correctly and still encodes on VAAPI. 1.4.1: fix the PWA manifest the right way — 1.4.0 overlaid the file read-only, which made the image's nginx init fail and left the container unhealthy; the manifest is now corrected by a custom-init script that runs after that init and before nginx serves. 1.4.0: make the window installable as a PWA — the image's manifest declared a single icon as 180x180 for a 192x192 file and never listed the 512x512 one, so Chrome left the Install entry greyed out; both sizes are now declared. 1.3.1: publish the plain-HTTP port 8101 so the Domains package (or any reverse proxy) can front the browser with a real Let's Encrypt certificate. 1.2.0: request GPU passthrough (dri/nvidia) so the stream encodes on VA-API/NVENC when the NAS has a GPU and falls back to software otherwise, and raise the memory cap to 4 GB so more tabs survive (needs EthOS 2.42+). 1.1.0: PWA and phone pass — the window now runs without window-manager borders so Chromium's own back/forward/address toolbar stays, the client sidebar is trimmed to the keyboard, trackpad and fullscreen controls, the stream is locked to H.264, and the title carries into the installable web app. 1.0.1: the login is now optional — leave the password empty and the browser opens with no login, matching the LinuxServer image's own no-authentication default, so install no longer forces a password. 1.0.0: first release — Chromium streamed into an EthOS window on port 8091 (HTTPS with the image's own certificate, accepted once), own login, profile folder on the NAS, kiosk-hardened and capped.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/webbrowser/manifest.json",
-      "manifest_sha256": "a0fa9b3fe985d989a39766f39c02f4a003139f0fcdb051fe1917c86714e25c5f",
+      "manifest_sha256": "c4efbaacd8518f9eeb4d5ca2966899da9bab828841365bed21396bec4d11cf48",
       "size_bytes": 9365
     }
   ]

@@ -18,7 +18,8 @@
     "port": 8686,
     "path": "/",
     "expose": "lan",
-    "auth": "package"
+    "auth": "package",
+    "embed_note": "verified 2026-12-16 (#4 audit): Lidarr 3.1.6 (Kestrel) sends no X-Frame-Options — framing OK"
   },
   "healthcheck": {
     "scheme": "http",

@@ -18,7 +18,8 @@
     "port": 8090,
     "path": "/",
     "expose": "lan",
-    "auth": "none"
+    "auth": "none",
+    "embed_note": "verified 2026-12-16 (#4 audit): nginx static site sends no X-Frame-Options — framing OK"
   },
   "changelog": "1.0.4: nginx is pinned to a real version and the container has a healthcheck; the manifest states that port 8090 is reachable on your network and has no login. 1.0.3: Package Center now offers Open UI for the page on port 8090; requires EthOS 2.0. 1.0.2: light and dark themes, honours the ?theme= passed by EthOS and falls back to prefers-color-scheme. 1.0.1: Package Center icon. 1.0.0: initial release: static welcome page with a live clock.",
   "system_requires": [

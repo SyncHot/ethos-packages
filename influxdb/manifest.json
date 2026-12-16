@@ -18,7 +18,8 @@
     "port": 8086,
     "path": "/",
     "expose": "lan",
-    "auth": "package"
+    "auth": "package",
+    "embed_note": "verified 2026-12-16 (#4 audit): InfluxDB 2.10.1 sends no X-Frame-Options/CSP — framing OK"
   },
   "healthcheck": {
     "scheme": "http",
