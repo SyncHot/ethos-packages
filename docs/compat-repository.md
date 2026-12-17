@@ -105,6 +105,49 @@ So even a moved tag or tampered file fails verification client-side. The tag
 pinning is defense-in-depth plus determinism: what an old core downloads is
 byte-identical to what the generator validated.
 
+## Key rotation
+
+The root index and every epoch archive are signed with the **same Ed25519
+key**; `repo.pub` is the trust root pinned into EthOS clients. Consequences:
+
+- Rotation means publishing a new `repo.pub` and re-signing. An old core that
+  pins the old public key rejects archives signed with the new key until the
+  core itself is updated — rotate only together with an EthOS release that
+  ships the new trust anchor.
+- The private key never lives in this repository; it stays on the publishing
+  host (`~/.ethos-pack/ethos-packages/repo.key`, outside any git tree).
+- Compromise response: rotate the key, re-sign `index.json` and every
+  `compat/<epoch>/index.json`, publish the new `repo.pub`. Old tags keep their
+  old signatures — they are history, and clients that pinned the old trust
+  root will reject them (fail-closed, which is the safe direction).
+
+## Supported epochs and deprecation
+
+| epoch | supported cores | status |
+|-------|-----------------|--------|
+| 2.0   | EthOS 2.0.x (package schema 2) | active |
+
+- An epoch archive stays in this repository **forever** — it is immutable
+  history and its pin tag is never deleted, so an old core can always
+  re-resolve its catalog.
+- An epoch is *deprecated* when the EthOS project stops supporting that core
+  line. Deprecation removes nothing here (old installs keep working); it only
+  means no new archives are cut for that epoch.
+- A new core generation gets a **new** epoch directory, profile and vendored
+  validator — never retrofit an existing archive.
+
+## Decisions (ticket #43)
+
+- **Epoch boundary** = the core's package-schema generation (validator
+  version), not the APP_VERSION line: what breaks an old core is schema
+  rejection, not a version number.
+- **Legacy artifacts stay in-repo** (no separate archive repo): same signing
+  key and trust root, one CI, one review surface. The cost is one small
+  manifest per package per epoch.
+- **Bootstrap discovery** — where an old core learns the URL of
+  `compat/<epoch>/index.json` — is an EthOS core-side concern and out of scope
+  here; this repository only guarantees the archive layout and integrity.
+
 ## What is NOT in scope
 
 - The archive does not backport features. A package excluded from an epoch
