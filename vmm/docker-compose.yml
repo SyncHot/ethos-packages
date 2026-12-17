@@ -8,6 +8,11 @@ services:
     # mounted shares. The shares are the only writable host paths, and the
     # service validates every path against /vmhost before touching it.
     user: "0:0"
+    # QEMU starts with -daemonize (so the VM survives an engine restart), which
+    # orphans the real QEMU process and reparents it to PID 1. Without an init
+    # that PID 1 (python app.py) never reaps it and every stop/start leaves a
+    # defunct qemu entry holding a PID slot. Docker's tini as PID 1 reaps them.
+    init: true
     command: ["sh", "/app/bootstrap.sh"]
     # The only device a package may request: it needs the `kvm` capability in
     # manifest.json, and EthOS still rejects every other device.
