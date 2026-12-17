@@ -86,6 +86,10 @@ package updates.
 index.json          generated catalog
 index.json.sig      detached Ed25519 signature over index.json
 repo.pub            public key (the matching private key is never committed)
+compat/<epoch>/     immutable legacy archives for old EthOS cores (generated)
+scripts/            repo tooling: compat_gen.py + vendored old-core validators
+tests/              repo-level tests (compat archive guarantees)
+docs/               maintainer documentation
 ethos-welcome/
 ├── manifest.json
 ├── icon.svg        Package Center icon (icon_url)
@@ -167,6 +171,19 @@ cp ~/.ethos-pack/ethos-packages/repo.pub ~/apps/compose/ethos-packages/repo.pub
 
 Bump `version` in the changed package's `manifest.json` before publishing so
 Package Center offers an update.
+
+## Legacy epochs (`compat/`)
+
+Old EthOS cores (e.g. 2.0.x) read their catalog from this repository but only
+understand their own era's schema, and every manifest URL points at the mutable
+`main` branch. `scripts/compat_gen.py` derives per-epoch archives under
+`compat/<epoch>/`: downgraded manifests whose URLs are pinned to an immutable
+tag, plus a signed `index.json` validated by a byte-faithful copy of that
+core's own validator. Packages the old core cannot honour (unknown
+capabilities / `system_requires`) are excluded loudly, never silently
+downgraded. Generated archives are immutable history — CI verifies
+reproducibility (`compat_gen.py --check`). Full workflow and guarantees:
+**[docs/compat-repository.md](docs/compat-repository.md)**.
 
 ## License
 

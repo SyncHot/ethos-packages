@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "id": "ethos-git",
+  "name": "Forgejo",
+  "version": "1.0.4",
+  "description": "Self-hosted Git for your NAS: repositories, issues, pull requests, releases and a web editor, reachable on your LAN or through the Domains package. Give the Code Editor and Git Diff apps a remote to push to. Repositories live in a package volume, so no share permissions are involved; the first visit creates the administrator account and locks the instance.",
+  "icon": "🦊",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-git/icon.svg",
+  "category": "tools",
+  "author": "SyncHot",
+  "homepage": "https://forgejo.org",
+  "license": "GPL-3.0-or-later",
+  "channel": "stable",
+  "min_ethos_version": "2.27.0",
+  "ui": {
+    "mode": "window",
+    "scheme": "http",
+    "port": 3005,
+    "path": "/",
+    "expose": "lan",
+    "auth": "package",
+    "embed": false
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 3005,
+    "path": "/api/healthz"
+  },
+  "system_requires": [
+    "docker"
+  ],
+  "changelog": "1.0.4: Forgejo is now resource-capped (1 GB memory, CPU and PID limits plus rotated json-file logs) so a busy Git server cannot starve the NAS. 1.0.3: the Git window no longer shows an empty pane — Forgejo answers with X-Frame-Options: SAMEORIGIN and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card with a working button instead of a blank iframe. 1.0.2: fix a crash loop right after install — the forgejo/forgejo image already runs OpenSSH on container port 22, and START_SSH_SERVER=true started a second SSH server that failed with “bind: address already in use”, exited, and kept restarting; the Domains proxy then answered 502. 1.0.1: the web UI moved to host port 3005 — port 3000 is taken by many other compose projects, which made the first install fail with “port is already allocated”. 1.0.0: first release — Forgejo 17.0.2 pinned, SQLite in a package volume, web UI on port 3000 and SSH on 2222 (so it never collides with the NAS sshd). The first visit runs the installer with the database pre-filled; create the administrator account there. Self-registration is disabled.",
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-git/docker-compose.yml",
+    "sha256": "fac4cf8effdc8435bf4eddeac8957cac19d538d572fdba3136ebf74ccff104b7"
+  },
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-git/icon.svg",
+      "sha256": "04ccb0472bde93c8ce17e0a40c1f231898160025d4cd711809c0e091a6ee4a92",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "schema": 2,
+  "id": "ethos-shares",
+  "name": "Samba Shares",
+  "version": "1.3.0",
+  "description": "Manage SMB shares, per-user and group access rules, and Samba credentials for existing Linux accounts. Includes permission masks, service status, and safe folder selection. Samba account changes use a narrow EthOS helper; this package ships the desktop app only.",
+  "icon": "📁",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-shares/icon.svg",
+  "category": "storage",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.0.0",
+  "ui": {
+    "mode": "native",
+    "entry": "frontend/app-shell.js"
+  },
+  "changelog": "1.3.0: complete native window with permission masks, structured user/group ACLs, and Samba password management for existing Linux accounts. Failed service reloads restore the prior config and show an error.\n1.2.1: light theme, package-window refresh, and EthOS folder picker. 1.2.0: Samba host dependency managed through the root helper.\n1.1.0: missing-dependency state. 1.0.0: first release.",
+  "system_requires": [
+    "samba"
+  ],
+  "compose": null,
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-shares/frontend/app-shell.js",
+      "sha256": "cdd985c5bae9ee4954d66a459d62826bcfca2623c14c7e2d70158ba936642d9c",
+      "path": "frontend/app-shell.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-shares/icon.svg",
+      "sha256": "e9200db98046964605da0ed396415d1ebb64ff78ce627ef61d1af95b3da4b97d",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
+}

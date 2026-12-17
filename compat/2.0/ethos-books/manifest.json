@@ -1,0 +1,110 @@
+{
+  "schema": 2,
+  "id": "ethos-books",
+  "name": "Books",
+  "version": "2.0.2",
+  "description": "Read EPUB and PDF books and listen to audiobooks that already live on your NAS. Folders are browsed through the EthOS file API, so nothing is copied and your permissions still apply; titles, narrators, descriptions, covers and your place in every title are kept per account, and missing metadata is filled from Apple Books, Google Books and Open Library.",
+  "icon": "📚",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-books/icon.svg",
+  "category": "media",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.13.3",
+  "runtime": "venv",
+  "user_access": true,
+  "ui": {
+    "mode": "native",
+    "entry": "frontend/app.js",
+    "port": 8089
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8089,
+    "path": "/health"
+  },
+  "changelog": "2.0.2: a refresh no longer renames an established title or author because a provider offered a near-miss edition (Basia. Wielka księga pytań for Basia Wielka ksiega) — different editions still fill the description, genres and cover, and a candidate picked by hand is always applied. 2.0.1: a metadata refresh repairs libraries scanned by 1.5.0 — titles and authors that were taken from release folder names are re-parsed from the path (and narrators/series/years recovered) before the lookup, so Cięcie, Konfrontacja, Blade Runner, Wojna or Osiem milionów dróg do szczęścia match without a rescan. Polish ł now folds like l, so Łukasz Pilip and Paweł are recognised as names; the cover is taken from the best candidate that actually has artwork, and the stored query no longer contains bitrate/release noise. 2.0.0: metadata and covers done properly. Folder names and audio tags are parsed offline (Author - Title, Cykl … Tom …, release names, narrator after czyta, ID3/MP4/FLAC/OGG title+artist+album+track, Calibre .opf sidecars), so an author is never a release folder name again. Missing data comes from a provider chain — Apple Books (Poland) first, then Google Books (optional key) and Open Library — and fills title, author, narrator, series, year, publisher, ISBN, pages, genres, rating and a description. A Metadata & cover panel lists ranked candidates, allows a manual cover or its removal, and a generated poster covers whatever the providers miss. Library records migrate to schema 2; manual fields, provider metadata and covers survive rescans. 1.5.0: missing metadata and covers can now be filled from Open Library — a Fetch metadata button in the library, plus an option to do it automatically after a scan; matching prefers the correct title (Author - Title names), never overwrites manual edits, retries unmatched titles after 30 days, and downloads covers through the package service (no browser CORS limits). 1.4.0: covers are picked up from the folder during a scan — cover.jpg, folder.jpg, front.jpg, okladka.* or an image named after the book file or folder; embedded EPUB/audio art still wins, and a PDF folder cover replaces the rendered first page. 1.3.0: download titles to your device — books from the card menu, reader bar or audiobooks table, and single audiobook tracks with a ⤓ button in the player; bytes stream through /api/files/download, so nothing is copied on the NAS. 1.2.1: shorter release notes in Package Center (no behaviour change). 1.2.0: audiobook tracks carry their duration and embedded cover art, reading positions from several devices merge by newest write, and the library answers ETag/304. 1.1.0: shared folders and individual titles from other accounts — a “Shared with me” section in Folders & Scan and the library, read-only scanning and playback, and a Share button on your own scan folders (requires EthOS 2.13.3). 1.0.0: first release — a library for EPUB, PDF and audiobooks with per-account progress. Add one or more folders, scan them through the EthOS file API (no copying, no extra share access), and read in a paginated or scrolled reader with light, sepia and dark themes. Audiobooks play from .m4b files or folders of .mp3/.flac tracks with resume, speed, skip and a sleep timer. Covers, titles, authors and series are extracted in the browser; the package service stores metadata only.",
+  "compose": null,
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-books/server/main.py",
+      "sha256": "a63905e3bd49d25a6b3e833e8dcf65b927f108ff78ae08825617bfdaaa8ff658",
+      "path": "server/main.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-books/frontend/app.js",
+      "sha256": "d2641a327e6baa273613fdc6a8b28c60782b0617185e5d839a004a48f3965bda",
+      "path": "frontend/app.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-books/frontend/vendor/jszip.min.js",
+      "sha256": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e",
+      "path": "frontend/vendor/jszip.min.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-books/frontend/vendor/epub.min.js",
+      "sha256": "06eae15745107b4aa508c95538275251f69bfb9f1175621fc458d9f42ed082d4",
+      "path": "frontend/vendor/epub.min.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-books/frontend/vendor/pdf.min.js",
+      "sha256": "5b5799e6f8c680663207ac5b42ee14eed2a406fa7af48f50c154f0c0b1566946",
+      "path": "frontend/vendor/pdf.min.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-books/frontend/vendor/pdf.worker.min.js",
+      "sha256": "feabdf309770ed24bba31a5467836cdc8cf639c705af27d52b585b041bb8527b",
+      "path": "frontend/vendor/pdf.worker.min.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-books/frontend/vendor/LICENSE-jszip.txt",
+      "sha256": "566c953c6090b1218ca6217dd7359d45dde46581968586dc607d59a78af6a9c4",
+      "path": "frontend/vendor/LICENSE-jszip.txt",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-books/frontend/vendor/LICENSE-epubjs.txt",
+      "sha256": "ee49d890f870527720083a89b6985c6303f6075ab8579286da91949c5d75d20a",
+      "path": "frontend/vendor/LICENSE-epubjs.txt",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-books/frontend/vendor/LICENSE-pdfjs.txt",
+      "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "path": "frontend/vendor/LICENSE-pdfjs.txt",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-books/icon.svg",
+      "sha256": "7aa92255df2b7638b8ffa5851469e26ae2e633ce5190d57811fd61a56f6ac0f2",
+      "path": "icon.svg",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-books/server/naming.py",
+      "sha256": "598b77e4a7c54aed313b428a11528c81486b3a0c7039c610e5c4797819461983",
+      "path": "server/naming.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-books/server/providers.py",
+      "sha256": "abc9ad9f63a59ea61db2077a3f76522bfef2ef63fe01cedd4f714726cbafd878",
+      "path": "server/providers.py",
+      "mode": 420
+    }
+  ],
+  "python": {
+    "entry": "server/main.py",
+    "port": 8089,
+    "requirements": [],
+    "requires_python": "3.14",
+    "wheels": []
+  }
+}

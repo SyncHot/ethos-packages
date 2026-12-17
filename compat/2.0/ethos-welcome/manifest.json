@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ethos-welcome",
+  "name": "EthOS Welcome",
+  "version": "1.0.5",
+  "description": "A tiny static welcome page for your NAS, served by nginx on port 8090.",
+  "icon": "🌅",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-welcome/icon.svg",
+  "category": "demo",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.0.0",
+  "ui": {
+    "mode": "window",
+    "scheme": "http",
+    "port": 8090,
+    "path": "/",
+    "expose": "lan",
+    "auth": "none",
+    "embed_note": "verified 2026-12-16 (#4 audit): nginx static site sends no X-Frame-Options — framing OK"
+  },
+  "changelog": "1.0.5: nginx is now resource-capped (64 MB memory, CPU and PID limits plus rotated json-file logs). 1.0.4: nginx is pinned to a real version and the container has a healthcheck; the manifest states that port 8090 is reachable on your network and has no login. 1.0.3: Package Center now offers Open UI for the page on port 8090; requires EthOS 2.0. 1.0.2: light and dark themes, honours the ?theme= passed by EthOS and falls back to prefers-color-scheme. 1.0.1: Package Center icon. 1.0.0: initial release: static welcome page with a live clock.",
+  "system_requires": [
+    "docker"
+  ],
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-welcome/docker-compose.yml",
+    "sha256": "77d03f2ba9eedaa16aa510a9e206ccacb01278f02f4fc51aa552c34f8f69ad86"
+  },
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-welcome/site/index.html",
+      "sha256": "92e896412466fb3f81f40bcedfe1299073aacc4abc3a3a84d5dc966241faaebb",
+      "path": "site/index.html",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-welcome/site/style.css",
+      "sha256": "7ec45a22209efb2009ed06316d0271fdcaab743306256f863f8384240fb8b141",
+      "path": "site/style.css",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-welcome/icon.svg",
+      "sha256": "ce0874086764b88e19db1c51e309e9bc13e17461a99c9cdabe90c514f10c484c",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
+}

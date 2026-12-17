@@ -1,0 +1,35 @@
+{
+  "schema": 2,
+  "id": "ethos-cleaner",
+  "name": "Disk Cleaner",
+  "version": "2.0.0",
+  "description": "Find what is eating your disk — folder sizes, biggest files, junk cleanup, EthOS caches and Docker leftovers — with recoverable deletes.",
+  "icon": "🧹",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-cleaner/icon.svg",
+  "category": "storage",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.31.0",
+  "ui": {
+    "mode": "native",
+    "entry": "frontend/app.js"
+  },
+  "changelog": "2.0.0: rebuilt on the shared EthOS shell with progress+cancel scans, a space map, trash-safe deletes, cache/Docker/journal cleanup and reclaim history. 1.0.1: light theme was white-on-white and is fixed; Browse… uses the EthOS folder picker; scans, deletes and journal vacuum report progress in the shared task panel; the Biggest files view parses again. 1.0.0: first release. The Disk Cleaner desktop app moves out of the core install; every delete still goes through EthOS's scoped file service.",
+  "compose": null,
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-cleaner/frontend/app.js",
+      "sha256": "2edf6fe0a20aa2655414bff3f3195d28ec7a15e50ae632f12400cfb3f55ae8b3",
+      "path": "frontend/app.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-cleaner/icon.svg",
+      "sha256": "a8ef558123c56e4be4d61628faaa6a00610917af3ccc7e5cb196c49ffb0872f6",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
+}

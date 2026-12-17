@@ -1,0 +1,92 @@
+{
+  "schema": 2,
+  "id": "ethos-velvet",
+  "name": "Velvet",
+  "version": "1.0.5",
+  "description": "A private library for your personal 18+ video collection. Pick folders on the NAS and get single-eye thumbnails for VR/180° side-by-side files, a frame strip to see what a scene contains, freeform tags with ratings, duplicate detection for re-downloads, and playback with a Left/Right/SBS eye switch. Files are indexed in place — nothing is copied and no content leaves the device.",
+  "icon": "🍑",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-velvet/icon.svg",
+  "category": "media",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.13.3",
+  "runtime": "venv",
+  "user_access": true,
+  "ui": {
+    "mode": "native",
+    "entry": "frontend/app.js",
+    "port": 8100
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8100,
+    "path": "/health"
+  },
+  "changelog": "1.0.5: previews are ready before you ask — the detail poster reuses the left-eye still the grid already cached, and the six preview frames start generating while the pointer rests on a card, so opening a file no longer waits for ffmpeg; pending frames are checked every second instead of every three, and a still pulses while it is generated instead of showing the black placeholder. 1.0.4: deletes feel instant — the card disappears from the grid as soon as you confirm (it only comes back if the core reports a failure), the delete operation is checked after 150 ms instead of 700 ms, and the library is no longer reloaded after every delete; on a busy disk (thumbnail extraction, a running copy) a single-file delete could take several seconds before the grid updated. 1.0.3: opening Velvet now runs a quick incremental rescan by default — unchanged files skip ffprobe and per-row rewrites, so deletions or renames made while the window was closed are reflected immediately; restored files are un-marked without a probe, and Settings says “Quick rescan when Velvet opens”. 1.0.2: live File Manager sync — files deleted, trashed or renamed outside Velvet disappear from the library immediately through the core file-events WebSocket; their rows become Missing and cached stills are purged. Uploads and copies trigger a targeted rescan of the affected folder, a move one incremental scan. Velvet's own deletes are ignored by the bridge. 1.0.1: playback fixes — the player trusts the core's playback_mode, so multi-audio MP4s play directly instead of asking for an HLS session the core rejects; HLS sessions resume at the saved position with the correct absolute time; thumbnails retry while the service restarts and show a placeholder instead of a broken image. 1.0.0: first release — a private library for your own 18+ collection. Add folders with the EthOS picker, scan in place, and browse a thumbnail grid where VR side-by-side files show the left eye instead of a doubled frame. A detail view pairs six preview frames with ffprobe facts (per-eye dimensions, codec, bitrate, duration, size), freeform tags, a 1–5 rating and keep/reject marks. Duplicates are grouped by cleaned title and comparable runtime so re-downloads can be removed in bulk. Playback reuses the core Video Station pipeline (direct streaming or HLS for HEVC/MKV) with Left / Right / SBS eye switching, quality, audio tracks, speed and resume. Every account has its own index, tags and thumbnails; permanent deletion goes through the core file API behind a typed confirmation.",
+  "compose": null,
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-velvet/server/main.py",
+      "sha256": "eac0f67970b2efeffa35d65896460271224890e17e3d01c6c68f523f611ab388",
+      "path": "server/main.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-velvet/server/paths.py",
+      "sha256": "9726225cd96eaaf608db51c066603abb9f3f03bff900feddb23aff7606fd71d9",
+      "path": "server/paths.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-velvet/server/store.py",
+      "sha256": "4ef17074650b12fd9ec377486cac9d9bf1313c33382ff14a0e9fbb20eaf2260e",
+      "path": "server/store.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-velvet/server/scanner.py",
+      "sha256": "2c0f9d246929e93badfb89b745cc290f477066634f58be82e7846dd6e90bc02e",
+      "path": "server/scanner.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-velvet/server/media.py",
+      "sha256": "f8665dc8b2ebb90aa8032c10e09e60f7e6fb7fb0ad97482d5fcf946b544f69b8",
+      "path": "server/media.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-velvet/frontend/app.js",
+      "sha256": "972af8bf926f71396cc0cd6c88d9abab71ed575099626c78325c75a9d9576b26",
+      "path": "frontend/app.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-velvet/frontend/hls.min.js",
+      "sha256": "cfc70cc9e9fc63d071919e087670abc760c8fd1bc889b88588026e4d22193bbe",
+      "path": "frontend/hls.min.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-velvet/frontend/hls.LICENSE.txt",
+      "sha256": "ca8773cf798c7ed997d4dd7c8e23c348699f8d5b7462636694cc14de6cda12db",
+      "path": "frontend/hls.LICENSE.txt",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-velvet/icon.svg",
+      "sha256": "85021ae9cf710f1a207f5a134f006facdd2f74637e5bd9db8064bab1ab1e4b7b",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ],
+  "python": {
+    "entry": "server/main.py",
+    "port": 8100,
+    "requirements": [],
+    "requires_python": "3.14",
+    "wheels": []
+  }
+}

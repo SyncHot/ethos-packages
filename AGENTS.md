@@ -89,6 +89,12 @@ repo.pub            publisher public key (private key never committed)
   declarative `files[]` instead.
 - Package ids: `^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$`; reserved ids (`packages`, `trash`,
   `snapshots`, …) are rejected.
+- **`compat/<epoch>/` is generated, immutable history.** Legacy archives for old EthOS cores come
+  from `scripts/compat_gen.py`: downgraded manifests with URLs pinned to an immutable tag (e.g.
+  `compat-2.0-r1` — the documented exception to the `main`-branch URL rule above), gated by a
+  vendored byte-faithful copy of that core's validator, signed like the root index. Never
+  hand-edit them; CI re-runs generation and diffs (`--check`). To re-cut an archive: regenerate
+  from a new source-ref and publish a new pin tag. See `docs/compat-repository.md`.
 - **Never ship a package-local notification UI.** Use `ctx.notifications.{toast,emit,open}` — one
   global Notification Center, see “Notifications (mandatory)” below.
 - **Declare host software in `system_requires`** — never install it yourself. See

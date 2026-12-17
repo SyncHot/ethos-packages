@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "grafana",
+  "name": "Grafana",
+  "version": "1.3.1",
+  "description": "Dashboards for the metrics that already live on the NAS: point Grafana at InfluxDB (or Prometheus, SQL and other sources) and build graphs, alerts and shared views in the browser. The first visit uses the built-in admin account, which you change immediately; dashboards, users and data sources live in a package volume that survives updates. The web UI opens in its own EthOS window on port 3010 and is reachable on the LAN.",
+  "icon": "📈",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/grafana/icon.svg",
+  "category": "monitoring",
+  "author": "SyncHot",
+  "homepage": "https://grafana.com/oss/grafana/",
+  "license": "AGPL-3.0",
+  "channel": "stable",
+  "min_ethos_version": "2.35.1",
+  "ui": {
+    "mode": "window",
+    "scheme": "http",
+    "port": 3010,
+    "path": "/",
+    "expose": "lan",
+    "auth": "package"
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 3010,
+    "path": "/api/health"
+  },
+  "system_requires": [
+    "docker"
+  ],
+  "changelog": "1.3.1: the data folder bind falls back to ./data when the compose file is rendered without EthOS (manual `docker compose down/up` in the package folder no longer fails with \"empty section between colons\"). 1.3.0: fixes a restart loop on the data folder — Grafana 13 runs as uid 472 and cannot write to a folder owned by EthOS, so the package now declares that uid and EthOS grants it a POSIX ACL (requires EthOS 2.35.1). 1.2.0: Grafana keeps its data in a folder on the NAS chosen at install time (default packages/data/grafana; Installed → Settings to change it) instead of a named volume, so it can live on a data disk and is visible in Files. 1.1.0: the administrator login and password can be set in the Package Center install dialog; the values reach the container as GF_SECURITY_ADMIN_USER/PASSWORD and create the account on the first start. 1.0.0: first release — Grafana OSS 13.3.1 pinned, web UI on port 3010 (own login), resource caps and rotated logs.",
+  "data": {
+    "mount": "/var/lib/grafana",
+    "label": "Grafana data folder",
+    "uid": 472,
+    "gid": 0
+  },
+  "settings": [
+    {
+      "key": "admin_user",
+      "env": "GF_SECURITY_ADMIN_USER",
+      "label": "Administrator login",
+      "default": "admin",
+      "required": true,
+      "min_length": 1,
+      "max_length": 40
+    },
+    {
+      "key": "admin_password",
+      "env": "GF_SECURITY_ADMIN_PASSWORD",
+      "label": "Administrator password",
+      "type": "password",
+      "default": "admin",
+      "required": true,
+      "min_length": 5,
+      "max_length": 128
+    }
+  ],
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/grafana/docker-compose.yml",
+    "sha256": "c6fcd9bd0ed933ba27bb015fe9e7955f70c799500cf9c7f543c220260bb7fcd3"
+  },
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/grafana/icon.svg",
+      "sha256": "2620fe388939dbc53fad81048d92c56cd28ad8bef24122103a98c26197a71add",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
+}

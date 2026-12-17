@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "ethos-editor",
+  "name": "Code Editor",
+  "version": "1.2.0",
+  "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
+  "icon": "⌨️",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-editor/icon.svg",
+  "category": "tools",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.0.0",
+  "ui": {
+    "mode": "native",
+    "entry": "frontend/app.js",
+    "port": 8107
+  },
+  "changelog": "1.1.1: the seeded local model entry now points at the EthOS LLM broker on the LAN (`http://192.168.50.119:8080/v1`) instead of loopback, so the chat works from the NAS window out of the box. 1.1.0: AI chat dock in the workbench — provider picker (OpenAI, Anthropic, Gemini, Ollama, DeepSeek, Mistral and a local qwen4 entry), model discovery, streamed answers with markdown and code blocks (Copy / Insert at cursor), attach file or selection as context, conversation history and an inline settings form for API keys. The chat service is a stdlib-only loopback process (port 8107) reached through the EthOS package proxy. 1.0.2: the window ships its own stylesheet (the `.ed-*` workbench rules were only in the core index.html) and injects it once on render — no visual change, and the package no longer depends on core CSS. 1.0.1: light code theme (VS Code Light+ tokens and chrome), the terminal follows the appearance toggle, and unsaved changes show in the status bar instead of overriding the window title; requires EthOS 2.0. 1.0.0: first release.",
+  "runtime": "venv",
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8107,
+    "path": "/health"
+  },
+  "compose": null,
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-editor/server/main.py",
+      "sha256": "b5616a2525e96e379cb86e84416ff078d0fc37629facbb67f521dcf28368e224",
+      "path": "server/main.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-editor/frontend/app.js",
+      "sha256": "44dc4ae30a135e76e29a652ede775fbf27912fb4c7d0f6ab56ca411533a2015d",
+      "path": "frontend/app.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-editor/icon.svg",
+      "sha256": "1edbbca92851ea77c01b49ce7b898ba74152d79a8268f63032f9700ba234419a",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ],
+  "python": {
+    "entry": "server/main.py",
+    "port": 8107,
+    "requirements": [],
+    "requires_python": "3.14",
+    "wheels": []
+  }
+}

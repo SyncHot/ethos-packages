@@ -1,0 +1,35 @@
+{
+  "schema": 2,
+  "id": "ethos-surveillance",
+  "name": "Cameras",
+  "version": "2.0.1",
+  "description": "Surveillance Station for EthOS: live HLS wall, continuous or scheduled recording with retention, timeline playback and MP4 export, masked motion zones with Notification Center alerts, per-camera viewer access. The recording engine stays in EthOS so it keeps running headless.",
+  "icon": "📹",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-surveillance/icon.svg",
+  "category": "security",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.25.0",
+  "ui": {
+    "mode": "native",
+    "entry": "frontend/app.js"
+  },
+  "changelog": "2.0.1: shorter release notes in Package Center (no behaviour change). 2.0.0: Surveillance Station rewrite — HLS live wall (MJPEG fallback), recording with retention and quota, playback with export, motion zones, per-camera access (requires EthOS 2.25.0). 1.0.2: renamed to Cameras as part of the EthOS 2.0 product naming (ids and APIs unchanged). 1.0.1: requires EthOS 2.0. 1.0.0: first release.",
+  "compose": null,
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-surveillance/frontend/app.js",
+      "sha256": "e32d15691be6d563422df36b195985b808839ce4b98da7ecff5ceb0a3598b889",
+      "path": "frontend/app.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/compat-2.0-r1/ethos-surveillance/icon.svg",
+      "sha256": "2fe57036864b7544e5c11655ac17fb605f2f3afc1e5e4fdb162cefdbc377d18a",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
+}

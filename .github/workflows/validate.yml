@@ -10,6 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # compat_gen.py and tests read package content from explicit git
+          # refs (source-ref / pin tags); shallow clones break them.
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -19,6 +23,8 @@ jobs:
         run: |
           python -m unittest discover -s ethos-sticky-notes/tests -v
           python -m unittest discover -s ethos-velvet/tests -v
+      - name: Run repo-level tests (compat archives)
+        run: python -m unittest discover -s tests -v
       - name: Validate signed repository
         run: python .github/scripts/validate_repo.py
       - name: Check native modules parse as ES modules
