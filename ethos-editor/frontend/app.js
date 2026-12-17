@@ -4594,21 +4594,38 @@ function _termAddSession(st) {
     kill.onclick = () => _termKillSession(st, sess);
     container.addEventListener('mousedown', () => term.focus());
 
-    // Clipboard image paste (parity with the core Terminal app): xterm handles
-    // text only, and its own `paste` handler on the helper textarea calls
-    // `ev.stopPropagation()`, so this listener has to run in the CAPTURE phase —
-    // otherwise it never fires while the terminal has focus. The image is
-    // uploaded via /api/terminal/paste-image and the returned path is typed into
-    // the prompt (never executed — the user presses Enter).
+    // Clipboard image paste + drag & drop (parity with the core Terminal app /
+    // frontend/static/core/terminal-paste-image.js — packages cannot import core
+    // modules, so this panel keeps its own copy of the contract): capture-phase
+    // `paste` listener because xterm's own handler on the helper textarea calls
+    // `ev.stopPropagation()`; EVERY image in the clipboard is uploaded (text +
+    // image → image wins), server-generated paths are single-quoted for the
+    // shell, several images become several space-separated paths typed into the
+    // prompt (never executed — the user presses Enter).
     container.addEventListener('paste', (ev) => {
         const cd = ev.clipboardData;
         if (!cd) return;
-        const image = Array.from(cd.files || []).find((f) => f.type.startsWith('image/'));
-        if (!image) return; // no image — let xterm paste the text as usual
+        const images = _termImageFiles(cd);
+        if (!images.length) return; // no image — let xterm paste the text as usual
         ev.preventDefault();
         ev.stopPropagation();
-        _termPasteImage(sess, image);
+        _termPasteImages(sess, images);
     }, true);
+
+    // Drag & drop of image files onto the terminal (dragover must be prevented
+    // for `drop` to fire at all).
+    container.addEventListener('dragover', (ev) => {
+        if (!_termImageFiles(ev.dataTransfer).length) return;
+        ev.preventDefault();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
+    });
+    container.addEventListener('drop', (ev) => {
+        const images = _termImageFiles(ev.dataTransfer);
+        if (!images.length) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        _termPasteImages(sess, images);
+    });
     term.onData((data) => {
         if (sess.ws && sess.ws.readyState === WebSocket.OPEN) sess.ws.send(sess.encoder.encode(data));
     });
@@ -4644,25 +4661,45 @@ function _termKillSession(st, sess) {
     }
 }
 
-/** Upload a pasted clipboard image and type its server-side path into the prompt. */
-async function _termPasteImage(sess, file) {
+/** Every image file in a DataTransfer/ClipboardData. */
+function _termImageFiles(dataTransfer) {
+    return Array.from((dataTransfer && dataTransfer.files) || [])
+        .filter((f) => f && typeof f.type === 'string' && f.type.startsWith('image/'));
+}
+
+/** POSIX quoting for paths with spaces/shell metacharacters (mirror of the core helper). */
+function _termQuoteShellPath(path) {
+    const text = String(path ?? '');
+    if (!text) return "''";
+    if (!/[^A-Za-z0-9_@%+=:,./-]/.test(text)) return text;
+    return `'${text.replace(/'/g, `'\\''`)}'`;
+}
+
+/** Upload images one by one and type their quoted server-side paths into the prompt. */
+async function _termPasteImages(sess, files) {
     const st = sess.st;
+    const paths = [];
     try {
-        const body = new FormData();
-        body.append('target', st.target);
-        // The editor keeps no tmux sid, so the backend falls back to its temp dir
-        // (or the container's /tmp for `container:` targets).
-        body.append('sid', '');
-        body.append('file', file, file.name || 'pasted-image.png');
-        const res = await apiFetch('/api/terminal/paste-image', { method: 'POST', body });
-        if (!res || !res.path) throw new Error('no path returned');
-        if (sess.disposed || !sess.term) return;
-        sess.term.focus();
-        sess.term.paste(res.path);
-        addNotification(`Image pasted: ${res.path}`, 'success');
+        for (const file of files) {
+            const body = new FormData();
+            body.append('target', st.target);
+            // The editor keeps no tmux sid, so the backend falls back to its temp dir
+            // (or the container's /tmp for `container:` targets).
+            body.append('sid', '');
+            body.append('file', file, file.name || 'pasted-image.png');
+            const res = await apiFetch('/api/terminal/paste-image', { method: 'POST', body });
+            if (!res || !res.path) throw new Error('no path returned');
+            paths.push(res.path);
+        }
     } catch (err) {
         addNotification(`Image paste failed: ${err.detail || err.message}`, 'error');
+        return;
     }
+    if (sess.disposed || !sess.term) return;
+    const text = paths.map(_termQuoteShellPath).join(' ');
+    sess.term.focus();
+    sess.term.paste(text);
+    addNotification(`Image pasted: ${text}`, 'success');
 }
 
 function _termRestartAll(st) {
