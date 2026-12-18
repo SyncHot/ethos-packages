@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ethos-download-engine",
+  "name": "Download Engine",
+  "version": "1.0.0",
+  "description": "Streaming and direct downloads for the EthOS Download Manager: a private yt-dlp engine on loopback that resolves page/stream URLs (YouTube, HLS/DASH, generic media) to direct URLs or delegates the download with live progress. Files land in directories the core validated; ffmpeg is used when present. The heavy extractor stays out of the core.",
+  "icon": "📥",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/icon.svg",
+  "category": "media",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.0.0",
+  "runtime": "venv",
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8103,
+    "path": "/health"
+  },
+  "changelog": "1.0.0: first release. Download engine (yt-dlp 2026.10.26, offline wheelhouse) behind a loopback HTTP API: /resolve (metadata + direct URL + format list), /download with live progress (/status, /cancel), optional ffmpeg merge when present on the host. Powers source=engine:<id> routing in the Download Manager.",
+  "compose": null,
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/server/engine.py",
+      "sha256": "e6f8910d075f11bcd22ea87b59818e462918da29e5c45c7b6b488b31bd182039",
+      "path": "server/engine.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/icon.svg",
+      "sha256": "209449f4ea5eeaab27d035ad25562ff47177427d74a19b5346fa022f373ef5c0",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ],
+  "python": {
+    "entry": "server/engine.py",
+    "port": 8103,
+    "requirements": [
+      "yt-dlp==2026.10.26"
+    ],
+    "requires_python": "3.14",
+    "wheels": [
+      {
+        "url": "https://files.pythonhosted.org/packages/7f/3d/16ea7d5638cf585991f2c5705e8083688dde633d32d0871f2404e0f4d827/yt_dlp-2026.10.26-py3-none-any.whl",
+        "sha256": "a05c5b5d8562f7e8a62f5334348b406af4930d56d3a65f8021d14af0e22339ae",
+        "arch": "any",
+        "filename": "yt_dlp-2026.10.26-py3-none-any.whl"
+      }
+    ]
+  }
+}

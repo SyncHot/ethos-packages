@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-18T19:22:01+00:00",
+  "generated_at": "2026-12-18T20:37:01+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -221,6 +221,28 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-docker/manifest.json",
       "manifest_sha256": "f529b9549aa5f71cbc7b834c7cdc36a16e36b7a16204740e5a92ac20befe521f",
       "size_bytes": 83391
+    },
+    {
+      "id": "ethos-download-engine",
+      "name": "Download Engine",
+      "version": "1.0.0",
+      "description": "Streaming and direct downloads for the EthOS Download Manager: a private yt-dlp engine on loopback that resolves page/stream URLs (YouTube, HLS/DASH, generic media) to direct URLs or delegates the download with live progress. Files land in directories the core validated; ffmpeg is used when present. The heavy extractor stays out of the core.",
+      "icon": "📥",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/icon.svg",
+      "category": "media",
+      "author": "SyncHot",
+      "homepage": "https://github.com/SyncHot/ethos-packages",
+      "license": "MIT",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "venv",
+      "capabilities": [],
+      "system_requires": [],
+      "screenshots": [],
+      "changelog": "1.0.0: first release. Download engine (yt-dlp 2026.10.26, offline wheelhouse) behind a loopback HTTP API: /resolve (metadata + direct URL + format list), /download with live progress (/status, /cancel), optional ffmpeg merge when present on the host. Powers source=engine:<id> routing in the Download Manager.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/manifest.json",
+      "manifest_sha256": "1422a5744092966afa2c375f87a8475d79bfce4f22a925ddb08b0a9becc6c727",
+      "size_bytes": 19882
     },
     {
       "id": "ethos-editor",
