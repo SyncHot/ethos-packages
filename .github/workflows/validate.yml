@@ -23,6 +23,7 @@ jobs:
         run: |
           python -m unittest discover -s ethos-sticky-notes/tests -v
           python -m unittest discover -s ethos-velvet/tests -v
+          python -m unittest discover -s ethos-torrent-engine/tests -v
       - name: Run repo-level tests (compat archives)
         run: python -m unittest discover -s tests -v
       - name: Validate signed repository

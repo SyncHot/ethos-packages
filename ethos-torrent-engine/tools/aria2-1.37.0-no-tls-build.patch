@@ -1,0 +1,35 @@
+aria2 1.37.0 build fix: compile without TLS support (EthOS ethos-torrent-engine)
+================================================================================
+
+Upstream bug: Platform::tearDown() calls SocketCore::setClientTLSContext /
+setServerTLSContext unconditionally, but those methods only exist when
+ENABLE_SSL is defined (SocketCore.h guards them with #ifdef ENABLE_SSL).
+Configuring aria2 with --without-openssl (and no gnutls) therefore fails to
+compile:
+
+  Platform.cc:201:15: error: 'setClientTLSContext' is not a member of
+  'aria2::SocketCore'
+
+This package builds fully static binaries without OpenSSL on purpose (see
+tools/build-aria2c.sh header): aria2 1.37.0 hard-requires the OpenSSL 3
+"legacy" provider at startup, which cannot be loaded from a fully static
+link. BitTorrent P2P is unaffected — aria2 uses its own built-in SHA1/SHA256,
+ARC4 and DH implementations in that configuration.
+
+The fix mirrors the existing guard in SocketCore.h. No upstream fix exists
+as of aria2 master (last Platform.cc change: "Build with OpenSSL 3.0.0",
+2021-10-29). Applied by tools/build-aria2c.sh after extracting the
+sha256-pinned official tarball; the tarball itself is never modified.
+
+--- a/src/Platform.cc
++++ b/src/Platform.cc
+@@ -198,7 +198,9 @@
+   }
+   initialized_ = false;
+ 
++#ifdef ENABLE_SSL
+   SocketCore::setClientTLSContext(nullptr);
+   SocketCore::setServerTLSContext(nullptr);
++#endif // ENABLE_SSL
+ 
+ #ifdef HAVE_OPENSSL

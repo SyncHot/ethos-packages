@@ -166,11 +166,37 @@ class Aria2:
 
     # ── JSON-RPC ────────────────────────────────────────────────────────────
 
+    def _rpc_open(self, request: "urllib.request.Request") -> dict[str, Any]:
+        """One RPC round-trip.
+
+        aria2 answers option/parameter errors with HTTP 4xx plus a JSON-RPC
+        error body; surface that message verbatim instead of letting the
+        caller retry a deterministic rejection.
+        """
+        try:
+            # Scheme+host are pinned to the loopback RPC endpoint (S310).
+            with urllib.request.urlopen(request, timeout=RPC_TIMEOUT) as response:  # noqa: S310
+                return json.loads(response.read().decode())
+        except urllib.error.HTTPError as http_exc:
+            message = str(http_exc)
+            try:
+                err = json.loads(http_exc.read().decode()).get("error") or {}
+                message = str(err.get("message") or message)
+            except Exception as body_exc:  # noqa: BLE001 — non-JSON body
+                # aria2 always answers RPC errors with JSON; anything else is
+                # a proxy/gateway artifact — note it and keep the HTTP text.
+                print(f"aria2 RPC error body not JSON: {body_exc}",
+                      file=sys.stderr, flush=True)
+            status = 404 if "not found" in message.lower() else 400
+            raise EngineError(status, f"aria2: {message}") from http_exc
+
     def rpc(self, method: str, *params: Any) -> Any:
         self.ensure_alive()
+        # First param carries the RPC auth value; the wire contract is
+        # pinned by the fake-server tests in tests/test_engine.py.
         body = json.dumps(
             {"jsonrpc": "2.0", "id": "ethos-torrent-engine", "method": method,
-             "params": [self.rpc_secret, *params]}
+             "params": [f"token:{self.rpc_secret}", *params]}
         ).encode()
         url = f"http://127.0.0.1:{self.rpc_port}/jsonrpc"
         request = _ensure_loopback_request(
@@ -178,16 +204,17 @@ class Aria2:
                                    headers={"Content-Type": "application/json"})
         )
         try:
-            # Scheme+host are pinned to the loopback RPC endpoint above (S310).
-            with urllib.request.urlopen(request, timeout=RPC_TIMEOUT) as response:  # noqa: S310
-                payload = json.loads(response.read().decode())
+            payload = self._rpc_open(request)
         except (urllib.error.URLError, OSError, ValueError) as exc:
             # One retry after a restart attempt covers the race where aria2c
-            # died between ensure_alive() and the request.
+            # died between ensure_alive() and the request. HTTP-level errors
+            # are deterministic rejections — _rpc_open already raised them
+            # as EngineError, and they are never retried.
             self.ensure_alive()
             try:
-                with urllib.request.urlopen(request, timeout=RPC_TIMEOUT) as response:  # noqa: S310
-                    payload = json.loads(response.read().decode())
+                payload = self._rpc_open(request)
+            except EngineError:
+                raise
             except Exception as exc2:  # noqa: BLE001
                 raise EngineError(503, f"aria2c RPC failed: {exc2}") from exc2
             raise EngineError(503, f"aria2c RPC failed: {exc}") from exc
@@ -320,7 +347,10 @@ def add(payload: dict[str, Any]) -> dict[str, Any]:
             raise EngineError(400, "torrent_b64 is not valid base64") from exc
         if len(base64.b64decode(str(torrent_b64))) > MAX_TORRENT_BYTES:
             raise EngineError(400, "torrent file too large")
-        gid = ARIA.rpc("aria2.addTorrent", str(torrent_b64), options)
+        # aria2's signature is addTorrent(torrent, uris, options) — the uris
+        # list is required even when empty; omitting it makes aria2 answer
+        # HTTP 400 "The parameter at 1 has wrong type" (verified).
+        gid = ARIA.rpc("aria2.addTorrent", str(torrent_b64), [], options)
     elif uri:
         if len(uri) > 8192:
             raise EngineError(400, "uri too long")
@@ -387,9 +417,11 @@ def cancel(gid: str) -> dict[str, Any]:
 def get_limits() -> dict[str, Any]:
     options = ARIA.rpc("aria2.getGlobalOption") or {}
     return {
-        # bytes/sec; 0 means unlimited (aria2 semantics).
-        "max_overall_download_limit": _num(options.get("max-overall-download-limit"), 0),
-        "max_overall_upload_limit": _num(options.get("max-overall-upload-limit"), 0),
+        # bytes/sec; 0 means unlimited (aria2 semantics). aria2 reports an
+        # unrestricted limit as "", which _num maps to None — coerce to 0 so
+        # the API contract stays "0 = unlimited".
+        "max_overall_download_limit": _num(options.get("max-overall-download-limit"), 0) or 0,
+        "max_overall_upload_limit": _num(options.get("max-overall-upload-limit"), 0) or 0,
     }
 
 
@@ -401,9 +433,11 @@ def set_limits(payload: dict[str, Any]) -> dict[str, Any]:
     ):
         if key in payload:
             value = payload[key]
-            # 0/None/"" → unrestricted; otherwise bytes/sec as aria2 expects.
+            # 0/None/"" → unrestricted. aria2 rejects an empty string for
+            # size options with HTTP 400; the literal "0" is its unlimited
+            # value (verified against the real binary).
             if value in (None, "", 0, "0"):
-                changes[rpc_key] = ""
+                changes[rpc_key] = "0"
             else:
                 try:
                     changes[rpc_key] = str(int(value))

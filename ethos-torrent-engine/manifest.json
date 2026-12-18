@@ -1,0 +1,34 @@
+{
+  "schema": 2,
+  "id": "ethos-torrent-engine",
+  "name": "Torrent Engine",
+  "version": "1.0.0",
+  "description": "Local torrent downloads for EthOS (no debrid): a private aria2c engine supervised over JSON-RPC on loopback. The EthOS core adds magnets/.torrent files, watches per-file progress, pauses/resumes/cancels and sets speed limits; the engine writes into paths the core validated. Heavy dependency stays out of the core.",
+  "icon": "🧲",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-torrent-engine/icon.svg",
+  "category": "media",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.0.0",
+  "runtime": "venv",
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8102,
+    "path": "/health"
+  },
+  "changelog": "1.0.0: first release. Local torrent engine (aria2c 1.37.0, static binary bundled for x86_64/aarch64) behind a loopback HTTP API: /add (magnet/.torrent), /status, /files, /pause, /resume, /cancel, /limits, per-file progress and speed limits, session resume across restarts.",
+  "compose": null,
+  "files": [
+    { "path": "server/engine.py", "mode": 420 },
+    { "path": "icon.svg", "mode": 420 },
+    { "path": "bin/aria2c-x86_64", "mode": 493 },
+    { "path": "bin/aria2c-aarch64", "mode": 493 }
+  ],
+  "python": {
+    "entry": "server/engine.py",
+    "port": 8102,
+    "requires_python": "3.14"
+  }
+}
