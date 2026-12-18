@@ -58,6 +58,7 @@ const ICONS = {
     star: '<path d="M12 3.8l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/>',
     calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3.5 10h17"/>',
     mapPin: '<path d="M12 21s-6.5-5.35-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.65 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/>',
+    users: '<circle cx="9" cy="8.2" r="3.1"/><path d="M3.6 19.4c.7-3.1 2.8-4.9 5.4-4.9s4.7 1.8 5.4 4.9"/><circle cx="16.8" cy="9.4" r="2.3"/><path d="M16.2 14.5c2.2.4 3.8 1.9 4.3 4.3"/>',
     lock: '<rect x="4.5" y="10" width="15" height="10" rx="2.4"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/>',
     folder: '<path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.8l1.8 2.2h7.4a2 2 0 0 1 2 2v6.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
     folderPlus: '<path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.8l1.8 2.2h7.4a2 2 0 0 1 2 2v6.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 11v5"/><path d="M9.5 13.5h5"/>',
@@ -137,6 +138,11 @@ let _mapTotal = 0;          // total geo-tagged items (may exceed the loaded pag
 let _mapHoverIdx = -1;      // marker under the cursor (-1 → none)
 let _mapThemeObs = null;    // re-draws the canvas when EthOS toggles light/dark
 let _mapResizeFn = null;    // window resize handler while the map is mounted
+let _facesView = false;     // Faces home (Photos ML clusters) instead of a folder grid
+let _facesClusters = [];    // [{id,name,named,size,representative,members,thumb}] from /api/gallery/faces
+let _facesEngineOn = false; // engine.available from the last /api/gallery/faces fetch
+let _tagView = null;        // active AI tag filter (core `tag` param on /items) | null
+let _searchSeq = 0;         // guards tag-first search probes against reordering
 let _favView = false;       // Favorites view (starred items)
 let _albumView = null;      // album id being viewed | '@owner:id' for a shared album
 let _albums = [];           // [{id,name,count,created}] from /api/gallery/albums
@@ -472,6 +478,26 @@ function _ensureStyles() {
         .ps-cal-daychip:hover{border-color:var(--accent);color:var(--text-1);}
         .ps-cal-daychip svg{width:13px;height:13px;flex-shrink:0;}
 
+        /* ── Faces view (Photos ML clusters) ─────────────────────────────── */
+        .ps-faces-card{margin:16px 18px 6px;border-radius:18px;background:var(--surface-1);border:1px solid var(--border);overflow:hidden;}
+        .ps-faces-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap;row-gap:4px;}
+        .ps-faces-count{font-size:12.5px;font-weight:600;color:var(--text-1);}
+        .ps-faces-hint{font-size:11px;color:var(--text-3);}
+        .ps-faces-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:14px;padding:16px;}
+        .ps-face-card{display:flex;flex-direction:column;gap:8px;border-radius:14px;border:1px solid var(--border);background:var(--surface-0);padding:8px;cursor:pointer;transition:border-color .14s,transform .14s;min-width:0;}
+        .ps-face-card:hover{border-color:var(--accent);transform:translateY(-1px);}
+        .ps-face-thumb{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:9px;background:var(--surface-2);display:block;}
+        .ps-face-info{display:flex;flex-direction:column;gap:2px;padding:2px 4px 4px;min-width:0;}
+        .ps-face-name{align-self:flex-start;max-width:100%;background:none;border:none;padding:0;font-size:12.5px;font-weight:600;color:var(--text-1);cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+        .ps-face-name.add{color:var(--text-3);font-weight:500;font-style:italic;}
+        .ps-face-name.add:hover{color:var(--accent);}
+        .ps-face-count{font-size:10.5px;color:var(--text-3);}
+        .ps-face-input{width:100%;box-sizing:border-box;background:var(--surface-2);border:1px solid var(--accent);border-radius:8px;color:var(--text-1);font-size:12.5px;padding:4px 8px;outline:none;}
+        .ps-meta-tags{display:flex;flex-wrap:wrap;gap:6px;}
+        .ps-meta-tags .ps-chip{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);color:rgba(255,255,255,.92);}
+        .ps-meta-tags .ps-chip:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);}
+        .ps-meta-tags .ps-chip svg{width:12px;height:12px;}
+
         /* ── Lightbox ───────────────────────────────────────────────────── */
         #ps-lightbox{position:fixed;inset:0;z-index:9500;display:flex;flex-direction:column;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#05070b;overflow:hidden;}
         #ps-lb-backdrop{position:absolute;inset:-8%;background-position:center;background-size:cover;filter:blur(70px) brightness(.42) saturate(1.35);transform:scale(1.08);opacity:.95;transition:background-image .3s ease;pointer-events:none;}
@@ -577,6 +603,8 @@ function _ensureStyles() {
             .ps-cal-day,.ps-cal-empty{min-height:56px;padding:4px;}
             .ps-cal-count{font-size:8.5px;padding:0 4px;}
             .ps-cal-quickbar{margin:2px 10px 4px;}
+            .ps-faces-card{margin:10px 10px 4px;}
+            .ps-faces-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;padding:10px;}
             .ps-months{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));}
             .ps-hero{padding:18px;border-radius:16px;}
             .ps-hero-title{font-size:22px;}
@@ -669,6 +697,7 @@ function _viewParams(extra = {}) {
     // view=private&folder=…, and without it private folder facets did nothing.
     if (_currentFolder) params.set('folder', _currentFolder);
     if (_query) params.set('q', _query);
+    if (_tagView) params.set('tag', _tagView);
     if (_cameraView) params.set('camera', _cameraView);
     if (_calendarView && _calDay) params.set('day', _calDay);
     if (_favView) params.set('fav', '1');
@@ -767,14 +796,16 @@ async function _reloadView() {
         _appendTiles(0);
     } else if (grid) {
         const title = _query ? `No matches for “${_escHtml(_query)}”`
-            : _cameraView ? `No photos from ${_escHtml(_cameraView)}`
+            : _tagView ? `No photos tagged “${_escHtml(_tagView)}”`
+                : _cameraView ? `No photos from ${_escHtml(_cameraView)}`
                 : (_calendarView && _calDay) ? `No photos on ${_calDay}`
                     : _favView ? 'No favorites yet'
                         : _privateView ? 'Nothing private yet'
                             : 'No photos in this folder';
         const hint = _favView ? 'Hover a photo and click the star to save it here.'
             : _privateView ? 'Select photos and choose “Make private”.'
-                : 'Add a folder or run a rescan to build your library.';
+                : _tagView ? 'Try another tag, or clear the tag chip above.'
+                    : 'Add a folder or run a rescan to build your library.';
         grid.innerHTML = `<div class="ps-empty" data-testid="ps-empty">
             <span class="ps-empty-ic">${_svg(_favView ? 'star' : _privateView ? 'lock' : 'image')}</span>
             <b>${title}</b>
@@ -901,6 +932,12 @@ function _renderShell() {
         const grid = document.getElementById('ps-grid');
         if (grid) grid.style.display = 'none';
         _loadMap();
+    } else if (_facesView) {
+        const ctl = document.querySelector('[data-testid="ps-toolbar-controls"]');
+        if (ctl) ctl.style.display = 'none';
+        const grid = document.getElementById('ps-grid');
+        if (grid) grid.style.display = 'none';
+        _loadFaces();
     } else {
         const host = document.getElementById('ps-moments');
         if (host) host.remove();
@@ -1048,13 +1085,14 @@ async function _renderSidebar() {
     ]);
     if (!_active()) return;
     _updateHeading();
-    const special = _momentsView || _calendarView || _mapView || _favView || _albumView || _privateView || _cameraView;
+    const special = _momentsView || _calendarView || _mapView || _facesView || _favView || _albumView || _privateView || _cameraView;
     let html = `<div class="ps-nav-group" style="padding-top:8px;">Library</div>`;
     html += _navRow('ps-nav-moments', 'sparkles', 'Moments', null, _momentsView, '_psNavMoments()', 'Curated highlights and month timeline');
     html += _navRow('ps-nav-all', 'grid', 'All Photos', _counts.all, !special && _currentFolder === '', '_psNavAll()', 'Everything in your library');
     html += _navRow('ps-nav-favorites', 'star', 'Favorites', null, _favView, '_psNavFavorites()', 'Photos you starred');
     html += _navRow('ps-nav-calendar', 'calendar', 'Calendar', null, _calendarView, '_psNavCalendar()', 'Browse photos by day on a calendar');
     html += _navRow('ps-nav-map', 'mapPin', 'Map', null, _mapView, '_psNavMap()', 'Geo-tagged photos on a world map');
+    html += _navRow('ps-nav-faces', 'users', 'Faces', null, _facesView, '_psNavFaces()', 'People detected in your photos');
     html += _navRow('ps-nav-private', 'lock', 'Private', _counts.private, _privateView, '_psNavPrivate()', 'Hidden items — encrypted at rest');
     html += `<div class="ps-nav-group" data-testid="ps-albums-header">Albums
         <button data-testid="ps-album-new" onclick="_psAlbumCreate()" title="New album">${_svg('plus')}</button></div>`;
@@ -1101,6 +1139,7 @@ function _viewTitle() {
     if (_momentsView) return ['Moments', 'Rediscover your library'];
     if (_calendarView) return ['Calendar', 'Browse your photos by day'];
     if (_mapView) return ['Map', 'Where your photos were taken'];
+    if (_facesView) return ['Faces', 'People detected in your photos'];
     if (_favView) return ['Favorites', 'Everything you starred'];
     if (_albumView) {
         const a = _albumMeta();
@@ -1128,6 +1167,7 @@ function _psNavCamera(cam) {
     _cameraView = cam || null;
     _momentsView = false;
     _mapView = false;
+    _facesView = false;
     _calendarView = false; _calDay = null;
     _favView = false;
     _albumView = null;
@@ -1182,6 +1222,7 @@ async function _psNavPrivate() {
     }
     _momentsView = false;
     _mapView = false;
+    _facesView = false;
     _calendarView = false; _calDay = null;
     _favView = false;
     _albumView = null;
@@ -1215,11 +1256,12 @@ function _psSelectFolder(path) {
     // Special views (Calendar, Favorites, Album, Camera, Private, Moments) all
     // reset `_currentFolder` to '', so a plain "path === _currentFolder" check
     // used to make the sidebar "All Photos" entry a no-op from those views.
-    const inSpecialView = _privateView || _momentsView || _calendarView || _mapView
+    const inSpecialView = _privateView || _momentsView || _calendarView || _mapView || _facesView
         || _favView || _albumView || _cameraView;
     _privateView = false;
     _momentsView = false;
     _mapView = false;
+    _facesView = false;
     _calendarView = false; _calDay = null;
     _favView = false;
     _albumView = null;
@@ -1265,14 +1307,17 @@ function _renderFacets() {
     const searchChip = _query
         ? `<button class="ps-chip" data-testid="ps-search-chip" onclick="_psClearSearch()" title="Clear search">${_svg('search')}<span>${_escHtml(_query)}</span>${_svg('close')}</button>`
         : '';
+    const tagChip = _tagView
+        ? `<button class="ps-chip" data-testid="ps-tag-chip" onclick="_psClearTag()" title="Clear tag filter">${_svg('sparkles')}<span>${_escHtml(_tagView)}</span>${_svg('close')}</button>`
+        : '';
     if (_albumView) {
         const a = _albumMeta();
         const shared = _sharedAlbumRef();
-        el.innerHTML = `<button class="ps-chip" data-testid="ps-album-chip" onclick="_psNavAll()" title="Back to All Photos">${_svg(shared ? 'share' : 'folder')}<span>${_escHtml(a ? a.name : 'Album')}${shared ? ' · ' + _escHtml(shared.owner) : ''}</span>${_svg('close')}</button>${searchChip}`;
+        el.innerHTML = `<button class="ps-chip" data-testid="ps-album-chip" onclick="_psNavAll()" title="Back to All Photos">${_svg(shared ? 'share' : 'folder')}<span>${_escHtml(a ? a.name : 'Album')}${shared ? ' · ' + _escHtml(shared.owner) : ''}</span>${_svg('close')}</button>${searchChip}${tagChip}`;
         el.style.display = 'flex';
         return;
     }
-    let html = searchChip;
+    let html = searchChip + tagChip;
     if (_cameraView) {
         html += `<button class="ps-chip" data-testid="ps-camera-chip" onclick="_psNavCamera(null)" title="Clear camera filter">${_svg('camera')}<span>${_escHtml(_cameraView)}</span>${_svg('close')}</button>`;
     }
@@ -1413,6 +1458,7 @@ function _psNavMoments() {
     if (_momentsView && !_query) return;
     _momentsView = true;
     _mapView = false;
+    _facesView = false;
     _calendarView = false; _calDay = null;
     _favView = false;
     _albumView = null;
@@ -1440,6 +1486,7 @@ function _psNavFavorites() {
     _privateView = false;
     _momentsView = false;
     _mapView = false;
+    _facesView = false;
     _calendarView = false; _calDay = null;
     _currentFolder = '';
     _query = '';
@@ -1456,6 +1503,7 @@ function _psNavAlbum(id) {
     _privateView = false;
     _momentsView = false;
     _mapView = false;
+    _facesView = false;
     _calendarView = false; _calDay = null;
     _favView = false;
     _currentFolder = '';
@@ -1474,6 +1522,7 @@ async function _psNavCalendar() {
     _privateView = false;
     _momentsView = false;
     _mapView = false;
+    _facesView = false;
     _currentFolder = '';
     _calDay = null;
     _calMonth = _calCurrentMonth();
@@ -1834,6 +1883,7 @@ function _psNavMap() {
     if (_mapView && !_query) return;
     _mapView = true;
     _momentsView = false;
+    _facesView = false;
     _calendarView = false; _calDay = null;
     _favView = false;
     _albumView = null;
@@ -2101,6 +2151,201 @@ function _mapBindCanvas() {
         if (_mapView && document.getElementById('ps-map-canvas')) _mapDraw(canvas);
     });
     _mapThemeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+}
+
+// ── Faces view (Photos ML engine clusters) ───────────────────────────────────
+// Clusters come from the core (`GET /api/gallery/faces`), which merges the
+// engine's positional cluster ids with the user's persisted names and filters
+// private/encrypted/out-of-scope members before anything reaches this UI. The
+// engine package may be missing — then the panel degrades to a hint instead of
+// an error (same contract as the core endpoint).
+
+function _psNavFaces() {
+    if (_facesView && !_query) return;
+    _facesView = true;
+    _momentsView = false;
+    _mapView = false;
+    _calendarView = false; _calDay = null;
+    _favView = false;
+    _albumView = null;
+    _cameraView = null;
+    _privateView = false;
+    _currentFolder = '';
+    _query = '';
+    const si = document.getElementById('ps-search-input');
+    if (si) si.value = '';
+    _renderShell();
+}
+
+async function _loadFaces() {
+    const scroll = document.getElementById('ps-grid-scroll');
+    if (!scroll || !_facesView) return;
+    let host = document.getElementById('ps-faces-host');
+    if (!host) {
+        host = document.createElement('div');
+        host.id = 'ps-faces-host';
+        const sentinel = document.getElementById('ps-sentinel');
+        scroll.insertBefore(host, sentinel || null);
+    }
+    host.innerHTML = '<div class="ps-loading"><span class="ps-spinner"></span><span>Loading faces…</span></div>';
+    // The lightbox navigates this list (cluster members); keep the grid inert.
+    _items = []; _offset = 0; _total = 0;
+    try {
+        const r = await apiFetch('/api/gallery/faces');
+        if (!r.ok || !_active() || !_facesView) return;
+        const d = await r.json();
+        _facesEngineOn = !!((d.engine || {}).available);
+        _facesClusters = Array.isArray(d.clusters) ? d.clusters : [];
+        _renderFacesPanel();
+    } catch (e) {
+        if (_active() && _facesView) {
+            host.replaceChildren(_facesStateNode('ps-faces-error', 'Could not load faces', String((e && e.message) || e)));
+        }
+    }
+}
+
+// Empty/error state for the faces panel (same shape as the map states).
+function _facesStateNode(testid, title, body) {
+    const div = document.createElement('div');
+    div.className = 'ps-empty';
+    div.setAttribute('data-testid', testid);
+    const ic = document.createElement('span');
+    ic.className = 'ps-empty-ic';
+    ic.appendChild(_svgNode('users'));
+    const b = document.createElement('b');
+    b.textContent = title;
+    const sp = document.createElement('span');
+    sp.textContent = body;
+    div.append(ic, b, sp);
+    return div;
+}
+
+function _renderFacesPanel() {
+    const host = document.getElementById('ps-faces-host');
+    if (!host || !_facesView) return;
+    if (!_facesEngineOn) {
+        host.replaceChildren(_facesStateNode('ps-faces-engine-off', 'Face detection is off',
+            'The Photos ML engine is not installed or not running. Install it from Package Center to group faces automatically.'));
+        return;
+    }
+    if (!_facesClusters.length) {
+        host.replaceChildren(_facesStateNode('ps-faces-empty', 'No faces yet',
+            'Photos with detected faces will appear here after the next library scan.'));
+        return;
+    }
+    const totalFaces = _facesClusters.reduce((n, c) => n + (Number(c.faces) || 0), 0);
+    const card = document.createElement('div');
+    card.className = 'ps-faces-card';
+    card.setAttribute('data-testid', 'ps-faces-panel');
+    const head = document.createElement('div');
+    head.className = 'ps-faces-head';
+    const count = document.createElement('span');
+    count.className = 'ps-faces-count';
+    count.setAttribute('data-testid', 'ps-faces-count');
+    count.textContent = `${_facesClusters.length} people · ${totalFaces} faces`;
+    const hint = document.createElement('span');
+    hint.className = 'ps-faces-hint';
+    hint.textContent = 'Click a photo to browse · click the name to rename';
+    head.append(count, hint);
+    const grid = document.createElement('div');
+    grid.className = 'ps-faces-grid';
+    _facesClusters.forEach((c, i) => grid.appendChild(_faceCard(c, i)));
+    card.append(head, grid);
+    host.replaceChildren(card);
+}
+
+// One cluster card: representative photo + name (inline rename) + photo count.
+function _faceCard(c, i) {
+    const el = document.createElement('div');
+    el.className = 'ps-face-card';
+    el.setAttribute('data-testid', `ps-face-${i}`);
+    el.title = c.named ? `${c.name} — ${c.size} photo${c.size === 1 ? '' : 's'}` : `Unnamed person — ${c.size} photo${c.size === 1 ? '' : 's'}`;
+    el.onclick = () => _facesOpenCluster(c);
+    // The core builds the thumb URL (cache-busted); <img> cannot send the JWT
+    // header, so append the token like every other thumbnail in this app.
+    const img = document.createElement('img');
+    img.className = 'ps-face-thumb';
+    img.loading = 'lazy';
+    img.alt = c.named ? `Photos of ${c.name}` : 'Unnamed face cluster';
+    img.src = `${c.thumb}${String(c.thumb).includes('?') ? '&' : '?'}token=${encodeURIComponent(_token())}`;
+    img.onerror = () => { img.style.visibility = 'hidden'; };
+    const info = document.createElement('div');
+    info.className = 'ps-face-info';
+    const nameBtn = document.createElement('button');
+    nameBtn.className = 'ps-face-name' + (c.named ? '' : ' add');
+    nameBtn.setAttribute('data-testid', `ps-face-name-${i}`);
+    nameBtn.textContent = c.named ? c.name : 'Name this person';
+    nameBtn.title = c.named ? 'Rename' : 'Add a name';
+    nameBtn.onclick = (e) => { e.stopPropagation(); _faceStartRename(i, nameBtn); };
+    const cnt = document.createElement('span');
+    cnt.className = 'ps-face-count';
+    cnt.textContent = `${c.size} photo${c.size === 1 ? '' : 's'}`;
+    info.append(nameBtn, cnt);
+    el.append(img, info);
+    return el;
+}
+
+// Browse a cluster's photos in the existing lightbox (members are already
+// privacy-filtered by the core; synthesize minimal item objects from paths).
+function _facesOpenCluster(c) {
+    const members = (c.members || []).filter(Boolean);
+    if (!members.length) return;
+    _items = members.map(p => ({ path: p, name: _baseName(p), folder: _parentPath(p) }));
+    _lbOpen(0);
+}
+
+// Inline rename: swap the name button for an input; Enter/blur commits via
+// POST /api/gallery/faces/name (empty name removes it — core persists it in
+// the user's faces.json and re-matches it after rescans).
+function _faceStartRename(i, btn) {
+    const c = _facesClusters[i];
+    if (!c || !btn || !btn.isConnected) return;
+    const before = c.named ? c.name : '';
+    const input = document.createElement('input');
+    input.className = 'ps-face-input';
+    input.type = 'text';
+    input.maxLength = 60;
+    input.value = before;
+    input.placeholder = 'Person name…';
+    input.setAttribute('data-testid', `ps-face-input-${i}`);
+    let done = false;
+    const commit = async () => {
+        if (done) return;
+        done = true;
+        const name = input.value.trim();
+        if (name === before) { _faceCardRefresh(i); return; }   // no change
+        try {
+            const r = await apiFetch('/api/gallery/faces/name', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ cluster_id: c.id, name }),
+            });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
+            c.name = String(d.name || '');
+            c.named = !!c.name;
+            _psToast(c.named ? `Named “${c.name}”` : 'Name removed', 'success');
+        } catch (e) {
+            _psToast('Could not save the name: ' + String((e && e.message) || e), 'error');
+        }
+        _faceCardRefresh(i);
+    };
+    input.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+        else if (e.key === 'Escape') { done = true; _faceCardRefresh(i); }
+    };
+    input.onblur = () => { commit(); };
+    btn.replaceWith(input);
+    input.focus();
+    input.select();
+}
+
+// Re-render one card in place (keeps the panel scroll position).
+function _faceCardRefresh(i) {
+    const c = _facesClusters[i];
+    if (!c) return;
+    const old = document.querySelector(`[data-testid="ps-face-${i}"]`);
+    if (old && old.isConnected) old.replaceWith(_faceCard(c, i));
 }
 
 function _momentsCell() {
@@ -2563,12 +2808,30 @@ function _startStatusPolling() {
 
 function _psOnSearch(v) {
     clearTimeout(_searchTimer);
-    _searchTimer = setTimeout(() => {
-        _query = (v || '').trim();
-        if (!_active()) return;
-        if (_calendarView) { _loadCalendar(); return; }   // filter the month panel too
-        _reloadView();
-    }, 300);
+    _searchTimer = setTimeout(() => { _applySearch(v); }, 300);
+}
+
+// Tag-first search: when the typed text is an exact AI tag (case-insensitive —
+// the core `tag` filter), filter the timeline through it instead of free text.
+// The probe is a limit=1 items query against the caller's cached suggestions;
+// any failure falls back to plain name/folder/camera search. Decision recorded
+// on ethos-packages#47: an exact tag match wins over filename matches.
+async function _applySearch(v) {
+    if (!_active()) return;
+    const q = (v || '').trim();
+    if (_calendarView) { _query = q; _loadCalendar(); return; }   // filter the month panel too
+    const seq = ++_searchSeq;
+    let asTag = false;
+    if (q) {
+        try {
+            const r = await apiFetch(`/api/gallery/items?tag=${encodeURIComponent(q)}&limit=1`);
+            if (r.ok) { const d = await r.json(); asTag = (d.total || 0) > 0; }
+        } catch { asTag = false; }   // probe failure → plain free-text search
+    }
+    if (seq !== _searchSeq || !_active()) return;   // a newer keystroke won
+    if (asTag) { _tagView = q; _query = ''; }
+    else { _tagView = null; _query = q; }
+    _reloadView();
 }
 
 function _psClearSearch() {
@@ -2577,6 +2840,33 @@ function _psClearSearch() {
     if (si) si.value = '';
     if (_calendarView) { _loadCalendar(); return; }
     _reloadView();
+}
+
+// Clear the active AI tag filter (facet chip ×).
+function _psClearTag() {
+    _tagView = null;
+    _reloadView();
+}
+
+// Filter the timeline by an AI tag (tag chips in the photo info panel). Like a
+// search it scopes the item grid: special views are left, the folder scope and
+// free text are cleared, the tag composes with whatever folder is selected.
+function _psFilterByTag(tag) {
+    const t = String(tag || '').trim();
+    if (!t || !_active()) return;
+    _momentsView = false;
+    _mapView = false;
+    _facesView = false;
+    _calendarView = false; _calDay = null;
+    _favView = false;
+    _albumView = null;
+    _cameraView = null;
+    _privateView = false;
+    _tagView = t;
+    _query = '';
+    const si = document.getElementById('ps-search-input');
+    if (si) si.value = '';
+    _renderShell();
 }
 
 // ── Keyboard navigation (P0.10): roving focus across the grid ───────────────
@@ -3213,6 +3503,19 @@ function _lbShow(i) {
 
 // ---- Info panel (EXIF / file metadata) --------------------------------------
 const _metaCache = new Map();   // path -> meta JSON (per page session)
+const _tagsCache = new Map();   // path -> [tag,…] AI suggestions (per page session)
+
+// AI tag suggestions for one photo (Photos ML via the core). Private items and
+// a missing/unreachable engine degrade to no chips — never an error row.
+async function _fetchTagsFor(it) {
+    if (!it || it.private) return [];
+    try {
+        const r = await apiFetch(`/api/gallery/tags?path=${encodeURIComponent(it.path)}`);
+        if (!r.ok) return [];
+        const d = await r.json();
+        return Array.isArray(d.tags) ? d.tags.filter(t => typeof t === 'string' && t) : [];
+    } catch { return []; }
+}
 
 function _fmtShutter(s) {
     if (s == null || !(s > 0)) return '';
@@ -3247,14 +3550,20 @@ function _lbMetaRows(it, meta) {
     return rows;
 }
 
-function _lbMetaRender(panel, it, meta) {
+function _lbMetaRender(panel, it, meta, tags) {
     const rows = _lbMetaRows(it, meta);
-    if (!rows.length) {
+    // AI tag chips (click one to filter the timeline by that tag). The meta
+    // panel is a fixed dark overlay, so the chips get an on-dark palette.
+    const tagHtml = (tags && tags.length)
+        ? `<div class="ps-meta-row"><span class="ps-meta-k">Tags</span><span class="ps-meta-v ps-meta-tags">${tags.map(t =>
+            `<button class="ps-chip" data-testid="ps-meta-tag" title="Show photos tagged “${_escAttr(t)}”" onclick="_psFilterByTag(${_jsArg(t)})">${_svg('sparkles')}<span>${_escHtml(t)}</span></button>`).join('')}</span></div>`
+        : '';
+    if (!rows.length && !tagHtml) {
         panel.innerHTML = `<div class="ps-lb-meta-head"><b>Photo info</b><button class="ps-lb-btn close" onclick="_lbToggleMeta()" title="Close">×</button></div><div class="ps-empty"><span class="ps-empty-ic">${_svg('info')}</span><b>No metadata</b><span>This file carries no EXIF data.</span></div>`;
         return;
     }
     const html = rows.map(([l, v]) =>
-        `<div class="ps-meta-row"><span class="ps-meta-k">${l}</span><span class="ps-meta-v">${v}</span></div>`).join('');
+        `<div class="ps-meta-row"><span class="ps-meta-k">${l}</span><span class="ps-meta-v">${v}</span></div>`).join('') + tagHtml;
     panel.innerHTML = `
         <div class="ps-lb-meta-head"><b>Photo info</b><button class="ps-lb-btn close" onclick="_lbToggleMeta()" title="Close">×</button></div>
         <div class="ps-lb-meta-body">${html}</div>`;
@@ -3268,18 +3577,26 @@ async function _lbMetaRefresh() {
     const it = _lbItems()[_lightboxIndex];
     if (!it) return;
     let meta = _metaCache.get(it.path);
-    if (meta == null) {
+    let tags = _tagsCache.get(it.path);
+    if (meta == null || tags == null) {
         panel.innerHTML = '<div class="ps-loading"><span class="ps-spinner"></span><span>Loading…</span></div>';
         const ps = it.private ? `&ps=${encodeURIComponent(_psToken || '')}` : '';
         try {
-            const r = await apiFetch(`/api/gallery/meta?path=${encodeURIComponent(it.path)}${ps}`);
-            meta = (r.ok) ? await r.json() : {};
-        } catch (_) { meta = {}; }
-        _metaCache.set(it.path, meta);
+            const [m, t] = await Promise.all([
+                meta != null ? Promise.resolve(meta) : (async () => {
+                    const r = await apiFetch(`/api/gallery/meta?path=${encodeURIComponent(it.path)}${ps}`);
+                    return r.ok ? await r.json() : {};
+                })(),
+                tags != null ? Promise.resolve(tags) : _fetchTagsFor(it),
+            ]);
+            meta = m; tags = t;
+        } catch { if (meta == null) meta = {}; if (tags == null) tags = []; }
+        if (meta != null) _metaCache.set(it.path, meta);
+        if (tags != null) _tagsCache.set(it.path, tags);
     }
     // The item may have changed while the request was in flight.
     const cur = _lbItems()[_lightboxIndex];
-    if (cur && cur.path === it.path) _lbMetaRender(panel, it, meta);
+    if (cur && cur.path === it.path) _lbMetaRender(panel, it, meta, tags);
 }
 
 function _lbToggleMeta() {
@@ -3706,6 +4023,8 @@ function renderGallery(winBody) {
     _momentsView = false; _momentsExpanded = null; _momentsTotal = 0; _momentsHighlights = [];
     _calendarView = false; _calMonth = ''; _calDay = null; _calDays = []; _favView = false; _albumView = null; _albums = [];
     _mapView = false; _mapItems = []; _mapTotal = 0; _mapHoverIdx = -1;
+    _facesView = false; _facesClusters = []; _facesEngineOn = false;
+    _tagView = null; _tagsCache.clear();
     _sharedAlbums = [];
     _cameraView = null; _cameras = []; _dayNav = null; _durationCache.clear();
     _lightboxIndex = -1; _fmCollection = null; _counts = {}; _currentFolder = '';
@@ -3757,6 +4076,9 @@ window._psNavMoments = _psNavMoments;
 window._momentsToggleMonth = _momentsToggleMonth;
 window._psNavCalendar = _psNavCalendar;
 window._psNavMap = _psNavMap;
+window._psNavFaces = _psNavFaces;
+window._psFilterByTag = _psFilterByTag;
+window._psClearTag = _psClearTag;
 window._psCalShift = _psCalShift;
 window._psCalPickDay = _psCalPickDay;
 window._psCalClearDay = _psCalClearDay;
