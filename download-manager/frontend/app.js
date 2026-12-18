@@ -432,6 +432,39 @@ export async function render(container, ctx) {
         return parts.join(' · ');
     };
 
+    // ── Source selection (the core `source` field of POST /api/downloads/tasks) ──
+    // '' / 'auto' keeps the core routing, 'direct' pins the built-in HTTP engine,
+    // a provider id pins that link provider. Only configured link providers are
+    // offered — the catalogue comes from /providers, never hardcoded here.
+    const configuredLinkProviders = () => {
+        const linkIds = new Set(state.providers?.slots?.link || []);
+        return providerList().filter((p) => linkIds.has(p.id)
+            && (p.credentials || []).every((f) => !f.secret || f.set));
+    };
+    const urlHost = (url) => {
+        try { return new URL(String(url || '')).hostname.toLowerCase(); } catch { return ''; }
+    };
+    // Known premium file hosters = union of the hoster lists /providers exposes.
+    // Direct HTTP on such a host saves the HTML landing page, not the file.
+    const isKnownHosterUrl = (url) => {
+        const host = urlHost(url);
+        if (!host) return false;
+        for (const p of providerList()) {
+            for (const known of p.hosters || []) {
+                const domain = String(known).toLowerCase();
+                if (domain && (host === domain || host.endsWith('.' + domain))) return true;
+            }
+        }
+        return false;
+    };
+    const sourceInfo = (task) => {
+        const raw = String(task?.source || 'auto');
+        if (raw === 'direct') return { text: 'Direct HTTP', tone: 'is-info', title: 'Pinned to the built-in HTTP engine' };
+        if (raw === 'auto') return { text: 'Auto', tone: '', title: 'Automatic source routing' };
+        if (raw.startsWith('engine:')) return { text: 'Engine', tone: 'is-info', title: `Routed through ${raw.slice(7)}` };
+        return { text: providerLabel(raw), tone: '', title: `Pinned to ${providerLabel(raw)}` };
+    };
+
     // ── Data ───────────────────────────────────────────────────────────────
     async function loadConfig() {
         state.config = await api('/config');
@@ -531,11 +564,14 @@ export async function render(container, ctx) {
                 ${task.status === 'paused' ? `<button class="dm-btn small" type="button" data-action="reset" data-id="${escAttr(task.id)}" data-testid="dm-reset-${escAttr(task.id)}">Reset</button>` : ''}
                 <button class="dm-btn small danger" type="button" data-action="delete" data-id="${escAttr(task.id)}" data-testid="dm-delete-${escAttr(task.id)}">Delete</button>
             </div></td>`;
+        const src = sourceInfo(task);
+        const landingWarn = task.source === 'direct' && isKnownHosterUrl(task.url);
         return `<tr data-task-id="${escAttr(task.id)}" data-status="${escAttr(task.status)}" data-testid="dm-task-${escAttr(task.id)}"${orderable && !compact ? ' draggable="true"' : ''}>
             <td class="dm-handle">${!compact && orderable ? '<span data-drag-handle title="Drag this row to reorder the queue">⣿</span>' : ''}</td>
             <td>
                 <div class="dm-name">${escHtml(task.name)}
                     <span class="dm-tag ${tone}">${escHtml(label)}</span>
+                    <span class="dm-tag ${src.tone}" title="${escAttr(src.title)}" data-testid="dm-task-source-${escAttr(task.id)}">${escHtml(src.text)}</span>${landingWarn ? '<span class="dm-tag is-warn" title="Direct HTTP on a known file hoster saves the HTML landing page, not the file — pick Auto or a provider for the real download." data-testid="dm-task-landing">⚠ Landing page</span>' : ''}
                     ${waiting && task.queue_position ? `<span class="dm-tag is-info">#${task.queue_position}</span>` : ''}
                     ${task.category ? `<span class="dm-tag">${escHtml(task.category)}</span>` : ''}
                     ${extracting ? '<span class="dm-tag is-info">Extracting…</span>' : ''}
@@ -711,6 +747,13 @@ export async function render(container, ctx) {
                 <div class="dm-field full"><label for="dm-add-url">URL or magnet</label>
                     <input class="dm-input" id="dm-add-url" name="url" placeholder="https://example.com/file.iso or magnet:?xt=urn:btih:…" required data-testid="dm-add-url">
                     <p class="dm-hint">${escHtml(providerHint() || 'No provider configured — http(s) links download directly.')}</p></div>
+                <div class="dm-field full"><label for="dm-add-source">Download via</label>
+                    <select class="dm-input" id="dm-add-source" name="source" data-testid="dm-add-source">
+                        <option value="">Auto — known file hoster → link provider, otherwise direct HTTP</option>
+                        <option value="direct">Direct HTTP — built-in engine (http(s) URLs only)</option>
+                        ${configuredLinkProviders().map((p) => `<option value="${escAttr(p.id)}">${escHtml(p.label)}</option>`).join('')}
+                    </select>
+                    <p class="dm-hint" id="dm-add-source-hint" data-testid="dm-add-source-hint">Auto routes known file hosters through your link provider and everything else straight to the HTTP engine.</p></div>
                 <div class="dm-field full"><label for="dm-add-mirrors">Alternative URLs (optional)</label>
                     <textarea class="dm-input" id="dm-add-mirrors" name="mirrors" rows="2" placeholder="One mirror per line — tried in order when the first source fails" data-testid="dm-add-mirrors"></textarea>
                     <p class="dm-hint">Same file on another hoster (direct link or premium link). A mirror restarts the transfer from zero with its own retry budget.</p></div>
@@ -951,6 +994,7 @@ export async function render(container, ctx) {
                 `Size: ${fmtBytes(task.downloaded)} / ${fmtBytes(task.size)}`,
                 `Speed: ${fmtSpeed(task.speed)}`,
                 `Provider: ${task.provider || '—'}${task.debrid_status ? ` (${task.debrid_status})` : ''}`,
+                `Download via: ${sourceInfo(task).text}`,
                 `Created: ${fmtTime(task.created_at)}`,
                 `Finished: ${fmtTime(task.finished_at)}`,
                 `Destination: ${task.path || '—'}`,
@@ -1015,10 +1059,12 @@ export async function render(container, ctx) {
         if (!url) return notify('URL is required', 'error');
         const mirrors = (form.querySelector('[name="mirrors"]')?.value || '')
             .split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 10);
+        const source = form.querySelector('[name="source"]')?.value || '';
         const body = { url, name: form.querySelector('[name="name"]').value.trim() || null,
             folder: form.querySelector('[name="folder"]').value.trim() || null,
             category: form.querySelector('[name="category"]').value || null,
-            ...(mirrors.length ? { mirrors } : {}) };
+            ...(mirrors.length ? { mirrors } : {}),
+            ...(source ? { source } : {}) };
         try {
             const task = await postJson('/tasks', body);
             notify(task?.duplicate ? 'Already in the list' : 'Download started',
@@ -1413,7 +1459,20 @@ export async function render(container, ctx) {
         if (filter) { state.filter = filter.dataset.filter; renderView(); }
     }
 
+    function updateSourceHint() {
+        const sel = $('#dm-add-source');
+        const urlInput = $('#dm-add-url');
+        const hint = $('#dm-add-source-hint');
+        if (!sel || !urlInput || !hint) return;
+        const warn = sel.value === 'direct' && isKnownHosterUrl(urlInput.value.trim());
+        hint.classList.toggle('dm-danger', warn);
+        hint.textContent = warn
+            ? '⚠ This host serves an HTML landing page — Direct HTTP would save the web page, not the file. Pick Auto or a provider for the real file.'
+            : 'Auto routes known file hosters through your link provider and everything else straight to the HTTP engine.';
+    }
+
     function onChange(event) {
+        if (event.target.id === 'dm-add-source') { updateSourceHint(); return; }
         if (event.target.dataset.role === 'sort') { state.sort = event.target.value; renderView(); return; }
         if (event.target.dataset.action === 'pkg-limit') {
             void packageLimit(event.target.dataset.key, Number(event.target.value));
@@ -1428,6 +1487,7 @@ export async function render(container, ctx) {
 
     function onInput(event) {
         if (event.target.id === 'dm-quick-url') { state.quickUrl = event.target.value; return; }
+        if (event.target.id === 'dm-add-url') { updateSourceHint(); return; }
         if (event.target.dataset.role !== 'search') return;
         state.search = event.target.value;
         const needle = state.search.trim().toLowerCase();
