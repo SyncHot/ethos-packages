@@ -57,6 +57,7 @@ const ICONS = {
     timeline: '<path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h6"/>',
     star: '<path d="M12 3.8l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/>',
     calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3.5 10h17"/>',
+    mapPin: '<path d="M12 21s-6.5-5.35-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.65 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/>',
     lock: '<rect x="4.5" y="10" width="15" height="10" rx="2.4"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/>',
     folder: '<path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.8l1.8 2.2h7.4a2 2 0 0 1 2 2v6.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
     folderPlus: '<path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.8l1.8 2.2h7.4a2 2 0 0 1 2 2v6.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 11v5"/><path d="M9.5 13.5h5"/>',
@@ -130,6 +131,12 @@ let _calendarView = false;  // Calendar home instead of a folder grid
 let _calMonth = '';         // 'YYYY-MM' currently shown on the calendar
 let _calDay = null;         // 'YYYY-MM-DD' | null — day picked for the item grid
 let _calDays = [];          // [{date,count,videos,images,samples}] from /calendar
+let _mapView = false;       // Map home instead of a folder grid
+let _mapItems = [];         // [{path,name,folder,taken,lat,lon,thumb}] from /api/gallery/geo
+let _mapTotal = 0;          // total geo-tagged items (may exceed the loaded page)
+let _mapHoverIdx = -1;      // marker under the cursor (-1 → none)
+let _mapThemeObs = null;    // re-draws the canvas when EthOS toggles light/dark
+let _mapResizeFn = null;    // window resize handler while the map is mounted
 let _favView = false;       // Favorites view (starred items)
 let _albumView = null;      // album id being viewed | '@owner:id' for a shared album
 let _albums = [];           // [{id,name,count,created}] from /api/gallery/albums
@@ -449,6 +456,18 @@ function _ensureStyles() {
         .ps-cal-qbtn{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-2);cursor:pointer;flex-shrink:0;}
         .ps-cal-qbtn:hover{background:var(--surface-2);color:var(--text-1);}
         .ps-cal-qbtn svg{width:13px;height:13px;}
+
+        /* ── Map view (geo-tagged photos) ───────────────────────────────── */
+        .ps-map-card{margin:16px 18px 6px;border-radius:18px;background:var(--surface-1);border:1px solid var(--border);overflow:hidden;}
+        .ps-map-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap;row-gap:4px;}
+        .ps-map-count{font-size:12.5px;font-weight:600;color:var(--text-1);}
+        .ps-map-hint{font-size:11px;color:var(--text-3);}
+        .ps-map-wrap{position:relative;padding:10px;}
+        .ps-map-wrap canvas{display:block;width:100%;border-radius:12px;}
+        .ps-map-tip{position:absolute;transform:translate(-50%,calc(-100% - 12px));background:var(--surface-0);border:1px solid var(--border);color:var(--text-1);border-radius:9px;padding:6px 10px;font-size:11.5px;pointer-events:none;display:flex;flex-direction:column;gap:1px;box-shadow:0 8px 20px -8px rgba(0,0,0,.45);z-index:5;max-width:230px;}
+        .ps-map-tip.below{transform:translate(-50%,14px);}
+        .ps-map-tip b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;}
+        .ps-map-tip span{color:var(--text-3);font-size:10.5px;}
         .ps-cal-daychip{flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--surface-1);border:1px solid var(--border);color:var(--text-2);font-size:12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
         .ps-cal-daychip:hover{border-color:var(--accent);color:var(--text-1);}
         .ps-cal-daychip svg{width:13px;height:13px;flex-shrink:0;}
@@ -776,6 +795,10 @@ async function _reloadView() {
 function _renderShell() {
     if (!_body) return;
     if (_observer) { _observer.disconnect(); _observer = null; }
+    // Map listeners are re-bound after each render (_mapBindCanvas); drop the
+    // old ones so they cannot fire against a detached canvas.
+    if (_mapThemeObs) { _mapThemeObs.disconnect(); _mapThemeObs = null; }
+    if (_mapResizeFn) { window.removeEventListener('resize', _mapResizeFn); _mapResizeFn = null; }
     const cell = _cellPx();
     _body.innerHTML = `
         <div class="ps-app" data-testid="ps-shell">
@@ -872,6 +895,12 @@ function _renderShell() {
         const grid = document.getElementById('ps-grid');
         if (grid) grid.style.display = 'none';
         _loadMoments();
+    } else if (_mapView) {
+        const ctl = document.querySelector('[data-testid="ps-toolbar-controls"]');
+        if (ctl) ctl.style.display = 'none';
+        const grid = document.getElementById('ps-grid');
+        if (grid) grid.style.display = 'none';
+        _loadMap();
     } else {
         const host = document.getElementById('ps-moments');
         if (host) host.remove();
@@ -1019,12 +1048,13 @@ async function _renderSidebar() {
     ]);
     if (!_active()) return;
     _updateHeading();
-    const special = _momentsView || _calendarView || _favView || _albumView || _privateView || _cameraView;
+    const special = _momentsView || _calendarView || _mapView || _favView || _albumView || _privateView || _cameraView;
     let html = `<div class="ps-nav-group" style="padding-top:8px;">Library</div>`;
     html += _navRow('ps-nav-moments', 'sparkles', 'Moments', null, _momentsView, '_psNavMoments()', 'Curated highlights and month timeline');
     html += _navRow('ps-nav-all', 'grid', 'All Photos', _counts.all, !special && _currentFolder === '', '_psNavAll()', 'Everything in your library');
     html += _navRow('ps-nav-favorites', 'star', 'Favorites', null, _favView, '_psNavFavorites()', 'Photos you starred');
     html += _navRow('ps-nav-calendar', 'calendar', 'Calendar', null, _calendarView, '_psNavCalendar()', 'Browse photos by day on a calendar');
+    html += _navRow('ps-nav-map', 'mapPin', 'Map', null, _mapView, '_psNavMap()', 'Geo-tagged photos on a world map');
     html += _navRow('ps-nav-private', 'lock', 'Private', _counts.private, _privateView, '_psNavPrivate()', 'Hidden items — encrypted at rest');
     html += `<div class="ps-nav-group" data-testid="ps-albums-header">Albums
         <button data-testid="ps-album-new" onclick="_psAlbumCreate()" title="New album">${_svg('plus')}</button></div>`;
@@ -1070,6 +1100,7 @@ function _navRow(testid, icon, label, count, active, onclick, title, actions) {
 function _viewTitle() {
     if (_momentsView) return ['Moments', 'Rediscover your library'];
     if (_calendarView) return ['Calendar', 'Browse your photos by day'];
+    if (_mapView) return ['Map', 'Where your photos were taken'];
     if (_favView) return ['Favorites', 'Everything you starred'];
     if (_albumView) {
         const a = _albumMeta();
@@ -1096,6 +1127,7 @@ function _psNavFolder(i) { const f = _cfg.folders[i]; if (f) _psSelectFolder(f.p
 function _psNavCamera(cam) {
     _cameraView = cam || null;
     _momentsView = false;
+    _mapView = false;
     _calendarView = false; _calDay = null;
     _favView = false;
     _albumView = null;
@@ -1149,6 +1181,7 @@ async function _psNavPrivate() {
         if (!ok || !_psToken) return;   // cancelled / wrong PIN → stay where we are
     }
     _momentsView = false;
+    _mapView = false;
     _calendarView = false; _calDay = null;
     _favView = false;
     _albumView = null;
@@ -1182,10 +1215,11 @@ function _psSelectFolder(path) {
     // Special views (Calendar, Favorites, Album, Camera, Private, Moments) all
     // reset `_currentFolder` to '', so a plain "path === _currentFolder" check
     // used to make the sidebar "All Photos" entry a no-op from those views.
-    const inSpecialView = _privateView || _momentsView || _calendarView
+    const inSpecialView = _privateView || _momentsView || _calendarView || _mapView
         || _favView || _albumView || _cameraView;
     _privateView = false;
     _momentsView = false;
+    _mapView = false;
     _calendarView = false; _calDay = null;
     _favView = false;
     _albumView = null;
@@ -1378,6 +1412,7 @@ function _psSetViewMode(mode) {
 function _psNavMoments() {
     if (_momentsView && !_query) return;
     _momentsView = true;
+    _mapView = false;
     _calendarView = false; _calDay = null;
     _favView = false;
     _albumView = null;
@@ -1404,6 +1439,7 @@ function _psNavFavorites() {
     _cameraView = null;
     _privateView = false;
     _momentsView = false;
+    _mapView = false;
     _calendarView = false; _calDay = null;
     _currentFolder = '';
     _query = '';
@@ -1419,6 +1455,7 @@ function _psNavAlbum(id) {
     _cameraView = null;
     _privateView = false;
     _momentsView = false;
+    _mapView = false;
     _calendarView = false; _calDay = null;
     _favView = false;
     _currentFolder = '';
@@ -1436,6 +1473,7 @@ async function _psNavCalendar() {
     _calendarView = true;
     _privateView = false;
     _momentsView = false;
+    _mapView = false;
     _currentFolder = '';
     _calDay = null;
     _calMonth = _calCurrentMonth();
@@ -1783,6 +1821,286 @@ function _renderCalendarPanel() {
     if (grid && !_calDay) {
         grid.innerHTML = `<div class="ps-empty" data-testid="ps-cal-hint"><span class="ps-empty-ic">${_svg('calendar')}</span><b>Pick a day</b><span>Days with photos are highlighted on the calendar.</span></div>`;
     }
+}
+
+// ── Map view (F-10e): geo-tagged photos on a world map ───────────────────────
+// The EthOS CSP is ``img-src 'self' data: blob:``, so remote tile servers are
+// out; this is the documented v1 fallback — an equirectangular canvas plot of
+// the markers over a graticule background. Data comes from /api/gallery/geo
+// (core-scoped, private/encrypted items never included). Clicking a marker
+// opens the photo in the lightbox, which navigates the geo list.
+
+function _psNavMap() {
+    if (_mapView && !_query) return;
+    _mapView = true;
+    _momentsView = false;
+    _calendarView = false; _calDay = null;
+    _favView = false;
+    _albumView = null;
+    _cameraView = null;
+    _privateView = false;
+    _currentFolder = '';
+    _query = '';
+    const si = document.getElementById('ps-search-input');
+    if (si) si.value = '';
+    _renderShell();
+}
+
+async function _loadMap() {
+    const scroll = document.getElementById('ps-grid-scroll');
+    if (!scroll || !_mapView) return;
+    let host = document.getElementById('ps-map-host');
+    if (!host) {
+        host = document.createElement('div');
+        host.id = 'ps-map-host';
+        const sentinel = document.getElementById('ps-sentinel');
+        scroll.insertBefore(host, sentinel || null);
+    }
+    host.innerHTML = '<div class="ps-loading"><span class="ps-spinner"></span><span>Loading map…</span></div>';
+    // The lightbox navigates this list; keep the paged grid inert while open.
+    _items = []; _offset = 0; _total = 0;
+    try {
+        const r = await apiFetch('/api/gallery/geo?limit=2000');
+        if (!r.ok || !_active() || !_mapView) return;
+        const d = await r.json();
+        _mapItems = (d.items || []).filter(it => it.lat != null && it.lon != null);
+        _mapTotal = Number(d.total) || _mapItems.length;
+        _renderMapPanel();
+    } catch (e) {
+        if (_active() && _mapView) {
+            host.replaceChildren(_mapStateNode('ps-map-error', 'Could not load map', e.message));
+        }
+    }
+}
+
+// Icon as a DOM node (parsed, never injected) so the map states can be built
+// without innerHTML — file names and error messages go in via textContent.
+function _svgNode(name) {
+    const markup = _svg(name).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+    const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
+    const el = doc.documentElement;
+    if (!el || doc.getElementsByTagName('parsererror').length) return document.createComment('icon');
+    return document.importNode(el, true);
+}
+
+function _mapStateNode(testid, title, body) {
+    const div = document.createElement('div');
+    div.className = 'ps-empty';
+    div.setAttribute('data-testid', testid);
+    const ic = document.createElement('span');
+    ic.className = 'ps-empty-ic';
+    ic.appendChild(_svgNode('mapPin'));
+    const b = document.createElement('b');
+    b.textContent = title;
+    const sp = document.createElement('span');
+    sp.textContent = body;
+    div.append(ic, b, sp);
+    return div;
+}
+
+function _renderMapPanel() {
+    const host = document.getElementById('ps-map-host');
+    if (!host || !_mapView) return;
+    if (!_mapItems.length) {
+        host.replaceChildren(_mapStateNode('ps-map-empty', 'No geo-tagged photos',
+            'Photos whose EXIF data carries a GPS location will appear here after the next library scan.'));
+        return;
+    }
+    const shown = _mapItems.length;
+    const card = document.createElement('div');
+    card.className = 'ps-map-card';
+    card.setAttribute('data-testid', 'ps-map-panel');
+    const head = document.createElement('div');
+    head.className = 'ps-map-head';
+    const count = document.createElement('span');
+    count.className = 'ps-map-count';
+    count.setAttribute('data-testid', 'ps-map-count');
+    count.textContent = `${shown} geo-tagged photo${shown === 1 ? '' : 's'}${_mapTotal > shown ? ` of ${_mapTotal}` : ''}`;
+    const hint = document.createElement('span');
+    hint.className = 'ps-map-hint';
+    hint.textContent = 'Click a marker to open the photo';
+    head.append(count, hint);
+    const wrapEl = document.createElement('div');
+    wrapEl.className = 'ps-map-wrap';
+    wrapEl.setAttribute('data-testid', 'ps-map-wrap');
+    const canvas = document.createElement('canvas');
+    canvas.id = 'ps-map-canvas';
+    canvas.setAttribute('data-testid', 'ps-map-canvas');
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'Map of geo-tagged photos');
+    const tip = document.createElement('div');
+    tip.id = 'ps-map-tip';
+    tip.className = 'ps-map-tip';
+    tip.style.display = 'none';
+    wrapEl.append(canvas, tip);
+    card.append(head, wrapEl);
+    host.replaceChildren(card);
+    _mapBindCanvas();
+}
+
+function _mapColors() {
+    const cs = getComputedStyle(document.querySelector('.ps-app') || document.body);
+    const v = (name, fb) => (cs.getPropertyValue(name) || '').trim() || fb;
+    return {
+        bg: v('--surface-1', '#12161f'),
+        grid: v('--border', 'rgba(148,163,184,.18)'),
+        marker: v('--accent', '#3b82f6'),
+        ring: v('--surface-0', '#0b0e14'),
+        text: v('--text-3', '#8b95a5'),
+    };
+}
+
+function _mapNiceStep(span) {
+    const steps = [0.5, 1, 2, 5, 10, 15, 30, 45, 90];
+    for (const s of steps) if (span / s <= 8) return s;
+    return 90;
+}
+
+function _mapDraw(canvas) {
+    const wrap = canvas.parentElement;
+    if (!wrap || !_mapView) return;
+    const w = Math.max(300, wrap.clientWidth - 20 || 640);
+    const h = Math.round(Math.min(560, Math.max(300, w * 0.5)));
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const C = _mapColors();
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const items = _mapItems;
+    let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+    for (const it of items) {
+        if (it.lat < minLat) minLat = it.lat;
+        if (it.lat > maxLat) maxLat = it.lat;
+        if (it.lon < minLon) minLon = it.lon;
+        if (it.lon > maxLon) maxLon = it.lon;
+    }
+    // Pad degenerate spans so a single photo does not blow the projection up.
+    const padLat = Math.max((maxLat - minLat) * 0.12, 0.25);
+    const padLon = Math.max((maxLon - minLon) * 0.12, 0.25);
+    minLat = Math.max(minLat - padLat, -85); maxLat = Math.min(maxLat + padLat, 85);
+    minLon = Math.max(minLon - padLon, -180); maxLon = Math.min(maxLon + padLon, 180);
+
+    const m = 26;   // margin for the graticule labels
+    const px = lon => m + (lon - minLon) / ((maxLon - minLon) || 1) * (w - 2 * m);
+    const py = lat => m + (maxLat - lat) / ((maxLat - minLat) || 1) * (h - 2 * m);
+
+    // Graticule + degree labels — the only "geography" without remote tiles.
+    ctx.strokeStyle = C.grid;
+    ctx.lineWidth = 1;
+    ctx.font = '10px ui-monospace,SFMono-Regular,Menlo,monospace';
+    ctx.fillStyle = C.text;
+    const latStep = _mapNiceStep(maxLat - minLat);
+    for (let la = Math.ceil(minLat / latStep) * latStep; la <= maxLat + 1e-9; la += latStep) {
+        const y = py(la);
+        ctx.beginPath(); ctx.moveTo(m, y); ctx.lineTo(w - m, y); ctx.stroke();
+        ctx.fillText(`${la.toFixed(latStep < 1 ? 1 : 0)}°`, 4, Math.max(y - 3, 10));
+    }
+    const lonStep = _mapNiceStep(maxLon - minLon);
+    for (let lo = Math.ceil(minLon / lonStep) * lonStep; lo <= maxLon + 1e-9; lo += lonStep) {
+        const x = px(lo);
+        ctx.beginPath(); ctx.moveTo(x, m); ctx.lineTo(x, h - m); ctx.stroke();
+        ctx.fillText(`${lo.toFixed(lonStep < 1 ? 1 : 0)}°`, Math.min(x + 3, w - 26), h - 8);
+    }
+
+    // Markers; hit-test list kept in CSS px for click/hover.
+    const pts = [];
+    items.forEach((it, i) => {
+        const x = px(it.lon), y = py(it.lat);
+        pts.push({ x, y, i });
+        const hov = i === _mapHoverIdx;
+        ctx.beginPath();
+        ctx.arc(x, y, hov ? 6.5 : 4.2, 0, Math.PI * 2);
+        ctx.fillStyle = C.marker;
+        ctx.globalAlpha = hov ? 1 : 0.85;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = hov ? 2 : 1.4;
+        ctx.strokeStyle = C.ring;
+        ctx.stroke();
+    });
+    canvas._mapPts = pts;
+}
+
+function _mapHit(canvas, ev) {
+    const r = canvas.getBoundingClientRect();
+    const x = ev.clientX - r.left, y = ev.clientY - r.top;
+    let best = -1, bestD = 14 * 14;
+    for (const p of (canvas._mapPts || [])) {
+        const d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
+        if (d < bestD) { bestD = d; best = p.i; }
+    }
+    return best;
+}
+
+function _mapOnClick(ev) {
+    const canvas = ev.currentTarget;
+    const i = _mapHit(canvas, ev);
+    if (i < 0 || !_mapItems[i]) return;
+    _items = _mapItems.slice();   // lightbox navigates the geo list
+    _lbOpen(i);
+}
+
+function _mapOnMove(ev) {
+    const canvas = ev.currentTarget;
+    const i = _mapHit(canvas, ev);
+    const tip = document.getElementById('ps-map-tip');
+    if (i !== _mapHoverIdx) {
+        _mapHoverIdx = i;
+        _mapDraw(canvas);
+    }
+    if (!tip) return;
+    if (i < 0) { tip.style.display = 'none'; canvas.style.cursor = 'default'; return; }
+    canvas.style.cursor = 'pointer';
+    const it = _mapItems[i];
+    const p = (canvas._mapPts || []).find(q => q.i === i);
+    if (!p) return;
+    const b = document.createElement('b');
+    b.textContent = it.name;
+    tip.replaceChildren(b);
+    if (it.taken) {
+        const s = document.createElement('span');
+        s.textContent = _fmtDate(it.taken);
+        tip.appendChild(s);
+    }
+    tip.style.display = 'flex';
+    // +10: the canvas sits inside .ps-map-wrap's 10px padding; the tip is
+    // absolutely positioned against the wrap. Flip below near the top edge.
+    const wrapW = canvas.parentElement ? canvas.parentElement.clientWidth : 400;
+    tip.classList.toggle('below', p.y < 70);
+    tip.style.left = Math.min(Math.max(p.x + 10, 85), Math.max(wrapW - 85, 85)) + 'px';
+    tip.style.top = (p.y + 10) + 'px';
+}
+
+function _mapOnLeave() {
+    const canvas = document.getElementById('ps-map-canvas');
+    const tip = document.getElementById('ps-map-tip');
+    if (tip) tip.style.display = 'none';
+    if (canvas && _mapHoverIdx !== -1) { _mapHoverIdx = -1; _mapDraw(canvas); }
+}
+
+function _mapBindCanvas() {
+    const canvas = document.getElementById('ps-map-canvas');
+    if (!canvas) return;
+    _mapDraw(canvas);
+    canvas.addEventListener('click', _mapOnClick);
+    canvas.addEventListener('mousemove', _mapOnMove);
+    canvas.addEventListener('mouseleave', _mapOnLeave);
+    // Window resize + EthOS light/dark toggle (class on <html>) both need an
+    // explicit re-draw — canvas pixels do not follow CSS variables by them-
+    // selves. Old listeners were dropped at the top of _renderShell().
+    _mapResizeFn = () => { if (_mapView) _mapDraw(canvas); };
+    window.addEventListener('resize', _mapResizeFn);
+    _mapThemeObs = new MutationObserver(() => {
+        if (_mapView && document.getElementById('ps-map-canvas')) _mapDraw(canvas);
+    });
+    _mapThemeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 }
 
 function _momentsCell() {
@@ -3387,6 +3705,7 @@ function renderGallery(winBody) {
     _psViewMode = 'grid'; _monthMeta = {}; _lastMonthKey = null; _lastDayKey = null;
     _momentsView = false; _momentsExpanded = null; _momentsTotal = 0; _momentsHighlights = [];
     _calendarView = false; _calMonth = ''; _calDay = null; _calDays = []; _favView = false; _albumView = null; _albums = [];
+    _mapView = false; _mapItems = []; _mapTotal = 0; _mapHoverIdx = -1;
     _sharedAlbums = [];
     _cameraView = null; _cameras = []; _dayNav = null; _durationCache.clear();
     _lightboxIndex = -1; _fmCollection = null; _counts = {}; _currentFolder = '';
@@ -3437,6 +3756,7 @@ window._psSetViewMode = _psSetViewMode;
 window._psNavMoments = _psNavMoments;
 window._momentsToggleMonth = _momentsToggleMonth;
 window._psNavCalendar = _psNavCalendar;
+window._psNavMap = _psNavMap;
 window._psCalShift = _psCalShift;
 window._psCalPickDay = _psCalPickDay;
 window._psCalClearDay = _psCalClearDay;
