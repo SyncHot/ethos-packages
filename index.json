@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-18T01:22:08+00:00",
+  "generated_at": "2026-12-18T01:54:20+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -403,6 +403,28 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos/manifest.json",
       "manifest_sha256": "4c1f770d954c124a62689831f7ca55f7b49c9f02be9cc08d32a7780de7d7158d",
       "size_bytes": 206185
+    },
+    {
+      "id": "ethos-photos-ml",
+      "name": "Photos ML",
+      "version": "1.0.0",
+      "description": "Face clustering for the Photos app: groups photos of the same person so Photos can offer people albums. Detection (YuNet) and recognition (SFace) run as ONNX models inside a private environment that only this package installs — the heavy ML stack never enters the EthOS core. The core supplies explicit image paths (private items are excluded before the call) and gets back clusters with one representative photo per person; re-runs are incremental.",
+      "icon": "👥",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/icon.svg",
+      "category": "media",
+      "author": "SyncHot",
+      "homepage": "https://github.com/SyncHot/ethos-packages",
+      "license": "MIT",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "venv",
+      "capabilities": [],
+      "system_requires": [],
+      "screenshots": [],
+      "changelog": "1.0.0: first release. Face clustering engine for Photos: YuNet detection + SFace embeddings over ONNX models in a private venv (OpenCV stays out of the core), loopback REST API (scan trigger/status, clusters with a representative photo per person), incremental re-runs with a package-owned embedding cache.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/manifest.json",
+      "manifest_sha256": "0e2ea4fb19cccf317320c3d9ba836ac9486eb3666864918525b6b22cab8bdfa6",
+      "size_bytes": 38946671
     },
     {
       "id": "ethos-rss",
