@@ -9,20 +9,26 @@ face clusters with one representative photo per cluster.
 Pipeline: YuNet face detection -> SFace embeddings -> deterministic
 average-linkage clustering over cosine similarity. Both models are ONNX files
 shipped with the package; OpenCV's DNN module runs them, so no onnxruntime is
-needed. Re-runs are incremental: unchanged images (same mtime+size) reuse the
-embeddings cached in ETHOS_PACKAGE_DATA_DIR/state.json.
+needed. AI tag suggestions run MobileNetV2 (ImageNet-1k) through the same DNN
+runtime. Re-runs are incremental: unchanged images (same mtime+size) reuse the
+embeddings and tags cached in ETHOS_PACKAGE_DATA_DIR/state.json.
 
 Endpoints (loopback only, called by the core through package_client.py)
     GET  /health            {"ok": true, ...}
     POST /scan  {paths}     start/refresh the analysis job (202 accepted)
-    GET  /status            {"state", "processed", "total", ...}
+    GET  /status            {"state", "processed", "total", "tags", ...}
     GET  /clusters          {"clusters": [{id, representative, size, members}], ...}
+    GET  /tags?path=...     suggested tags for one photo (computed + cached on miss)
+    GET  /tags              tag-cache summary
+    POST /tag-scan {paths}  incremental batch tagging job (202 accepted)
 
 Environment
     ETHOS_PACKAGE_PORT      listen port (default 8101)
     ETHOS_PACKAGE_DATA_DIR  private state directory (required by the supervisor)
     PHOTOS_ML_MATCH_THRESHOLD   cosine-similarity merge threshold (default 0.40)
     PHOTOS_ML_MAX_PATHS     max image paths per scan (default 20000)
+    PHOTOS_ML_TAG_TOPK      classes kept as tags per photo (default 5)
+    PHOTOS_ML_TAG_MIN_SCORE minimum softmax probability for a tag (default 0.05)
 """
 
 import json
@@ -31,8 +37,9 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 
-TOOL_VERSION = "1.0.0"
+TOOL_VERSION = "1.1.0"
 
 
 def _env_number(name: str, default: float) -> float:
@@ -65,16 +72,31 @@ DETECT_NMS = 0.3
 MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models")
 YUNET_MODEL = os.path.join(MODEL_DIR, "face_detection_yunet_2023mar.onnx")
 SFACE_MODEL = os.path.join(MODEL_DIR, "face_recognition_sface_2021dec.onnx")
+TAG_MODEL = os.path.join(MODEL_DIR, "mobilenetv2-12.onnx")
+TAG_LABELS = os.path.join(MODEL_DIR, "imagenet_classes.txt")
+# Tag suggestions: the top-K ImageNet classes above the probability floor
+# become per-photo tags; a synset's first synonym is kept ("lakeside,
+# lakeshore" -> "lakeside"). Both knobs are env-tunable for the Photos UI.
+TAG_TOPK = int(_env_number("PHOTOS_ML_TAG_TOPK", 5))
+TAG_MIN_SCORE = _env_number("PHOTOS_ML_TAG_MIN_SCORE", 0.05)
+TAG_MAX_STORED = 8
+TAG_SAVE_EVERY = 25  # persist tag-scan progress every N computed photos
 
 import cv2  # noqa: E402  # type: ignore  (package venv only — host has no cv2)
 import numpy as np  # noqa: E402
 
 _lock = threading.Lock()
-_state = {"version": 1, "images": {}}  # path -> {mtime, size, faces: [[emb], ...]}
+# images: path -> {key, faces: [[emb], ...]}      (face clustering cache)
+# tags:   path -> {key, tags: [str], computed_at} (AI tag suggestions)
+_state = {"version": 2, "images": {}, "tags": {}}
 _job = {"state": "idle", "processed": 0, "total": 0, "last_run_at": None,
         "last_error": None}
+_tag_job = {"state": "idle", "processed": 0, "total": 0, "last_run_at": None,
+            "last_error": None, "cached": 0, "computed": 0, "evicted": 0}
 _detector = None
 _recognizer = None
+_tag_net = None
+_tag_labels = None
 
 
 def _log(level: str, message: str) -> None:
@@ -227,8 +249,11 @@ def _load_state() -> None:
         with open(STATE_PATH, encoding="utf-8") as handle:
             loaded = json.load(handle)
         if isinstance(loaded, dict) and isinstance(loaded.get("images"), dict):
-            _state = {"version": 1, "images": loaded["images"]}
-            _log("info", f"state loaded ({len(_state['images'])} images)")
+            tags = loaded.get("tags")  # v1 state files have no tags yet
+            _state = {"version": 2, "images": loaded["images"],
+                      "tags": tags if isinstance(tags, dict) else {}}
+            _log("info", f"state loaded ({len(_state['images'])} images, "
+                         f"{len(_state['tags'])} tagged)")
     except FileNotFoundError:
         _log("info", "no state yet, starting fresh")
     except (ValueError, OSError) as exc:
@@ -236,11 +261,15 @@ def _load_state() -> None:
 
 
 def _save_state() -> bool:
-    """Persist state atomically; returns False when the disk is unavailable."""
+    """Persist state atomically; returns False when the disk is unavailable.
+
+    Callers must NOT hold _lock — the dump itself runs under it so a concurrent
+    scan/tag job cannot mutate the dicts mid-iteration.
+    """
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
         tmp = STATE_PATH + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as handle:
+        with _lock, open(tmp, "w", encoding="utf-8") as handle:
             json.dump(_state, handle)
         os.replace(tmp, STATE_PATH)
         return True
@@ -333,6 +362,183 @@ def _start_scan(paths: list) -> tuple:
 
 
 # ---------------------------------------------------------------------------
+# AI tag suggestions — MobileNetV2 (ImageNet-1k) over OpenCV DNN
+# ---------------------------------------------------------------------------
+
+TAG_MEAN = (0.485, 0.456, 0.406)
+TAG_STD = (0.229, 0.224, 0.225)
+
+
+def _ensure_tagger() -> None:
+    global _tag_net, _tag_labels
+    if _tag_net is not None:
+        return
+    if not os.path.isfile(TAG_MODEL) or not os.path.isfile(TAG_LABELS):
+        raise RuntimeError("tagging model or labels missing")
+    try:
+        with open(TAG_LABELS, encoding="utf-8") as handle:
+            labels = [line.strip() for line in handle if line.strip()]
+    except (OSError, UnicodeDecodeError) as exc:
+        raise RuntimeError(f"tag labels unreadable: {exc}") from exc
+    if len(labels) != 1000:
+        raise RuntimeError(f"expected 1000 ImageNet labels, got {len(labels)}")
+    _tag_net = cv2.dnn.readNetFromONNX(TAG_MODEL)
+    _tag_labels = labels
+    _log("info", "tagging model loaded (mobilenetv2 / imagenet-1k)")
+
+
+def _tag_image(path: str) -> list:
+    """Suggested tags for one image: top-K classes above the score floor.
+
+    `path` comes from the core over loopback — the core enforces privacy
+    exclusions before calling, this service only reads what it is given.
+    """
+    net, labels = _tag_net, _tag_labels
+    if net is None or labels is None:
+        raise RuntimeError("tagging model is not loaded")
+    try:
+        info = os.stat(path)
+        if info.st_size > MAX_IMAGE_BYTES:
+            raise ValueError("image larger than 32 MB")
+        with open(path, "rb") as handle:
+            data = handle.read()
+    except OSError as exc:
+        raise ValueError(f"unreadable image: {exc}") from exc
+    image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        raise ValueError("not a decodable image")
+    rgb = cv2.resize(image[:, :, ::-1], (224, 224), interpolation=cv2.INTER_AREA)
+    pixels = rgb.astype(np.float32) / 255.0
+    mean = np.asarray(TAG_MEAN, dtype=np.float32)
+    std = np.asarray(TAG_STD, dtype=np.float32)
+    blob = np.ascontiguousarray(((pixels - mean) / std).transpose(2, 0, 1)[None])
+    net.setInput(blob, "input")
+    logits = net.forward("output")[0].astype(np.float64)
+    exp = np.exp(logits - logits.max())
+    probs = exp / exp.sum()
+    tags = []
+    for index in np.argsort(-probs, kind="stable"):
+        if len(tags) >= TAG_TOPK or probs[index] < TAG_MIN_SCORE:
+            break
+        # ImageNet synsets can list synonyms ("lakeside, lakeshore") — keep the first
+        tag = labels[int(index)].split(",")[0].strip().lower()
+        if tag and tag not in tags:
+            tags.append(tag)
+    return tags[:TAG_MAX_STORED]
+
+
+def _tags_for_path(path: str) -> tuple:
+    """Cached or freshly computed tags for one path. Returns (status, payload)."""
+    if not os.path.isfile(path):
+        return 404, {"error": f"not a file: {path}"}
+    try:
+        info = os.stat(path)
+    except OSError as exc:
+        return 404, {"error": f"unreadable: {exc}"}
+    key = _cache_key(info)
+    with _lock:
+        cached = _state["tags"].get(path)
+    if cached and cached.get("key") == key:
+        return 200, {"path": path, "tags": cached.get("tags", []),
+                     "cached": True, "computed_at": cached.get("computed_at")}
+    try:
+        _ensure_tagger()
+    except (RuntimeError, cv2.error) as exc:
+        return 503, {"error": f"tagging unavailable: {exc}"}
+    try:
+        tags = _tag_image(path)
+    except (ValueError, RuntimeError, cv2.error, OSError) as exc:
+        return 422, {"error": f"cannot tag image: {exc}"}
+    entry = {"key": key, "tags": tags, "computed_at": time.time()}
+    with _lock:
+        _state["tags"][path] = entry
+    _save_state()
+    return 200, {"path": path, "tags": tags, "cached": False,
+                 "computed_at": entry["computed_at"]}
+
+
+def _run_tag_scan(paths: list) -> None:
+    started = time.time()
+    try:
+        _ensure_tagger()
+        tags_state = _state["tags"]
+        kept = computed = 0
+        since_save = 0
+        for position, path in enumerate(paths):
+            with _lock:
+                _tag_job["processed"] = position + 1
+            if not os.path.isfile(path):
+                continue
+            try:
+                info = os.stat(path)
+            except OSError as exc:
+                _log("warning", f"tag-scan skip {path}: {exc}")
+                continue
+            cached = tags_state.get(path)
+            if cached and cached.get("key") == _cache_key(info):
+                kept += 1
+                continue
+            try:
+                tags = _tag_image(path)
+            except (ValueError, RuntimeError, cv2.error, OSError) as exc:
+                _log("warning", f"tag-scan skip {path}: {exc}")
+                with _lock:
+                    tags_state.pop(path, None)
+                continue
+            entry = {"key": _cache_key(info), "tags": tags,
+                     "computed_at": time.time()}
+            with _lock:
+                tags_state[path] = entry
+            computed += 1
+            since_save += 1
+            if since_save >= TAG_SAVE_EVERY:
+                _save_state()  # crash resilience: keep partial progress on disk
+                since_save = 0
+        # Bound the cache: forget entries whose file vanished from disk.
+        # No library-list sweep here — a partial tag-scan must not wipe other
+        # photos' suggestions (the face scan owns that semantic).
+        with _lock:
+            evicted = 0
+            for path in list(tags_state):
+                if not os.path.isfile(path):
+                    tags_state.pop(path, None)
+                    evicted += 1
+        _save_state()
+        with _lock:
+            _tag_job.update({
+                "state": "idle", "processed": len(paths), "total": len(paths),
+                "last_run_at": time.time(), "last_error": None,
+                "cached": kept, "computed": computed, "evicted": evicted,
+            })
+        _log("info", f"tag-scan done: {len(tags_state)} tagged images, "
+                     f"{computed} computed ({kept} cached, {evicted} evicted) "
+                     f"in {time.time() - started:.1f}s")
+    except Exception as exc:  # noqa: BLE001 — the core must see the failure
+        with _lock:
+            _tag_job.update({"state": "idle", "last_error": str(exc)[:300]})
+        _log("error", f"tag-scan failed: {exc}")
+
+
+def _start_tag_scan(paths: list) -> tuple:
+    with _lock:
+        if _tag_job["state"] == "scanning":
+            return 409, {"error": "tag scan already running"}
+        clean = []
+        for path in paths:
+            if not isinstance(path, str) or not os.path.isabs(path):
+                return 400, {"error": f"path must be absolute: {path!r}"}
+            if path not in clean:
+                clean.append(path)
+        if len(clean) > MAX_PATHS:
+            return 400, {"error": f"too many paths (max {MAX_PATHS})"}
+        _tag_job.update({"state": "scanning", "processed": 0, "total": len(clean),
+                         "last_error": None})
+        thread = threading.Thread(target=_run_tag_scan, args=(clean,), daemon=True)
+        thread.start()
+        return 202, {"accepted": len(clean)}
+
+
+# ---------------------------------------------------------------------------
 # HTTP
 # ---------------------------------------------------------------------------
 
@@ -367,9 +573,13 @@ class Handler(BaseHTTPRequestHandler):
         elif route == "/status":
             with _lock:
                 snapshot = dict(_job)
+                tag_job = dict(_tag_job)
+                tagged = len(_state["tags"])
             snapshot.update({
                 "images": len(_state["images"]),
                 "threshold": MATCH_THRESHOLD,
+                "tags": tag_job,
+                "tagged_images": tagged,
             })
             self._reply(200, snapshot)
         elif route == "/clusters":
@@ -382,18 +592,38 @@ class Handler(BaseHTTPRequestHandler):
                 "threshold": MATCH_THRESHOLD,
                 "clusters": clusters,
             })
+        elif route == "/tags":
+            params = parse_qs(urlsplit(self.path).query)
+            path_values = params.get("path")
+            if not path_values:
+                with _lock:
+                    count = len(_state["tags"])
+                self._reply(200, {"count": count, "model": "mobilenetv2",
+                                  "topk": TAG_TOPK, "min_score": TAG_MIN_SCORE,
+                                  "last_run_at": _tag_job["last_run_at"]})
+                return
+            path = path_values[0]
+            if not os.path.isabs(path):
+                self._reply(400, {"error": f"path must be absolute: {path!r}"})
+                return
+            status, body = _tags_for_path(path)
+            self._reply(status, body)
         else:
             self._reply(404, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802 — BaseHTTPRequestHandler API
-        if self.path.split("?", 1)[0] != "/scan":
+        route = self.path.split("?", 1)[0]
+        if route not in ("/scan", "/tag-scan"):
             self._reply(404, {"error": "not found"})
             return
         payload = self._read_json()
         if not isinstance(payload, dict) or not isinstance(payload.get("paths"), list):
             self._reply(400, {"error": "expected {\"paths\": [...]}"})
             return
-        status, body = _start_scan(payload["paths"])
+        if route == "/scan":
+            status, body = _start_scan(payload["paths"])
+        else:
+            status, body = _start_tag_scan(payload["paths"])
         self._reply(status, body)
 
     def log_message(self, format: str, *args) -> None:  # noqa: A002 — base signature

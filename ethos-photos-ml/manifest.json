@@ -2,8 +2,8 @@
   "schema": 2,
   "id": "ethos-photos-ml",
   "name": "Photos ML",
-  "version": "1.0.0",
-  "description": "Face clustering for the Photos app: groups photos of the same person so Photos can offer people albums. Detection (YuNet) and recognition (SFace) run as ONNX models inside a private environment that only this package installs — the heavy ML stack never enters the EthOS core. The core supplies explicit image paths (private items are excluded before the call) and gets back clusters with one representative photo per person; re-runs are incremental.",
+  "version": "1.1.0",
+  "description": "Face clustering and AI tag suggestions for the Photos app: groups photos of the same person so Photos can offer people albums, and proposes searchable tags per photo. Detection (YuNet), recognition (SFace) and tagging (MobileNetV2/ImageNet-1k) run as ONNX models inside a private environment that only this package installs — the heavy ML stack never enters the EthOS core. The core supplies explicit image paths (private items are excluded before the call) and gets back clusters with one representative photo per person plus tag suggestions; re-runs are incremental.",
   "icon": "👥",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/icon.svg",
   "category": "media",
@@ -18,12 +18,12 @@
     "port": 8101,
     "path": "/health"
   },
-  "changelog": "1.0.0: first release. Face clustering engine for Photos: YuNet detection + SFace embeddings over ONNX models in a private venv (OpenCV stays out of the core), loopback REST API (scan trigger/status, clusters with a representative photo per person), incremental re-runs with a package-owned embedding cache.",
+  "changelog": "1.1.0: feature — AI tag suggestions: MobileNetV2 (ImageNet-1k, ONNX over the same OpenCV DNN runtime, no new dependencies) proposes up to five tags per photo via GET /tags?path=... and an incremental batch job POST /tag-scan; tags are cached in package state (state.json v2, backward compatible with 1.0.0 state), re-runs skip unchanged photos and never duplicate tags, vanished files are evicted, /status reports tag-job progress. 1.0.0: first release. Face clustering engine for Photos: YuNet detection + SFace embeddings over ONNX models in a private venv (OpenCV stays out of the core), loopback REST API (scan trigger/status, clusters with a representative photo per person), incremental re-runs with a package-owned embedding cache.",
   "compose": null,
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/server/main.py",
-      "sha256": "4ed99cee7849b05c9dc8a258ea5836666a095e0dc5483a377a56bf914e754c42",
+      "sha256": "01cefa7b8f08f400ec2875dfe7219077cc7600b8ccbcbcf0fe5d26813d290a4a",
       "path": "server/main.py",
       "mode": 420
     },
@@ -43,6 +43,18 @@
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/models/face_recognition_sface_2021dec.onnx",
       "sha256": "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
       "path": "models/face_recognition_sface_2021dec.onnx",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/models/mobilenetv2-12.onnx",
+      "sha256": "c0c3f76d93fa3fd6580652a45618618a220fced18babf65774ed169de0432ad5",
+      "path": "models/mobilenetv2-12.onnx",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/models/imagenet_classes.txt",
+      "sha256": "1f386e0d1cb6e28b9c2dac651c3dea6801e98ad1b41a14ce6bb1a093d72069f5",
+      "path": "models/imagenet_classes.txt",
       "mode": 420
     }
   ],

@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-18T01:54:20+00:00",
+  "generated_at": "2026-12-18T02:27:32+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -407,8 +407,8 @@
     {
       "id": "ethos-photos-ml",
       "name": "Photos ML",
-      "version": "1.0.0",
-      "description": "Face clustering for the Photos app: groups photos of the same person so Photos can offer people albums. Detection (YuNet) and recognition (SFace) run as ONNX models inside a private environment that only this package installs — the heavy ML stack never enters the EthOS core. The core supplies explicit image paths (private items are excluded before the call) and gets back clusters with one representative photo per person; re-runs are incremental.",
+      "version": "1.1.0",
+      "description": "Face clustering and AI tag suggestions for the Photos app: groups photos of the same person so Photos can offer people albums, and proposes searchable tags per photo. Detection (YuNet), recognition (SFace) and tagging (MobileNetV2/ImageNet-1k) run as ONNX models inside a private environment that only this package installs — the heavy ML stack never enters the EthOS core. The core supplies explicit image paths (private items are excluded before the call) and gets back clusters with one representative photo per person plus tag suggestions; re-runs are incremental.",
       "icon": "👥",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/icon.svg",
       "category": "media",
@@ -421,10 +421,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.0.0: first release. Face clustering engine for Photos: YuNet detection + SFace embeddings over ONNX models in a private venv (OpenCV stays out of the core), loopback REST API (scan trigger/status, clusters with a representative photo per person), incremental re-runs with a package-owned embedding cache.",
+      "changelog": "1.1.0: feature — AI tag suggestions: MobileNetV2 (ImageNet-1k, ONNX over the same OpenCV DNN runtime, no new dependencies) proposes up to five tags per photo via GET /tags?path=... and an incremental batch job POST /tag-scan; tags are cached in package state (state.json v2, backward compatible with 1.0.0 state), re-runs skip unchanged photos and never duplicate tags, vanished files are evicted, /status reports tag-job progress. 1.0.0: first release. Face clustering engine for Photos: YuNet detection + SFace embeddings over ONNX models in a private venv (OpenCV stays out of the core), loopback REST API (scan trigger/status, clusters with a representative photo per person), incremental re-runs with a package-owned embedding cache.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/manifest.json",
-      "manifest_sha256": "0e2ea4fb19cccf317320c3d9ba836ac9486eb3666864918525b6b22cab8bdfa6",
-      "size_bytes": 38946671
+      "manifest_sha256": "e688b8c654f09b1cb586433686c5a3cf5cef011fdf2a0496e469abc8820efaf1",
+      "size_bytes": 52931765
     },
     {
       "id": "ethos-rss",
