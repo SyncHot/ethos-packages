@@ -74,6 +74,9 @@ bin/aria2c-<arch>  (static binary; --enable-rpc, session file in the package dat
   `addTorrent` downloads survive session reloads.
 - The engine never deletes downloaded files on `/cancel` — it reports honestly
   what aria2 kept (`{"removed": true|false}`).
+- A finished torrent stays `active` in aria2 while it seeds; the engine maps
+  it to `status: "complete"` once every selected byte is present (the
+  `seeding: true` flag still reports the ongoing upload phase).
 - Speed limits are bytes/sec (aria2 semantics); `0`/empty means unlimited.
 
 ## API

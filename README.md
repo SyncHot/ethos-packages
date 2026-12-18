@@ -31,6 +31,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `ethos-sticky-notes` 🗒️ | 2.0.1 | native | Per-account notes and checklist tasks: search, pin, archive, due dates, reminders with browser push, and a collapsible right-edge desktop ribbon. |
 | `ethos-surveillance` 📹 | 2.0.1 | native | Surveillance Station for EthOS: live HLS wall, continuous or scheduled recording with retention, timeline playback and MP4 export, masked motion zone… |
 | `ethos-sync` 🔁 | 1.0.4 | window 8384 | Keep folders in sync between this NAS, laptops, phones and other servers. Syncthing transfers directly between devices — no cloud account in the midd… |
+| `ethos-torrent-engine` 🧲 | 1.0.0 | engine | Local torrent downloads for EthOS (no debrid): a private aria2c engine supervised over JSON-RPC on loopback. The EthOS core adds magnets/.torrent fil… |
 | `ethos-velvet` 🍑 | 1.0.5 | native | A private library for your personal 18+ video collection. Pick folders on the NAS and get single-eye thumbnails for VR/180° side-by-side files, a fra… |
 | `ethos-video` 🎬 | 2.3.1 | native | Browse and watch the videos on your NAS: a cinema library with poster shelves, Continue Watching, Movies/Series, search and My List; HLS playback for… |
 | `ethos-vpn` 🛡️ | 1.0.1 | native | A WireGuard VPN endpoint on your NAS: add a peer, download its configuration and import it into the WireGuard app on your phone, and every byte trave… |

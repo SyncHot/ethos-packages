@@ -452,6 +452,21 @@ class TestEngineApiWithFakeAria(unittest.TestCase):
         self.assertIn("error", states)
         self.assertEqual(states["error"]["error_message"], "unable to resolve")
 
+    def test_status_seeding_maps_complete(self):
+        # A finished torrent stays "active" in aria2 while it seeds; the
+        # engine must still report it complete once all bytes are present.
+        _http("POST", self.http.url("/add"), {"uri": "magnet:?x=9", "dir": "/srv"})
+        entry = list(self.fake.state.downloads.values())[-1]
+        gid = entry["gid"]
+        entry["completedLength"] = entry["totalLength"]
+        entry["seeder"] = "true"
+        status, body = _http("GET", self.http.url(f"/status?gid={gid}"))
+        self.assertEqual(status, 200)
+        download = body["downloads"][0]
+        self.assertEqual(download["status"], "complete")
+        self.assertEqual(download["state"], "complete")
+        self.assertTrue(download["seeding"])
+
     def test_status_by_gid(self):
         _http("POST", self.http.url("/add"), {"uri": "magnet:?x=3", "dir": "/srv"})
         gid = list(self.fake.state.downloads.values())[-1]["gid"]
@@ -594,18 +609,54 @@ class _FileServer:
                     self.send_error(404)
                     return
                 size = os.path.getsize(path)
-                self.send_response(200)
+                # aria2 resumes interrupted downloads with a Range request;
+                # answering 200 + full Content-Length makes it abort with
+                # "Invalid range header" (errorCode=8). Serve 206 +
+                # Content-Range like any real file server so the pause/resume
+                # e2e exercises the real resume path.
+                start, end, partial = 0, size - 1, False
+                spec = self.headers.get("Range", "")
+                if spec.startswith("bytes="):
+                    spec = spec[6:].split("#")[0].split(",")[0].strip()
+                    first, _, last = spec.partition("-")
+                    try:
+                        if first:
+                            start = int(first)
+                            end = int(last) if last else size - 1
+                        elif last:  # suffix range: bytes=-N
+                            start = max(0, size - int(last))
+                        else:
+                            spec = ""  # unparseable → serve the whole file
+                    except ValueError:
+                        spec = ""
+                    if spec:
+                        end = min(end, size - 1)
+                        if start >= size or start > end:
+                            self.send_response(416)
+                            self.send_header("Content-Range", f"bytes */{size}")
+                            self.send_header("Content-Length", "0")
+                            self.end_headers()
+                            return
+                        partial = True
+                self.send_response(206 if partial else 200)
                 self.send_header("Content-Type", "application/octet-stream")
-                self.send_header("Content-Length", str(size))
+                if partial:
+                    self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                    self.send_header("Content-Length", str(end - start + 1))
+                else:
+                    self.send_header("Content-Length", str(size))
                 self.end_headers()
                 with open(path, "rb") as handle:
+                    handle.seek(start)
+                    remaining = end - start + 1
                     if outer.chunk_delay <= 0:
-                        self.wfile.write(handle.read())
+                        self.wfile.write(handle.read(remaining))
                         return
-                    while True:
-                        chunk = handle.read(64 * 1024)
+                    while remaining > 0:
+                        chunk = handle.read(min(64 * 1024, remaining))
                         if not chunk:
                             break
+                        remaining -= len(chunk)
                         try:
                             self.wfile.write(chunk)
                             self.wfile.flush()

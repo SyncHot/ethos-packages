@@ -21,14 +21,36 @@
   "changelog": "1.0.0: first release. Local torrent engine (aria2c 1.37.0, static binary bundled for x86_64/aarch64) behind a loopback HTTP API: /add (magnet/.torrent), /status, /files, /pause, /resume, /cancel, /limits, per-file progress and speed limits, session resume across restarts.",
   "compose": null,
   "files": [
-    { "path": "server/engine.py", "mode": 420 },
-    { "path": "icon.svg", "mode": 420 },
-    { "path": "bin/aria2c-x86_64", "mode": 493 },
-    { "path": "bin/aria2c-aarch64", "mode": 493 }
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-torrent-engine/server/engine.py",
+      "sha256": "f60ee80ea4601c117e06a55649b3bd50be2e61237b9d6b91b9addb4650a99d32",
+      "path": "server/engine.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-torrent-engine/icon.svg",
+      "sha256": "5c94ac1357548a69b020b41c29a23d69daa7784af5df38cadead22257685e07b",
+      "path": "icon.svg",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-torrent-engine/bin/aria2c-x86_64",
+      "sha256": "6acda72f65ef9616ff2e80386d51112c99807943b65e0844477a83d9aa72f391",
+      "path": "bin/aria2c-x86_64",
+      "mode": 493
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-torrent-engine/bin/aria2c-aarch64",
+      "sha256": "a2932d5d0dcbd27ad044e7476b442ec07804e908fe1794d1654e36856f0aaebc",
+      "path": "bin/aria2c-aarch64",
+      "mode": 493
+    }
   ],
   "python": {
     "entry": "server/engine.py",
     "port": 8102,
-    "requires_python": "3.14"
+    "requirements": [],
+    "requires_python": "3.14",
+    "wheels": []
   }
 }

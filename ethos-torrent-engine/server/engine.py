@@ -259,6 +259,12 @@ def _map_download(entry: dict[str, Any]) -> dict[str, Any]:
     completed = _num(entry.get("completedLength"), 0) or 0
     progress = round(completed * 100.0 / total, 1) if total else 0.0
     state = str(entry.get("status") or "unknown")
+    # aria2 keeps a finished BitTorrent download in "active" state while it
+    # seeds (share-ratio tracking, .aria2 control file). For the EthOS
+    # contract the download is complete once every selected byte is present;
+    # `seeding` below still reports the ongoing upload phase.
+    if state == "active" and total and completed >= total:
+        state = "complete"
     error_code = _num(entry.get("errorCode"), 0) or 0
     files = entry.get("files") or []
     return {
