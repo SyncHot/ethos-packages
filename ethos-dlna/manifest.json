@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-dlna",
   "name": "DLNA Server",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "DLNA/UPnP media server for your LAN — streams the NAS media library to TVs, receivers and phone apps that only speak DLNA. Runs Gerbera (pinned 3.3.0) in an EthOS package; /home, /mnt and /media are mounted read-only and indexed automatically. EthOS forbids host networking, so SSDP auto-discovery cannot cross the Docker bridge — add the server by address (http://<nas>:49494) in your client, see the README.",
   "icon": "📺",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-dlna/icon.svg",
@@ -34,6 +34,14 @@
   },
   "settings": [
     {
+      "key": "server_url",
+      "env": "DLNA_SERVER_URL",
+      "label": "NAS address for DLNA clients (IP or hostname, no http:// or port)",
+      "required": true,
+      "min_length": 1,
+      "max_length": 253
+    },
+    {
       "key": "tz",
       "env": "TZ",
       "label": "Timezone",
@@ -45,10 +53,10 @@
   "system_requires": [
     "docker"
   ],
-  "changelog": "1.0.0: first release — Gerbera 3.3.0 pinned, DLNA/UPnP server on port 49494; read-only /home, /mnt, /media auto-scanned; config survives updates. README covers the no-host-network SSDP limit + add-by-address.",
+  "changelog": "1.1.0: LAN fix — required 'server address' setting feeds Gerbera virtualURL/externalURL via a first-boot config hook, so DLNA clients + web UI pass Host validation; healthcheck probes the container IP. 1.0.0: first release — Gerbera 3.3.0 pinned, DLNA/UPnP server on port 49494; read-only /home, /mnt, /media auto-scanned; config survives updates. README covers the no-host-network SSDP limit + add-by-address.",
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-dlna/docker-compose.yml",
-    "sha256": "1a4a6b7ad11d3ae781f951c80ed8edba62ded058a1d81fea3415466d26ce3eb3"
+    "sha256": "21241afc845316e126eec73969be01d5a130a2eea80bdca22757ad3481033e9a"
   },
   "files": [
     {
@@ -56,6 +64,12 @@
       "sha256": "1ebb4915bb8dbcf4e56b93065047ffa31081bf6ea6836b03b67af4bab36a63b7",
       "path": "icon.svg",
       "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-dlna/gerbera_config.sh",
+      "sha256": "0fa7912fc63bcc9ab160bc2d3d4f635bc11f267ecc35f6307ea56be651ce9397",
+      "path": "gerbera_config.sh",
+      "mode": 493
     }
   ]
 }

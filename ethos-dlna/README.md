@@ -30,7 +30,17 @@ server automatically.
 Two ways around it:
 
 1. **Add the server by address (works everywhere).** Most DLNA/UPnP clients let you add a manual
-   server or content directory by URL. Point it at:
+   server or content directory by URL.
+
+   **First, tell EthOS the address clients will use.** The install dialog asks for a required
+   **server address** — your NAS IP or hostname (e.g. `192.168.1.50`; no `http://`, no port).
+   Gerbera runs on the Docker bridge with a private IP that LAN clients cannot reach, and it checks
+   each request's `Host` header and builds its content URLs from a configured *virtual URL*. On first
+   start the package writes this setting into Gerbera's config (`gerbera_config.sh`), so requests
+   carrying `Host: <your-nas-address>` are accepted and the media URLs point at the NAS. **Without it
+   the web UI and DLNA clients are rejected** — this one field is what makes the manual path work.
+
+   Then point the client at that same address:
 
    ```
    http://<nas-ip>:49494
@@ -79,7 +89,9 @@ is not close.
 ## Setup walkthrough
 
 1. Install **DLNA Server** from Package Center (it declares `docker`; EthOS installs the engine if
-   missing). Pick a data folder for the config when asked.
+   missing). When asked, pick a data folder for the config and enter your **NAS address** (IP or
+   hostname, e.g. `192.168.1.50`) as the server address — it is what DLNA clients will use and is
+   required for LAN access (see "Discovery limitation").
 2. Wait for the first start: Gerbera generates `config.xml`, creates its database and scans
    `/content` (your `/home`, `/mnt`, `/media` trees). Large libraries take a few minutes; progress is
    visible in the web UI once it answers.
@@ -99,4 +111,7 @@ is not close.
 - Transcoding: this package ships the stock image (no ffmpeg/vlc). Devices that can play a file's
   codec natively (most TVs: H.264/H.265, MP3/AAC, JPEG) stream directly; for exotic formats use the
   `-transcoding` image variant in a future release or play via a client that decodes locally.
+- The server address is written into `config.xml` on **first start** (the config hook runs once). To
+  change it later, update the setting and either delete the package data folder (a fresh config is
+  generated on next start) or edit `<data-folder>/config.xml` by hand, then restart the container.
 - Changelog lives in `manifest.json`; releases follow the repo's build → sign → verify ritual.

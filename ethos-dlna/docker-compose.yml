@@ -11,6 +11,11 @@ services:
       # image entrypoint can hand the config folder to that uid/gid on start.
       PUID: "${ETHOS_SERVICE_UID:-1000}"
       PGID: "${ETHOS_SERVICE_GID:-1000}"
+      # The NAS address DLNA clients use, from the required "server_url" setting.
+      # gerbera_config.sh writes it into config.xml as virtualURL/externalURL on
+      # first start so Gerbera's Host validation passes and the content URLs it
+      # hands clients stay reachable (the container's own bridge IP is not).
+      DLNA_SERVER_URL: "${DLNA_SERVER_URL}"
     ports:
       # Gerbera serves the DLNA/UPnP media transport AND its web UI over this one
       # HTTP port (upstream requires a port above 49152). Published on 0.0.0.0 so
@@ -29,6 +34,11 @@ services:
       - /home:/content/home:ro
       - /mnt:/content/mnt:ro
       - /media:/content/media:ro
+      # First-boot config hook (executable, mode 0755 in the manifest): writes
+      # virtualURL/externalURL from DLNA_SERVER_URL into the generated config.xml.
+      # Mounted read-only; the image entrypoint sources it only when config.xml
+      # does not exist yet, so it runs exactly once, on first start.
+      - ./gerbera_config.sh:/mnt/customization/shell/gerbera_config.sh:ro
     restart: unless-stopped
     # DLNA indexing + a few concurrent streams are light; 512 MB leaves room for the
     # database and transcoding-free streaming without starving the rest of the NAS.
@@ -41,7 +51,9 @@ services:
         max-size: "10m"
         max-file: "3"
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:49494/ || exit 1"]
+      # Gerbera binds the container's own IP, not loopback, so probe that address;
+      # a 127.0.0.1 check would never connect and the container would read unhealthy.
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://$(hostname -i | cut -d' ' -f1):49494/ || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
