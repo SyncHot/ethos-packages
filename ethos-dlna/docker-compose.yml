@@ -1,0 +1,49 @@
+services:
+  gerbera:
+    # Pinned on purpose: the signed compose file must describe exactly what runs.
+    image: gerbera/gerbera:3.3.0
+    container_name: ethos-dlna
+    environment:
+      # Chosen in the Package Center install dialog (Installed → Settings later).
+      TZ: "${TZ:-Europe/Warsaw}"
+      # Run as the EthOS service identity so the read-only share mounts are readable
+      # with exactly the permissions EthOS uses for its own file operations, and the
+      # image entrypoint can hand the config folder to that uid/gid on start.
+      PUID: "${ETHOS_SERVICE_UID:-1000}"
+      PGID: "${ETHOS_SERVICE_GID:-1000}"
+    ports:
+      # Gerbera serves the DLNA/UPnP media transport AND its web UI over this one
+      # HTTP port (upstream requires a port above 49152). Published on 0.0.0.0 so
+      # LAN clients (TVs, receivers, phone apps) and the EthOS window can reach it.
+      # NOTE: SSDP auto-discovery uses multicast on 1900/udp, which the Docker
+      # bridge network does not carry — see README "Discovery limitation".
+      - "49494:49494"
+    volumes:
+      # Config + database live in the folder chosen at install time and survive an
+      # update (and a reinstall). The image entrypoint hands this folder to
+      # PUID:PGID on start, so Gerbera can write config.xml and its SQLite DB.
+      - "${ETHOS_PACKAGE_DATA_DIR:-./data}:/var/run/gerbera"
+      # The media itself, read-only — Gerbera never writes to the shares. The image
+      # auto-scans /mnt/content (a symlink to /content), so each share root appears
+      # as a sub-folder there and is indexed on first start.
+      - /home:/content/home:ro
+      - /mnt:/content/mnt:ro
+      - /media:/content/media:ro
+    restart: unless-stopped
+    # DLNA indexing + a few concurrent streams are light; 512 MB leaves room for the
+    # database and transcoding-free streaming without starving the rest of the NAS.
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:49494/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # The first start generates config.xml and scans the library; 60 s is safe.
+      start_period: 60s

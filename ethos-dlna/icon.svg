@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">DLNA Server</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
+  <!-- screen / TV that the library is streamed to -->
+  <rect x="50" y="62" width="156" height="104" rx="16" fill="none" stroke="#ffffff" stroke-width="13"/>
+  <!-- stand -->
+  <path d="M128 166 v26" stroke="#ffffff" stroke-width="13" stroke-linecap="round"/>
+  <path d="M102 194 h52" stroke="#ffffff" stroke-width="13" stroke-linecap="round"/>
+  <!-- play glyph: media streaming -->
+  <path d="M113 94 L157 114 L113 134 Z" fill="#ffffff"/>
+</svg>

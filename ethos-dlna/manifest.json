@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "ethos-dlna",
+  "name": "DLNA Server",
+  "version": "1.0.0",
+  "description": "DLNA/UPnP media server for your LAN — streams the NAS media library to TVs, receivers and phone apps that only speak DLNA. Runs Gerbera (pinned 3.3.0) in an EthOS package; /home, /mnt and /media are mounted read-only and indexed automatically. EthOS forbids host networking, so SSDP auto-discovery cannot cross the Docker bridge — add the server by address (http://<nas>:49494) in your client, see the README.",
+  "icon": "📺",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-dlna/icon.svg",
+  "category": "media",
+  "author": "SyncHot",
+  "homepage": "https://gerbera.io",
+  "license": "GPL-2.0",
+  "channel": "stable",
+  "min_ethos_version": "2.55.0",
+  "capabilities": [
+    "compose"
+  ],
+  "ui": {
+    "mode": "window",
+    "scheme": "http",
+    "port": 49494,
+    "path": "/",
+    "expose": "lan",
+    "auth": "none"
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 49494,
+    "path": "/"
+  },
+  "data": {
+    "mount": "/var/run/gerbera",
+    "label": "DLNA server config folder"
+  },
+  "settings": [
+    {
+      "key": "tz",
+      "env": "TZ",
+      "label": "Timezone",
+      "default": "Europe/Warsaw",
+      "required": false,
+      "max_length": 64
+    }
+  ],
+  "system_requires": [
+    "docker"
+  ],
+  "changelog": "1.0.0: first release — Gerbera 3.3.0 pinned, DLNA/UPnP server on port 49494; read-only /home, /mnt, /media auto-scanned; config survives updates. README covers the no-host-network SSDP limit + add-by-address.",
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-dlna/docker-compose.yml",
+    "sha256": "1a4a6b7ad11d3ae781f951c80ed8edba62ded058a1d81fea3415466d26ce3eb3"
+  },
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-dlna/icon.svg",
+      "sha256": "1ebb4915bb8dbcf4e56b93065047ffa31081bf6ea6836b03b67af4bab36a63b7",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
+}
