@@ -25,7 +25,7 @@ Endpoints (loopback only, called by the core through package_client.py)
                              (computed + cached on miss, `blurry` flag included)
 
 Environment
-    ETHOS_PACKAGE_PORT      listen port (default 8101)
+    ETHOS_PACKAGE_PORT      listen port (default 8104)
     ETHOS_PACKAGE_DATA_DIR  private state directory (required by the supervisor)
     PHOTOS_ML_MATCH_THRESHOLD   cosine-similarity merge threshold (default 0.40)
     PHOTOS_ML_MAX_PATHS     max image paths per scan (default 20000)
@@ -43,7 +43,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-TOOL_VERSION = "1.2.0"
+TOOL_VERSION = "1.3.0"
 
 
 def _env_number(name: str, default: float) -> float:
@@ -59,7 +59,7 @@ def _env_number(name: str, default: float) -> float:
         return default
 
 
-PORT = int(_env_number("ETHOS_PACKAGE_PORT", 8101))
+PORT = int(_env_number("ETHOS_PACKAGE_PORT", 8104))
 DATA_DIR = os.environ.get("ETHOS_PACKAGE_DATA_DIR") or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "data"
 )
