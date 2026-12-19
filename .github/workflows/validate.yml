@@ -35,3 +35,5 @@ jobs:
             echo "→ $f"
             node --input-type=module --check < "$f"
           done
+      - name: Run Code Editor package tests (resolver unit tests need node)
+        run: python -m unittest discover -s ethos-editor/tests -v

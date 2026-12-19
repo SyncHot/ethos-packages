@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -17,7 +17,7 @@
     "entry": "frontend/app.js",
     "port": 8107
   },
-  "changelog": "1.3.0: terminal image paste parity with the core Terminal app (#74) — every image in the clipboard is uploaded (text + image → image wins), several images become several shell-quoted paths typed into the prompt, and dropping an image file onto the terminal uploads it (drag & drop). 1.1.1: the seeded local model entry now points at the EthOS LLM broker on the LAN (`http://192.168.50.119:8080/v1`) instead of loopback, so the chat works from the NAS window out of the box. 1.1.0: AI chat dock in the workbench — provider picker (OpenAI, Anthropic, Gemini, Ollama, DeepSeek, Mistral and a local qwen4 entry), model discovery, streamed answers with markdown and code blocks (Copy / Insert at cursor), attach file or selection as context, conversation history and an inline settings form for API keys. The chat service is a stdlib-only loopback process (port 8107) reached through the EthOS package proxy. 1.0.2: the window ships its own stylesheet (the `.ed-*` workbench rules were only in the core index.html) and injects it once on render — no visual change, and the package no longer depends on core CSS. 1.0.1: light code theme (VS Code Light+ tokens and chrome), the terminal follows the appearance toggle, and unsaved changes show in the status bar instead of overriding the window title; requires EthOS 2.0. 1.0.0: first release.",
+  "changelog": "1.4.0: SCM merge conflict resolution (#58) — during a merge the Source Control view lists every conflicted file in a CONFLICTS section with per-file Accept Ours / Accept Theirs / Accept Both actions. Resolution parses the git conflict markers (including the diff3 base section) in the browser, writes the resolved content back through the existing EthOS file APIs and stages it, so the merge can be committed or aborted without hand-editing every file; binary or marker-less files are reported instead of overwritten. 1.3.0: terminal image paste parity with the core Terminal app (#74) — every image in the clipboard is uploaded (text + image → image wins), several images become several shell-quoted paths typed into the prompt, and dropping an image file onto the terminal uploads it (drag & drop). 1.1.1: the seeded local model entry now points at the EthOS LLM broker on the LAN (`http://192.168.50.119:8080/v1`) instead of loopback, so the chat works from the NAS window out of the box. 1.1.0: AI chat dock in the workbench — provider picker (OpenAI, Anthropic, Gemini, Ollama, DeepSeek, Mistral and a local qwen4 entry), model discovery, streamed answers with markdown and code blocks (Copy / Insert at cursor), attach file or selection as context, conversation history and an inline settings form for API keys. The chat service is a stdlib-only loopback process (port 8107) reached through the EthOS package proxy. 1.0.2: the window ships its own stylesheet (the `.ed-*` workbench rules were only in the core index.html) and injects it once on render — no visual change, and the package no longer depends on core CSS. 1.0.1: light code theme (VS Code Light+ tokens and chrome), the terminal follows the appearance toggle, and unsaved changes show in the status bar instead of overriding the window title; requires EthOS 2.0. 1.0.0: first release.",
   "runtime": "venv",
   "healthcheck": {
     "scheme": "http",
@@ -34,7 +34,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/app.js",
-      "sha256": "e478883c06d640f3f6d924a659935f69819428772ae893accee419fabac1a960",
+      "sha256": "8f49e956c210fc2a8c22cfb7ae68daef7be4e294a631bd547730d622c8a2265f",
       "path": "frontend/app.js",
       "mode": 420
     },
