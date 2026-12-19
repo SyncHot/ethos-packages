@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-19T17:02:57+00:00",
+  "generated_at": "2026-12-19T17:18:57+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -433,7 +433,7 @@
     {
       "id": "ethos-photos",
       "name": "Photos",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "description": "Photos for your NAS: a timeline of every photo and video on your shares, albums, favourites, a private PIN-protected section and a full-screen viewer. The gallery index stays in EthOS (the EthOS Photos Android app reads it too); this package ships the desktop app, so it can update on its own.",
       "icon": "📷",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos/icon.svg",
@@ -447,10 +447,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.3.0: feature — a Faces view in the sidebar groups detected faces into clusters with inline naming (names persist in EthOS and survive rescans), AI tag chips on the photo info panel filter the timeline with one click, and typing an exact tag into search filters through the core tag filter; faces and tags come from the Photos ML package and the app degrades gracefully while it is not installed. 1.2.0: feature — a Map view in the sidebar plots every geo-tagged photo on an equirectangular world map (CSP-safe canvas rendering, no remote tile servers); hover a marker for the name and date, click it to open the photo in the viewer; works in both themes. 1.1.1: fix — the add-to-album picker and the public-link dialog rendered behind other app windows (z-index 200 vs. window stacking at 502+); they now open above every window like the PIN and share dialogs. 1.1.0: albums can be shared as public links — a link action on every album creates a tokenised URL for people without an EthOS account (requires EthOS 2.55.0); private items are never included and the link follows the album live. 1.0.3: share albums with other EthOS accounts — a share action on every album, a “Shared with me” album section and a read-only shared view (requires EthOS 2.13.3). 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: Add folder uses the EthOS folder picker, and moving items to trash reports progress in the shared task panel. 1.0.0: first release. The Photos desktop app moves out of the core install into Package Center; the gallery index, albums and private section keep living in EthOS, so the Android Moments app is unaffected and photos are still indexed without this package.",
+      "changelog": "1.4.0: feature — a Blurry filter in the toolbar (and a clearable chip) lists only the low-sharpness photos scored by the Photos ML sharpness analysis, select mode gained a \"Select all\" action for the current view, and the existing bulk Delete moves the whole selection to trash with progress in the shared task panel. Requires EthOS 2.56.70 or newer (sharpness index + blurry filter); while no photo has been scored yet the filter shows an informative empty state instead of failing. 1.3.0: feature — a Faces view in the sidebar groups detected faces into clusters with inline naming (names persist in EthOS and survive rescans), AI tag chips on the photo info panel filter the timeline with one click, and typing an exact tag into search filters through the core tag filter; faces and tags come from the Photos ML package and the app degrades gracefully while it is not installed. 1.2.0: feature — a Map view in the sidebar plots every geo-tagged photo on an equirectangular world map (CSP-safe canvas rendering, no remote tile servers); hover a marker for the name and date, click it to open the photo in the viewer; works in both themes. 1.1.1: fix — the add-to-album picker and the public-link dialog rendered behind other app windows (z-index 200 vs. window stacking at 502+); they now open above every window like the PIN and share dialogs. 1.1.0: albums can be shared as public links — a link action on every album creates a tokenised URL for people without an EthOS account (requires EthOS 2.55.0); private items are never included and the link follows the album live. 1.0.3: share albums with other EthOS accounts — a share action on every album, a “Shared with me” album section and a read-only shared view (requires EthOS 2.13.3). 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: Add folder uses the EthOS folder picker, and moving items to trash reports progress in the shared task panel. 1.0.0: first release. The Photos desktop app moves out of the core install into Package Center; the gallery index, albums and private section keep living in EthOS, so the Android Moments app is unaffected and photos are still indexed without this package.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos/manifest.json",
-      "manifest_sha256": "2e370f76f8ce67cecae7fec59322c5ddba3c637685fdae228530c7ca2e8e2ee6",
-      "size_bytes": 222452
+      "manifest_sha256": "927ef8a59e632aef7a1f932fbeb32ff525d616ec1ffd54411b2bd84dbaabca5c",
+      "size_bytes": 225704
     },
     {
       "id": "ethos-photos-ml",

@@ -84,6 +84,7 @@ const ICONS = {
     refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4.5V9h-4.5"/>',
     key: '<circle cx="8" cy="15" r="3.5"/><path d="M10.5 12.5L19 4"/><path d="M16.5 6.5L19 9"/>',
     unlock: '<rect x="4.5" y="10" width="15" height="10" rx="2.4"/><path d="M8 10V7.5a4 4 0 0 1 7.5-1.9"/>',
+    blur: '<circle cx="12" cy="12" r="7.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2"/>',
 };
 function _svg(name, style) {
     const paths = ICONS[name] || ICONS.image;
@@ -142,6 +143,8 @@ let _facesView = false;     // Faces home (Photos ML clusters) instead of a fold
 let _facesClusters = [];    // [{id,name,named,size,representative,members,thumb}] from /api/gallery/faces
 let _facesEngineOn = false; // engine.available from the last /api/gallery/faces fetch
 let _tagView = null;        // active AI tag filter (core `tag` param on /items) | null
+let _blurryView = false;    // active "blurry only" filter (core `blurry=1` param on /items, EthOS ≥ 2.56.70)
+let _blurryWarned = false;  // one-shot notice when the core ignores ?blurry=1 (pre-2.56.70)
 let _searchSeq = 0;         // guards tag-first search probes against reordering
 let _favView = false;       // Favorites view (starred items)
 let _albumView = null;      // album id being viewed | '@owner:id' for a shared album
@@ -701,6 +704,7 @@ function _viewParams(extra = {}) {
     if (_cameraView) params.set('camera', _cameraView);
     if (_calendarView && _calDay) params.set('day', _calDay);
     if (_favView) params.set('fav', '1');
+    if (_blurryView) params.set('blurry', '1');
     if (_albumView) {
         const shared = _sharedAlbumRef();
         params.set('album', shared ? shared.id : _albumView);
@@ -760,6 +764,12 @@ async function _doFetchPage(reset, gen, params) {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const d = await r.json();
         if (gen !== _gen) return;
+        if (_blurryView && !_blurryWarned && (d.items || []).some(it => it && it.sharpness == null)) {
+            // A core older than 2.56.70 ignores ?blurry=1 and serves unscored
+            // items — say so once instead of silently showing the whole library.
+            _blurryWarned = true;
+            if (window.addNotification) window.addNotification('The blurry filter needs EthOS 2.56.70 or newer — this core does not score photos yet', 'error');
+        }
         if (reset) { _items = []; _offset = 0; }
         _total = d.total || 0;
         _facets = d.folders || [];
@@ -798,16 +808,18 @@ async function _reloadView() {
         const title = _query ? `No matches for “${_escHtml(_query)}”`
             : _tagView ? `No photos tagged “${_escHtml(_tagView)}”`
                 : _cameraView ? `No photos from ${_escHtml(_cameraView)}`
-                : (_calendarView && _calDay) ? `No photos on ${_calDay}`
-                    : _favView ? 'No favorites yet'
-                        : _privateView ? 'Nothing private yet'
-                            : 'No photos in this folder';
+                    : (_calendarView && _calDay) ? `No photos on ${_calDay}`
+                        : _favView ? 'No favorites yet'
+                            : _privateView ? 'Nothing private yet'
+                                : _blurryView ? 'No blurry photos here'
+                                    : 'No photos in this folder';
         const hint = _favView ? 'Hover a photo and click the star to save it here.'
             : _privateView ? 'Select photos and choose “Make private”.'
                 : _tagView ? 'Try another tag, or clear the tag chip above.'
-                    : 'Add a folder or run a rescan to build your library.';
+                    : _blurryView ? 'Photos are scored by the sharpness analysis (Photos ML engine). Nothing matches when every photo is sharp enough — or when the library has not been analysed yet.'
+                        : 'Add a folder or run a rescan to build your library.';
         grid.innerHTML = `<div class="ps-empty" data-testid="ps-empty">
-            <span class="ps-empty-ic">${_svg(_favView ? 'star' : _privateView ? 'lock' : 'image')}</span>
+            <span class="ps-empty-ic">${_svg(_favView ? 'star' : _privateView ? 'lock' : _blurryView ? 'blur' : 'image')}</span>
             <b>${title}</b>
             <span>${hint}</span></div>`;
     }
@@ -869,9 +881,11 @@ function _renderShell() {
                             <button class="${_psViewMode === 'grid' ? 'on' : ''}" data-testid="ps-view-grid" onclick="_psSetViewMode('grid')" title="Grid view">${_svg('grid')}</button>
                             <button class="${_psViewMode === 'timeline' ? 'on' : ''}" data-testid="ps-view-timeline" onclick="_psSetViewMode('timeline')" title="Timeline — grouped by month">${_svg('timeline')}</button>
                         </div>
+                        <button class="ps-text-btn${_blurryView ? ' on' : ''}" data-testid="ps-blurry-btn" id="ps-blurry-btn" onclick="_psToggleBlurry()" title="Show only blurry (unclear) photos — scored by the Photos ML sharpness analysis">${_svg('blur')}<span>Blurry</span></button>
                         ${_isSharedAlbum() ? '' : `<button class="ps-text-btn${_selectMode ? ' on' : ''}" data-testid="ps-select-btn" id="ps-select-btn" onclick="_psToggleSelectMode()" title="Click tiles to select multiple items (Ctrl/⌘+click works too)">
                             ${_svg('checkSquare')}<span>${_selectMode ? 'Selecting' : 'Select'}</span>
-                        </button>`}
+                        </button>
+                        <button class="ps-text-btn" data-testid="ps-selectall-btn" id="ps-selectall-btn" onclick="_psSelectAllInView()" title="Select every photo in the current view" style="${_selectMode ? '' : 'display:none;'}">${_svg('checkSquare')}<span>Select all</span></button>`}
                         <button class="ps-icon-btn" data-testid="ps-settings-btn" id="ps-settings-btn" onclick="_psToggleSettings()" title="Library settings">${_svg('settings')}</button>
                         <span class="ps-pill ps-status-pill" data-testid="ps-status" id="ps-status"></span>
                     </div>
@@ -1310,14 +1324,17 @@ function _renderFacets() {
     const tagChip = _tagView
         ? `<button class="ps-chip" data-testid="ps-tag-chip" onclick="_psClearTag()" title="Clear tag filter">${_svg('sparkles')}<span>${_escHtml(_tagView)}</span>${_svg('close')}</button>`
         : '';
+    const blurryChip = _blurryView
+        ? `<button class="ps-chip" data-testid="ps-blurry-chip" onclick="_psClearBlurry()" title="Clear blurry filter">${_svg('blur')}<span>Blurry</span>${_svg('close')}</button>`
+        : '';
     if (_albumView) {
         const a = _albumMeta();
         const shared = _sharedAlbumRef();
-        el.innerHTML = `<button class="ps-chip" data-testid="ps-album-chip" onclick="_psNavAll()" title="Back to All Photos">${_svg(shared ? 'share' : 'folder')}<span>${_escHtml(a ? a.name : 'Album')}${shared ? ' · ' + _escHtml(shared.owner) : ''}</span>${_svg('close')}</button>${searchChip}${tagChip}`;
+        el.innerHTML = `<button class="ps-chip" data-testid="ps-album-chip" onclick="_psNavAll()" title="Back to All Photos">${_svg(shared ? 'share' : 'folder')}<span>${_escHtml(a ? a.name : 'Album')}${shared ? ' · ' + _escHtml(shared.owner) : ''}</span>${_svg('close')}</button>${searchChip}${tagChip}${blurryChip}`;
         el.style.display = 'flex';
         return;
     }
-    let html = searchChip + tagChip;
+    let html = searchChip + tagChip + blurryChip;
     if (_cameraView) {
         html += `<button class="ps-chip" data-testid="ps-camera-chip" onclick="_psNavCamera(null)" title="Clear camera filter">${_svg('camera')}<span>${_escHtml(_cameraView)}</span>${_svg('close')}</button>`;
     }
@@ -2609,7 +2626,18 @@ function _psToggleSelectMode() {
         const label = btn.querySelector('span');
         if (label) label.textContent = _selectMode ? 'Selecting' : 'Select';
     }
+    const allBtn = document.getElementById('ps-selectall-btn');
+    if (allBtn) allBtn.style.display = _selectMode ? '' : 'none';
     _updateTileSelection();
+}
+
+// Select every photo currently loaded in the grid ("select all in view").
+function _psSelectAllInView() {
+    if (!_selectMode) return;
+    for (const it of _items) if (it && it.path) _selected.add(it.path);
+    _lastSelIdx = -1;
+    _updateTileSelection();
+    _updateActionBar();
 }
 
 function _psClearSelection() {
@@ -2846,6 +2874,23 @@ function _psClearSearch() {
 function _psClearTag() {
     _tagView = null;
     _reloadView();
+}
+
+// ── Blurry filter (core `blurry=1` on /items, EthOS ≥ 2.56.70) ──────────────
+// Toggles a "only low-sharpness photos" scope over the current folder/view.
+// Like the tag filter it composes with the folder scope; the facet chip clears
+// it. Unscored libraries simply answer with the informative empty state — the
+// filter never fails when the Photos ML engine has not run yet.
+function _psToggleBlurry() {
+    _blurryView = !_blurryView;
+    const btn = document.getElementById('ps-blurry-btn');
+    if (btn) btn.classList.toggle('on', _blurryView);
+    _reloadView();
+}
+
+function _psClearBlurry() {
+    _blurryView = false;
+    _renderShell();
 }
 
 // Filter the timeline by an AI tag (tag chips in the photo info panel). Like a
@@ -4025,6 +4070,7 @@ function renderGallery(winBody) {
     _mapView = false; _mapItems = []; _mapTotal = 0; _mapHoverIdx = -1;
     _facesView = false; _facesClusters = []; _facesEngineOn = false;
     _tagView = null; _tagsCache.clear();
+    _blurryView = false; _blurryWarned = false;
     _sharedAlbums = [];
     _cameraView = null; _cameras = []; _dayNav = null; _durationCache.clear();
     _lightboxIndex = -1; _fmCollection = null; _counts = {}; _currentFolder = '';
@@ -4079,6 +4125,9 @@ window._psNavMap = _psNavMap;
 window._psNavFaces = _psNavFaces;
 window._psFilterByTag = _psFilterByTag;
 window._psClearTag = _psClearTag;
+window._psToggleBlurry = _psToggleBlurry;
+window._psClearBlurry = _psClearBlurry;
+window._psSelectAllInView = _psSelectAllInView;
 window._psCalShift = _psCalShift;
 window._psCalPickDay = _psCalPickDay;
 window._psCalClearDay = _psCalClearDay;
