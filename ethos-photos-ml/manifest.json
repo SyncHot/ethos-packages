@@ -23,7 +23,7 @@
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/server/main.py",
-      "sha256": "d43c0c98be5c64a909acef06ca8d72d2080c70bf14d2a834ec5b7933805979e5",
+      "sha256": "d24b37b02768c52de7fd22738044914c1b60ff4b1d303516d042e91c8e744331",
       "path": "server/main.py",
       "mode": 420
     },
