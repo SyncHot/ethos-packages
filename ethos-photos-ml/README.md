@@ -1,4 +1,4 @@
-# Photos ML — face clustering + AI tag suggestions
+# Photos ML — face clustering + AI tag suggestions + blur detection
 
 EthOS **engine package** (no window): the Photos app calls it over loopback to group
 photos by person and to suggest searchable tags per photo. Heavy ML dependencies never
@@ -24,11 +24,17 @@ from a pinned wheelhouse (`opencv-python-headless` + `numpy`, the same pins as
    (`"lakeside, lakeshore"` → `lakeside`).
 
 Re-runs are **incremental**: unchanged images (same mtime+size) reuse the embeddings
-and tags cached in `ETHOS_PACKAGE_DATA_DIR/state.json` (version 2; 1.0.0 state files
+and tags cached in `ETHOS_PACKAGE_DATA_DIR/state.json` (version 3; 1.0.0/1.1.0 state files
 load and migrate); only new/changed paths are recomputed, identical input always
 produces identical clusters, and tag re-runs never duplicate tags. A `tag-scan`
 evicts entries whose file vanished from disk but never sweeps other photos' suggestions
 (a partial batch must not wipe the rest of the library).
+
+**Blur detection** — `GET /sharpness?path=...` computes the variance of the Laplacian
+of a downscaled (512 px longest edge) grayscale image: high values mean crisp detail,
+near-zero means blurry. Photos below `PHOTOS_ML_SHARPNESS_MIN` (default `100.0`)
+are flagged `blurry: true`; results are cached per photo in the same state file so
+the core can filter unclear photos without recomputing.
 
 ## API (loopback only — the core reaches it through `package_client.py`)
 
@@ -41,6 +47,7 @@ evicts entries whose file vanished from disk but never sweeps other photos' sugg
 | `GET /tags?path=<abs>` | — | `{"path", "tags": […], "cached", "computed_at"}` (computes + caches on miss; 404 missing file, 422 undecodable) |
 | `GET /tags` | — | `{"count", "model", "topk", "min_score", "last_run_at"}` |
 | `POST /tag-scan` | `{"paths": ["/abs/path.jpg", …]}` | `202 {"accepted": N}` (409 while a tag scan runs) |
+| `GET /sharpness?path=<abs>` | — | `{"path", "sharpness", "blurry", "computed_at"}` (Laplacian variance of the downscaled grayscale image; 404 missing file, 422 undecodable; cached on repeat calls) |
 
 Privacy boundary: the core enforces exclusions (private/encrypted items are never
 passed) **before** calling; this service only ever reads the explicit paths it is given.

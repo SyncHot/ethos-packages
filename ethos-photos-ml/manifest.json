@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-photos-ml",
   "name": "Photos ML",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Face clustering and AI tag suggestions for the Photos app: groups photos of the same person so Photos can offer people albums, and proposes searchable tags per photo. Detection (YuNet), recognition (SFace) and tagging (MobileNetV2/ImageNet-1k) run as ONNX models inside a private environment that only this package installs — the heavy ML stack never enters the EthOS core. The core supplies explicit image paths (private items are excluded before the call) and gets back clusters with one representative photo per person plus tag suggestions; re-runs are incremental.",
   "icon": "👥",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/icon.svg",
@@ -18,12 +18,12 @@
     "port": 8101,
     "path": "/health"
   },
-  "changelog": "1.1.0: feature — AI tag suggestions: MobileNetV2 (ImageNet-1k, ONNX over the same OpenCV DNN runtime, no new dependencies) proposes up to five tags per photo via GET /tags?path=... and an incremental batch job POST /tag-scan; tags are cached in package state (state.json v2, backward compatible with 1.0.0 state), re-runs skip unchanged photos and never duplicate tags, vanished files are evicted, /status reports tag-job progress. 1.0.0: first release. Face clustering engine for Photos: YuNet detection + SFace embeddings over ONNX models in a private venv (OpenCV stays out of the core), loopback REST API (scan trigger/status, clusters with a representative photo per person), incremental re-runs with a package-owned embedding cache.",
+  "changelog": "1.2.0: feature — blur detection: GET /sharpness?path=... returns the Laplacian-variance sharpness of a downscaled grayscale photo with a `blurry` flag (threshold env-tunable via PHOTOS_ML_SHARPNESS_MIN, default 100), cached in package state (state.json v3, backward compatible with 1.0.0/1.1.0 state) so the core can filter unclear photos; missing files and undecodable inputs degrade with the same error contract as /tags. 1.1.0: feature — AI tag suggestions: MobileNetV2 (ImageNet-1k, ONNX over the same OpenCV DNN runtime, no new dependencies) proposes up to five tags per photo via GET /tags?path=... and an incremental batch job POST /tag-scan; tags are cached in package state (state.json v2, backward compatible with 1.0.0 state), re-runs skip unchanged photos and never duplicate tags, vanished files are evicted, /status reports tag-job progress. 1.0.0: first release. Face clustering engine for Photos: YuNet detection + SFace embeddings over ONNX models in a private venv (OpenCV stays out of the core), loopback REST API (scan trigger/status, clusters with a representative photo per person), incremental re-runs with a package-owned embedding cache.",
   "compose": null,
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/server/main.py",
-      "sha256": "01cefa7b8f08f400ec2875dfe7219077cc7600b8ccbcbcf0fe5d26813d290a4a",
+      "sha256": "d43c0c98be5c64a909acef06ca8d72d2080c70bf14d2a834ec5b7933805979e5",
       "path": "server/main.py",
       "mode": 420
     },

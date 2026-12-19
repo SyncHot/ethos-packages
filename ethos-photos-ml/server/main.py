@@ -21,6 +21,8 @@ Endpoints (loopback only, called by the core through package_client.py)
     GET  /tags?path=...     suggested tags for one photo (computed + cached on miss)
     GET  /tags              tag-cache summary
     POST /tag-scan {paths}  incremental batch tagging job (202 accepted)
+    GET  /sharpness?path=... Laplacian-variance sharpness of one photo
+                             (computed + cached on miss, `blurry` flag included)
 
 Environment
     ETHOS_PACKAGE_PORT      listen port (default 8101)
@@ -29,6 +31,8 @@ Environment
     PHOTOS_ML_MAX_PATHS     max image paths per scan (default 20000)
     PHOTOS_ML_TAG_TOPK      classes kept as tags per photo (default 5)
     PHOTOS_ML_TAG_MIN_SCORE minimum softmax probability for a tag (default 0.05)
+    PHOTOS_ML_SHARPNESS_MIN Laplacian-variance floor below which a photo is
+                            flagged `blurry` (default 100.0)
 """
 
 import json
@@ -81,14 +85,20 @@ TAG_TOPK = int(_env_number("PHOTOS_ML_TAG_TOPK", 5))
 TAG_MIN_SCORE = _env_number("PHOTOS_ML_TAG_MIN_SCORE", 0.05)
 TAG_MAX_STORED = 8
 TAG_SAVE_EVERY = 25  # persist tag-scan progress every N computed photos
+# Sharpness: Laplacian variance of the downscaled grayscale image. ~100 is a
+# common blur floor for phone photos; env-tunable because "blurry" depends on
+# the camera and the eventual delete flow should stay conservative.
+SHARPNESS_MIN = _env_number("PHOTOS_ML_SHARPNESS_MIN", 100.0)
+SHARPNESS_RESIZE = 512  # longest edge used for the sharpness computation
 
 import cv2  # noqa: E402  # type: ignore  (package venv only — host has no cv2)
 import numpy as np  # noqa: E402
 
 _lock = threading.Lock()
-# images: path -> {key, faces: [[emb], ...]}      (face clustering cache)
-# tags:   path -> {key, tags: [str], computed_at} (AI tag suggestions)
-_state = {"version": 2, "images": {}, "tags": {}}
+# images:    path -> {key, faces: [[emb], ...]}      (face clustering cache)
+# tags:      path -> {key, tags: [str], computed_at} (AI tag suggestions)
+# sharpness: path -> {key, sharpness, blurry, computed_at} (blur detection)
+_state = {"version": 3, "images": {}, "tags": {}, "sharpness": {}}
 _job = {"state": "idle", "processed": 0, "total": 0, "last_run_at": None,
         "last_error": None}
 _tag_job = {"state": "idle", "processed": 0, "total": 0, "last_run_at": None,
@@ -249,9 +259,12 @@ def _load_state() -> None:
         with open(STATE_PATH, encoding="utf-8") as handle:
             loaded = json.load(handle)
         if isinstance(loaded, dict) and isinstance(loaded.get("images"), dict):
-            tags = loaded.get("tags")  # v1 state files have no tags yet
-            _state = {"version": 2, "images": loaded["images"],
-                      "tags": tags if isinstance(tags, dict) else {}}
+            # v1 state files have no tags, v2 files have no sharpness yet
+            tags = loaded.get("tags")
+            sharp = loaded.get("sharpness")
+            _state = {"version": 3, "images": loaded["images"],
+                      "tags": tags if isinstance(tags, dict) else {},
+                      "sharpness": sharp if isinstance(sharp, dict) else {}}
             _log("info", f"state loaded ({len(_state['images'])} images, "
                          f"{len(_state['tags'])} tagged)")
     except FileNotFoundError:
@@ -457,6 +470,63 @@ def _tags_for_path(path: str) -> tuple:
                  "computed_at": entry["computed_at"]}
 
 
+def _sharpness_image(path: str) -> float:
+    """Laplacian variance of one image, downscaled to grayscale.
+
+    `path` comes from the core over loopback — the core enforces privacy
+    exclusions before calling, this service only reads what it is given.
+    """
+    try:
+        info = os.stat(path)
+        if info.st_size > MAX_IMAGE_BYTES:
+            raise ValueError("image larger than 32 MB")
+        with open(path, "rb") as handle:
+            data = handle.read()
+    except OSError as exc:
+        raise ValueError(f"unreadable image: {exc}") from exc
+    image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        raise ValueError("not a decodable image")
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    height, width = gray.shape[:2]
+    longest = max(height, width)
+    if longest > SHARPNESS_RESIZE:
+        scale = SHARPNESS_RESIZE / longest
+        gray = cv2.resize(gray, (max(1, int(width * scale)),
+                                 max(1, int(height * scale))),
+                          interpolation=cv2.INTER_AREA)
+    return float(cv2.Laplacian(gray, cv2.CV_64F).var())
+
+
+def _sharpness_for_path(path: str) -> tuple:
+    """Cached or freshly computed sharpness for one path. Returns (status, payload)."""
+    if not os.path.isfile(path):
+        return 404, {"error": f"not a file: {path}"}
+    try:
+        info = os.stat(path)
+    except OSError as exc:
+        return 404, {"error": f"unreadable: {exc}"}
+    key = _cache_key(info)
+    with _lock:
+        cached = _state["sharpness"].get(path)
+    if cached and cached.get("key") == key:
+        return 200, {"path": path, "sharpness": cached.get("sharpness"),
+                     "blurry": cached.get("blurry"), "cached": True,
+                     "computed_at": cached.get("computed_at")}
+    try:
+        sharpness = _sharpness_image(path)
+    except (ValueError, cv2.error, OSError) as exc:
+        return 422, {"error": f"cannot measure sharpness: {exc}"}
+    entry = {"key": key, "sharpness": round(sharpness, 4),
+             "blurry": sharpness < SHARPNESS_MIN, "computed_at": time.time()}
+    with _lock:
+        _state["sharpness"][path] = entry
+    _save_state()
+    return 200, {"path": path, "sharpness": entry["sharpness"],
+                 "blurry": entry["blurry"], "cached": False,
+                 "computed_at": entry["computed_at"], "threshold": SHARPNESS_MIN}
+
+
 def _run_tag_scan(paths: list) -> None:
     started = time.time()
     try:
@@ -607,6 +677,18 @@ class Handler(BaseHTTPRequestHandler):
                 self._reply(400, {"error": f"path must be absolute: {path!r}"})
                 return
             status, body = _tags_for_path(path)
+            self._reply(status, body)
+        elif route == "/sharpness":
+            params = parse_qs(urlsplit(self.path).query)
+            path_values = params.get("path")
+            if not path_values:
+                self._reply(400, {"error": "path query parameter is required"})
+                return
+            path = path_values[0]
+            if not os.path.isabs(path):
+                self._reply(400, {"error": f"path must be absolute: {path!r}"})
+                return
+            status, body = _sharpness_for_path(path)
             self._reply(status, body)
         else:
             self._reply(404, {"error": "not found"})
