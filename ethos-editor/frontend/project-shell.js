@@ -831,7 +831,12 @@ function _abIcon(kind) {
 }
 
     return {
-        openEditorForPath, renderEditor, _loadFile, _renderWelcome,
+        // #225: the host symbols keep their underscore names (the convention
+        // every sibling module follows — terminal.js et al.); app.js destructures
+        // `_renderEditor`/`_openEditorForPath`, so the #224 extraction dropping
+        // the underscores here broke the whole workbench render.
+        _renderEditor: renderEditor, _openEditorForPath: openEditorForPath,
+        _loadFile, _renderWelcome,
         _newProjectModal, _cloneRepoModal, _openProject, _isMarkdown,
         _isImageName, _renderReadOnlyView, _renderImagePreview,
     };

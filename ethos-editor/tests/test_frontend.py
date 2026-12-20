@@ -247,6 +247,16 @@ class NativeDialogsSweepTests(unittest.TestCase):
                         offenders.append(f"{name}:{lineno}: {stripped[:100]}")
         self.assertEqual(offenders, [], "native dialogs remain:\n" + "\n".join(offenders))
 
+    def test_project_shell_exports_underscored_host_names(self):
+        """#225: app.js destructures _renderEditor/_openEditorForPath from the
+        host after the modules join it — the #224 extraction exported them
+        without the underscores and broke the whole workbench render."""
+        with open(os.path.join(ROOT, "frontend", "project-shell.js"), encoding="utf-8") as handle:
+            source = handle.read()
+        ret = source.rsplit("return {", 1)[-1]
+        self.assertIn("_renderEditor:", ret)
+        self.assertIn("_openEditorForPath:", ret)
+
     def test_modal_helpers_exist_on_the_host(self):
         # The helpers the modules destructure must be defined in app.js and
         # joined onto the host object.

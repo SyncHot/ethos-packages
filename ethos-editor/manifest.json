@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.8.8",
+  "version": "1.8.9",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -18,6 +18,7 @@
     "port": 8107
   },
   "changelog": [
+    "1.8.9: Fix — the project workbench renders again: the #224 extraction exported `renderEditor`/`openEditorForPath` without the underscore host names app.js destructures (`_renderEditor is not a function` broke every editor window); they are exported as `_renderEditor`/`_openEditorForPath` now, with a guard test (#225).",
     "1.8.8: UX — the last native confirm()/prompt() dialogs are replaced with EthOS modal flows (#225): tree delete, discard changes and the SCM actions (branch create/rename/delete, remote URL/remove/upstream, stash save with an include-untracked checkbox, stash drop/clear, merge, rebase and their aborts) now render accessible modals instead of browser dialogs.",
     "1.8.7: Internal refactor — the workbench/single-file shell rendering (entry, welcome screen, single-file mode, read-only/image preview and the project workbench) is extracted from app.js into frontend/project-shell.js, and the side views (activity bar wiring, file tree, search, outline, sidebar resize) into frontend/side-views.js (#224); no behavior change.",
     "1.8.6: Internal refactor — the Source Control view, SCM auto-refresh and conflict resolution are extracted from app.js into frontend/scm.js, the pro-git sections (branches / remotes / stash / merge / rebase) into frontend/scm-git.js, and the status bar / inline diff gutter markers / file-conflict dialog into frontend/editor-status.js (#223); no behavior change.",
@@ -118,7 +119,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/project-shell.js",
-      "sha256": "53f1f407aeae604a4e9f769113940edb3b63a7528896adf7cbb886b98b2e73d5",
+      "sha256": "6d86b04e97470f3d6cabeab648235bc41a5e719ab906fe4f120ddf96ca063707",
       "path": "frontend/project-shell.js",
       "mode": 420
     },
