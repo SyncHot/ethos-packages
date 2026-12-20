@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-20T17:35:23+00:00",
+  "generated_at": "2026-12-20T17:53:47+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -247,7 +247,7 @@
     {
       "id": "ethos-editor",
       "name": "Code Editor",
-      "version": "1.8.9",
+      "version": "1.8.10",
       "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
       "icon": "⌨️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -262,6 +262,7 @@
       "system_requires": [],
       "screenshots": [],
       "changelog": [
+        "1.8.10: Fix — the confirm dialogs behind SCM branch delete, remote remove, stash drop/clear, merge/rebase aborts, discard changes and tree delete now render the real EthOS unified-confirm dialog: the #225 helper called the callback-based ctx.modal.confirm with positional args, so the promise resolved truthy immediately and destructive actions ran without confirmation (#225).",
         "1.8.9: Fix — the project workbench renders again: the #224 extraction exported `renderEditor`/`openEditorForPath` without the underscore host names app.js destructures (`_renderEditor is not a function` broke every editor window); they are exported as `_renderEditor`/`_openEditorForPath` now, with a guard test (#225).",
         "1.8.8: UX — the last native confirm()/prompt() dialogs are replaced with EthOS modal flows (#225): tree delete, discard changes and the SCM actions (branch create/rename/delete, remote URL/remove/upstream, stash save with an include-untracked checkbox, stash drop/clear, merge, rebase and their aborts) now render accessible modals instead of browser dialogs.",
         "1.8.7: Internal refactor — the workbench/single-file shell rendering (entry, welcome screen, single-file mode, read-only/image preview and the project workbench) is extracted from app.js into frontend/project-shell.js, and the side views (activity bar wiring, file tree, search, outline, sidebar resize) into frontend/side-views.js (#224); no behavior change.",
@@ -276,8 +277,8 @@
         "1.6.0: SCM auto-refresh (#56) — with the Source Control view open, git status now polls every ~15 s so changes made outside the panel (git in the integrated terminal, another client) appear automatically; polling stops when the view is hidden/collapsed or the window closes and is skipped while the tab is in the background."
       ],
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/manifest.json",
-      "manifest_sha256": "46b2d2a008e57c9d82cffff54e1754763084d68a6ff4cb26361c1a2d9b22a0e6",
-      "size_bytes": 417168
+      "manifest_sha256": "5d4903abfa2896ad0b3900fdb25e7c809f9b272a9bea3128f341ea25a2d37509",
+      "size_bytes": 417717
     },
     {
       "id": "ethos-git",

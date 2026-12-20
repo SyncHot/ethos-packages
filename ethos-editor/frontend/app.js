@@ -283,7 +283,20 @@ const showFormModal = (options) => _ctx.modal.form(options);
 // modal flows. ctx.modal exposes confirm/alert/form (no prompt), so the
 // prompt-style helper is a single-input form modal: resolves the typed string
 // or null on cancel — same contract as window.prompt().
-const showConfirmModal = (title, message, options) => _ctx.modal.confirm(title, message, options);
+// ctx.modal.confirm is the callback-based unified-confirm dialog and returns
+// the dialog element, so wrap it in a promise resolving true/false — the same
+// contract as window.confirm() (same pattern as download-manager). The legacy
+// `danger` option has no unified-confirm style yet; it is accepted and ignored.
+const showConfirmModal = (title, message, options = {}) => new Promise((resolve) => {
+    _ctx.modal.confirm({
+        title,
+        message,
+        okText: options.okLabel || 'OK',
+        cancelText: options.cancelLabel || 'Cancel',
+        onConfirm: () => resolve(true),
+        onCancel: () => resolve(false),
+    });
+});
 async function promptModal(title, message, defaultValue = '') {
     const values = await showFormModal({
         title,
