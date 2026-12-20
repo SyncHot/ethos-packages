@@ -25,11 +25,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "frontend", "app.js")
 # #223 (P3-04d-4) moved the SCM view + auto-refresh poll into scm.js.
 SCM = os.path.join(ROOT, "frontend", "scm.js")
+# #224 (P3-04d-5) moved _setSideView (and the other side views) to side-views.js.
+SIDE_VIEWS = os.path.join(ROOT, "frontend", "side-views.js")
 
 
 def _read_app():
-    with open(APP, encoding="utf-8") as handle:
-        return handle.read()
+    # app.js + side-views.js: the poll constant stays in app.js while the
+    # _setSideView hook moved to side-views.js (#224) — anchors are asserted
+    # against both.
+    parts = []
+    for path in (APP, SIDE_VIEWS):
+        with open(path, encoding="utf-8") as handle:
+            parts.append(handle.read())
+    return "\n".join(parts)
 
 
 def _read_scm():
@@ -68,12 +76,9 @@ class ScmAutoRefreshWiringTests(unittest.TestCase):
             )
 
     def test_view_switch_starts_and_stops_the_poll(self):
-        match = re.search(
-            r"^function _setSideView\(.*?^\}", self.source, re.MULTILINE | re.DOTALL
-        )
-        if match is None:
-            self.fail("_setSideView not found")
-        body = match.group(0)
+        # #224: _setSideView lives in side-views.js now — the helper handles
+        # the factory indentation.
+        body = _body(self.source, "_setSideView")
         # Any view switch stops the poll; entering SCM restarts it after the
         # initial refresh.
         self.assertIn("_scmPollStop(proj);", body)

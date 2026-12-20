@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.8.6",
+  "version": "1.8.7",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -18,6 +18,7 @@
     "port": 8107
   },
   "changelog": [
+    "1.8.7: Internal refactor — the workbench/single-file shell rendering (entry, welcome screen, single-file mode, read-only/image preview and the project workbench) is extracted from app.js into frontend/project-shell.js, and the side views (activity bar wiring, file tree, search, outline, sidebar resize) into frontend/side-views.js (#224); no behavior change.",
     "1.8.6: Internal refactor — the Source Control view, SCM auto-refresh and conflict resolution are extracted from app.js into frontend/scm.js, the pro-git sections (branches / remotes / stash / merge / rebase) into frontend/scm-git.js, and the status bar / inline diff gutter markers / file-conflict dialog into frontend/editor-status.js (#223); no behavior change.",
     "1.8.5: Fix — the project workbench renders again: `_indentLabel` was left unbound by the #221 extraction (ReferenceError in the status-bar templates broke opening a project); it is bound from the shell-menus host now. Dead host bindings left over from earlier module extractions were removed (#222).",
     "1.8.4: Internal refactor — the AI chat dock is extracted from app.js into frontend/chat.js (dock UI, history, streaming) and frontend/chat-settings.js (provider configuration & settings form), and _termFlushPendingCommand moves to terminal.js (#222); no behavior change.",
@@ -44,7 +45,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/app.js",
-      "sha256": "5bee9d66b032f0aa4958e21748d2f87a617e7ba4e5f62341f079c0a82959b985",
+      "sha256": "239ee06c6d5e4fecbaa2e21cf6495645bfe4ad27f45341d624642a93f884b428",
       "path": "frontend/app.js",
       "mode": 420
     },
@@ -112,6 +113,18 @@
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
       "sha256": "1edbbca92851ea77c01b49ce7b898ba74152d79a8268f63032f9700ba234419a",
       "path": "icon.svg",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/project-shell.js",
+      "sha256": "53f1f407aeae604a4e9f769113940edb3b63a7528896adf7cbb886b98b2e73d5",
+      "path": "frontend/project-shell.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/side-views.js",
+      "sha256": "d03556f8f33bfe5bafd0da32c6355284fa49e88b6faa9177bcd8cb795e6b7472",
+      "path": "frontend/side-views.js",
       "mode": 420
     }
   ],

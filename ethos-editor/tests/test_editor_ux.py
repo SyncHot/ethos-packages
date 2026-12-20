@@ -18,7 +18,7 @@ FRONTEND = os.path.join(ROOT, "frontend")
 FRONTEND_MODULES = ("app.js", "tabs.js", "find.js", "terminal.js",
                       "shell-menus.js", "shell-palette.js", "chat.js",
                       "chat-settings.js", "scm.js", "scm-git.js",
-                      "editor-status.js")
+                      "editor-status.js", "project-shell.js", "side-views.js")
 
 
 def _read_app():

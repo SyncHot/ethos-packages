@@ -18,11 +18,13 @@ SERVICE = os.path.join(ROOT, "server", "main.py")
 # (P3-04d-3) moved the AI chat dock to chat.js / chat-settings.js and
 # `_termFlushPendingCommand` to terminal.js; #223 (P3-04d-4) moved the SCM
 # view + auto-refresh + pro-git to scm.js / scm-git.js and the status bar /
-# diff markers to editor-status.js — same combined-source pattern.
+# diff markers to editor-status.js; #224 (P3-04d-5) moved the shell/single-file
+# rendering to project-shell.js and the side views to side-views.js — same
+# combined-source pattern.
 FRONTEND_MODULES = ("app.js", "tabs.js", "find.js", "terminal.js",
                       "shell-menus.js", "shell-palette.js", "chat.js",
                       "chat-settings.js", "scm.js", "scm-git.js",
-                      "editor-status.js")
+                      "editor-status.js", "project-shell.js", "side-views.js")
 
 
 def _read_frontend():
@@ -195,9 +197,10 @@ class EditorLargeFileAndImagePreviewTests(unittest.TestCase):
 @unittest.skipUnless(shutil.which("node"), "node not available")
 class ImageNameNodeTests(unittest.TestCase):
     def test_is_image_name_fixtures(self):
-        with open(APP, encoding="utf-8") as handle:
-            source = handle.read()
-        match = re.search(r"^function _isImageName\(.*?^\}", source, re.MULTILINE | re.DOTALL)
+        # #224: _isImageName lives in project-shell.js now (indented inside
+        # the factory) — read all modules and allow the indentation.
+        source = _read_frontend()
+        match = re.search(r"^([ \t]*)function _isImageName\(.*?^\1\}", source, re.MULTILINE | re.DOTALL)
         if not match:
             self.fail("_isImageName not found")
         exts = re.search(r"const IMAGE_EXTS = \[([^\]]+)\];", source)

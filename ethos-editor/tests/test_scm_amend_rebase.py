@@ -16,7 +16,9 @@ import re
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FRONTEND_MODULES = ("app.js", "scm.js", "scm-git.js")
+# #224 (P3-04d-5): the workbench template (incl. the SCM commit area) moved
+# from app.js to project-shell.js — anchors are asserted against both.
+FRONTEND_MODULES = ("app.js", "scm.js", "scm-git.js", "project-shell.js")
 
 
 def _read_app():
