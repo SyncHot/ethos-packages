@@ -176,6 +176,9 @@ const MAX_EDIT_SIZE = 5 * 1024 * 1024;
 const MAX_VIEW_SIZE = 20 * 1024 * 1024;
 // Extensions that get an <img> preview instead of the "Binary File" screen.
 const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'];
+// SCM auto-refresh (#56): poll git status this often while the Source Control
+// view is visible, so external changes surface without a manual ⟳.
+const SCM_POLL_MS = 15000;
 const TAB_SPACES = '    ';
 const WRAP_STORAGE_KEY = 'ethos_editor_wrap';
 const SIDEBAR_WIDTH_KEY = 'ethos_editor_sidebar_width';
@@ -2074,12 +2077,21 @@ function _abIcon(kind) {
 function _setSideView(proj, view) {
     const bar = proj.querySelector('.ed-activitybar');
     const sidebar = proj.querySelector('[data-testid="ed-sidebar"]');
-    if (proj.__sideView === view) { sidebar.classList.toggle('collapsed'); return; }
+    if (proj.__sideView === view) {
+        sidebar.classList.toggle('collapsed');
+        // A collapsed sidebar hides the SCM view — stop/resume its auto-refresh.
+        if (view === 'scm') {
+            if (sidebar.classList.contains('collapsed')) _scmPollStop(proj);
+            else _scmPollStart(proj);
+        }
+        return;
+    }
     proj.__sideView = view;
     sidebar.classList.remove('collapsed');
     for (const b of bar.querySelectorAll('.ed-ab-item')) b.classList.toggle('active', b.dataset.view === view);
     for (const v of sidebar.querySelectorAll('.ed-side-view')) v.hidden = (v.dataset.view !== view);
-    if (view === 'scm') _refreshGit(proj);
+    _scmPollStop(proj);
+    if (view === 'scm') { _refreshGit(proj); _scmPollStart(proj); }
     if (view === 'outline') _refreshOutline(proj);
     if (view === 'search') {
         const i = sidebar.querySelector('[data-testid="ed-search-input"]');
@@ -2870,6 +2882,32 @@ async function _scmSync(proj, endpoint, label) {
         if (btn) btn.disabled = false;
         await _refreshGit(proj);
     }
+}
+
+// ── SCM auto-refresh (#56) ────────────────────────────────────────────────
+// Poll `GET /api/editor/git/status` while the Source Control view is visible so
+// external changes (git in the integrated terminal, another client) show up
+// within ~15 s without a manual ⟳. The timer lives on the project element and
+// stops when the view is hidden/collapsed or the window closes (the element
+// leaves the DOM); while the document is hidden the fetch is skipped.
+function _scmViewVisible(proj) {
+    const sidebar = proj.querySelector('[data-testid="ed-sidebar"]');
+    const scm = proj.querySelector('[data-testid="ed-side-scm"]');
+    return proj.__sideView === 'scm' && !!scm && !scm.hidden
+        && !!sidebar && !sidebar.classList.contains('collapsed');
+}
+
+function _scmPollStop(proj) {
+    if (proj.__scmTimer) { clearInterval(proj.__scmTimer); proj.__scmTimer = null; }
+}
+
+function _scmPollStart(proj) {
+    _scmPollStop(proj);
+    proj.__scmTimer = setInterval(() => {
+        if (!proj.isConnected || !_scmViewVisible(proj)) { _scmPollStop(proj); return; }
+        if (document.hidden) return;
+        _refreshGit(proj);
+    }, SCM_POLL_MS);
 }
 
 async function _refreshGit(proj) {

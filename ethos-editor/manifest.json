@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -18,7 +18,7 @@
     "port": 8107
   },
   "changelog": [
-    "1.5.0: Read-only viewing up to 20 MB and image previews (#57) — files between the 5 MB edit limit and a new 20 MB view wall now open in a read-only view (no editor mount, Save disabled, a Read-only indicator in the status bar) instead of hitting a hard File Too Large screen; above 20 MB loading is still refused. Binary files whose extension is a known image type (png/jpg/jpeg/gif/webp/bmp/svg) render an inline preview through the file API instead of the Binary File block screen; other binaries are unchanged."
+    "1.6.0: SCM auto-refresh (#56) — with the Source Control view open, git status now polls every ~15 s so changes made outside the panel (git in the integrated terminal, another client) appear automatically; polling stops when the view is hidden/collapsed or the window closes and is skipped while the tab is in the background."
   ],
   "runtime": "venv",
   "healthcheck": {
@@ -36,7 +36,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/app.js",
-      "sha256": "45f646ad5774e61b7fcd7d0653c6f4c2dd875ce061cab9de83fd9873d73e0464",
+      "sha256": "295691b9ae2e4e0cfeeaf209747d595cd7f881a4f2d1721b57131ad7c6bed899",
       "path": "frontend/app.js",
       "mode": 420
     },
