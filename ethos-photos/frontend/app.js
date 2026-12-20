@@ -855,12 +855,12 @@ function _renderShell() {
                 </div>
                 <nav class="ps-nav" data-testid="ps-nav"></nav>
                 <div class="ps-side-foot">
-                    <button class="ps-side-btn" data-testid="ps-add-folder-btn" onclick="_psShowPicker()">${_svg('plus')} Add folder</button>
+                    <button class="ps-side-btn" data-testid="ps-add-folder-btn" data-action="_psShowPicker">${_svg('plus')} Add folder</button>
                 </div>
             </aside>
             <main class="ps-main">
                 <header class="ps-topbar" id="ps-toolbar" data-testid="ps-toolbar">
-                    <button class="ps-menu-btn" data-testid="ps-menu-btn" onclick="_psToggleSidebar()" title="Menu">${_svg('menu')}</button>
+                    <button class="ps-menu-btn" data-testid="ps-menu-btn" data-action="_psToggleSidebar" title="Menu">${_svg('menu')}</button>
                     <div class="ps-heading">
                         <div class="ps-title-row">
                             <h1 class="ps-title" id="ps-title">All Photos</h1>
@@ -872,40 +872,40 @@ function _renderShell() {
                     <div class="ps-toolbar-controls" data-testid="ps-toolbar-controls">
                         <label class="ps-search" title="Search by name, folder or camera">
                             ${_svg('search')}
-                            <input data-testid="ps-search" id="ps-search-input" type="search" placeholder="Search photos, folders, cameras…" autocomplete="off" oninput="_psOnSearch(this.value)">
+                            <input data-testid="ps-search" id="ps-search-input" type="search" placeholder="Search photos, folders, cameras…" autocomplete="off" data-action="_psOnSearch">
                         </label>
-                        <select aria-label="Sort" class="ps-select" data-testid="ps-sort" onchange="_psOnSort(this.value)" title="Sort order">
+                        <select aria-label="Sort" class="ps-select" data-testid="ps-sort" data-action="_psOnSort" title="Sort order">
                             ${SORTS.map(s => `<option value="${s.id}" ${(_cfg.options.sort || 'date_desc') === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
                         </select>
                         <div class="ps-seg" data-testid="ps-view-toggle" title="Grid or timeline view">
-                            <button class="${_psViewMode === 'grid' ? 'on' : ''}" data-testid="ps-view-grid" onclick="_psSetViewMode('grid')" title="Grid view">${_svg('grid')}</button>
-                            <button class="${_psViewMode === 'timeline' ? 'on' : ''}" data-testid="ps-view-timeline" onclick="_psSetViewMode('timeline')" title="Timeline — grouped by month">${_svg('timeline')}</button>
+                            <button class="${_psViewMode === 'grid' ? 'on' : ''}" data-testid="ps-view-grid" data-action="_psSetViewMode" data-args="[&quot;grid&quot;]" title="Grid view">${_svg('grid')}</button>
+                            <button class="${_psViewMode === 'timeline' ? 'on' : ''}" data-testid="ps-view-timeline" data-action="_psSetViewMode" data-args="[&quot;timeline&quot;]" title="Timeline — grouped by month">${_svg('timeline')}</button>
                         </div>
-                        <button class="ps-text-btn${_blurryView ? ' on' : ''}" data-testid="ps-blurry-btn" id="ps-blurry-btn" onclick="_psToggleBlurry()" title="Show only blurry (unclear) photos — scored by the Photos ML sharpness analysis">${_svg('blur')}<span>Blurry</span></button>
-                        ${_isSharedAlbum() ? '' : `<button class="ps-text-btn${_selectMode ? ' on' : ''}" data-testid="ps-select-btn" id="ps-select-btn" onclick="_psToggleSelectMode()" title="Click tiles to select multiple items (Ctrl/⌘+click works too)">
+                        <button class="ps-text-btn${_blurryView ? ' on' : ''}" data-testid="ps-blurry-btn" id="ps-blurry-btn" data-action="_psToggleBlurry" title="Show only blurry (unclear) photos — scored by the Photos ML sharpness analysis">${_svg('blur')}<span>Blurry</span></button>
+                        ${_isSharedAlbum() ? '' : `<button class="ps-text-btn${_selectMode ? ' on' : ''}" data-testid="ps-select-btn" id="ps-select-btn" data-action="_psToggleSelectMode" title="Click tiles to select multiple items (Ctrl/⌘+click works too)">
                             ${_svg('checkSquare')}<span>${_selectMode ? 'Selecting' : 'Select'}</span>
                         </button>
-                        <button class="ps-text-btn" data-testid="ps-selectall-btn" id="ps-selectall-btn" onclick="_psSelectAllInView()" title="Select every photo in the current view" style="${_selectMode ? '' : 'display:none;'}">${_svg('checkSquare')}<span>Select all</span></button>`}
-                        <button class="ps-icon-btn" data-testid="ps-settings-btn" id="ps-settings-btn" onclick="_psToggleSettings()" title="Library settings">${_svg('settings')}</button>
+                        <button class="ps-text-btn" data-testid="ps-selectall-btn" id="ps-selectall-btn" data-action="_psSelectAllInView" title="Select every photo in the current view" style="${_selectMode ? '' : 'display:none;'}">${_svg('checkSquare')}<span>Select all</span></button>`}
+                        <button class="ps-icon-btn" data-testid="ps-settings-btn" id="ps-settings-btn" data-action="_psToggleSettings" title="Library settings">${_svg('settings')}</button>
                         <span class="ps-pill ps-status-pill" data-testid="ps-status" id="ps-status"></span>
                     </div>
                 </header>
                 <div id="ps-settings-pop" class="ps-pop" style="display:none;">
                     <div class="ps-pop-row">
                         ${_svg('video')} <span>Include videos</span>
-                        <label class="ps-switch"><input type="checkbox" data-testid="ps-opt-videos" ${_cfg.options.include_videos !== false ? 'checked' : ''} onchange="_psOptVideos(this.checked)"><span></span></label>
+                        <label class="ps-switch"><input type="checkbox" data-testid="ps-opt-videos" ${_cfg.options.include_videos !== false ? 'checked' : ''} data-action="_psOptVideos"><span></span></label>
                     </div>
                     <label class="ps-pop-row">
                         ${_svg('grid')} <span>Thumbnail size</span>
-                        <select aria-label="Opt Gridsize" data-testid="ps-opt-gridsize" onchange="_psOptGridSize(this.value)">
+                        <select aria-label="Opt Gridsize" data-testid="ps-opt-gridsize" data-action="_psOptGridSize">
                             <option value="small" ${_cfg.options.grid_size === 'small' ? 'selected' : ''}>Small</option>
                             <option value="medium" ${(_cfg.options.grid_size || 'medium') === 'medium' ? 'selected' : ''}>Medium</option>
                             <option value="large" ${_cfg.options.grid_size === 'large' ? 'selected' : ''}>Large</option>
                         </select>
                     </label>
                     <div class="ps-pop-sep"></div>
-                    <button class="ps-pop-btn" data-testid="ps-pin-btn" onclick="_psTogglePinSettings()" title="Set or change the PIN that protects and encrypts the Private section">${_svg('key')} Private PIN (set / change)</button>
-                    <button class="ps-pop-btn" data-testid="ps-rescan-btn" onclick="_psRescanNow()">${_svg('refresh')} Rescan library now</button>
+                    <button class="ps-pop-btn" data-testid="ps-pin-btn" data-action="_psTogglePinSettings" title="Set or change the PIN that protects and encrypts the Private section">${_svg('key')} Private PIN (set / change)</button>
+                    <button class="ps-pop-btn" data-testid="ps-rescan-btn" data-action="_psRescanNow">${_svg('refresh')} Rescan library now</button>
                 </div>
                 <div class="ps-chips" data-testid="ps-facets"></div>
                 <div class="ps-scroll" id="ps-grid-scroll">
@@ -913,20 +913,20 @@ function _renderShell() {
                     <div id="ps-grid" class="ps-grid" data-testid="ps-grid" onkeydown="_gridKeyNav(event)" style="grid-template-columns:${_gridCols(cell)};"></div>
                     <div id="ps-sentinel" style="height:2px;"></div>
                     <div id="ps-loadmore" style="display:none;padding:0 18px 26px;text-align:center;">
-                        <button class="ps-text-btn" data-testid="ps-loadmore-btn" onclick="_psLoadMore()">Load more</button>
+                        <button class="ps-text-btn" data-testid="ps-loadmore-btn" data-action="_psLoadMore">Load more</button>
                     </div>
                 </div>
                 <div id="ps-actionbar" class="ps-actionbar" data-testid="ps-actionbar">
                     <span class="ps-act-count" data-testid="ps-actionbar-count"></span>
-                    <button class="ps-act warn" data-testid="ps-private-selected-btn" onclick="_psTogglePrivateSelected()" title="Move selected items to/from the Private section (encrypted at rest)">${_privateView ? _svg('unlock') : _svg('lock')}<span>${_privateView ? 'Make public' : 'Make private'}</span></button>
-                    ${_albumView ? `<button class="ps-act danger" data-testid="ps-album-remove-btn" onclick="_psRemoveFromAlbum()" title="Remove selected items from this album (files stay on disk)">${_svg('minus')}<span>From album</span></button>` : ''}
-                    <button class="ps-act ok" data-testid="ps-album-add-btn" onclick="_psAddToAlbumModal()" title="Add selected items to an album">${_svg('folderPlus')}<span>Album</span></button>
-                    <button class="ps-act" data-testid="ps-fav-selected-btn" onclick="_psFavoriteSelected()" title="Star/unstar the selected items">${_svg('star')}<span>Favorite</span></button>
-                    <button class="ps-act info" data-testid="ps-download-selected-btn" onclick="_psDownloadSelected()" title="Download selected items (private items download as PIN-encrypted files)">${_svg('download')}<span>Download</span></button>
-                    <button class="ps-act info" data-testid="ps-share-selected-btn" onclick="_psShareSelected()" title="Create public share link(s) for the selected photos">${_svg('share')}<span>Share</span></button>
+                    <button class="ps-act warn" data-testid="ps-private-selected-btn" data-action="_psTogglePrivateSelected" title="Move selected items to/from the Private section (encrypted at rest)">${_privateView ? _svg('unlock') : _svg('lock')}<span>${_privateView ? 'Make public' : 'Make private'}</span></button>
+                    ${_albumView ? `<button class="ps-act danger" data-testid="ps-album-remove-btn" data-action="_psRemoveFromAlbum" title="Remove selected items from this album (files stay on disk)">${_svg('minus')}<span>From album</span></button>` : ''}
+                    <button class="ps-act ok" data-testid="ps-album-add-btn" data-action="_psAddToAlbumModal" title="Add selected items to an album">${_svg('folderPlus')}<span>Album</span></button>
+                    <button class="ps-act" data-testid="ps-fav-selected-btn" data-action="_psFavoriteSelected" title="Star/unstar the selected items">${_svg('star')}<span>Favorite</span></button>
+                    <button class="ps-act info" data-testid="ps-download-selected-btn" data-action="_psDownloadSelected" title="Download selected items (private items download as PIN-encrypted files)">${_svg('download')}<span>Download</span></button>
+                    <button class="ps-act info" data-testid="ps-share-selected-btn" data-action="_psShareSelected" title="Create public share link(s) for the selected photos">${_svg('share')}<span>Share</span></button>
                     <div class="ps-act-div"></div>
-                    <button class="ps-act danger" data-testid="ps-delete-selected-btn" onclick="_psDeleteSelected()" title="Move selected items to trash">${_svg('trash')}<span>Delete</span></button>
-                    <button class="ps-act" data-testid="ps-clear-selection-btn" onclick="_psClearSelection()" title="Clear selection">${_svg('close')}</button>
+                    <button class="ps-act danger" data-testid="ps-delete-selected-btn" data-action="_psDeleteSelected" title="Move selected items to trash">${_svg('trash')}<span>Delete</span></button>
+                    <button class="ps-act" data-testid="ps-clear-selection-btn" data-action="_psClearSelection" title="Clear selection">${_svg('close')}</button>
                 </div>
             </main>
         </div>`;
@@ -1101,21 +1101,21 @@ async function _renderSidebar() {
     _updateHeading();
     const special = _momentsView || _calendarView || _mapView || _facesView || _favView || _albumView || _privateView || _cameraView;
     let html = `<div class="ps-nav-group" style="padding-top:8px;">Library</div>`;
-    html += _navRow('ps-nav-moments', 'sparkles', 'Moments', null, _momentsView, '_psNavMoments()', 'Curated highlights and month timeline');
-    html += _navRow('ps-nav-all', 'grid', 'All Photos', _counts.all, !special && _currentFolder === '', '_psNavAll()', 'Everything in your library');
-    html += _navRow('ps-nav-favorites', 'star', 'Favorites', null, _favView, '_psNavFavorites()', 'Photos you starred');
-    html += _navRow('ps-nav-calendar', 'calendar', 'Calendar', null, _calendarView, '_psNavCalendar()', 'Browse photos by day on a calendar');
-    html += _navRow('ps-nav-map', 'mapPin', 'Map', null, _mapView, '_psNavMap()', 'Geo-tagged photos on a world map');
-    html += _navRow('ps-nav-faces', 'users', 'Faces', null, _facesView, '_psNavFaces()', 'People detected in your photos');
-    html += _navRow('ps-nav-private', 'lock', 'Private', _counts.private, _privateView, '_psNavPrivate()', 'Hidden items — encrypted at rest');
+    html += _navRow('ps-nav-moments', 'sparkles', 'Moments', null, _momentsView, 'data-action="_psNavMoments"', 'Curated highlights and month timeline');
+    html += _navRow('ps-nav-all', 'grid', 'All Photos', _counts.all, !special && _currentFolder === '', 'data-action="_psNavAll"', 'Everything in your library');
+    html += _navRow('ps-nav-favorites', 'star', 'Favorites', null, _favView, 'data-action="_psNavFavorites"', 'Photos you starred');
+    html += _navRow('ps-nav-calendar', 'calendar', 'Calendar', null, _calendarView, 'data-action="_psNavCalendar"', 'Browse photos by day on a calendar');
+    html += _navRow('ps-nav-map', 'mapPin', 'Map', null, _mapView, 'data-action="_psNavMap"', 'Geo-tagged photos on a world map');
+    html += _navRow('ps-nav-faces', 'users', 'Faces', null, _facesView, 'data-action="_psNavFaces"', 'People detected in your photos');
+    html += _navRow('ps-nav-private', 'lock', 'Private', _counts.private, _privateView, 'data-action="_psNavPrivate"', 'Hidden items — encrypted at rest');
     html += `<div class="ps-nav-group" data-testid="ps-albums-header">Albums
-        <button data-testid="ps-album-new" onclick="_psAlbumCreate()" title="New album">${_svg('plus')}</button></div>`;
+        <button data-testid="ps-album-new" data-action="_psAlbumCreate" title="New album">${_svg('plus')}</button></div>`;
     html += _albums.map(a => _navRow(
         `ps-nav-album-${a.id}`, 'folder', a.name, a.count, _albumView === a.id,
-        `_psNavAlbum(${_jsArg(a.id)})`, a.name,
-        `<button class="ps-nav-mini" data-testid="ps-album-share-${a.id}" onclick="_psShareAlbum(${_jsArg(a.id)}, event)" title="Share album with other users">${_svg('share')}</button>`
-        + `<button class="ps-nav-mini" data-testid="ps-album-link-${a.id}" onclick="_psShareAlbumLink(${_jsArg(a.id)}, event)" title="Create a public link (no account needed)">${_svg('link')}</button>`
-        + `<button class="ps-nav-mini" data-testid="ps-album-del-${a.id}" onclick="_psAlbumDelete(${_jsArg(a.id)}, event)" title="Delete album (items stay on disk)">${_svg('close')}</button>`,
+        `data-action="_psNavAlbum" data-args="[${_jsArg(a.id)}]"`, a.name,
+        `<button class="ps-nav-mini" data-testid="ps-album-share-${a.id}" data-action="_psShareAlbum" data-args="[${_jsArg(a.id)}]" title="Share album with other users">${_svg('share')}</button>`
+        + `<button class="ps-nav-mini" data-testid="ps-album-link-${a.id}" data-action="_psShareAlbumLink" data-args="[${_jsArg(a.id)}]" title="Create a public link (no account needed)">${_svg('link')}</button>`
+        + `<button class="ps-nav-mini" data-testid="ps-album-del-${a.id}" data-action="_psAlbumDelete" data-args="[${_jsArg(a.id)}]" title="Delete album (items stay on disk)">${_svg('close')}</button>`,
     )).join('');
     if (_sharedAlbums.length) {
         html += `<div class="ps-nav-group" data-testid="ps-shared-albums-header">Shared with me</div>`;
@@ -1123,7 +1123,7 @@ async function _renderSidebar() {
             const ref = '@' + a.owner + ':' + a.id;
             return _navRow(
                 `ps-nav-shared-album-${a.owner}-${a.id}`, 'share', a.name, null, _albumView === ref,
-                `_psNavAlbum(${_jsArg(ref)})`, `${a.owner} · ${a.name}`,
+                `data-action="_psNavAlbum" data-args="[${_jsArg(ref)}]"`, `${a.owner} · ${a.name}`,
                 `<span class="ps-nav-mini" title="Read-only — shared by ${_escAttr(a.owner)}">${_svg('lock')}</span>`,
             );
         }).join('');
@@ -1131,17 +1131,17 @@ async function _renderSidebar() {
     html += `<div class="ps-nav-group" data-testid="ps-folders-header">Folders</div>`;
     html += _cfg.folders.map((f, i) => _navRow(
         `ps-nav-folder-${i}`, 'folder', f.name, _counts['f' + i], !_privateView && _currentFolder === f.path,
-        `_psNavFolder(${i})`, f.path,
-        `<button class="ps-nav-mini" data-testid="ps-share-folder-${i}" onclick="_psShareFolder(${i}, event)" title="Create public share link for this folder">${_svg('share')}</button>`
-        + `<button class="ps-nav-mini" data-testid="ps-remove-folder-${i}" onclick="_psRemoveFolder(${i})" title="Remove from library">${_svg('close')}</button>`,
+        `data-action="_psNavFolder" data-args="[${i}]"`, f.path,
+        `<button class="ps-nav-mini" data-testid="ps-share-folder-${i}" data-action="_psShareFolder" data-args="[${i}]" title="Create public share link for this folder">${_svg('share')}</button>`
+        + `<button class="ps-nav-mini" data-testid="ps-remove-folder-${i}" data-action="_psRemoveFolder" data-args="[${i}]" title="Remove from library">${_svg('close')}</button>`,
     )).join('');
     nav.innerHTML = html;
 }
 
 // One sidebar row: tinted icon square + label + optional count + hover actions.
-function _navRow(testid, icon, label, count, active, onclick, title, actions) {
+function _navRow(testid, icon, label, count, active, dataAttr, title, actions) {
     const cnt = `<span class="ps-nav-count">${count != null && count !== '' ? count : ''}</span>`;
-    return `<div class="ps-nav-item${active ? ' active' : ''}" data-testid="${testid}" onclick="${onclick}"${title ? ` title="${_escAttr(title)}"` : ''}>
+    return `<div class="ps-nav-item${active ? ' active' : ''}" data-testid="${testid}" ${dataAttr}${title ? ` title="${_escAttr(title)}"` : ''}>
         <span class="ps-nav-ic">${_svg(icon)}</span>
         <span class="ps-nav-label">${_escHtml(label)}</span>
         ${cnt}${actions ? `<span class="ps-nav-actions">${actions}</span>` : ''}
@@ -1319,37 +1319,37 @@ function _renderFacets() {
     const el = document.querySelector('[data-testid="ps-facets"]');
     if (!el) return;
     const searchChip = _query
-        ? `<button class="ps-chip" data-testid="ps-search-chip" onclick="_psClearSearch()" title="Clear search">${_svg('search')}<span>${_escHtml(_query)}</span>${_svg('close')}</button>`
+        ? `<button class="ps-chip" data-testid="ps-search-chip" data-action="_psClearSearch" title="Clear search">${_svg('search')}<span>${_escHtml(_query)}</span>${_svg('close')}</button>`
         : '';
     const tagChip = _tagView
-        ? `<button class="ps-chip" data-testid="ps-tag-chip" onclick="_psClearTag()" title="Clear tag filter">${_svg('sparkles')}<span>${_escHtml(_tagView)}</span>${_svg('close')}</button>`
+        ? `<button class="ps-chip" data-testid="ps-tag-chip" data-action="_psClearTag" title="Clear tag filter">${_svg('sparkles')}<span>${_escHtml(_tagView)}</span>${_svg('close')}</button>`
         : '';
     const blurryChip = _blurryView
-        ? `<button class="ps-chip" data-testid="ps-blurry-chip" onclick="_psClearBlurry()" title="Clear blurry filter">${_svg('blur')}<span>Blurry</span>${_svg('close')}</button>`
+        ? `<button class="ps-chip" data-testid="ps-blurry-chip" data-action="_psClearBlurry" title="Clear blurry filter">${_svg('blur')}<span>Blurry</span>${_svg('close')}</button>`
         : '';
     if (_albumView) {
         const a = _albumMeta();
         const shared = _sharedAlbumRef();
-        el.innerHTML = `<button class="ps-chip" data-testid="ps-album-chip" onclick="_psNavAll()" title="Back to All Photos">${_svg(shared ? 'share' : 'folder')}<span>${_escHtml(a ? a.name : 'Album')}${shared ? ' · ' + _escHtml(shared.owner) : ''}</span>${_svg('close')}</button>${searchChip}${tagChip}${blurryChip}`;
+        el.innerHTML = `<button class="ps-chip" data-testid="ps-album-chip" data-action="_psNavAll" title="Back to All Photos">${_svg(shared ? 'share' : 'folder')}<span>${_escHtml(a ? a.name : 'Album')}${shared ? ' · ' + _escHtml(shared.owner) : ''}</span>${_svg('close')}</button>${searchChip}${tagChip}${blurryChip}`;
         el.style.display = 'flex';
         return;
     }
     let html = searchChip + tagChip + blurryChip;
     if (_cameraView) {
-        html += `<button class="ps-chip" data-testid="ps-camera-chip" onclick="_psNavCamera(null)" title="Clear camera filter">${_svg('camera')}<span>${_escHtml(_cameraView)}</span>${_svg('close')}</button>`;
+        html += `<button class="ps-chip" data-testid="ps-camera-chip" data-action="_psNavCamera" data-args="[null]" title="Clear camera filter">${_svg('camera')}<span>${_escHtml(_cameraView)}</span>${_svg('close')}</button>`;
     }
     _facetParent = (_currentFolder && _currentFolder !== '/') ? _parentPath(_currentFolder) : '';
     const isLibraryRoot = _cfg.folders.some(f => f.path === _currentFolder);
     if (isLibraryRoot || _facetParent === '/') _facetParent = '';
     if (_facetParent && _facetParent !== '/') {
-        html += `<button class="ps-chip" data-testid="ps-facet-parent" onclick="_psFacetParent()">${_svg('arrowUp')}<span>${_escHtml(_baseName(_facetParent))}</span></button>`;
+        html += `<button class="ps-chip" data-testid="ps-facet-parent" data-action="_psFacetParent">${_svg('arrowUp')}<span>${_escHtml(_baseName(_facetParent))}</span></button>`;
     }
     for (let i = 0; i < _facets.length; i++) {
         const f = _facets[i];
         // '.' means media sitting directly in the current folder — the grid
         // already shows it, so the chip would be a no-op.
         if (f.name === '.') continue;
-        html += `<button class="ps-chip" data-testid="ps-facet-${i}" onclick="_psFacetGo(${i})">${_svg('folder')}<span>${_escHtml(f.name)}</span><span class="ps-chip-count">${f.count}</span></button>`;
+        html += `<button class="ps-chip" data-testid="ps-facet-${i}" data-action="_psFacetGo" data-args="[${i}]">${_svg('folder')}<span>${_escHtml(f.name)}</span><span class="ps-chip-count">${f.count}</span></button>`;
     }
     el.innerHTML = html;
     el.style.display = html ? 'flex' : 'none';
@@ -1741,7 +1741,7 @@ function _psAddToAlbumModal() {
     if (!paths.length) return;
     document.getElementById('ps-album-modal')?.remove();
     const rows = _albums.map(a => `
-        <div data-testid="ps-album-pick-${a.id}" onclick="_psAlbumPick(${_jsArg(a.id)})" style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:8px;cursor:pointer;font-size:13.5px;color: var(--text-1);">
+        <div data-testid="ps-album-pick-${a.id}" data-action="_psAlbumPick" data-args="[${_jsArg(a.id)}]" style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:8px;cursor:pointer;font-size:13.5px;color: var(--text-1);">
             <span>${_svg('folder', 'width:14px;height:14px;color:var(--text-3);')}</span><span style="flex:1;">${_escHtml(a.name)}</span><span style="font-size:11px;color: var(--text-3);">${a.count}</span></div>`).join('');
     const m = document.createElement('div');
     m.id = 'ps-album-modal';
@@ -1755,8 +1755,8 @@ function _psAddToAlbumModal() {
                 ${rows || '<div style="padding:8px;font-size:13px;color: var(--text-3);">No albums yet — create one below.</div>'}
             </div>
             <div style="display:flex;gap:8px;">
-                <button data-testid="ps-album-modal-new" onclick="_psAlbumCreateFromModal()" style="flex:1;background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.5);color:#60a5fa;font-size:13px;padding:8px;border-radius:8px;cursor:pointer;">＋ New album</button>
-                <button onclick="document.getElementById('ps-album-modal').remove()" style="background:var(--surface-1);border:1px solid var(--border);color: var(--text-2);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;">Cancel</button>
+                <button data-testid="ps-album-modal-new" data-action="_psAlbumCreateFromModal" style="flex:1;background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.5);color:#60a5fa;font-size:13px;padding:8px;border-radius:8px;cursor:pointer;">＋ New album</button>
+                <button data-action="_psCloseAlbumModal" style="background:var(--surface-1);border:1px solid var(--border);color: var(--text-2);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;">Cancel</button>
             </div>
         </div>`;
     document.body.appendChild(m);
@@ -1860,7 +1860,7 @@ function _renderCalendarPanel() {
         const bg = s0
             ? `<img class="ps-cal-bg" src="${_thumbUrl({ path: s0.path, name: s0.name, type: s0.type, private: s0.private }, 200)}" alt="" loading="lazy">`
             : '';
-        cells += `<div class="ps-cal-day${has ? ' has' : ''}${sel ? ' sel' : ''}" data-testid="ps-cal-day-${dnum}" onclick="${has ? `_psCalPickDay(${_jsArg(dateStr)})` : ''}" title="${dateStr}${dd ? ` — ${dd.count} item${dd.count === 1 ? '' : 's'}` : ''}">
+        cells += `<div class="ps-cal-day${has ? ' has' : ''}${sel ? ' sel' : ''}" data-testid="ps-cal-day-${dnum}" ${has ? `data-action="_psCalPickDay" data-args="[${_jsArg(dateStr)}]"` : ''} title="${dateStr}${dd ? ` — ${dd.count} item${dd.count === 1 ? '' : 's'}` : ''}">
             ${bg}
             <span class="ps-cal-num">${dnum}</span>
             ${dd ? `<span class="ps-cal-count" data-testid="ps-cal-count-${dnum}">${dd.count}</span>` : ''}
@@ -1871,17 +1871,17 @@ function _renderCalendarPanel() {
             <div class="ps-cal-head">
                 <span class="ps-cal-month" data-testid="ps-cal-label">${_calMonthLabel()}</span>
                 <div class="ps-cal-nav">
-                    <button class="ps-cal-navbtn" data-testid="ps-cal-prev" onclick="_psCalShift(-1)" title="Previous month">${_svg('chevronLeft')}</button>
-                    <button class="ps-cal-navbtn" data-testid="ps-cal-next" onclick="_psCalShift(1)" title="Next month">${_svg('chevronRight')}</button>
+                    <button class="ps-cal-navbtn" data-testid="ps-cal-prev" data-action="_psCalShift" data-args="[-1]" title="Previous month">${_svg('chevronLeft')}</button>
+                    <button class="ps-cal-navbtn" data-testid="ps-cal-next" data-action="_psCalShift" data-args="[1]" title="Next month">${_svg('chevronRight')}</button>
                 </div>
             </div>
             <div class="ps-cal-week">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(w => `<span>${w}</span>`).join('')}</div>
             <div class="ps-cal-grid">${cells}</div>
         </div>
         ${_calDay ? `<div class="ps-cal-quickbar">
-            <button class="ps-cal-qbtn" data-testid="ps-cal-day-prev" onclick="_psCalShiftDay(-1)" title="Previous day">${_svg('chevronLeft')}</button>
-            <button class="ps-cal-daychip" data-testid="ps-cal-daychip" onclick="_psCalClearDay()" title="Show the whole month again">${_svg('calendar')}<span>${_escHtml(_fmtDate(Date.parse(_calDay + 'T12:00:00') / 1000))}</span><span style="color:var(--text-3);">· that day only</span>${_svg('close')}</button>
-            <button class="ps-cal-qbtn" data-testid="ps-cal-day-next" onclick="_psCalShiftDay(1)" title="Next day">${_svg('chevronRight')}</button>
+            <button class="ps-cal-qbtn" data-testid="ps-cal-day-prev" data-action="_psCalShiftDay" data-args="[-1]" title="Previous day">${_svg('chevronLeft')}</button>
+            <button class="ps-cal-daychip" data-testid="ps-cal-daychip" data-action="_psCalClearDay" title="Show the whole month again">${_svg('calendar')}<span>${_escHtml(_fmtDate(Date.parse(_calDay + 'T12:00:00') / 1000))}</span><span style="color:var(--text-3);">· that day only</span>${_svg('close')}</button>
+            <button class="ps-cal-qbtn" data-testid="ps-cal-day-next" data-action="_psCalShiftDay" data-args="[1]" title="Next day">${_svg('chevronRight')}</button>
         </div>` : ''}`;
     const grid = document.getElementById('ps-grid');
     if (grid && !_calDay) {
@@ -2372,7 +2372,7 @@ function _momentsCell() {
 function _momentsMonthCardHtml(m) {
     const samples = (m.samples || []).slice(0, 4);
     const imgs = samples.map(s => `<img src="${_thumbUrl(s, 200)}" alt="" loading="lazy" onerror="_psThumbError(this)">`).join('');
-    return `<button class="ps-month-card" data-testid="ps-moments-month-${m.month}" onclick="_momentsToggleMonth('${m.month}')" title="${_escAttr(m.label)} — ${m.count} items">
+    return `<button class="ps-month-card" data-testid="ps-moments-month-${m.month}" data-action="_momentsToggleMonth" data-args="[${_jsArg(m.month)}]" title="${_escAttr(m.label)} — ${m.count} items">
         <span class="ps-month-mosaic">${imgs}</span>
         <span class="ps-month-meta"><span class="ps-month-name">${_escHtml(m.label)}</span><span class="ps-month-total">${m.count} items</span></span>
     </button>`;
@@ -2478,7 +2478,7 @@ function _tileHtml(it, i) {
     const dur = _durationOf(it);
     const durTxt = video && dur != null ? _fmtDuration(dur) : '';
     const meta = [_fmtDate(it.taken || it.modified), it.size != null ? _fmtSize(it.size) : ''].filter(Boolean).join(' · ');
-    return `<figure class="ps-tile" tabindex="-1" data-testid="ps-item-${i}" data-path="${_escAttr(it.path)}" onclick="_tileClick(${i}, event)" title="${_escAttr(it.name)}${durTxt ? ' — ' + durTxt : ''}">
+    return `<figure class="ps-tile" tabindex="-1" data-testid="ps-item-${i}" data-path="${_escAttr(it.path)}" data-action="_tileClick" data-args="[${i}]" title="${_escAttr(it.name)}${durTxt ? ' — ' + durTxt : ''}">
         <img class="ps-tile-img" src="${_thumbUrl(it, thumb)}" alt="" loading="lazy" decoding="async" onerror="_psThumbError(this)">
         <span class="ps-tile-shade"></span>
         ${video ? `<span class="ps-tile-badge" title="Video${durTxt ? ' — ' + durTxt : ''}">${_svg('play')}<span>${durTxt || 'Video'}</span></span>` : ''}
@@ -2487,7 +2487,7 @@ function _tileHtml(it, i) {
             ${meta ? `<span class="ps-tile-meta">${_escHtml(meta)}</span>` : ''}
         </figcaption>
         <span class="ps-tile-check" title="Select"></span>
-        <button class="ps-fav${it.favorite ? ' on' : ''}" data-testid="ps-fav-${i}" onclick="_favToggle(${i}, event)" title="${it.favorite ? 'Remove from Favorites' : 'Add to Favorites'}">${_svg('star')}</button>
+        <button class="ps-fav${it.favorite ? ' on' : ''}" data-testid="ps-fav-${i}" data-action="_favToggle" data-args="[${i}]" title="${it.favorite ? 'Remove from Favorites' : 'Add to Favorites'}">${_svg('star')}</button>
     </figure>`;
 }
 
@@ -3055,7 +3055,7 @@ async function _psShowPicker() {
                 <div class="ps-picker-title">Add photo folder</div>
                 <div class="ps-picker-sub">Tap to select · double-tap or long-press to open</div>
             </div>
-            <button class="ps-picker-close" data-testid="ps-picker-close" onclick="_psHidePicker()" title="Close">${_svg('close')}</button>
+            <button class="ps-picker-close" data-testid="ps-picker-close" data-action="_psHidePicker" title="Close">${_svg('close')}</button>
         </div>
         <div class="ps-picker-mounts" data-testid="ps-picker-mounts"></div>
         <div class="ps-picker-bc" data-testid="ps-picker-bc"></div>
@@ -3063,8 +3063,8 @@ async function _psShowPicker() {
         <div class="ps-picker-foot">
             <span data-testid="ps-picker-count" style="font-size:12.5px;color:var(--text-2);"></span>
             <div style="display:flex;gap:8px;">
-                <button data-testid="ps-picker-cancel" onclick="_psHidePicker()" class="ps-text-btn">Cancel</button>
-                <button data-testid="ps-picker-add" onclick="_psAddSelected()" class="ps-primary-btn" style="height:34px;font-size:12.5px;">Add selected</button>
+                <button data-testid="ps-picker-cancel" data-action="_psHidePicker" class="ps-text-btn">Cancel</button>
+                <button data-testid="ps-picker-add" data-action="_psAddSelected" class="ps-primary-btn" style="height:34px;font-size:12.5px;">Add selected</button>
             </div>
         </div>`;
     _body.appendChild(el);
@@ -3090,7 +3090,7 @@ async function _psLoadPickerMounts() {
         }
     } catch (e) { /* non-fatal */ }
     el.innerHTML = mounts.map(m =>
-        `<button class="ps-chip" data-testid="ps-picker-mount" onclick="_psBrowseTo(${_jsArg(m.path)})">${_svg(m.path === '/home' ? 'folder' : 'grid')}<span>${_escHtml(m.name)}</span></button>`
+        `<button class="ps-chip" data-testid="ps-picker-mount" data-action="_psBrowseTo" data-args="[${_jsArg(m.path)}]">${_svg(m.path === '/home' ? 'folder' : 'grid')}<span>${_escHtml(m.name)}</span></button>`
     ).join('');
 }
 
@@ -3104,14 +3104,14 @@ function _psRenderPickerBc() {
     const el = document.querySelector('[data-testid="ps-picker-bc"]');
     if (!el) return;
     const parts = _pickerPath.split('/').filter(Boolean);
-    let html = `<span onclick="_psBrowseTo(${_jsArg('/')})" style="cursor:pointer;color: var(--text-2);">/</span>`;
+    let html = `<span data-action="_psBrowseTo" data-args="[${_jsArg('/')}]" style="cursor:pointer;color: var(--text-2);">/</span>`;
     let acc = '';
     for (let i = 0; i < parts.length; i++) {
         const p = parts[i];
         acc += '/' + p;
         // The leading "/" already acts as the separator for the first part.
         if (i > 0) html += `<span style="color: var(--text-3);">/</span>`;
-        html += `<span onclick="_psBrowseTo(${_jsArg(acc)})" style="cursor:pointer;color:${acc === _pickerPath ? 'var(--text-1)' : 'var(--text-2)'};">${_escHtml(p)}</span>`;
+        html += `<span data-action="_psBrowseTo" data-args="[${_jsArg(acc)}]" style="cursor:pointer;color:${acc === _pickerPath ? 'var(--text-1)' : 'var(--text-2)'};">${_escHtml(p)}</span>`;
     }
     el.innerHTML = html;
 }
@@ -3130,11 +3130,11 @@ async function _psLoadPickerDirs() {
     let html = '';
     const parent = _parentPath(_pickerPath);
     if (_pickerPath !== '/' && parent) {
-        html += `<div class="ps-pick-card" data-testid="ps-picker-up" onclick="_psBrowseTo(${_jsArg(parent)})"><span class="ps-pick-ic">${_svg('arrowUp')}</span><span class="ps-pick-name">.. (parent)</span></div>`;
+        html += `<div class="ps-pick-card" data-testid="ps-picker-up" data-action="_psBrowseTo" data-args="[${_jsArg(parent)}]"><span class="ps-pick-ic">${_svg('arrowUp')}</span><span class="ps-pick-name">.. (parent)</span></div>`;
     }
     for (let i = 0; i < dirs.length; i++) {
         const sel = _pickerSelected.has(dirs[i].path);
-        html += `<div class="ps-pick-card${sel ? ' sel' : ''}" data-testid="ps-picker-dir-${i}" onclick="_psPickerToggle(${i})" ondblclick="_psPickerOpen(${i})" oncontextmenu="_psPickerCtx(${i}, event)">
+        html += `<div class="ps-pick-card${sel ? ' sel' : ''}" data-testid="ps-picker-dir-${i}" data-action="_psPickerToggle" data-args="[${i}]" data-action-dbl="_psPickerOpen" data-action-ctx="_psPickerCtx">
             <span class="ps-pick-ic">${_svg(sel ? 'checkSquare' : 'folder')}</span>
             <span class="ps-pick-name">${_escHtml(dirs[i].name)}</span></div>`;
     }
@@ -3291,19 +3291,19 @@ function _lbBuild() {
             <span class="ps-lb-counter" data-testid="ps-lb-counter">–</span>
             <span class="ps-lb-name" data-testid="ps-lb-name"></span>
             <div class="ps-lb-actions">
-                <button class="ps-lb-btn" data-testid="ps-lb-zoom-reset" onclick="_lbResetZoom(true)" title="Reset zoom (0)" style="display:none;">${_svg('zoom')}</button>
-                <button class="ps-lb-btn" data-testid="ps-lb-fav" onclick="_lbToggleFavorite()" title="Add to Favorites (f)">${_svg('star')}</button>
-                <button class="ps-lb-btn" data-testid="ps-lb-meta-btn" onclick="_lbToggleMeta()" title="Photo info / EXIF (i)">${_svg('info')}</button>
-                <button class="ps-lb-btn" data-testid="ps-lb-private" onclick="_lbTogglePrivateCurrent()" title="Make private (hidden from normal views, encrypted on disk)">${_svg('lock')}</button>
-                <button class="ps-lb-btn" data-testid="ps-lb-share" onclick="_lbShareCurrent()" title="Create public share link (s)">${_svg('share')}</button>
-                <button class="ps-lb-btn" data-testid="ps-lb-download" onclick="_lbDownloadCurrent()" title="Download (d)">${_svg('download')}</button>
-                <button class="ps-lb-btn danger" data-testid="ps-lb-delete" onclick="_lbDeleteCurrent()" title="Move to trash (or swipe down)">${_svg('trash')}</button>
-                <button class="ps-lb-btn close" data-testid="ps-lb-close" onclick="_lbClose()" title="Close (Esc)">×</button>
+                <button class="ps-lb-btn" data-testid="ps-lb-zoom-reset" data-action="_lbResetZoom" data-args="[true]" title="Reset zoom (0)" style="display:none;">${_svg('zoom')}</button>
+                <button class="ps-lb-btn" data-testid="ps-lb-fav" data-action="_lbToggleFavorite" title="Add to Favorites (f)">${_svg('star')}</button>
+                <button class="ps-lb-btn" data-testid="ps-lb-meta-btn" data-action="_lbToggleMeta" title="Photo info / EXIF (i)">${_svg('info')}</button>
+                <button class="ps-lb-btn" data-testid="ps-lb-private" data-action="_lbTogglePrivateCurrent" title="Make private (hidden from normal views, encrypted on disk)">${_svg('lock')}</button>
+                <button class="ps-lb-btn" data-testid="ps-lb-share" data-action="_lbShareCurrent" title="Create public share link (s)">${_svg('share')}</button>
+                <button class="ps-lb-btn" data-testid="ps-lb-download" data-action="_lbDownloadCurrent" title="Download (d)">${_svg('download')}</button>
+                <button class="ps-lb-btn danger" data-testid="ps-lb-delete" data-action="_lbDeleteCurrent" title="Move to trash (or swipe down)">${_svg('trash')}</button>
+                <button class="ps-lb-btn close" data-testid="ps-lb-close" data-action="_lbClose" title="Close (Esc)">×</button>
             </div>
         </div>
         <div id="ps-lb-media">
-            <button class="ps-lb-nav prev" data-testid="ps-lb-prev" onclick="_lbPrev()" title="Previous (←)">${_svg('chevronLeft')}</button>
-            <button class="ps-lb-nav next" data-testid="ps-lb-next" onclick="_lbNext()" title="Next (→)">${_svg('chevronRight')}</button>
+            <button class="ps-lb-nav prev" data-testid="ps-lb-prev" data-action="_lbPrev" title="Previous (←)">${_svg('chevronLeft')}</button>
+            <button class="ps-lb-nav next" data-testid="ps-lb-next" data-action="_lbNext" title="Next (→)">${_svg('chevronRight')}</button>
         </div>
         <div class="ps-lb-foot">
             <div class="ps-lb-info" data-testid="ps-lb-info"></div>
@@ -3601,16 +3601,16 @@ function _lbMetaRender(panel, it, meta, tags) {
     // panel is a fixed dark overlay, so the chips get an on-dark palette.
     const tagHtml = (tags && tags.length)
         ? `<div class="ps-meta-row"><span class="ps-meta-k">Tags</span><span class="ps-meta-v ps-meta-tags">${tags.map(t =>
-            `<button class="ps-chip" data-testid="ps-meta-tag" title="Show photos tagged “${_escAttr(t)}”" onclick="_psFilterByTag(${_jsArg(t)})">${_svg('sparkles')}<span>${_escHtml(t)}</span></button>`).join('')}</span></div>`
+            `<button class="ps-chip" data-testid="ps-meta-tag" title="Show photos tagged “${_escAttr(t)}”" data-action="_psFilterByTag" data-args="[${_jsArg(t)}]">${_svg('sparkles')}<span>${_escHtml(t)}</span></button>`).join('')}</span></div>`
         : '';
     if (!rows.length && !tagHtml) {
-        panel.innerHTML = `<div class="ps-lb-meta-head"><b>Photo info</b><button class="ps-lb-btn close" onclick="_lbToggleMeta()" title="Close">×</button></div><div class="ps-empty"><span class="ps-empty-ic">${_svg('info')}</span><b>No metadata</b><span>This file carries no EXIF data.</span></div>`;
+        panel.innerHTML = `<div class="ps-lb-meta-head"><b>Photo info</b><button class="ps-lb-btn close" data-action="_lbToggleMeta" title="Close">×</button></div><div class="ps-empty"><span class="ps-empty-ic">${_svg('info')}</span><b>No metadata</b><span>This file carries no EXIF data.</span></div>`;
         return;
     }
     const html = rows.map(([l, v]) =>
         `<div class="ps-meta-row"><span class="ps-meta-k">${l}</span><span class="ps-meta-v">${v}</span></div>`).join('') + tagHtml;
     panel.innerHTML = `
-        <div class="ps-lb-meta-head"><b>Photo info</b><button class="ps-lb-btn close" onclick="_lbToggleMeta()" title="Close">×</button></div>
+        <div class="ps-lb-meta-head"><b>Photo info</b><button class="ps-lb-btn close" data-action="_lbToggleMeta" title="Close">×</button></div>
         <div class="ps-lb-meta-body">${html}</div>`;
 }
 
@@ -4027,7 +4027,7 @@ function _renderWelcome() {
             <h2>Welcome to Photos</h2>
             <p>Add a folder with photos and videos to build your personal library. Everything stays on this NAS — thumbnails, albums, favorites and a private, PIN-encrypted section included.</p>
             <div class="ps-welcome-actions">
-                <button class="ps-primary-btn" data-testid="ps-welcome-add" onclick="_psShowPicker()">${_svg('folderPlus')} Choose folder</button>
+                <button class="ps-primary-btn" data-testid="ps-welcome-add" data-action="_psShowPicker">${_svg('folderPlus')} Choose folder</button>
             </div>
         </div>`;
 }
@@ -4174,6 +4174,73 @@ window._lbShareCurrent = _lbShareCurrent;
 window._psShareFolder = _psShareFolder;
 window._lbTogglePrivateCurrent = _lbTogglePrivateCurrent;
 window.__galleryImages = () => _items;
+
+// ════════════════════════════════════════════
+// APP: PhotoStation — CSP-safe event delegation
+// ════════════════════════════════════════════
+// Replaces the former inline on*="_fn(...)" string handlers (CSP-unsafe, ethos-nas #30).
+// Markup carries `data-action` (+ optional JSON `data-args`, `data-action-dbl`,
+// `data-action-ctx`); one delegated listener per event type dispatches through the
+// allowlist below. Handlers that took `event` as their last argument receive it
+// appended by the dispatcher; nested action buttons keep working because closest()
+// resolves to the innermost [data-action] element (they call stopPropagation anyway).
+
+function _psCloseAlbumModal() {
+    document.getElementById('ps-album-modal')?.remove();
+}
+
+const _PS_ACTIONS = {
+    _favToggle, _lbClose, _lbDeleteCurrent, _lbDownloadCurrent, _lbNext, _lbPrev,
+    _lbResetZoom, _lbShareCurrent, _lbToggleFavorite, _lbToggleMeta, _lbTogglePrivateCurrent,
+    _momentsToggleMonth, _psAddSelected, _psAddToAlbumModal, _psAlbumCreate,
+    _psAlbumCreateFromModal, _psAlbumDelete, _psAlbumPick, _psBrowseTo, _psCalClearDay,
+    _psCalPickDay, _psCalShift, _psCalShiftDay, _psClearBlurry, _psClearSearch,
+    _psClearSelection, _psClearTag, _psCloseAlbumModal, _psDeleteSelected,
+    _psDownloadSelected, _psFacetGo, _psFacetParent, _psFavoriteSelected, _psFilterByTag,
+    _psHidePicker, _psLoadMore, _psNavAlbum, _psNavAll, _psNavCalendar, _psNavCamera,
+    _psNavFaces, _psNavFavorites, _psNavFolder, _psNavMap, _psNavMoments, _psNavPrivate,
+    _psOnSearch, _psOnSort, _psOptGridSize, _psOptVideos, _psPickerCtx, _psPickerOpen,
+    _psPickerToggle, _psRemoveFolder, _psRemoveFromAlbum, _psRescanNow, _psSelectAllInView,
+    _psSetViewMode, _psShareAlbum, _psShareAlbumLink, _psShareFolder, _psShareSelected,
+    _psShowPicker, _psToggleBlurry, _psTogglePinSettings: window._psTogglePinSettings,
+    _psTogglePrivateSelected, _psToggleSelectMode, _psToggleSettings, _psToggleSidebar,
+    _tileClick,
+};
+
+let _psDelegationInstalled = false;
+function _psInstallDelegation() {
+    if (_psDelegationInstalled) return;
+    _psDelegationInstalled = true;
+    const dispatch = (e, kind) => {
+        const target = e.target;
+        if (!(target instanceof Element)) return;
+        const el = target.closest('[data-action]');
+        if (!el) return;
+        let name = el.dataset.action;
+        if (kind === 'dblclick') name = el.dataset.actionDbl || name;
+        else if (kind === 'contextmenu') name = el.dataset.actionCtx || name;
+        const fn = _PS_ACTIONS[name];
+        if (typeof fn !== 'function') return;
+        if (kind === 'input' || kind === 'change') {
+            fn(el.type === 'checkbox' ? el.checked : el.value, e);
+            return;
+        }
+        let args = [];
+        if (el.dataset.args) {
+            try {
+                const parsed = JSON.parse(el.dataset.args);
+                if (Array.isArray(parsed)) args = parsed;
+            } catch { /* malformed data-args — ignore the click */ }
+        }
+        fn(...args, e);
+    };
+    document.addEventListener('click', (e) => dispatch(e, 'click'));
+    document.addEventListener('dblclick', (e) => dispatch(e, 'dblclick'));
+    document.addEventListener('contextmenu', (e) => dispatch(e, 'contextmenu'));
+    document.addEventListener('input', (e) => dispatch(e, 'input'));
+    document.addEventListener('change', (e) => dispatch(e, 'change'));
+}
+_psInstallDelegation();
 
 export { renderGallery };
 
