@@ -13,6 +13,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "frontend", "app.js")
 MANIFEST = os.path.join(ROOT, "manifest.json")
 SERVICE = os.path.join(ROOT, "server", "main.py")
+# #218 (P3-04c) split the editor frontend into app.js + tabs.js + find.js;
+# anchors that moved with the split are asserted against all three modules.
+FRONTEND_MODULES = ("app.js", "tabs.js", "find.js")
+
+
+def _read_frontend():
+    parts = []
+    for name in FRONTEND_MODULES:
+        with open(os.path.join(ROOT, "frontend", name), encoding="utf-8") as handle:
+            parts.append(handle.read())
+    return "\n".join(parts)
 
 
 class EditorChatFrontendTests(unittest.TestCase):
@@ -108,8 +119,7 @@ class EditorLargeFileAndImagePreviewTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        with open(APP, encoding="utf-8") as handle:
-            cls.source = handle.read()
+        cls.source = _read_frontend()
 
     def test_two_size_limits_exist(self):
         self.assertIn("const MAX_EDIT_SIZE = 5 * 1024 * 1024;", self.source)
@@ -153,7 +163,9 @@ class EditorLargeFileAndImagePreviewTests(unittest.TestCase):
         self.assertIn("roEl.hidden = !st.readOnly", self.source)
 
     def test_saving_is_impossible_in_read_only_mode(self):
-        match = re.search(r"^async function _save\(.*?\n\}", self.source, re.MULTILINE | re.DOTALL)
+        # _save lives in find.js inside createFindModule (#218) — allow the
+        # factory indentation and close at the same indent (backreference).
+        match = re.search(r"^([ \t]*)async function _save\(.*?^\1\}", self.source, re.MULTILINE | re.DOTALL)
         if not match:
             self.fail("_save not found")
         self.assertIn("st.readOnly", match.group(0)[:400])

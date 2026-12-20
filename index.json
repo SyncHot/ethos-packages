@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-20T10:32:40+00:00",
+  "generated_at": "2026-12-20T14:00:29+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -247,7 +247,7 @@
     {
       "id": "ethos-editor",
       "name": "Code Editor",
-      "version": "1.8.0",
+      "version": "1.8.1",
       "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
       "icon": "⌨️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -262,13 +262,14 @@
       "system_requires": [],
       "screenshots": [],
       "changelog": [
+        "1.8.1: Internal refactor — the editor frontend is split into tabs.js (tab strip, breadcrumbs, tree reveal) and find.js (editor mount, find/replace, multi-cursor, save/save-as) modules (#218); no behavior change.",
         "1.8.0: SCM amend & rebase (#59) — an 'Amend last commit' toggle next to Commit folds staged changes into HEAD or rewords the previous message (empty message allowed while amending); when git status reports a rebase in progress the panel shows a Rebase banner with Abort, the ⋯ menu offers 'Rebase onto branch…' and '✕ Abort rebase', and the amend toggle is disabled until the rebase is resolved or aborted.",
         "1.7.0: Editor UX — Save As, indent picker, multi-cursor (#55) — Ctrl+Shift+S / File → Save As… writes the buffer to a new path (creating it when needed, confirming overwrites) and opens it as a tab; the status-bar indentation item is now a live picker (2/4/8 spaces or Tab, persisted with the editor settings); Ctrl+D selects the next occurrence of the selection/word and Ctrl+Shift+L selects all occurrences.",
         "1.6.0: SCM auto-refresh (#56) — with the Source Control view open, git status now polls every ~15 s so changes made outside the panel (git in the integrated terminal, another client) appear automatically; polling stops when the view is hidden/collapsed or the window closes and is skipped while the tab is in the background."
       ],
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/manifest.json",
-      "manifest_sha256": "36b035142ccfdc81357e57dbc55dd911b81e95b250af1a574e8517134a2904ba",
-      "size_bytes": 365470
+      "manifest_sha256": "2107078fac68a0932d0d3b4fcd5f3722e327ef81f18957c7e4aed384b5c8b461",
+      "size_bytes": 375929
     },
     {
       "id": "ethos-git",

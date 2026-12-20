@@ -9,18 +9,28 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP = os.path.join(ROOT, "frontend", "app.js")
+FRONTEND = os.path.join(ROOT, "frontend")
+# #218 (P3-04c) split the editor frontend into app.js + tabs.js + find.js.
+# Static anchors are asserted against all three modules concatenated so they
+# keep working no matter which module holds a given function.
+FRONTEND_MODULES = ("app.js", "tabs.js", "find.js")
 
 
 def _read_app():
-    with open(APP, encoding="utf-8") as handle:
-        return handle.read()
+    parts = []
+    for name in FRONTEND_MODULES:
+        with open(os.path.join(FRONTEND, name), encoding="utf-8") as handle:
+            parts.append(handle.read())
+    return "\n".join(parts)
 
 
 def _body(source, name):
-    match = re.search(rf"^(?:async )?function {name}\(.*?^\}}", source, re.MULTILINE | re.DOTALL)
+    # Functions live either at column 0 (app.js) or indented inside the
+    # createTabsModule/createFindModule factories (#218); the closing brace
+    # sits at the same indentation as the declaration (backreference \1).
+    match = re.search(rf"^([ \t]*)(?:async )?function {name}\(.*?^\1\}}", source, re.MULTILINE | re.DOTALL)
     if match is None:
-        raise AssertionError(f"{name} not found in app.js")
+        raise AssertionError(f"{name} not found in the frontend modules")
     return match.group(0)
 
 
@@ -113,9 +123,9 @@ class MultiCursorWiringTests(unittest.TestCase):
 
 def _extract_multicursor(source):
     """The multi-cursor helpers + cap constant, verbatim, for node execution."""
-    const = re.search(r"^const MULTI_SELECT_CAP = \d+;$", source, re.MULTILINE)
+    const = re.search(r"^[ \t]*const MULTI_SELECT_CAP = \d+;$", source, re.MULTILINE)
     if not const:
-        raise AssertionError("MULTI_SELECT_CAP not found in app.js")
+        raise AssertionError("MULTI_SELECT_CAP not found in the frontend modules")
     parts = [const.group(0)]
     for name in ("_multiCursorSelections", "_multiCursorNeedle", "_selectNextOccurrence", "_selectAllOccurrences"):
         parts.append(_body(source, name))
