@@ -2,10 +2,11 @@
 """SCM auto-refresh for the Code Editor (ethos-packages#56).
 
 Two layers:
-  1. Static wiring checks — the poll constant, the start/stop helpers and the
-     `_setSideView` hooks exist in frontend/app.js.
+  1. Static wiring checks — the poll constant and the `_setSideView` hooks
+     exist in frontend/app.js; the start/stop helpers live in frontend/scm.js
+     (#223).
   2. Poll-loop unit tests — `_scmViewVisible`, `_scmPollStop` and
-     `_scmPollStart` are extracted verbatim from app.js and executed through
+     `_scmPollStart` are extracted verbatim from scm.js and executed through
      node against stubbed timers/DOM: the loop refreshes while the SCM view is
      visible, stops when the window closes or the view hides/collapses, and
      skips the fetch while the document is hidden. Skipped when node is
@@ -22,11 +23,29 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "frontend", "app.js")
+# #223 (P3-04d-4) moved the SCM view + auto-refresh poll into scm.js.
+SCM = os.path.join(ROOT, "frontend", "scm.js")
 
 
 def _read_app():
     with open(APP, encoding="utf-8") as handle:
         return handle.read()
+
+
+def _read_scm():
+    with open(SCM, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def _body(source, name):
+    """Function body — at column 0 (app.js) or indented inside a factory (#223)."""
+    match = re.search(
+        rf"^([ \t]*)(?:async )?function {name}\(.*?^\1\}}",
+        source, re.MULTILINE | re.DOTALL,
+    )
+    if match is None:
+        raise AssertionError(f"{name} not found")
+    return match.group(0)
 
 
 _POLL_FUNCS = ("_scmViewVisible", "_scmPollStop", "_scmPollStart")
@@ -36,6 +55,7 @@ class ScmAutoRefreshWiringTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.source = _read_app()
+        cls.scm_source = _read_scm()
 
     def test_poll_interval_constant_is_fifteen_seconds(self):
         self.assertIn("const SCM_POLL_MS = 15000;", self.source)
@@ -43,7 +63,7 @@ class ScmAutoRefreshWiringTests(unittest.TestCase):
     def test_poll_helpers_exist(self):
         for name in _POLL_FUNCS:
             self.assertIsNotNone(
-                re.search(rf"^function {name}\(", self.source, re.MULTILINE),
+                re.search(rf"^[ \t]*function {name}\(", self.scm_source, re.MULTILINE),
                 f"missing function {name}",
             )
 
@@ -65,12 +85,7 @@ class ScmAutoRefreshWiringTests(unittest.TestCase):
         self.assertIn("else _scmPollStart(proj);", body)
 
     def test_poll_loop_guards_on_window_and_view_visibility(self):
-        match = re.search(
-            r"^function _scmPollStart\(.*?^\}", self.source, re.MULTILINE | re.DOTALL
-        )
-        if match is None:
-            self.fail("_scmPollStart not found")
-        body = match.group(0)
+        body = _body(self.scm_source, "_scmPollStart")
         for needle in (
             "!proj.isConnected",  # window closed — element left the DOM
             "!_scmViewVisible(proj)",  # view hidden or sidebar collapsed
@@ -81,12 +96,7 @@ class ScmAutoRefreshWiringTests(unittest.TestCase):
             self.assertIn(needle, body, f"missing {needle}")
 
     def test_visibility_check_reads_sidebar_and_scm_state(self):
-        match = re.search(
-            r"^function _scmViewVisible\(.*?^\}", self.source, re.MULTILINE | re.DOTALL
-        )
-        if match is None:
-            self.fail("_scmViewVisible not found")
-        body = match.group(0)
+        body = _body(self.scm_source, "_scmViewVisible")
         for needle in (
             "proj.__sideView === 'scm'",
             'data-testid="ed-sidebar"',
@@ -97,26 +107,22 @@ class ScmAutoRefreshWiringTests(unittest.TestCase):
             self.assertIn(needle, body, f"missing {needle}")
 
     def test_refresh_path_uses_the_git_status_api(self):
-        match = re.search(
-            r"^async function _refreshGit\(.*?^\}", self.source, re.MULTILINE | re.DOTALL
-        )
-        if match is None:
-            self.fail("_refreshGit not found")
-        self.assertIn("/api/editor/git/status", match.group(0))
+        body = _body(self.scm_source, "_refreshGit")
+        self.assertIn("/api/editor/git/status", body)
 
 
-def _extract_poll(source):
-    """The SCM_POLL_MS constant plus the three poll helpers, verbatim."""
-    const = re.search(r"^const SCM_POLL_MS = \d+;$", source, re.MULTILINE)
+def _extract_poll(app_source, scm_source):
+    """The SCM_POLL_MS constant (app.js) plus the three poll helpers (scm.js)."""
+    const = re.search(r"^const SCM_POLL_MS = \d+;$", app_source, re.MULTILINE)
     if not const:
         raise AssertionError("SCM_POLL_MS not found in app.js")
     parts = [const.group(0)]
     for name in _POLL_FUNCS:
         match = re.search(
-            rf"^function {name}\(.*?^\}}", source, re.MULTILINE | re.DOTALL
+            rf"^([ \t]*)function {name}\(.*?^\1\}}", scm_source, re.MULTILINE | re.DOTALL
         )
         if not match:
-            raise AssertionError(f"{name} not found in app.js")
+            raise AssertionError(f"{name} not found in scm.js")
         parts.append(match.group(0))
     return "\n".join(parts)
 
@@ -124,8 +130,7 @@ def _extract_poll(source):
 @unittest.skipUnless(shutil.which("node"), "node not available")
 class PollLoopNodeTests(unittest.TestCase):
     def test_poll_loop_lifecycle(self):
-        source = _read_app()
-        poll = _extract_poll(source)
+        poll = _extract_poll(_read_app(), _read_scm())
         script = (
             # Stubs installed before the extracted code runs.
             """

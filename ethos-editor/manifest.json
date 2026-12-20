@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.8.5",
+  "version": "1.8.6",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -18,6 +18,7 @@
     "port": 8107
   },
   "changelog": [
+    "1.8.6: Internal refactor — the Source Control view, SCM auto-refresh and conflict resolution are extracted from app.js into frontend/scm.js, the pro-git sections (branches / remotes / stash / merge / rebase) into frontend/scm-git.js, and the status bar / inline diff gutter markers / file-conflict dialog into frontend/editor-status.js (#223); no behavior change.",
     "1.8.5: Fix — the project workbench renders again: `_indentLabel` was left unbound by the #221 extraction (ReferenceError in the status-bar templates broke opening a project); it is bound from the shell-menus host now. Dead host bindings left over from earlier module extractions were removed (#222).",
     "1.8.4: Internal refactor — the AI chat dock is extracted from app.js into frontend/chat.js (dock UI, history, streaming) and frontend/chat-settings.js (provider configuration & settings form), and _termFlushPendingCommand moves to terminal.js (#222); no behavior change.",
     "1.8.3: Internal refactor — the menubar, tree context menu, editor settings, Quick Open and the command palette are extracted from app.js into frontend/shell-menus.js and frontend/shell-palette.js (#221); no behavior change.",
@@ -43,7 +44,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/app.js",
-      "sha256": "d69e21de711c7b77a8f6aa5e32492c772b59fa27dafa986f6b60916fc8258538",
+      "sha256": "5bee9d66b032f0aa4958e21748d2f87a617e7ba4e5f62341f079c0a82959b985",
       "path": "frontend/app.js",
       "mode": 420
     },
@@ -87,6 +88,24 @@
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/chat-settings.js",
       "sha256": "7795e8eb94ece332bd65bf7a5566a18d68d160e8c2e1cd2bca2964f3d21fee2f",
       "path": "frontend/chat-settings.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/scm.js",
+      "sha256": "cb14cf726f1da4b003363cac1daf5cd78138d8dc9af0576161654bc0bced0634",
+      "path": "frontend/scm.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/scm-git.js",
+      "sha256": "72d5a0e8385026e5ee7589a96d1d2b1dcea04081f77394b18588c23f05513e4d",
+      "path": "frontend/scm-git.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/editor-status.js",
+      "sha256": "9885d37ebd2ed2acd6eb5b0e3a9922ae3ee8a570791c5ce6f74db916ed6b44f6",
+      "path": "frontend/editor-status.js",
       "mode": 420
     },
     {

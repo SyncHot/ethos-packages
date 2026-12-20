@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-20T14:58:39+00:00",
+  "generated_at": "2026-12-20T15:11:20+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -247,7 +247,7 @@
     {
       "id": "ethos-editor",
       "name": "Code Editor",
-      "version": "1.8.5",
+      "version": "1.8.6",
       "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
       "icon": "⌨️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -262,6 +262,7 @@
       "system_requires": [],
       "screenshots": [],
       "changelog": [
+        "1.8.6: Internal refactor — the Source Control view, SCM auto-refresh and conflict resolution are extracted from app.js into frontend/scm.js, the pro-git sections (branches / remotes / stash / merge / rebase) into frontend/scm-git.js, and the status bar / inline diff gutter markers / file-conflict dialog into frontend/editor-status.js (#223); no behavior change.",
         "1.8.5: Fix — the project workbench renders again: `_indentLabel` was left unbound by the #221 extraction (ReferenceError in the status-bar templates broke opening a project); it is bound from the shell-menus host now. Dead host bindings left over from earlier module extractions were removed (#222).",
         "1.8.4: Internal refactor — the AI chat dock is extracted from app.js into frontend/chat.js (dock UI, history, streaming) and frontend/chat-settings.js (provider configuration & settings form), and _termFlushPendingCommand moves to terminal.js (#222); no behavior change.",
         "1.8.3: Internal refactor — the menubar, tree context menu, editor settings, Quick Open and the command palette are extracted from app.js into frontend/shell-menus.js and frontend/shell-palette.js (#221); no behavior change.",
@@ -272,8 +273,8 @@
         "1.6.0: SCM auto-refresh (#56) — with the Source Control view open, git status now polls every ~15 s so changes made outside the panel (git in the integrated terminal, another client) appear automatically; polling stops when the view is hidden/collapsed or the window closes and is skipped while the tab is in the background."
       ],
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/manifest.json",
-      "manifest_sha256": "8f09e15d9fd72a3abfaf8bbc71a9432a98910dce5d6a5cd660f879bfbf268db4",
-      "size_bytes": 396733
+      "manifest_sha256": "f20ca218129ec9e02496605487e9ecdb2c58c0c24c87744ac9f5794f7e048000",
+      "size_bytes": 408538
     },
     {
       "id": "ethos-git",

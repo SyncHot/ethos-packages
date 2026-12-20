@@ -13,10 +13,12 @@ FRONTEND = os.path.join(ROOT, "frontend")
 # #218 (P3-04c) split the editor frontend into app.js + tabs.js + find.js.
 # Static anchors are asserted against all modules concatenated so they keep
 # working no matter which module holds a given function (#222 added
-# chat.js / chat-settings.js).
+# chat.js / chat-settings.js; #223 added scm.js / scm-git.js /
+# editor-status.js).
 FRONTEND_MODULES = ("app.js", "tabs.js", "find.js", "terminal.js",
                       "shell-menus.js", "shell-palette.js", "chat.js",
-                      "chat-settings.js")
+                      "chat-settings.js", "scm.js", "scm-git.js",
+                      "editor-status.js")
 
 
 def _read_app():

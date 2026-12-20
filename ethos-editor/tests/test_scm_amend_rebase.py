@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """SCM amend & rebase UI for the Code Editor (ethos-packages#59).
 
-Static wiring checks against frontend/app.js — the amend checkbox in the
-commit area, the rebase banner/abort flow and the "Rebase onto branch…"
-menu action. The backend contract (POST /git/commit with amend, POST
-/git/rebase, POST /git/rebase/abort, /git/status rebase_in_progress) is
-covered by ethos-nas tests/test_editor.py on the QA VM gate.
+Static wiring checks against frontend/app.js + scm.js + scm-git.js — the
+amend checkbox in the commit area, the rebase banner/abort flow and the
+"Rebase onto branch…" menu action. #223 (P3-04d-4) moved the SCM view to
+scm.js and the pro-git/rebase section to scm-git.js, so anchors are asserted
+against all three sources concatenated. The backend contract (POST /git/commit
+with amend, POST /git/rebase, POST /git/rebase/abort, /git/status
+rebase_in_progress) is covered by ethos-nas tests/test_editor.py on the QA VM
+gate.
 """
 
 import os
@@ -13,12 +16,26 @@ import re
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP = os.path.join(ROOT, "frontend", "app.js")
+FRONTEND_MODULES = ("app.js", "scm.js", "scm-git.js")
 
 
 def _read_app():
-    with open(APP, encoding="utf-8") as handle:
-        return handle.read()
+    parts = []
+    for name in FRONTEND_MODULES:
+        with open(os.path.join(ROOT, "frontend", name), encoding="utf-8") as handle:
+            parts.append(handle.read())
+    return "\n".join(parts)
+
+
+def _body(source, name):
+    """Function body — at column 0 (app.js) or indented inside a factory (#223)."""
+    match = re.search(
+        rf"^([ \t]*)(?:async )?function {name}\(.*?^\1\}}",
+        source, re.MULTILINE | re.DOTALL,
+    )
+    if match is None:
+        raise AssertionError(f"{name} not found")
+    return match.group(0)
 
 
 class ScmAmendRebaseWiringTests(unittest.TestCase):
@@ -60,13 +77,7 @@ class ScmAmendRebaseWiringTests(unittest.TestCase):
         )
 
     def test_commit_sends_amend_and_tolerates_empty_message(self):
-        match = re.search(
-            r"^async function _scmCommit\(proj\).*?^\}", self.source,
-            re.MULTILINE | re.DOTALL,
-        )
-        if match is None:
-            self.fail("_scmCommit not found")
-        body = match.group(0)
+        body = _body(self.source, "_scmCommit")
         self.assertIn("ed-commit-amend", body, "commit does not read the amend checkbox")
         self.assertIn("amend", body, "commit body does not send amend")
         # Empty message must be allowed when amending (backend recycles HEAD's
@@ -76,26 +87,14 @@ class ScmAmendRebaseWiringTests(unittest.TestCase):
         self.assertIn("checked = false", body)
 
     def test_render_reflects_rebase_state(self):
-        match = re.search(
-            r"^async function _renderScmView\(proj, status\).*?^\}",
-            self.source, re.MULTILINE | re.DOTALL,
-        )
-        if match is None:
-            self.fail("_renderScmView not found")
-        body = match.group(0)
+        body = _body(self.source, "_renderScmView")
         self.assertIn("rebase_in_progress", body, "render ignores rebase state")
         self.assertIn("ed-scm-rebase-warn", body)
         # Amend is disabled while a rebase is stopped.
         self.assertRegex(body, r"amendEl\.disabled = !!status\.rebase_in_progress")
 
     def test_rebase_uses_existing_git_api_helper(self):
-        match = re.search(
-            r"^async function _scmRebaseBranch\(proj\).*?^\}",
-            self.source, re.MULTILINE | re.DOTALL,
-        )
-        if match is None:
-            self.fail("_scmRebaseBranch not found")
-        body = match.group(0)
+        body = _body(self.source, "_scmRebaseBranch")
         # No bespoke fetch/shell-out: branches via /git/branches, rebase via
         # the shared _scmGitApi helper (POST /api/editor/git/rebase {onto}).
         self.assertIn("/git/branches", body)
@@ -103,13 +102,7 @@ class ScmAmendRebaseWiringTests(unittest.TestCase):
         self.assertIn("rebase_in_progress", body, "rebase does not guard against a stopped rebase")
 
     def test_rebase_abort_uses_shared_helper(self):
-        match = re.search(
-            r"^async function _scmRebaseAbort\(proj\).*?^\}",
-            self.source, re.MULTILINE | re.DOTALL,
-        )
-        if match is None:
-            self.fail("_scmRebaseAbort not found")
-        body = match.group(0)
+        body = _body(self.source, "_scmRebaseAbort")
         self.assertIn("_scmGitApi(proj, 'rebase/abort', {})", body)
 
 

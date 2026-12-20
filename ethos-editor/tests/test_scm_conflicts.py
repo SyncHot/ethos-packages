@@ -3,9 +3,10 @@
 
 Two layers:
   1. Static wiring checks — the CONFLICTS section, the three action buttons
-     and the resolve flow exist in frontend/app.js.
+     and the resolve flow exist in frontend/scm.js (#223 moved them out of
+     frontend/app.js).
   2. Resolver unit tests — ``edResolveConflictText`` is extracted verbatim
-     from app.js and executed through node against fixtures (Accept Ours /
+     from scm.js and executed through node against fixtures (Accept Ours /
      Theirs / Both, diff3 base, multi-block, no-marker, CRLF). Skipped when
      node is unavailable; CI installs node before this suite runs.
 """
@@ -19,18 +20,30 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP = os.path.join(ROOT, "frontend", "app.js")
+# #223 (P3-04d-4) moved the SCM view + conflict resolution into scm.js.
+SCM = os.path.join(ROOT, "frontend", "scm.js")
 
 
-def _read_app():
-    with open(APP, encoding="utf-8") as handle:
+def _read_scm():
+    with open(SCM, encoding="utf-8") as handle:
         return handle.read()
+
+
+def _body(source, name):
+    """Function body — indented inside the createScmModule factory (#223)."""
+    match = re.search(
+        rf"^([ \t]*)(?:async )?function {name}\(.*?^\1\}}",
+        source, re.MULTILINE | re.DOTALL,
+    )
+    if match is None:
+        raise AssertionError(f"{name} not found")
+    return match.group(0)
 
 
 class ScmConflictWiringTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = _read_app()
+        cls.source = _read_scm()
 
     def test_conflicts_section_is_in_the_scm_template(self):
         self.assertIn('data-testid="ed-scm-conflicts"', self.source)
@@ -52,12 +65,7 @@ class ScmConflictWiringTests(unittest.TestCase):
             self.assertIn(f"'{mode}'", self.source)
 
     def test_resolve_flow_uses_existing_file_and_stage_apis_without_mtime(self):
-        match = re.search(
-            r"^async function _scmResolveConflict\(.*?^\}", self.source, re.MULTILINE | re.DOTALL
-        )
-        if match is None:
-            self.fail("_scmResolveConflict not found")
-        body = match.group(0)
+        body = _body(self.source, "_scmResolveConflict")
         self.assertIn("/api/files/raw", body)
         self.assertIn("/api/files/content", body)
         self.assertIn("/api/editor/git/stage", body)
@@ -66,12 +74,7 @@ class ScmConflictWiringTests(unittest.TestCase):
         self.assertNotIn("mtime:", body)
 
     def test_resolver_is_pure_and_marker_free_on_success(self):
-        match = re.search(
-            r"^function edResolveConflictText\(.*?^\}", self.source, re.MULTILINE | re.DOTALL
-        )
-        if match is None:
-            self.fail("edResolveConflictText not found")
-        body = match.group(0)
+        body = _body(self.source, "edResolveConflictText")
         # No DOM / network in the pure resolver.
         for forbidden in ("apiFetch", "document.", "window."):
             self.assertNotIn(forbidden, body)
@@ -79,10 +82,10 @@ class ScmConflictWiringTests(unittest.TestCase):
 
 def _extract_resolver(source):
     match = re.search(
-        r"^function edResolveConflictText\(.*?^\}", source, re.MULTILINE | re.DOTALL
+        r"^([ \t]*)function edResolveConflictText\(.*?^\1\}", source, re.MULTILINE | re.DOTALL
     )
     if not match:
-        raise AssertionError("edResolveConflictText not found in app.js")
+        raise AssertionError("edResolveConflictText not found in scm.js")
     return match.group(0)
 
 
@@ -136,7 +139,7 @@ _FIXTURES = [
 @unittest.skipUnless(shutil.which("node"), "node not available")
 class ResolverNodeTests(unittest.TestCase):
     def test_resolver_fixtures(self):
-        source = _read_app()
+        source = _read_scm()
         resolver = _extract_resolver(source)
         cases = [{"text": t, "mode": m, "expect": e} for _, t, m, e in _FIXTURES]
         script = (
@@ -179,7 +182,7 @@ console.log('OK');
         self.assertIn("OK", proc.stdout)
 
     def test_multi_block_counts_every_block(self):
-        source = _read_app()
+        source = _read_scm()
         resolver = _extract_resolver(source)
         text = (
             "a\n<<<<<<< HEAD\no1\n=======\nt1\n>>>>>>> f\n"

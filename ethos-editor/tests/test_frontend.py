@@ -16,10 +16,13 @@ SERVICE = os.path.join(ROOT, "server", "main.py")
 # #218 (P3-04c) split the editor frontend into app.js + tabs.js + find.js;
 # anchors that moved with the split are asserted against all modules. #222
 # (P3-04d-3) moved the AI chat dock to chat.js / chat-settings.js and
-# `_termFlushPendingCommand` to terminal.js — same combined-source pattern.
+# `_termFlushPendingCommand` to terminal.js; #223 (P3-04d-4) moved the SCM
+# view + auto-refresh + pro-git to scm.js / scm-git.js and the status bar /
+# diff markers to editor-status.js — same combined-source pattern.
 FRONTEND_MODULES = ("app.js", "tabs.js", "find.js", "terminal.js",
                       "shell-menus.js", "shell-palette.js", "chat.js",
-                      "chat-settings.js")
+                      "chat-settings.js", "scm.js", "scm-git.js",
+                      "editor-status.js")
 
 
 def _read_frontend():
