@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -18,6 +18,7 @@
     "port": 8107
   },
   "changelog": [
+    "1.8.2: Internal refactor — the bottom panel (terminal splits, Output, Problems, Debug Console) is extracted from app.js into frontend/terminal.js (#220); no behavior change.",
     "1.8.1: Internal refactor — the editor frontend is split into tabs.js (tab strip, breadcrumbs, tree reveal) and find.js (editor mount, find/replace, multi-cursor, save/save-as) modules (#218); no behavior change.",
     "1.8.0: SCM amend & rebase (#59) — an 'Amend last commit' toggle next to Commit folds staged changes into HEAD or rewords the previous message (empty message allowed while amending); when git status reports a rebase in progress the panel shows a Rebase banner with Abort, the ⋯ menu offers 'Rebase onto branch…' and '✕ Abort rebase', and the amend toggle is disabled until the rebase is resolved or aborted.",
     "1.7.0: Editor UX — Save As, indent picker, multi-cursor (#55) — Ctrl+Shift+S / File → Save As… writes the buffer to a new path (creating it when needed, confirming overwrites) and opens it as a tab; the status-bar indentation item is now a live picker (2/4/8 spaces or Tab, persisted with the editor settings); Ctrl+D selects the next occurrence of the selection/word and Ctrl+Shift+L selects all occurrences.",
@@ -39,7 +40,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/app.js",
-      "sha256": "75c800515e176545a462643f2de3744e8657a0bca68167485bfb89d05db9a2ba",
+      "sha256": "917ee24f3d4a6e386a9517a326bf7f9d97cf48a5801066582eceede004bf32bb",
       "path": "frontend/app.js",
       "mode": 420
     },
@@ -53,6 +54,12 @@
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/tabs.js",
       "sha256": "0f272ef1073b20897ccbf29dac04b428c2eceefdf927f89eab41ea7c87047edb",
       "path": "frontend/tabs.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/terminal.js",
+      "sha256": "a62b88e95c5f1c4b761bccce4ef539438e617d1d14cf726ac3baa571204950f9",
+      "path": "frontend/terminal.js",
       "mode": 420
     },
     {

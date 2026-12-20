@@ -15,7 +15,7 @@ MANIFEST = os.path.join(ROOT, "manifest.json")
 SERVICE = os.path.join(ROOT, "server", "main.py")
 # #218 (P3-04c) split the editor frontend into app.js + tabs.js + find.js;
 # anchors that moved with the split are asserted against all three modules.
-FRONTEND_MODULES = ("app.js", "tabs.js", "find.js")
+FRONTEND_MODULES = ("app.js", "tabs.js", "find.js", "terminal.js")
 
 
 def _read_frontend():
