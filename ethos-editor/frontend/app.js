@@ -29,20 +29,22 @@ const _windowId = () => `pkg-${_ctx.pkg.id}`;
 // instantiates them with the shared host object `_host`. The `let` bindings
 // below are assigned once, before the first window renders — every call site
 // in this file keeps working unchanged.
-let _openTab, _revealLine, _loadTab, _renderTabs, _activateTab, _closeTab,
-    _reallyCloseTab, _renderBreadcrumbs, _revealInTree, _compareWithHead,
-    _togglePreview, _mountEditor, _toggleWrap, _findOpen, _findStep,
-    _saveAsActive, _saveAs, _save, _reloadEditor,
-    _selectNextOccurrence, _selectAllOccurrences;
+// #222: bindings whose only app.js call sites moved out with the module
+// extractions (#218/#220) were dropped — the functions stay on `_host` for
+// the sibling modules that still use them.
+let _openTab, _revealLine, _loadTab, _renderTabs, _activateTab,
+    _reallyCloseTab, _renderBreadcrumbs, _revealInTree,
+    _togglePreview, _mountEditor, _toggleWrap, _saveAs, _save, _reloadEditor;
 // terminal.js (#220) — assigned in _initSubmodules before the first render.
-let _termStates, _initTermPanel, _termSyncCwd, _termSetView, _termToggle,
-    _termAddSession, _termRestartAll, _disposeTermState, _termShowTargetMenu;
+let _termStates, _initTermPanel, _termSyncCwd, _termSetView, _disposeTermState;
 // shell-menus.js (#221) — assigned in _initSubmodules before the first render.
+// `_indentLabel` was missed by the #221 extraction (the status-bar templates
+// below call it); bound here so project workbenches render again (#222 QA).
 let _showTreeMenu, _askUnsavedChanges, _initMenubar, _initEditorShortcuts,
-    _showIndentMenu;
+    _showIndentMenu, _indentLabel;
 // chat.js / chat-settings.js (#222) — assigned in _initSubmodules before the
 // first render.
-let _chatToggle, _chatSetOpen, _initChat;
+let _chatToggle, _initChat;
 
 const _host = {};
 let _submodulesPromise = null;
@@ -115,16 +117,14 @@ function _initSubmodules() {
             Object.assign(_host, chatSetMod.createChatSettingsModule(_host));
             Object.assign(_host, chatMod.createChatModule(_host));
             ({ _openTab, _revealLine, _loadTab, _renderTabs, _activateTab,
-               _closeTab, _reallyCloseTab, _renderBreadcrumbs, _revealInTree,
-               _compareWithHead, _togglePreview, _mountEditor, _toggleWrap,
-               _findOpen, _findStep, _saveAsActive, _saveAs, _save,
-               _reloadEditor, _selectNextOccurrence, _selectAllOccurrences } = _host);
+               _reallyCloseTab, _renderBreadcrumbs, _revealInTree,
+               _togglePreview, _mountEditor, _toggleWrap, _saveAs, _save,
+               _reloadEditor } = _host);
             ({ _termStates, _initTermPanel, _termSyncCwd, _termSetView,
-               _termToggle, _termAddSession, _termRestartAll,
-               _disposeTermState, _termShowTargetMenu } = _host);
+               _disposeTermState } = _host);
             ({ _showTreeMenu, _askUnsavedChanges, _initMenubar,
-               _initEditorShortcuts, _showIndentMenu } = _host);
-            ({ _chatToggle, _chatSetOpen, _initChat } = _host);
+               _initEditorShortcuts, _showIndentMenu, _indentLabel } = _host);
+            ({ _chatToggle, _initChat } = _host);
         })();
     }
     return _submodulesPromise;
@@ -266,7 +266,9 @@ const connectWs = (url, onMessage, onStatus) => _ctx.ws.connect(url, onMessage, 
 const resolveDefaultTerminalTarget = () => _ctx.terminal.resolveDefaultTarget();
 const fetchLogs = (options) => _ctx.logs.fetch(options);
 const focusWindow = (element) => _ctx.windows.focusWindow(element);
-const renderTaskbar = () => _ctx.windows.renderTaskbar();
+// #222: the dead `renderTaskbar` wrapper (no caller left after the earlier
+// module extractions) was removed — `_ctx.windows.renderTaskbar` stays
+// available to callers that need it.
 // The core registers close guards per app id; a package window is `pkg-<id>`.
 // The module registers its guard while being evaluated, before render() mounts
 // the ctx, so queue it and flush on mount.
