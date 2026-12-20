@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-20T01:14:24+00:00",
+  "generated_at": "2026-12-20T10:32:40+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -415,7 +415,7 @@
     {
       "id": "ethos-music-engine",
       "name": "Music Engine",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "description": "YouTube search, streaming and downloads for the Music app and the EthOS Music Android app. yt-dlp runs in a private environment that only this package installs, offline from a pinned wheelhouse; EthOS talks to it locally and the core install stays lean. Install it once and Music works exactly as before.",
       "icon": "🎵",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music-engine/icon.svg",
@@ -429,10 +429,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.1.0: pliki audio są mniejsze — 128 kbps AAC, format zawsze audio (nigdy wideo), a pobrania powyżej 60 MB są przepakowywane do 96 kbps. 1.0.1: requires EthOS 2.0. 1.0.0: first release. yt-dlp moves out of the EthOS core into this package, so Music keeps working while the core install no longer carries the extractor. Updates ship through Package Center.",
+      "changelog": "1.2.0: odtwarzanie z YouTube przestaje losowo padać — szersza rotacja klientów yt-dlp (tv/web_embedded/mweb/android_vr/ios zamiast samego default+android) i automatyczny retry z losową kolejnością klientów, gdy YouTube zgłosi bot-check (#210). 1.1.0: pliki audio są mniejsze — 128 kbps AAC, format zawsze audio (nigdy wideo), a pobrania powyżej 60 MB są przepakowywane do 96 kbps. 1.0.1: requires EthOS 2.0. 1.0.0: first release. yt-dlp moves out of the EthOS core into this package, so Music keeps working while the core install no longer carries the extractor. Updates ship through Package Center.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music-engine/manifest.json",
-      "manifest_sha256": "b8b34a2e009d61f792138a0010019f9660602d7e9d9a0c0fb999734db6b09151",
-      "size_bytes": 11185
+      "manifest_sha256": "24c00d0d934cbdba6eaf55b09ec625e89180b3c262e0600bbcc9c3819f46f608",
+      "size_bytes": 13732
     },
     {
       "id": "ethos-photos",

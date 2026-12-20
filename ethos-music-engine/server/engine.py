@@ -17,9 +17,11 @@ All endpoints are loopback-only: the server binds 127.0.0.1 and runs as the
 
 import json
 import os
+import random
 import shutil
 import subprocess
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 TOOL_VERSION = "1.0.0"
@@ -28,15 +30,53 @@ MAX_BODY = 64 * 1024
 
 # YouTube rotates which player clients are allowed per video/IP: some videos
 # refuse the default client while serving the same request from another one
-# (yt-dlp issue #11528). yt-dlp tries the list in order and falls back.
-PLAYER_CLIENTS = ["default", "android"]
+# (yt-dlp issue #11528). yt-dlp tries the list in order and falls back. The
+# wider the rotation, the fewer requests hit a dead-end client (#210).
+PLAYER_CLIENTS = ["default", "tv", "web_embedded", "mweb", "android_vr", "ios", "android"]
 AUDIO_EXTS = {".m4a", ".mp3", ".opus", ".webm", ".ogg", ".aac"}
 
+# The bot check ("Sign in to confirm you're not a bot") hits individual
+# extraction requests at random (#210): the same video resolves seconds later,
+# often from a different client. Retry a few times with a fresh client order
+# before giving up; each attempt still walks PLAYER_CLIENTS inside yt-dlp.
+RESOLVE_ATTEMPTS = 3
+_BOT_CHECK_MARKERS = ("sign in to confirm", "not a bot")
+
 import yt_dlp  # noqa: E402  (imported after the env is read; package venv only)
+import yt_dlp.version  # noqa: E402,F401  (submodule: makes yt_dlp.version visible to type checkers)
 
 
 def _ydl(opts: dict):
-    return yt_dlp.YoutubeDL(opts)
+    return yt_dlp.YoutubeDL(opts)  # type: ignore[arg-type] — yt-dlp stubs want a narrower params type
+
+
+def _is_bot_check(exc: Exception) -> bool:
+    text = str(exc).lower()
+    return any(marker in text for marker in _BOT_CHECK_MARKERS)
+
+
+def _client_order() -> list[str]:
+    """``default`` first (best formats), the rest shuffled for retry diversity."""
+    order = [c for c in PLAYER_CLIENTS if c != "default"]
+    random.shuffle(order)
+    return ["default", *order]
+
+
+def _extract_with_retry(run, opts_for):
+    """Run ``run(opts)``; on a YouTube bot check retry with a fresh client order.
+
+    ``opts_for(clients)`` builds the YoutubeDL options for one attempt. Only
+    bot-check failures are retried — hard errors (private/deleted video) must
+    surface immediately instead of burning three attempts.
+    """
+    for attempt in range(RESOLVE_ATTEMPTS):
+        try:
+            return run(opts_for(_client_order()))
+        except Exception as exc:  # noqa: BLE001 — yt-dlp raises many error types
+            if not _is_bot_check(exc) or attempt == RESOLVE_ATTEMPTS - 1:
+                raise
+            time.sleep(0.7 + random.uniform(0.3, 1.2))
+    raise RuntimeError("unreachable: the retry loop always returns or raises")  # pragma: no cover
 
 
 def search(query: str, limit: int) -> list[dict]:
@@ -70,15 +110,22 @@ def search(query: str, limit: int) -> list[dict]:
 
 def resolve(video_id: str, fmt: str) -> dict:
     """Metadata + a direct (IP-bound) stream URL for one video."""
-    opts = {
-        "quiet": True,
-        "no_warnings": True,
-        "skip_download": True,
-        "format": fmt or "bestaudio/best",
-        "extractor_args": {"youtube": {"player_client": PLAYER_CLIENTS}},
-    }
-    with _ydl(opts) as ydl:
-        info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
+    url = f"https://www.youtube.com/watch?v={video_id}"
+
+    def run(opts):  # noqa: ANN202 — yt-dlp's _InfoDict is a dict subclass; keep it unannotated
+        with _ydl(opts) as ydl:
+            return ydl.extract_info(url, download=False)
+
+    def opts_for(clients: list[str]) -> dict:
+        return {
+            "quiet": True,
+            "no_warnings": True,
+            "skip_download": True,
+            "format": fmt or "bestaudio/best",
+            "extractor_args": {"youtube": {"player_client": clients}},
+        }
+
+    info = _extract_with_retry(run, opts_for)
     return {
         "id": info.get("id") or video_id,
         "title": (info.get("title") or "").strip(),
@@ -135,27 +182,37 @@ def download(video_id: str, dest_dir: str, stem: str) -> dict:
         raise ValueError(f"dest_dir is not a directory: {target}")
     clean_stem = os.path.basename(stem or video_id).strip() or video_id
 
-    opts = {
-        "quiet": True,
-        "no_warnings": True,
-        # Audio only, bitrate-capped and never the whole video: plain "best" falls
-        # back to a video stream when no audio-only format is served, which is how
-        # a 4-minute song turned into a 100 MB file.
-        "format": DOWNLOAD_FORMAT,
-        "outtmpl": os.path.join(target, f"{clean_stem}.%(ext)s"),
-        "noplaylist": True,
-        # The download must use a client YouTube actually serves this video to.
-        "extractor_args": {"youtube": {"player_client": PLAYER_CLIENTS}},
-    }
-    if shutil.which("ffmpeg"):
-        opts["postprocessors"] = [{
-            "key": "FFmpegExtractAudio",
-            "preferredcodec": "m4a",
-            "preferredquality": AUDIO_QUALITY,
-        }]
+    url = f"https://www.youtube.com/watch?v={video_id}"
 
-    with _ydl(opts) as ydl:
-        ydl.download([f"https://www.youtube.com/watch?v={video_id}"])
+    def run(opts: dict) -> bool:
+        with _ydl(opts) as ydl:
+            ydl.download([url])
+        return True
+
+    def opts_for(clients: list[str]) -> dict:
+        opts = {
+            "quiet": True,
+            "no_warnings": True,
+            # Audio only, bitrate-capped and never the whole video: plain "best" falls
+            # back to a video stream when no audio-only format is served, which is how
+            # a 4-minute song turned into a 100 MB file.
+            "format": DOWNLOAD_FORMAT,
+            "outtmpl": os.path.join(target, f"{clean_stem}.%(ext)s"),
+            "noplaylist": True,
+            # The download must use a client YouTube actually serves this video to.
+            "extractor_args": {"youtube": {"player_client": clients}},
+        }
+        if shutil.which("ffmpeg"):
+            opts["postprocessors"] = [{
+                "key": "FFmpegExtractAudio",
+                "preferredcodec": "m4a",
+                "preferredquality": AUDIO_QUALITY,
+            }]
+        return opts
+
+    # A bot check fires during extraction, before any byte is written, so a
+    # retry can never duplicate or corrupt a partial download.
+    _extract_with_retry(run, opts_for)
 
     # Exact prefix match on purpose — glob() would treat [ ] * ? in titles as
     # wildcards and miss files like "… [Lyrics Video 4k] …".
@@ -240,10 +297,10 @@ class Handler(BaseHTTPRequestHandler):
             print(f"{route} failed: {exc}", file=sys.stderr, flush=True)
             self._reply(500, {"error": str(exc)[:300]})
 
-    def log_message(self, fmt: str, *args) -> None:
+    def log_message(self, format: str, *args) -> None:  # noqa: A002 — must match BaseHTTPRequestHandler
         # stdout/stderr is captured by the EthOS package supervisor into the
         # unified log as `pkg:ethos-music-engine`.
-        print(f"{self.address_string()} {fmt % args}", file=sys.stderr, flush=True)
+        print(f"{self.address_string()} {format % args}", file=sys.stderr, flush=True)
 
 
 def main() -> int:
