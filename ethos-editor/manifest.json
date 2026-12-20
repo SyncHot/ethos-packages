@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.8.3",
+  "version": "1.8.4",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -18,6 +18,7 @@
     "port": 8107
   },
   "changelog": [
+    "1.8.4: Internal refactor — the AI chat dock is extracted from app.js into frontend/chat.js (dock UI, history, streaming) and frontend/chat-settings.js (provider configuration & settings form), and _termFlushPendingCommand moves to terminal.js (#222); no behavior change.",
     "1.8.3: Internal refactor — the menubar, tree context menu, editor settings, Quick Open and the command palette are extracted from app.js into frontend/shell-menus.js and frontend/shell-palette.js (#221); no behavior change.",
     "1.8.2: Internal refactor — the bottom panel (terminal splits, Output, Problems, Debug Console) is extracted from app.js into frontend/terminal.js (#220); no behavior change.",
     "1.8.1: Internal refactor — the editor frontend is split into tabs.js (tab strip, breadcrumbs, tree reveal) and find.js (editor mount, find/replace, multi-cursor, save/save-as) modules (#218); no behavior change.",
@@ -41,7 +42,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/app.js",
-      "sha256": "76676c4eba91c5bc57d6ead95546291a444ed192fcd7c80d2074384e24aa0e73",
+      "sha256": "a07ee99d12ee511ba15d3ad65d180c93987e78a4b0a803a359035a1e0ffa900c",
       "path": "frontend/app.js",
       "mode": 420
     },
@@ -59,7 +60,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/terminal.js",
-      "sha256": "a62b88e95c5f1c4b761bccce4ef539438e617d1d14cf726ac3baa571204950f9",
+      "sha256": "3eddbb8de0e84a7712206116285da7eb976d9b5ac55f6e3a63528ae3d1b4e5c4",
       "path": "frontend/terminal.js",
       "mode": 420
     },
@@ -73,6 +74,18 @@
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/shell-palette.js",
       "sha256": "60d2bd613e55cdb10f4f3b4376648166959984eac106811b208a5d39402543ca",
       "path": "frontend/shell-palette.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/chat.js",
+      "sha256": "f7736518ad1680c1f789cc53ff10a876a06c793b2b26e2232cb2de698b804240",
+      "path": "frontend/chat.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/chat-settings.js",
+      "sha256": "7795e8eb94ece332bd65bf7a5566a18d68d160e8c2e1cd2bca2964f3d21fee2f",
+      "path": "frontend/chat-settings.js",
       "mode": 420
     },
     {

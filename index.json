@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-20T14:35:03+00:00",
+  "generated_at": "2026-12-20T14:49:13+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -247,7 +247,7 @@
     {
       "id": "ethos-editor",
       "name": "Code Editor",
-      "version": "1.8.3",
+      "version": "1.8.4",
       "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
       "icon": "⌨️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -262,6 +262,7 @@
       "system_requires": [],
       "screenshots": [],
       "changelog": [
+        "1.8.4: Internal refactor — the AI chat dock is extracted from app.js into frontend/chat.js (dock UI, history, streaming) and frontend/chat-settings.js (provider configuration & settings form), and _termFlushPendingCommand moves to terminal.js (#222); no behavior change.",
         "1.8.3: Internal refactor — the menubar, tree context menu, editor settings, Quick Open and the command palette are extracted from app.js into frontend/shell-menus.js and frontend/shell-palette.js (#221); no behavior change.",
         "1.8.2: Internal refactor — the bottom panel (terminal splits, Output, Problems, Debug Console) is extracted from app.js into frontend/terminal.js (#220); no behavior change.",
         "1.8.1: Internal refactor — the editor frontend is split into tabs.js (tab strip, breadcrumbs, tree reveal) and find.js (editor mount, find/replace, multi-cursor, save/save-as) modules (#218); no behavior change.",
@@ -270,8 +271,8 @@
         "1.6.0: SCM auto-refresh (#56) — with the Source Control view open, git status now polls every ~15 s so changes made outside the panel (git in the integrated terminal, another client) appear automatically; polling stops when the view is hidden/collapsed or the window closes and is skipped while the tab is in the background."
       ],
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/manifest.json",
-      "manifest_sha256": "113d4ff17ba57572ff79e7425e0bf476db6384a007db5338e7e154fad7d73170",
-      "size_bytes": 388621
+      "manifest_sha256": "6d524e46c7b88b46d5f53b73a4184129c4fd0a31de668746751b4ece97349193",
+      "size_bytes": 396655
     },
     {
       "id": "ethos-git",

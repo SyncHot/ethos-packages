@@ -7,13 +7,17 @@
 // host object H: every symbol app.js owns (state, helpers, log access and the
 // TERM_* constants). The function bodies below are a verbatim move of app.js
 // lines 3923–4505 as of commit cdb88c4 (#220) — no behavior change; calls into
-// app.js-owned code (_eventRow, _termFlushPendingCommand) resolve lazily
-// through H so the modules can be instantiated in either order.
+// app.js-owned code (_eventRow) resolve lazily through H so the modules can be
+// instantiated in either order.
 //
 // Decision (#220): `_loadPanelData` (Output/Problems panel, region tail) moved
 // with the terminal region and calls `_eventRow` through a lazy `H._eventRow`
 // wrapper instead of staying behind in app.js — it keeps the bottom-panel code
 // in one module; `_eventRow` itself stays in app.js until child B extracts it.
+//
+// Decision (#222): `_termFlushPendingCommand` — semantically terminal-side —
+// moved here from app.js (it had stayed behind for #220); chat.js reaches it
+// through a lazy `H._termFlushPendingCommand` wrapper.
 
 export function createTerminalModule(H) {
     const {
@@ -23,7 +27,21 @@ export function createTerminalModule(H) {
     } = H;
     // Owned by app.js and attached to the host after this module is created.
     const _eventRow = (...args) => H._eventRow(...args);
-    const _termFlushPendingCommand = (...args) => H._termFlushPendingCommand(...args);
+
+    // Terminal-side helper (moved from app.js in #222): types a queued command
+    // into a freshly opened session shell once its socket is up. chat.js calls
+    // it through a lazy `H._termFlushPendingCommand` wrapper.
+    function _termFlushPendingCommand(sess) {
+        const cmd = sess.pendingCommand;
+        if (!cmd) return;
+        sess.pendingCommand = null;
+        // Give the login shell a moment to print its prompt before typing.
+        setTimeout(() => {
+            try {
+                if (sess.ws && sess.ws.readyState === WebSocket.OPEN) sess.ws.send(`${cmd}\r`);
+            } catch { /* socket went away */ }
+        }, 900);
+    }
 
     // ── Bottom panel (terminal splits, Output, Problems, Debug Console) ────────
     const _termStates = new WeakMap();
@@ -612,5 +630,6 @@ export function createTerminalModule(H) {
     return {
         _termStates, _initTermPanel, _termSyncCwd, _termSetView, _termToggle,
         _termAddSession, _termRestartAll, _disposeTermState, _termShowTargetMenu,
+        _termFlushPendingCommand,
     };
 }

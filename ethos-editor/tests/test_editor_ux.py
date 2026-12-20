@@ -11,10 +11,12 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRONTEND = os.path.join(ROOT, "frontend")
 # #218 (P3-04c) split the editor frontend into app.js + tabs.js + find.js.
-# Static anchors are asserted against all three modules concatenated so they
-# keep working no matter which module holds a given function.
+# Static anchors are asserted against all modules concatenated so they keep
+# working no matter which module holds a given function (#222 added
+# chat.js / chat-settings.js).
 FRONTEND_MODULES = ("app.js", "tabs.js", "find.js", "terminal.js",
-                      "shell-menus.js", "shell-palette.js")
+                      "shell-menus.js", "shell-palette.js", "chat.js",
+                      "chat-settings.js")
 
 
 def _read_app():

@@ -14,9 +14,12 @@ APP = os.path.join(ROOT, "frontend", "app.js")
 MANIFEST = os.path.join(ROOT, "manifest.json")
 SERVICE = os.path.join(ROOT, "server", "main.py")
 # #218 (P3-04c) split the editor frontend into app.js + tabs.js + find.js;
-# anchors that moved with the split are asserted against all three modules.
+# anchors that moved with the split are asserted against all modules. #222
+# (P3-04d-3) moved the AI chat dock to chat.js / chat-settings.js and
+# `_termFlushPendingCommand` to terminal.js — same combined-source pattern.
 FRONTEND_MODULES = ("app.js", "tabs.js", "find.js", "terminal.js",
-                      "shell-menus.js", "shell-palette.js")
+                      "shell-menus.js", "shell-palette.js", "chat.js",
+                      "chat-settings.js")
 
 
 def _read_frontend():
@@ -30,8 +33,10 @@ def _read_frontend():
 class EditorChatFrontendTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with open(APP, encoding="utf-8") as handle:
-            cls.source = handle.read()
+        # #222: the chat dock lives in chat.js / chat-settings.js (and
+        # `_termFlushPendingCommand` in terminal.js) — anchors are asserted
+        # against all frontend modules, not app.js alone.
+        cls.source = _read_frontend()
         with open(MANIFEST, encoding="utf-8") as handle:
             cls.manifest = json.load(handle)
         with open(SERVICE, encoding="utf-8") as handle:
@@ -40,9 +45,14 @@ class EditorChatFrontendTests(unittest.TestCase):
 
     @classmethod
     def _chat_bodies(cls):
-        """Every `_chat*`/`_initChat` function body, without the rest of the app."""
+        """Every `_chat*`/`_initChat` function body, without the rest of the app.
+
+        The functions sit at column 0 in app.js or indented inside the
+        createChatModule/createChatSettingsModule factories (#222); the closing
+        brace sits at the same indentation as the declaration (backreference).
+        """
         bodies = []
-        for match in re.finditer(r"^(?:async )?function (_chat\w+|_initChat)\(.*?^\}", cls.source, re.MULTILINE | re.DOTALL):
+        for match in re.finditer(r"^([ \t]*)(?:async )?function (_chat\w+|_initChat)\(.*?^\1\}", cls.source, re.MULTILINE | re.DOTALL):
             bodies.append(match.group(0))
         return bodies
 
