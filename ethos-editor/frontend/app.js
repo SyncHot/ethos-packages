@@ -10,7 +10,8 @@
 //    box, pull/push, recent history, and the open editor gets inline git diff
 //    gutter markers (green = added line, red = deleted line).
 //
-// CodeMirror 5 + xterm.js come from the CDN scripts in index.html.
+// CodeMirror 5 + xterm.js are vendored under /static/vendor/ and loaded by the
+// core shell's index.html (ethos-nas frontend) — not from a CDN.
 
 // ── Native-module shim ────────────────────────────────────────────────────────
 // The module is loaded as a blob, so shell services arrive through `ctx`.
@@ -191,6 +192,7 @@ const SETTINGS_KEY = 'ethos_editor_settings';
 const DEFAULT_SETTINGS = {
     fontSize: 13,
     tabSize: 4,
+    useTabs: false,
     autoCloseBrackets: true,
     autoSave: false,
     wrap: false,
@@ -795,7 +797,7 @@ function _renderSingle(content, st) {
                 <span class="ed-sb-right">
                     <span class="ed-sb-item" data-testid="ed-pos">Ln 1, Col 1</span>
                     <span class="ed-sb-item" data-testid="ed-sel" hidden></span>
-                    <span class="ed-sb-item" data-testid="ed-spaces">Spaces: ${_editorSettings.tabSize}</span>
+                    <span class="ed-sb-item clickable" data-testid="ed-spaces" title="Indentation">${_indentLabel()}</span>
                     <span class="ed-sb-item" data-testid="ed-enc">${st.encoding === 'utf-8' ? 'UTF-8' : 'Latin-1'}</span>
                     <span class="ed-sb-item" data-testid="ed-eol">${st.eol === 'crlf' ? 'CRLF' : 'LF'}</span>
                     <span class="ed-sb-item" data-testid="ed-lang">${lang ? escapeHtml(lang.label) : 'Plain Text'}</span>
@@ -826,6 +828,7 @@ function _renderSingle(content, st) {
             },
             onCursor: () => _updateSingleStatusBar(content),
             onSave: () => _save(content),
+            onSaveAs: () => _saveAs(content, st),
             onWrap: () => {
                 _toggleWrap(main, st);
                 const b = content.querySelector('[data-testid="ed-wrap"]');
@@ -844,6 +847,12 @@ function _renderSingle(content, st) {
             langEl.classList.add('clickable');
             langEl.title = 'Change language mode';
             langEl.onclick = () => _showLanguageMenu(st, langEl, () => _updateSingleStatusBar(content));
+        }
+        const spacesEl = content.querySelector('[data-testid="ed-spaces"]');
+        if (spacesEl) {
+            spacesEl.classList.add('clickable');
+            spacesEl.title = 'Indentation';
+            spacesEl.onclick = () => _showIndentMenu(spacesEl);
         }
     }
     _updateSingleStatusBar(content);
@@ -1130,7 +1139,7 @@ async function _openProject(content, root) {
                 <span class="ed-sb-right">
                     <span class="ed-sb-item" data-testid="ed-pos">Ln 1, Col 1</span>
                     <span class="ed-sb-item" data-testid="ed-sel" hidden></span>
-                    <span class="ed-sb-item" data-testid="ed-spaces">Spaces: 4</span>
+                    <span class="ed-sb-item clickable" data-testid="ed-spaces" title="Indentation">${_indentLabel()}</span>
                     <span class="ed-sb-item" data-testid="ed-enc">UTF-8</span>
                     <span class="ed-sb-item" data-testid="ed-eol">LF</span>
                     <span class="ed-sb-item" data-testid="ed-lang">Plain Text</span>
@@ -3683,6 +3692,7 @@ async function _loadTab(proj, tab) {
                 onDirty: (dirty) => { tab.dirty = dirty; _renderTabs(proj); _updateWindowTitle(proj); },
                 onCursor: () => _updateStatusBarCursor(proj),
                 onSave: () => _save(tab.el),
+                onSaveAs: () => _saveAs(tab.el, st),
                 onWrap: () => _toggleWrap(tab.el, st),
             });
         }
@@ -4028,7 +4038,7 @@ function _mountEditor(containerEl, st, handlers) {
             lineWrapping: st.wrap,
             indentUnit: _editorSettings.tabSize,
             tabSize: _editorSettings.tabSize,
-            indentWithTabs: false,
+            indentWithTabs: !!_editorSettings.useTabs,
             lineSeparator: crlf ? '\r\n' : '\n',
         });
         try { cm.getWrapperElement().style.fontSize = `${_editorSettings.fontSize}px`; } catch {}
@@ -4069,6 +4079,11 @@ function _mountEditor(containerEl, st, handlers) {
         cm.setOption('extraKeys', {
             'Ctrl-S': () => handlers.onSave(),
             'Cmd-S': () => handlers.onSave(),
+            // CM5 extraKeys are matched by exact property name against the
+            // event-built key name — modifiers concatenate Alt, Ctrl, Cmd, Shift
+            // in that order, so Ctrl+Shift+S arrives as "Shift-Ctrl-S".
+            'Shift-Ctrl-S': () => { if (handlers.onSaveAs) handlers.onSaveAs(); },
+            'Shift-Cmd-S': () => { if (handlers.onSaveAs) handlers.onSaveAs(); },
             'Alt-Z': () => handlers.onWrap(),
             'Ctrl-F': () => _findOpen(st, false),
             'Cmd-F': () => _findOpen(st, false),
@@ -4082,6 +4097,10 @@ function _mountEditor(containerEl, st, handlers) {
             },
             'Ctrl-G': () => { if (CodeMirror.commands.jumpToLine) CodeMirror.commands.jumpToLine(cm); },
             'Alt-G': () => { if (CodeMirror.commands.jumpToLine) CodeMirror.commands.jumpToLine(cm); },
+            'Ctrl-D': () => _selectNextOccurrence(cm),
+            'Cmd-D': () => _selectNextOccurrence(cm),
+            'Shift-Ctrl-L': () => _selectAllOccurrences(cm),
+            'Shift-Cmd-L': () => _selectAllOccurrences(cm),
         });
         // CM5 does not re-layout when its container resizes (window drag,
         // maximize, snap) — refresh on size change, rAF-throttled.
@@ -4335,6 +4354,142 @@ function _findReplaceAll(st) {
     setTimeout(() => _findRefresh(st, false), 0);
 }
 
+// ── Multi-cursor selection (Ctrl+D / Ctrl+Shift+L) ───────────────────────
+// CodeMirror 5 has no native multi-cursor; both commands rebuild the whole
+// selection list through cm.setSelections(). Collapsed cursors expand to the
+// word under them first (VS Code behaviour). Replace-all stays in the find
+// bar (_findReplaceAll) — these only extend the selection.
+const MULTI_SELECT_CAP = 2000;
+
+function _multiCursorSelections(cm) {
+    return cm.listSelections().map((s) => {
+        if (CodeMirror.cmpPos(s.anchor, s.head) === 0) return cm.findWordAt(s.head);
+        return CodeMirror.cmpPos(s.anchor, s.head) <= 0 ? s : { anchor: s.head, head: s.anchor };
+    });
+}
+
+function _multiCursorNeedle(cm, sels) {
+    const last = sels[sels.length - 1];
+    if (!last) return '';
+    return cm.getValue().slice(cm.indexFromPos(last.anchor), cm.indexFromPos(last.head));
+}
+
+/** Ctrl+D — add the next occurrence of the current selection/word. */
+function _selectNextOccurrence(cm) {
+    if (!cm) return;
+    const doc = cm.getValue();
+    const sels = _multiCursorSelections(cm);
+    const needle = _multiCursorNeedle(cm, sels);
+    if (!needle || !needle.trim()) return;
+    let idx = doc.indexOf(needle, cm.indexFromPos(sels[sels.length - 1].head));
+    while (idx !== -1) {
+        const to = idx + needle.length;
+        const overlaps = sels.some((s) => {
+            const a = cm.indexFromPos(s.anchor), b = cm.indexFromPos(s.head);
+            return idx < b && to > a;
+        });
+        if (!overlaps) break;
+        idx = doc.indexOf(needle, to);
+    }
+    if (idx === -1) { addNotification('No more occurrences of the selection', 'info'); return; }
+    sels.push({ anchor: cm.posFromIndex(idx), head: cm.posFromIndex(idx + needle.length) });
+    cm.setSelections(sels);
+    cm.scrollIntoView(sels[sels.length - 1].head);
+    try { cm.focus(); } catch {}
+}
+
+/** Ctrl+Shift+L — select every occurrence of the current selection/word. */
+function _selectAllOccurrences(cm) {
+    if (!cm) return;
+    const doc = cm.getValue();
+    const sels = _multiCursorSelections(cm);
+    const needle = _multiCursorNeedle(cm, sels);
+    if (!needle || !needle.trim()) return;
+    const out = [];
+    let idx = doc.indexOf(needle);
+    while (idx !== -1 && out.length < MULTI_SELECT_CAP) {
+        out.push({ anchor: cm.posFromIndex(idx), head: cm.posFromIndex(idx + needle.length) });
+        idx = doc.indexOf(needle, idx + needle.length);
+    }
+    if (!out.length) return;
+    cm.setSelections(out);
+    if (out.length >= MULTI_SELECT_CAP) addNotification(`Capped at ${MULTI_SELECT_CAP} selections`, 'info');
+    try { cm.focus(); } catch {}
+}
+
+// ── Save As ───────────────────────────────────────────────────────────────
+/** Save As (Ctrl+Shift+S): write the active buffer to a new path, then open it. */
+async function _saveAsActive(ctx) {
+    if (ctx.proj) {
+        const t = ctx.proj.__active;
+        if (t && t.st) await _saveAs(t.el, t.st);
+    } else {
+        const st = _states.get(ctx.content);
+        if (st) await _saveAs(ctx.content, st);
+    }
+}
+
+async function _saveAs(containerEl, st) {
+    if (!st || st.binary || !st.cm || typeof st.getValue !== 'function') return;
+    const values = await showFormModal({
+        title: 'Save As',
+        confirmLabel: 'Save As',
+        bodyHtml: `
+            <div class="ed-np-form">
+                <label>Save the current buffer as</label>
+                <input class="ethos-modal-input" name="path" value="${escapeHtml(st.path)}" spellcheck="false">
+            </div>`,
+    });
+    if (!values) return;
+    const newPath = String(values.path || '').trim();
+    if (!newPath) return;
+    if (newPath === st.path) { await _save(containerEl); return; }
+    try {
+        // PUT /api/files/content only writes existing files (404 otherwise), so
+        // a new target is created empty first via POST /api/files/touch.
+        let exists = false;
+        const statResp = await apiFetch(`/api/files/stat?path=${encodeURIComponent(newPath)}`);
+        if (statResp.ok) {
+            exists = true;
+            const conf = await showFormModal({
+                title: 'Overwrite file?',
+                confirmLabel: 'Overwrite',
+                bodyHtml: `<div class="ed-np-form"><label>${escapeHtml(newPath)} already exists. Overwrite it?</label></div>`,
+            });
+            if (!conf) return;
+        } else if (statResp.status !== 404) {
+            let d; try { d = await statResp.json(); } catch {}
+            throw new Error(d?.detail || `HTTP ${statResp.status}`);
+        }
+        if (!exists) {
+            const touchResp = await apiFetch('/api/files/touch', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: newPath }),
+            });
+            if (!touchResp.ok) {
+                let d; try { d = await touchResp.json(); } catch {}
+                throw new Error(d?.detail || `HTTP ${touchResp.status}`);
+            }
+        }
+        const resp = await apiFetch('/api/files/content', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: newPath, content: st.getValue(), encoding: st.encoding }),
+        });
+        if (!resp.ok) {
+            let d; try { d = await resp.json(); } catch {}
+            throw new Error(d?.detail || `HTTP ${resp.status}`);
+        }
+        addNotification(`Saved as ${_nameOf(newPath)}`, 'success');
+        const proj = containerEl.closest ? containerEl.closest('.ed-proj') : null;
+        if (proj && proj.dataset && proj.dataset.root) _openTab(proj, newPath);
+        else await _loadFile(containerEl, newPath);
+    } catch (e) {
+        addNotification(e.message || 'Save As failed', 'error');
+    }
+}
+
 // ── Save ───────────────────────────────────────────────────────────────────
 async function _save(containerEl, opts = {}) {
     const st = _states.get(containerEl);
@@ -4458,7 +4613,12 @@ function _updateStatusBar(proj) {
     const eolEl = proj.querySelector('[data-testid="ed-eol"]');
     if (eolEl) eolEl.textContent = st.eol === 'crlf' ? 'CRLF' : 'LF';
     const spacesEl = proj.querySelector('[data-testid="ed-spaces"]');
-    if (spacesEl) spacesEl.textContent = `Spaces: ${_editorSettings.tabSize}`;
+    if (spacesEl) {
+        spacesEl.textContent = _indentLabel();
+        spacesEl.classList.add('clickable');
+        spacesEl.title = 'Indentation';
+        spacesEl.onclick = () => _showIndentMenu(spacesEl);
+    }
     const langEl = proj.querySelector('[data-testid="ed-lang"]');
     if (langEl) {
         const l = st.langOverride || _detectMode(st.path);
@@ -5530,6 +5690,32 @@ function _showCommandPalette(ctx) {
     setTimeout(() => input.focus(), 20);
 }
 
+/** Status-bar label for the current indentation setting. */
+function _indentLabel() {
+    return _editorSettings.useTabs ? 'Tab' : `Spaces: ${_editorSettings.tabSize}`;
+}
+
+/** Status-bar indent picker (2/4/8 spaces or Tab) — persists and applies live. */
+function _showIndentMenu(anchor) {
+    const mark = (on) => (on ? '✓ ' : '');
+    const sp = (n) => !_editorSettings.useTabs && _editorSettings.tabSize === n;
+    const items = [
+        { label: mark(sp(2)) + '2 spaces', action: () => _setIndent(2, false) },
+        { label: mark(sp(4)) + '4 spaces', action: () => _setIndent(4, false) },
+        { label: mark(sp(8)) + '8 spaces', action: () => _setIndent(8, false) },
+        { separator: true },
+        { label: mark(_editorSettings.useTabs) + 'Tab', action: () => _setIndent(_editorSettings.tabSize || 4, true) },
+    ];
+    const r = anchor.getBoundingClientRect();
+    _showTreeMenu(r.left, r.top - 4, items, { up: true });
+}
+
+function _setIndent(tabSize, useTabs) {
+    _persistSettings({ tabSize, useTabs });
+    _applySettingsToOpenEditors();
+    addNotification(`Indentation: ${_indentLabel()}`, 'info');
+}
+
 // ── Editor settings ────────────────────────────────────────────────────────
 async function _showEditorSettings() {
     const pending = showFormModal({
@@ -5543,6 +5729,7 @@ async function _showEditorSettings() {
                 <select class="ethos-modal-input" name="tabSize" aria-label="Tab size (spaces)">
                     ${[2, 4, 8].map(n => `<option value="${n}"${_editorSettings.tabSize === n ? ' selected' : ''}>${n}</option>`).join('')}
                 </select>
+                <label class="ed-np-check"><input type="checkbox" name="useTabs"${_editorSettings.useTabs ? ' checked' : ''}> Indent with tabs</label>
                 <label class="ed-np-check"><input type="checkbox" name="autoCloseBrackets"${_editorSettings.autoCloseBrackets ? ' checked' : ''}> Auto-close brackets</label>
                 <label class="ed-np-check"><input type="checkbox" name="autoSave"${_editorSettings.autoSave ? ' checked' : ''}> Auto-save after 1.2 s of inactivity</label>
                 <label class="ed-np-check"><input type="checkbox" name="wrap"${_editorSettings.wrap ? ' checked' : ''}> Word wrap</label>
@@ -5555,6 +5742,7 @@ async function _showEditorSettings() {
     _persistSettings({
         fontSize,
         tabSize,
+        useTabs: !!values.useTabs,
         autoCloseBrackets: !!values.autoCloseBrackets,
         autoSave: !!values.autoSave,
         wrap: !!values.wrap,
@@ -5573,6 +5761,7 @@ function _applySettingsToOpenEditors() {
             try {
                 st.cm.setOption('tabSize', _editorSettings.tabSize);
                 st.cm.setOption('indentUnit', _editorSettings.tabSize);
+                st.cm.setOption('indentWithTabs', !!_editorSettings.useTabs);
                 st.cm.setOption('autoCloseBrackets', _editorSettings.autoCloseBrackets);
                 st.cm.setOption('lineWrapping', _editorSettings.wrap);
                 st.wrap = _editorSettings.wrap;
@@ -5581,7 +5770,7 @@ function _applySettingsToOpenEditors() {
             } catch {}
         }
         const spacesEl = shell.querySelector('[data-testid="ed-spaces"]');
-        if (spacesEl) spacesEl.textContent = `Spaces: ${_editorSettings.tabSize}`;
+        if (spacesEl) spacesEl.textContent = _indentLabel();
         const wrapBtn = shell.querySelector('[data-testid="ed-wrap"]');
         if (wrapBtn) wrapBtn.textContent = `Wrap: ${_editorSettings.wrap ? 'On' : 'Off'}`;
     }
@@ -5611,6 +5800,7 @@ function _menuDefs(ctx) {
             { sep: true },
             { label: 'Save', hint: 'Ctrl+S', enabled: !!(st && st.dirty && !st.binary), action: () => _saveActive(ctx) },
             { label: 'Save All', enabled: _hasDirtyEditors(ctx), action: () => _saveAll(ctx) },
+            { label: 'Save As…', hint: 'Ctrl+Shift+S', enabled: !!(st && st.cm), action: () => _saveAsActive(ctx) },
             { label: 'Reload from Disk', enabled: !!st, action: () => _reloadActive(ctx) },
             { label: 'Close Tab', hint: 'Ctrl+W', enabled: !!(proj ? proj.__active : st), action: () => _closeActive(ctx) },
             { sep: true },
@@ -5625,6 +5815,8 @@ function _menuDefs(ctx) {
             { label: 'Copy', hint: 'Ctrl+C', enabled: !!(st && st.cm), action: () => _cmCommand(ctx, 'copy') },
             { label: 'Paste', hint: 'Ctrl+V', enabled: !!(st && st.cm), action: () => _cmCommand(ctx, 'paste') },
             { label: 'Select All', hint: 'Ctrl+A', enabled: !!(st && st.cm), action: () => _cmCommand(ctx, 'selectAll') },
+            { label: 'Select Next Occurrence', hint: 'Ctrl+D', enabled: !!(st && st.cm), action: () => _selectNextOccurrence(st.cm) },
+            { label: 'Select All Occurrences', hint: 'Ctrl+Shift+L', enabled: !!(st && st.cm), action: () => _selectAllOccurrences(st.cm) },
             { sep: true },
             { label: 'Find', hint: 'Ctrl+F', enabled: !!(st && st.cm), action: () => _findOpen(st, false) },
             { label: 'Replace', hint: 'Ctrl+H', enabled: !!(st && st.cm), action: () => _findOpen(st, true) },
@@ -5819,9 +6011,11 @@ function _initEditorShortcuts(shell) {
 function _showShortcutsModal() {
     const rows = [
         ['Save', 'Ctrl+S'],
+        ['Save As…', 'Ctrl+Shift+S'],
         ['Close Tab', 'Ctrl+W'],
         ['Quick Open (file by name)', 'Ctrl+P'],
         ['Find / Replace in file', 'Ctrl+F / Ctrl+H'],
+        ['Select next / all occurrences', 'Ctrl+D / Ctrl+Shift+L'],
         ['Next / previous match', 'F3 / Shift+F3'],
         ['Go to line', 'Ctrl+G'],
         ['Explorer / Search / Source Control', 'Ctrl+Shift+E / F / G'],

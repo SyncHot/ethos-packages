@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -18,6 +18,7 @@
     "port": 8107
   },
   "changelog": [
+    "1.7.0: Editor UX — Save As, indent picker, multi-cursor (#55) — Ctrl+Shift+S / File → Save As… writes the buffer to a new path (creating it when needed, confirming overwrites) and opens it as a tab; the status-bar indentation item is now a live picker (2/4/8 spaces or Tab, persisted with the editor settings); Ctrl+D selects the next occurrence of the selection/word and Ctrl+Shift+L selects all occurrences.",
     "1.6.0: SCM auto-refresh (#56) — with the Source Control view open, git status now polls every ~15 s so changes made outside the panel (git in the integrated terminal, another client) appear automatically; polling stops when the view is hidden/collapsed or the window closes and is skipped while the tab is in the background."
   ],
   "runtime": "venv",
@@ -36,7 +37,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/app.js",
-      "sha256": "295691b9ae2e4e0cfeeaf209747d595cd7f881a4f2d1721b57131ad7c6bed899",
+      "sha256": "dbbe91ff263f1d6e7ffca48fb80a8a3d9d9c9be8e07fc2fb9952b2ecd50c08cf",
       "path": "frontend/app.js",
       "mode": 420
     },

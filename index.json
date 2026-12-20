@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-20T00:31:23+00:00",
+  "generated_at": "2026-12-20T00:47:04+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -247,7 +247,7 @@
     {
       "id": "ethos-editor",
       "name": "Code Editor",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
       "icon": "⌨️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -262,11 +262,12 @@
       "system_requires": [],
       "screenshots": [],
       "changelog": [
+        "1.7.0: Editor UX — Save As, indent picker, multi-cursor (#55) — Ctrl+Shift+S / File → Save As… writes the buffer to a new path (creating it when needed, confirming overwrites) and opens it as a tab; the status-bar indentation item is now a live picker (2/4/8 spaces or Tab, persisted with the editor settings); Ctrl+D selects the next occurrence of the selection/word and Ctrl+Shift+L selects all occurrences.",
         "1.6.0: SCM auto-refresh (#56) — with the Source Control view open, git status now polls every ~15 s so changes made outside the panel (git in the integrated terminal, another client) appear automatically; polling stops when the view is hidden/collapsed or the window closes and is skipped while the tab is in the background."
       ],
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/manifest.json",
-      "manifest_sha256": "4ff17524647e73fe54139934fd46583ca5b630d8ffca295d69f1211f82e27a0d",
-      "size_bytes": 351772
+      "manifest_sha256": "dac8a316e7a87505023372176d7a2882bb871bd2fccd1e0956d82262ac227741",
+      "size_bytes": 360946
     },
     {
       "id": "ethos-git",
