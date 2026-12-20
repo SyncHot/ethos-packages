@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Static checks for the Editor package UI — the AI chat dock."""
+"""Static checks for the Editor package UI — the AI chat dock and the
+#57 read-only wall / image preview gating."""
 
 import json
 import os
 import re
+import shutil
+import subprocess
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -98,6 +101,97 @@ class EditorChatFrontendTests(unittest.TestCase):
             "the assistant service must keep to the standard library",
         )
         self.assertIn('"http://', self.service, "a local provider entry is expected")
+
+
+class EditorLargeFileAndImagePreviewTests(unittest.TestCase):
+    """#57 — read-only wall up to 20 MB and image previews for binaries."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(APP, encoding="utf-8") as handle:
+            cls.source = handle.read()
+
+    def test_two_size_limits_exist(self):
+        self.assertIn("const MAX_EDIT_SIZE = 5 * 1024 * 1024;", self.source)
+        self.assertIn("const MAX_VIEW_SIZE = 20 * 1024 * 1024;", self.source)
+
+    def test_both_loaders_gate_on_the_view_wall(self):
+        # Single-file mode and project tabs must both refuse above MAX_VIEW_SIZE
+        # (and only there — the read-only band opens between the two limits).
+        self.assertEqual(self.source.count("st.sizeBytes > MAX_VIEW_SIZE"), 2)
+        self.assertNotIn("st.sizeBytes > MAX_EDIT_SIZE\n            _renderSingleError", self.source)
+        self.assertEqual(self.source.count("st.readOnly = st.sizeBytes > MAX_EDIT_SIZE;"), 2)
+
+    def test_read_only_view_and_image_preview_renderers_exist(self):
+        for needle in (
+            "function _isImageName(path)",
+            "function _mediaUrl(path)",
+            "function _renderReadOnlyView(hostEl, st)",
+            "function _renderImagePreview(hostEl, path, sizeBytes, paneMode)",
+        ):
+            self.assertIn(needle, self.source, f"missing {needle}")
+
+    def test_image_extensions_cover_the_ticket_list(self):
+        match = re.search(r"const IMAGE_EXTS = \[([^\]]+)\];", self.source)
+        if not match:
+            self.fail("IMAGE_EXTS not found")
+        exts = {part.strip().strip("'") for part in match.group(1).split(",")}
+        self.assertLessEqual({"png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"}, exts)
+
+    def test_media_url_uses_the_raw_endpoint_with_a_token(self):
+        match = re.search(r"^function _mediaUrl\(.*?^\}", self.source, re.MULTILINE | re.DOTALL)
+        if not match:
+            self.fail("_mediaUrl not found")
+        body = match.group(0)
+        self.assertIn("/api/files/raw", body)
+        self.assertIn("localStorage.getItem('token')", body)
+
+    def test_read_only_indicator_is_in_both_status_bars(self):
+        # Single-file template and the project workbench template each carry it
+        # (plus one querySelector per mode toggling its visibility).
+        self.assertEqual(self.source.count('data-testid="ed-readonly" hidden>'), 2)
+        self.assertIn("roEl.hidden = !st.readOnly", self.source)
+
+    def test_saving_is_impossible_in_read_only_mode(self):
+        match = re.search(r"^async function _save\(.*?\n\}", self.source, re.MULTILINE | re.DOTALL)
+        if not match:
+            self.fail("_save not found")
+        self.assertIn("st.readOnly", match.group(0)[:400])
+
+    def test_binary_images_preview_and_other_binaries_keep_the_block_screen(self):
+        # Both loaders: sniff → binary → image extension gets a preview, the
+        # rest keep the "Binary File" screen.
+        self.assertEqual(self.source.count("_renderImagePreview(content, path, st.sizeBytes, false)"), 1)
+        self.assertEqual(self.source.count("_renderImagePreview(tab.el, path, st.sizeBytes, true)"), 1)
+        self.assertIn('if (_isImageName(path)) {', self.source)
+
+
+@unittest.skipUnless(shutil.which("node"), "node not available")
+class ImageNameNodeTests(unittest.TestCase):
+    def test_is_image_name_fixtures(self):
+        with open(APP, encoding="utf-8") as handle:
+            source = handle.read()
+        match = re.search(r"^function _isImageName\(.*?^\}", source, re.MULTILINE | re.DOTALL)
+        if not match:
+            self.fail("_isImageName not found")
+        exts = re.search(r"const IMAGE_EXTS = \[([^\]]+)\];", source)
+        if not exts:
+            self.fail("IMAGE_EXTS not found")
+        script = (
+            f"const IMAGE_EXTS = [{exts.group(1)}];\n"
+            f"{match.group(0)}\n"
+            "const cases = [['a.png',true],['A.JPG',true],['x.jpeg',true],['y.gif',true],"
+            "['z.webp',true],['b.bmp',true],['c.svg',true],['d.txt',false],['e.py',false],"
+            "['noext',false],['dir.png/file',false],['.png',false]];\n"
+            "let bad = 0;\n"
+            "for (const [p, want] of cases) { const got = _isImageName(p); "
+            "if (got !== want) { console.error(p, got, want); bad++; } }\n"
+            "process.exit(bad ? 1 : 0);\n"
+        )
+        result = subprocess.run(
+            ["node", "-e", script], capture_output=True, text=True, timeout=30
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":
