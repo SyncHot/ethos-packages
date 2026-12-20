@@ -13,7 +13,8 @@ FRONTEND = os.path.join(ROOT, "frontend")
 # #218 (P3-04c) split the editor frontend into app.js + tabs.js + find.js.
 # Static anchors are asserted against all three modules concatenated so they
 # keep working no matter which module holds a given function.
-FRONTEND_MODULES = ("app.js", "tabs.js", "find.js", "terminal.js")
+FRONTEND_MODULES = ("app.js", "tabs.js", "find.js", "terminal.js",
+                      "shell-menus.js", "shell-palette.js")
 
 
 def _read_app():
