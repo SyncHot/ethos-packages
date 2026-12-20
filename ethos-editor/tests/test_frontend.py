@@ -223,5 +223,39 @@ class ImageNameNodeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+class NativeDialogsSweepTests(unittest.TestCase):
+    """#225 (P3-04d-6): no native confirm()/prompt() anywhere in the frontend.
+
+    Every dialog goes through the EthOS modal helpers (`showConfirmModal`,
+    `promptModal`, `showFormModal` — app.js, on top of `ctx.modal`). The only
+    allowed occurrences of the words are the helper definitions/wrappers and
+    comments.
+    """
+
+    def test_no_native_confirm_or_prompt_calls(self):
+        offenders = []
+        for name in FRONTEND_MODULES:
+            with open(os.path.join(ROOT, "frontend", name), encoding="utf-8") as handle:
+                for lineno, line in enumerate(handle, 1):
+                    stripped = line.strip()
+                    if stripped.startswith("//") or stripped.startswith("*"):
+                        continue
+                    # window.confirm/window.prompt and bare confirm(/prompt( —
+                    # but not the modal wrappers (showConfirmModal/promptModal/
+                    # showConfirm/showPrompt) or property names (.confirm:).
+                    for match in re.finditer(r"(?<![\w.])(?:window\.)?(confirm|prompt)\s*\(", line):
+                        offenders.append(f"{name}:{lineno}: {stripped[:100]}")
+        self.assertEqual(offenders, [], "native dialogs remain:\n" + "\n".join(offenders))
+
+    def test_modal_helpers_exist_on_the_host(self):
+        # The helpers the modules destructure must be defined in app.js and
+        # joined onto the host object.
+        with open(os.path.join(ROOT, "frontend", "app.js"), encoding="utf-8") as handle:
+            source = handle.read()
+        self.assertIn("const showConfirmModal =", source)
+        self.assertIn("async function promptModal(", source)
+        self.assertIn("showConfirmModal, promptModal,", source)
+
+
 if __name__ == "__main__":
     unittest.main()

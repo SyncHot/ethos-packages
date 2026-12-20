@@ -5,7 +5,7 @@
 // module and calls createSideViewsModule(H) with the shared host object H.
 // The function bodies below are a verbatim move of app.js lines 1369–2047 as
 // of commit eccad46 (#223) — no behavior change. The native `confirm(` in
-// _treeDelete moves untouched; converting it to an EthOS modal is child F.
+// _treeDelete was converted to an EthOS confirm modal in #225 (P3-04d-6).
 //
 // Cross-module notes (#224): this module is created first, so it only
 // destructures symbols app.js owns. Everything from shell-menus.js / tabs.js /
@@ -15,7 +15,7 @@ export function createSideViewsModule(H) {
     const {
         _states, _el, _frag, apiFetch, addNotification, _nameOf, _fileIconEl,
         _detectMode, LANG_BY_EXT, SIDEBAR_WIDTH_KEY, SIDEBAR_MIN_W,
-        _shellOnDispose,
+        _shellOnDispose, showConfirmModal,
     } = H;
     // Owned by later modules and attached to the host after this module is
     // created — resolve lazily through H so instantiation order is free.
@@ -445,7 +445,8 @@ async function _treeRename(row, path) {
 }
 
 async function _treeDelete(row, path) {
-    if (!confirm(`Delete ${_nameOf(path)}?`)) return;
+    // #225: EthOS confirm modal instead of the native dialog.
+    if (!(await showConfirmModal('Delete', `Delete ${_nameOf(path)}?`, { danger: true }))) return;
     try {
         const resp = await apiFetch('/api/files/delete', {
             method: 'DELETE',

@@ -19,7 +19,7 @@
 
 export function createScmModule(H) {
     const { _states, _el, _nameOf, _decodeBuffer, _releaseEditorState, addNotification,
-        apiFetch, SCM_POLL_MS, _updateStatusBar, _applyDiffMarkers } = H;
+        apiFetch, SCM_POLL_MS, _updateStatusBar, _applyDiffMarkers, showConfirmModal } = H;
 
     // ── Source Control view ────────────────────────────────────────────────────
     function _initScmView(proj) {
@@ -552,7 +552,8 @@ export function createScmModule(H) {
 
     async function _scmDiscard(proj, path) {
         const root = proj.dataset.root;
-        if (!confirm(`Discard changes to ${path}?\nThis cannot be undone (untracked files are deleted).`)) return;
+        // #225: EthOS confirm modal instead of the native dialog.
+        if (!(await showConfirmModal('Discard changes', `Discard changes to ${path}? This cannot be undone (untracked files are deleted).`, { danger: true }))) return;
         try {
             const resp = await apiFetch('/api/editor/git/discard', {
                 method: 'POST',

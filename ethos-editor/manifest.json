@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.8.7",
+  "version": "1.8.8",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -18,6 +18,7 @@
     "port": 8107
   },
   "changelog": [
+    "1.8.8: UX — the last native confirm()/prompt() dialogs are replaced with EthOS modal flows (#225): tree delete, discard changes and the SCM actions (branch create/rename/delete, remote URL/remove/upstream, stash save with an include-untracked checkbox, stash drop/clear, merge, rebase and their aborts) now render accessible modals instead of browser dialogs.",
     "1.8.7: Internal refactor — the workbench/single-file shell rendering (entry, welcome screen, single-file mode, read-only/image preview and the project workbench) is extracted from app.js into frontend/project-shell.js, and the side views (activity bar wiring, file tree, search, outline, sidebar resize) into frontend/side-views.js (#224); no behavior change.",
     "1.8.6: Internal refactor — the Source Control view, SCM auto-refresh and conflict resolution are extracted from app.js into frontend/scm.js, the pro-git sections (branches / remotes / stash / merge / rebase) into frontend/scm-git.js, and the status bar / inline diff gutter markers / file-conflict dialog into frontend/editor-status.js (#223); no behavior change.",
     "1.8.5: Fix — the project workbench renders again: `_indentLabel` was left unbound by the #221 extraction (ReferenceError in the status-bar templates broke opening a project); it is bound from the shell-menus host now. Dead host bindings left over from earlier module extractions were removed (#222).",
@@ -45,7 +46,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/app.js",
-      "sha256": "239ee06c6d5e4fecbaa2e21cf6495645bfe4ad27f45341d624642a93f884b428",
+      "sha256": "ae6162bdeaedf1211de28c10dddd5a5e77326311846d665d57f8b8aadc49e524",
       "path": "frontend/app.js",
       "mode": 420
     },
@@ -93,13 +94,13 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/scm.js",
-      "sha256": "cb14cf726f1da4b003363cac1daf5cd78138d8dc9af0576161654bc0bced0634",
+      "sha256": "def195f674a036353ea028a7d3633759cb68ff237ff5be9ee47047800a9a43ff",
       "path": "frontend/scm.js",
       "mode": 420
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/scm-git.js",
-      "sha256": "72d5a0e8385026e5ee7589a96d1d2b1dcea04081f77394b18588c23f05513e4d",
+      "sha256": "c59f711f144f6715b04e3b13641c5caa482d99bf96c6b02125df5ba87385f157",
       "path": "frontend/scm-git.js",
       "mode": 420
     },
@@ -123,7 +124,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/side-views.js",
-      "sha256": "d03556f8f33bfe5bafd0da32c6355284fa49e88b6faa9177bcd8cb795e6b7472",
+      "sha256": "96066a29903f079cebae2d3a9513cc46058b8db18ab9f4fd5775364d97972481",
       "path": "frontend/side-views.js",
       "mode": 420
     }

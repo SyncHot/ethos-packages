@@ -10,12 +10,13 @@
 //
 // Cross-module notes (#223): `_refreshGit` comes from scm.js, created before
 // this module, and is destructured; `_showTreeMenu` (shell-menus.js) is
-// created later and resolves lazily through H. Native confirm()/prompt()
-// calls moved with the code untouched — converting them to EthOS modals is a
-// separate ticket (#219 child F).
+// created later and resolves lazily through H. The native confirm()/prompt()
+// calls that moved with the code were converted to EthOS modal flows in #225
+// (P3-04d-6) via the app.js-owned showConfirmModal/promptModal helpers.
 
 export function createScmGitModule(H) {
-    const { _el, addNotification, apiFetch, showFormModal, _refreshGit } = H;
+    const { _el, addNotification, apiFetch, showFormModal, showConfirmModal,
+            promptModal, _refreshGit } = H;
 
     // ── Pro git: branches / remotes / stash / merge ───────────────────────────
 
@@ -103,7 +104,7 @@ export function createScmGitModule(H) {
     }
 
     async function _scmNewBranch(proj) {
-        const name = prompt('New branch name (created from current):', 'new-branch');
+        const name = await promptModal('New branch', 'New branch name (created from current):', 'new-branch');
         if (!name || !name.trim()) return;
         try {
             const r = await _scmGitApi(proj, 'branch', { name: name.trim(), check_out: true });
@@ -114,7 +115,7 @@ export function createScmGitModule(H) {
     }
 
     async function _scmRenameBranch(proj, name) {
-        const newName = prompt(`Rename branch ${name}:`, name);
+        const newName = await promptModal('Rename branch', `Rename branch ${name}:`, name);
         if (!newName || !newName.trim() || newName.trim() === name) return;
         try {
             const r = await _scmGitApi(proj, 'branch/rename', { name, new_name: newName.trim() });
@@ -124,7 +125,7 @@ export function createScmGitModule(H) {
     }
 
     async function _scmDeleteBranch(proj, name) {
-        if (!confirm(`Delete branch '${name}'?\n(git branch -d — unmerged branches are refused)`)) return;
+        if (!(await showConfirmModal('Delete branch', `Delete branch '${name}'? (git branch -d — unmerged branches are refused)`, { danger: true }))) return;
         try {
             await _scmGitApi(proj, 'branch/delete', { name }, `Deleted branch ${name}`);
             _refreshBranchSections(proj);
@@ -188,7 +189,7 @@ export function createScmGitModule(H) {
     }
 
     async function _scmSetRemoteUrl(proj, name) {
-        const url = prompt(`Set fetch URL for remote '${name}':`);
+        const url = await promptModal('Set remote URL', `Set fetch URL for remote '${name}':`);
         if (!url || !url.trim()) return;
         try {
             await _scmGitApi(proj, 'remote/set-url', { name, url: url.trim() }, 'Remote URL updated');
@@ -197,7 +198,7 @@ export function createScmGitModule(H) {
     }
 
     async function _scmRemoveRemote(proj, name) {
-        if (!confirm(`Remove remote '${name}'?`)) return;
+        if (!(await showConfirmModal('Remove remote', `Remove remote '${name}'?`, { danger: true }))) return;
         try {
             await _scmGitApi(proj, 'remote/remove', { name }, `Removed remote ${name}`);
             _refreshBranchSections(proj);
@@ -211,7 +212,7 @@ export function createScmGitModule(H) {
             if (resp.ok) names = ((await resp.json()).remotes || []).map(r => r.name);
         } catch {}
         const def = names.includes('origin') ? 'origin' : (names[0] || '');
-        const remote = prompt('Track upstream — remote name:', def);
+        const remote = await promptModal('Track upstream', 'Remote name to track upstream from:', def);
         if (!remote || !remote.trim()) return;
         try {
             await _scmGitApi(proj, 'upstream', { remote: remote.trim() }, 'Upstream tracking set');
@@ -255,11 +256,21 @@ export function createScmGitModule(H) {
     }
 
     async function _scmStashSave(proj) {
-        const message = prompt('Stash current changes — message (optional):', '');
-        if (message === null) return;
-        const untracked = confirm('Include untracked files in the stash?');
+        // #225: one form modal replaces the old prompt() + confirm() pair —
+        // message (optional) plus an "include untracked" checkbox.
+        const values = await showFormModal({
+            title: 'Stash changes',
+            confirmLabel: 'Stash',
+            bodyHtml: `
+            <div class="ed-np-form">
+                <label>Message (optional)</label>
+                <input class="ethos-modal-input" name="message" data-testid="ed-stash-message" spellcheck="false" autocomplete="off">
+                <label class="ed-np-check"><input type="checkbox" name="untracked" data-testid="ed-stash-untracked"> Include untracked files</label>
+            </div>`,
+        });
+        if (!values) return;
         try {
-            const r = await _scmGitApi(proj, 'stash', { message: message.trim(), include_untracked: untracked });
+            const r = await _scmGitApi(proj, 'stash', { message: (values.message || '').trim(), include_untracked: !!values.untracked });
             addNotification(r.detail || 'Stashed', 'success');
             await _refreshGit(proj);
             _refreshBranchSections(proj);
@@ -275,7 +286,7 @@ export function createScmGitModule(H) {
     }
 
     async function _scmStashDrop(proj, index) {
-        if (!confirm(`Drop stash #${index}?`)) return;
+        if (!(await showConfirmModal('Drop stash', `Drop stash #${index}?`, { danger: true }))) return;
         try {
             await _scmGitApi(proj, 'stash/drop', { index }, `Dropped stash #${index}`);
             _refreshBranchSections(proj);
@@ -283,7 +294,7 @@ export function createScmGitModule(H) {
     }
 
     async function _scmStashClear(proj) {
-        if (!confirm('Drop ALL stashes? This cannot be undone.')) return;
+        if (!(await showConfirmModal('Drop all stashes', 'Drop ALL stashes? This cannot be undone.', { danger: true }))) return;
         try {
             await _scmGitApi(proj, 'stash/clear', {}, 'All stashes cleared');
             _refreshBranchSections(proj);
@@ -299,7 +310,7 @@ export function createScmGitModule(H) {
         } catch (e) { addNotification(e.message, 'error'); return; }
         const others = d.branches.filter(b => b.name !== d.current);
         if (!others.length) { addNotification('No other branches to merge', 'warning'); return; }
-        const name = prompt(`Merge which branch into ${d.current}?`, others[0].name);
+        const name = await promptModal('Merge branch', `Merge which branch into ${d.current}?`, others[0].name);
         if (!name || !name.trim()) return;
         try {
             const r = await _scmGitApi(proj, 'merge', { branch: name.trim() });
@@ -309,7 +320,7 @@ export function createScmGitModule(H) {
     }
 
     async function _scmMergeAbort(proj) {
-        if (!confirm('Abort the in-progress merge?')) return;
+        if (!(await showConfirmModal('Abort merge', 'Abort the in-progress merge?'))) return;
         try {
             const r = await _scmGitApi(proj, 'merge/abort', {});
             addNotification(r.ok ? 'Merge aborted' : r.detail, r.ok ? 'success' : 'error');
@@ -335,7 +346,7 @@ export function createScmGitModule(H) {
         } catch (e) { addNotification(e.message, 'error'); return; }
         const others = d.branches.filter(b => b.name !== d.current);
         if (!others.length) { addNotification('No other branches to rebase onto', 'warning'); return; }
-        const name = prompt(`Rebase ${d.current} onto which branch?`, others[0].name);
+        const name = await promptModal('Rebase onto branch', `Rebase ${d.current} onto which branch?`, others[0].name);
         if (!name || !name.trim()) return;
         try {
             const r = await _scmGitApi(proj, 'rebase', { onto: name.trim() });
@@ -347,7 +358,7 @@ export function createScmGitModule(H) {
     }
 
     async function _scmRebaseAbort(proj) {
-        if (!confirm('Abort the in-progress rebase?')) return;
+        if (!(await showConfirmModal('Abort rebase', 'Abort the in-progress rebase?'))) return;
         try {
             const r = await _scmGitApi(proj, 'rebase/abort', {});
             addNotification(r.ok ? 'Rebase aborted' : r.detail, r.ok ? 'success' : 'error');

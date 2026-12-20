@@ -57,7 +57,8 @@ function _initSubmodules() {
         _submodulesPromise = (async () => {
             Object.assign(_host, {
                 _states, _editorSettings, _el, _frag, apiFetch, addNotification,
-                formatBytes, escapeHtml, showFormModal, _nameOf, _fileIconEl,
+                formatBytes, escapeHtml, showFormModal, showConfirmModal, promptModal,
+                _nameOf, _fileIconEl,
                 _decodeBuffer, _detectMode, _releaseEditorState, _persistSettings,
                 // project-shell.js / side-views.js (#224): the shell/single-file
                 // rendering and the side views moved out and join the host from
@@ -278,6 +279,24 @@ function addNotification(message, kind = 'info') {
     try { _ctx.notifications.toast(String(message), kind); } catch (_) { /* window closing */ }
 }
 const showFormModal = (options) => _ctx.modal.form(options);
+// #225 (P3-04d-6): the last native confirm()/prompt() calls convert to EthOS
+// modal flows. ctx.modal exposes confirm/alert/form (no prompt), so the
+// prompt-style helper is a single-input form modal: resolves the typed string
+// or null on cancel — same contract as window.prompt().
+const showConfirmModal = (title, message, options) => _ctx.modal.confirm(title, message, options);
+async function promptModal(title, message, defaultValue = '') {
+    const values = await showFormModal({
+        title,
+        confirmLabel: 'OK',
+        bodyHtml: `
+            <div class="ed-np-form">
+                <label>${escapeHtml(message)}</label>
+                <input class="ethos-modal-input" name="value" data-testid="ed-prompt-input"
+                       value="${_ctx.escape.attr(String(defaultValue ?? ''))}" spellcheck="false" autocomplete="off">
+            </div>`,
+    });
+    return values ? values.value : null;
+}
 const connectWs = (url, onMessage, onStatus) => _ctx.ws.connect(url, onMessage, onStatus);
 const resolveDefaultTerminalTarget = () => _ctx.terminal.resolveDefaultTarget();
 const fetchLogs = (options) => _ctx.logs.fetch(options);
