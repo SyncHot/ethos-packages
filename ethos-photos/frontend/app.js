@@ -286,7 +286,6 @@ function _initSubmodules() {
             // _lbOpen from the lightbox host at factory-creation time (a cluster
             // photo opens the viewer on the synthesized member list).
             Object.assign(_host, facesMod.createFacesModule(_host));
-            _loadFaces = _host._loadFaces;
             for (const k of ['_psNavFaces']) {
                 window[k] = _host[k];
                 _PS_ACTIONS[k] = _host[k];
