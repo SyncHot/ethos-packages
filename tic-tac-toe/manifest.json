@@ -7,6 +7,9 @@
   "icon": "❌",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/tic-tac-toe/icon.svg",
   "category": "games",
+  "screenshots": [
+    "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/tic-tac-toe/screenshots/tic-tac-toe.png"
+  ],
   "author": "SyncHot",
   "homepage": "https://github.com/SyncHot/ethos-packages",
   "license": "MIT",

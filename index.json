@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-21T05:24:55+00:00",
+  "generated_at": "2026-12-21T11:30:16+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -344,10 +344,12 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
-      "screenshots": [],
+      "screenshots": [
+        "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-kanban/screenshots/ethos-kanban.png"
+      ],
       "changelog": "1.0.3: no inline onclick/onchange handlers — every action goes through one delegated listener and ids travel as plain attributes instead of JavaScript inside HTML. 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. The Kanban board moves out of the core install into Package Center, using a private Python environment with no third-party dependencies. Boards from the built-in app are imported on first start.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-kanban/manifest.json",
-      "manifest_sha256": "d0e8f347c8a8110eb2b8947d10241799ec088a726cd74b7a64a214e10e935302",
+      "manifest_sha256": "fd88c37bfd20d0104700c3a4b35baf434b1dc71068e680b3031ba485578b08ae",
       "size_bytes": 54509
     },
     {
@@ -554,10 +556,12 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
-      "screenshots": [],
+      "screenshots": [
+        "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/screenshots/ethos-sticky-notes.png"
+      ],
       "changelog": "2.0.1: ribbon tab clicks during settings load are no longer dropped — the open intent is queued and replayed once settings resolve. 2.0.0: checklist tasks, search, pin, archive, due dates and reminders with Web Push; a per-account right-edge desktop ribbon with quick capture; requires EthOS 2.14.1.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/manifest.json",
-      "manifest_sha256": "afbdc55df75ca8ee33707b262b13aade85237cc805634283b05822a84cc2c0a2",
+      "manifest_sha256": "73291cbe9edb4a8831ad031de0dc9a65c1cb29b2d1d7ea83e056d2b5884d06b6",
       "size_bytes": 133016
     },
     {
@@ -903,10 +907,12 @@
       "runtime": "files",
       "capabilities": [],
       "system_requires": [],
-      "screenshots": [],
+      "screenshots": [
+        "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/tic-tac-toe/screenshots/tic-tac-toe.png"
+      ],
       "changelog": "2.1.1: requires EthOS 2.0. 2.1.0: light and dark themes follow the EthOS appearance toggle. 2.0.1: Package Center icon. 2.0.0: native EthOS window UI; no nginx container and no port. 1.0.0: initial nginx version.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/tic-tac-toe/manifest.json",
-      "manifest_sha256": "a6deefbf273d031d739322418864a24069b6d7ce1665e0e193b1a10905cebc6e",
+      "manifest_sha256": "15b27b0cc92111e5fa37f84f6075d63f89697b7b9324aff8c91c815cd4ea2e36",
       "size_bytes": 8848
     },
     {

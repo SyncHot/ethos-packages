@@ -7,6 +7,9 @@
   "icon": "🗂️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-kanban/icon.svg",
   "category": "productivity",
+  "screenshots": [
+    "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-kanban/screenshots/ethos-kanban.png"
+  ],
   "author": "SyncHot",
   "homepage": "https://github.com/SyncHot/ethos-packages",
   "license": "MIT",
