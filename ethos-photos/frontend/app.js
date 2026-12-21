@@ -72,8 +72,14 @@ function _initSubmodules() {
                 // destructures them at factory-creation time.
                 _active, _isVideo, _privMediaUrl, _thumbUrl,
                 _triggerDownload, _downloadUrlFor, _psPrivateRequest,
-                _psEnsureSession, _reloadView, _loadMoments, _renderSidebar,
+                _psEnsureSession, _reloadView, _renderSidebar,
                 _viewParams, _svgNode,
+                // Moments/faces host surface (#252): _gridCols + GRID_SIZES feed
+                // the moments cell/grid math; _psToast is the shared toast helper
+                // the faces rename commits through. _loadMoments arrives from
+                // frontend/moments.js below (assigned before grid.js is created —
+                // the grid/lightbox factories destructure it at factory time).
+                _gridCols, GRID_SIZES, _psToast,
                 // grid.js helpers (#250)
                 _cellPx, _durationOf, _showDateHeaders, _monthKeyOf,
                 _monthHeaderHtml, _dateKeyOf, _dayHeaderHtml, _fetchPage,
@@ -109,7 +115,14 @@ function _initSubmodules() {
             Object.defineProperty(_host, '_psViewMode', { get: () => _psViewMode, configurable: true });
             Object.defineProperty(_host, '_gen', { get: () => _gen, configurable: true });
             Object.defineProperty(_host, '_counts', { get: () => _counts, configurable: true });
-            Object.defineProperty(_host, '_momentsTotal', { get: () => _momentsTotal, configurable: true });
+            Object.defineProperty(_host, '_momentsTotal', { get: () => _momentsTotal, set: (v) => { _momentsTotal = v; }, configurable: true });
+            // Moments/faces live state (#252) — the moments/faces submodules read
+            // and write these through the host (#222 pattern); renderGallery()
+            // above still resets the locals directly.
+            Object.defineProperty(_host, '_momentsExpanded', { get: () => _momentsExpanded, set: (v) => { _momentsExpanded = v; }, configurable: true });
+            Object.defineProperty(_host, '_momentsHighlights', { get: () => _momentsHighlights, set: (v) => { _momentsHighlights = v; }, configurable: true });
+            Object.defineProperty(_host, '_facesClusters', { get: () => _facesClusters, set: (v) => { _facesClusters = v; }, configurable: true });
+            Object.defineProperty(_host, '_facesEngineOn', { get: () => _facesEngineOn, set: (v) => { _facesEngineOn = v; }, configurable: true });
             Object.defineProperty(_host, '_lastMonthKey', { get: () => _lastMonthKey, set: (v) => { _lastMonthKey = v; }, configurable: true });
             Object.defineProperty(_host, '_lastDayKey', { get: () => _lastDayKey, set: (v) => { _lastDayKey = v; }, configurable: true });
             Object.defineProperty(_host, '_observer', { get: () => _observer, set: (v) => { _observer = v; }, configurable: true });
@@ -136,20 +149,22 @@ function _initSubmodules() {
             Object.defineProperty(_host, '_selectMode', { get: () => _selectMode, set: (v) => { _selectMode = v; }, configurable: true });
             Object.defineProperty(_host, '_lastSelIdx', { get: () => _lastSelIdx, set: (v) => { _lastSelIdx = v; }, configurable: true });
             _host._invalidateCountCache = () => { _counts = {}; };
-            const [sharedMod, pickerMod, calMod, gridMod, gridActMod, lightboxMod, mapMod] = await Promise.all([
+            const [sharedMod, pickerMod, calMod, momentsMod, gridMod, gridActMod, lightboxMod, mapMod, facesMod] = await Promise.all([
                 _loadSubmodule('shared.js'),
                 _loadSubmodule('picker.js'),
                 _loadSubmodule('calendar.js'),
+                _loadSubmodule('moments.js'),
                 _loadSubmodule('grid.js'),
                 _loadSubmodule('grid-actions.js'),
                 _loadSubmodule('lightbox.js'),
                 _loadSubmodule('map.js'),
+                _loadSubmodule('faces.js'),
             ]);
             // shared.js joins first: picker.js and lightbox.js destructure its
             // pure helpers from the host at factory-creation time.
             Object.assign(_host, sharedMod);
             ({ _svg, _escHtml, _escAttr, _jsArg, _token, _rawUrl, _extOf, _baseName,
-               _parentPath, _fmtSize } = sharedMod);
+               _parentPath } = sharedMod);
             Object.assign(_host, pickerMod.createPickerModule(_host));
             // The extracted picker keeps its window exports and allowlist
             // entries — no new actions are added (#248).
@@ -167,6 +182,16 @@ function _initSubmodules() {
             // entries — no new actions are added (#251).
             for (const k of ['_psNavCalendar', '_psCalShift', '_psCalPickDay',
                              '_psCalClearDay', '_psCalShiftDay']) {
+                window[k] = _host[k];
+                _PS_ACTIONS[k] = _host[k];
+            }
+            // The moments submodule (#252) loads before grid.js — the grid/lightbox
+            // factories destructure _loadMoments from the host at factory time; its
+            // own _tileHtml use resolves lazily through the host (grid.js assigns it
+            // to the host before any Moments render).
+            Object.assign(_host, momentsMod.createMomentsModule(_host));
+            _loadMoments = _host._loadMoments;
+            for (const k of ['_psNavMoments', '_momentsToggleMonth']) {
                 window[k] = _host[k];
                 _PS_ACTIONS[k] = _host[k];
             }
@@ -198,8 +223,10 @@ function _initSubmodules() {
                 _PS_ACTIONS[k] = _host[k];
             }
             // app.js call sites use bound locals (the functions are stable);
-            // all nine come from the two grid submodules above.
-            _tileHtml = _host._tileHtml; _appendTiles = _host._appendTiles;
+            // all eight come from the two grid submodules above. _tileHtml is
+            // no longer bound here — the moments submodule (#252) reads it
+            // lazily through the host (H._tileHtml).
+            _appendTiles = _host._appendTiles;
             _updateTileSelection = _host._updateTileSelection;
             _updateActionBar = _host._updateActionBar;
             _updateStatus = _host._updateStatus; _updateLoadMore = _host._updateLoadMore;
@@ -218,11 +245,20 @@ function _initSubmodules() {
                 window[k] = _host[k];
                 _PS_ACTIONS[k] = _host[k];
             }
-            // The map submodule (#251) loads last — it destructures _lbOpen
-            // from the lightbox host at factory-creation time.
+            // The map submodule (#251) loads after lightbox.js — it destructures
+            // _lbOpen from the lightbox host at factory-creation time.
             Object.assign(_host, mapMod.createMapModule(_host));
             _loadMap = _host._loadMap;
             for (const k of ['_psNavMap']) {
+                window[k] = _host[k];
+                _PS_ACTIONS[k] = _host[k];
+            }
+            // The faces submodule (#252) loads after lightbox.js — it destructures
+            // _lbOpen from the lightbox host at factory-creation time (a cluster
+            // photo opens the viewer on the synthesized member list).
+            Object.assign(_host, facesMod.createFacesModule(_host));
+            _loadFaces = _host._loadFaces;
+            for (const k of ['_psNavFaces']) {
                 window[k] = _host[k];
                 _PS_ACTIONS[k] = _host[k];
             }
@@ -268,9 +304,12 @@ let _lbResetView = null, _lbClearTagsCache = null;
 // Calendar + map entry points (#251 — P3-05d): bound once frontend/calendar.js
 // and frontend/map.js load in _initSubmodules(); the panels own their state.
 let _loadCalendar = null, _loadMap = null;
+// Moments/faces loaders arrive from frontend/moments.js / frontend/faces.js
+// (#252) and are bound in _initSubmodules() before the first render.
+let _loadMoments = null, _loadFaces = null;
 // Grid/selection functions live in frontend/grid.js + grid-actions.js (#250);
 // they are bound from the host in _initSubmodules() before the first render.
-let _tileHtml = null, _appendTiles = null, _updateTileSelection = null;
+let _appendTiles = null, _updateTileSelection = null;
 let _updateActionBar = null, _updateStatus = null, _updateLoadMore = null;
 let _setupObserver = null, _startStatusPolling = null, _refreshPrivateCount = null;
 let _fmCollection = null;    // {files:[...], dir:''} from File Manager double-click
@@ -323,7 +362,7 @@ let _durationCache = new Map();   // path → seconds (filled from items or /met
 // Pure helpers and the icon set live in frontend/shared.js (#248) — single
 // source of truth; these bindings are assigned once in _initSubmodules().
 let _svg, _escHtml, _escAttr, _jsArg, _token, _rawUrl, _extOf, _baseName,
-    _parentPath, _fmtSize;
+    _parentPath;
 
 // Private items live on disk as ciphertext — they are only served through the
 // session-gated gallery endpoints (PIN-unlocked), never via /api/files/*.
@@ -1585,25 +1624,6 @@ function _psSetViewMode(mode) {
     _reloadView();
 }
 
-// ── Moments (curated home: stats + highlights + month timeline) ────────────────
-
-function _psNavMoments() {
-    if (_momentsView && !_query) return;
-    _momentsView = true;
-    _mapView = false;
-    _facesView = false;
-    _calendarView = false; _calDay = null;
-    _favView = false;
-    _albumView = null;
-    _cameraView = null;
-    _privateView = false;
-    _currentFolder = '';
-    _query = '';
-    const si = document.getElementById('ps-search-input');
-    if (si) si.value = '';
-    _renderShell();
-}
-
 function _psNavFavorites() {
     if (_favView && !_query) return;
     _favView = true;
@@ -1874,308 +1894,6 @@ function _svgNode(name) {
     return document.importNode(el, true);
 }
 
-// ── Faces view (Photos ML engine clusters) ───────────────────────────────────
-// Clusters come from the core (`GET /api/gallery/faces`), which merges the
-// engine's positional cluster ids with the user's persisted names and filters
-// private/encrypted/out-of-scope members before anything reaches this UI. The
-// engine package may be missing — then the panel degrades to a hint instead of
-// an error (same contract as the core endpoint).
-
-function _psNavFaces() {
-    if (_facesView && !_query) return;
-    _facesView = true;
-    _momentsView = false;
-    _mapView = false;
-    _calendarView = false; _calDay = null;
-    _favView = false;
-    _albumView = null;
-    _cameraView = null;
-    _privateView = false;
-    _currentFolder = '';
-    _query = '';
-    const si = document.getElementById('ps-search-input');
-    if (si) si.value = '';
-    _renderShell();
-}
-
-async function _loadFaces() {
-    const scroll = document.getElementById('ps-grid-scroll');
-    if (!scroll || !_facesView) return;
-    let host = document.getElementById('ps-faces-host');
-    if (!host) {
-        host = document.createElement('div');
-        host.id = 'ps-faces-host';
-        const sentinel = document.getElementById('ps-sentinel');
-        scroll.insertBefore(host, sentinel || null);
-    }
-    host.innerHTML = '<div class="ps-loading"><span class="ps-spinner"></span><span>Loading faces…</span></div>';
-    // The lightbox navigates this list (cluster members); keep the grid inert.
-    _items = []; _offset = 0; _total = 0;
-    try {
-        const r = await apiFetch('/api/gallery/faces');
-        if (!r.ok || !_active() || !_facesView) return;
-        const d = await r.json();
-        _facesEngineOn = !!((d.engine || {}).available);
-        _facesClusters = Array.isArray(d.clusters) ? d.clusters : [];
-        _renderFacesPanel();
-    } catch (e) {
-        if (_active() && _facesView) {
-            host.replaceChildren(_facesStateNode('ps-faces-error', 'Could not load faces', String((e && e.message) || e)));
-        }
-    }
-}
-
-// Empty/error state for the faces panel (same shape as the map states).
-function _facesStateNode(testid, title, body) {
-    const div = document.createElement('div');
-    div.className = 'ps-empty';
-    div.setAttribute('data-testid', testid);
-    const ic = document.createElement('span');
-    ic.className = 'ps-empty-ic';
-    ic.appendChild(_svgNode('users'));
-    const b = document.createElement('b');
-    b.textContent = title;
-    const sp = document.createElement('span');
-    sp.textContent = body;
-    div.append(ic, b, sp);
-    return div;
-}
-
-function _renderFacesPanel() {
-    const host = document.getElementById('ps-faces-host');
-    if (!host || !_facesView) return;
-    if (!_facesEngineOn) {
-        host.replaceChildren(_facesStateNode('ps-faces-engine-off', 'Face detection is off',
-            'The Photos ML engine is not installed or not running. Install it from Package Center to group faces automatically.'));
-        return;
-    }
-    if (!_facesClusters.length) {
-        host.replaceChildren(_facesStateNode('ps-faces-empty', 'No faces yet',
-            'Photos with detected faces will appear here after the next library scan.'));
-        return;
-    }
-    const totalFaces = _facesClusters.reduce((n, c) => n + (Number(c.faces) || 0), 0);
-    const card = document.createElement('div');
-    card.className = 'ps-faces-card';
-    card.setAttribute('data-testid', 'ps-faces-panel');
-    const head = document.createElement('div');
-    head.className = 'ps-faces-head';
-    const count = document.createElement('span');
-    count.className = 'ps-faces-count';
-    count.setAttribute('data-testid', 'ps-faces-count');
-    count.textContent = `${_facesClusters.length} people · ${totalFaces} faces`;
-    const hint = document.createElement('span');
-    hint.className = 'ps-faces-hint';
-    hint.textContent = 'Click a photo to browse · click the name to rename';
-    head.append(count, hint);
-    const grid = document.createElement('div');
-    grid.className = 'ps-faces-grid';
-    _facesClusters.forEach((c, i) => grid.appendChild(_faceCard(c, i)));
-    card.append(head, grid);
-    host.replaceChildren(card);
-}
-
-// One cluster card: representative photo + name (inline rename) + photo count.
-function _faceCard(c, i) {
-    const el = document.createElement('div');
-    el.className = 'ps-face-card';
-    el.setAttribute('data-testid', `ps-face-${i}`);
-    el.title = c.named ? `${c.name} — ${c.size} photo${c.size === 1 ? '' : 's'}` : `Unnamed person — ${c.size} photo${c.size === 1 ? '' : 's'}`;
-    el.onclick = () => _facesOpenCluster(c);
-    // The core builds the thumb URL (cache-busted); <img> cannot send the JWT
-    // header, so append the token like every other thumbnail in this app.
-    const img = document.createElement('img');
-    img.className = 'ps-face-thumb';
-    img.loading = 'lazy';
-    img.alt = c.named ? `Photos of ${c.name}` : 'Unnamed face cluster';
-    img.src = `${c.thumb}${String(c.thumb).includes('?') ? '&' : '?'}token=${encodeURIComponent(_token())}`;
-    img.onerror = () => { img.style.visibility = 'hidden'; };
-    const info = document.createElement('div');
-    info.className = 'ps-face-info';
-    const nameBtn = document.createElement('button');
-    nameBtn.className = 'ps-face-name' + (c.named ? '' : ' add');
-    nameBtn.setAttribute('data-testid', `ps-face-name-${i}`);
-    nameBtn.textContent = c.named ? c.name : 'Name this person';
-    nameBtn.title = c.named ? 'Rename' : 'Add a name';
-    nameBtn.onclick = (e) => { e.stopPropagation(); _faceStartRename(i, nameBtn); };
-    const cnt = document.createElement('span');
-    cnt.className = 'ps-face-count';
-    cnt.textContent = `${c.size} photo${c.size === 1 ? '' : 's'}`;
-    info.append(nameBtn, cnt);
-    el.append(img, info);
-    return el;
-}
-
-// Browse a cluster's photos in the existing lightbox (members are already
-// privacy-filtered by the core; synthesize minimal item objects from paths).
-function _facesOpenCluster(c) {
-    const members = (c.members || []).filter(Boolean);
-    if (!members.length) return;
-    _items = members.map(p => ({ path: p, name: _baseName(p), folder: _parentPath(p) }));
-    _lbOpen(0);
-}
-
-// Inline rename: swap the name button for an input; Enter/blur commits via
-// POST /api/gallery/faces/name (empty name removes it — core persists it in
-// the user's faces.json and re-matches it after rescans).
-function _faceStartRename(i, btn) {
-    const c = _facesClusters[i];
-    if (!c || !btn || !btn.isConnected) return;
-    const before = c.named ? c.name : '';
-    const input = document.createElement('input');
-    input.className = 'ps-face-input';
-    input.type = 'text';
-    input.maxLength = 60;
-    input.value = before;
-    input.placeholder = 'Person name…';
-    input.setAttribute('data-testid', `ps-face-input-${i}`);
-    let done = false;
-    const commit = async () => {
-        if (done) return;
-        done = true;
-        const name = input.value.trim();
-        if (name === before) { _faceCardRefresh(i); return; }   // no change
-        try {
-            const r = await apiFetch('/api/gallery/faces/name', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ cluster_id: c.id, name }),
-            });
-            const d = await r.json().catch(() => ({}));
-            if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
-            c.name = String(d.name || '');
-            c.named = !!c.name;
-            _psToast(c.named ? `Named “${c.name}”` : 'Name removed', 'success');
-        } catch (e) {
-            _psToast('Could not save the name: ' + String((e && e.message) || e), 'error');
-        }
-        _faceCardRefresh(i);
-    };
-    input.onkeydown = (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); commit(); }
-        else if (e.key === 'Escape') { done = true; _faceCardRefresh(i); }
-    };
-    input.onblur = () => { commit(); };
-    btn.replaceWith(input);
-    input.focus();
-    input.select();
-}
-
-// Re-render one card in place (keeps the panel scroll position).
-function _faceCardRefresh(i) {
-    const c = _facesClusters[i];
-    if (!c) return;
-    const old = document.querySelector(`[data-testid="ps-face-${i}"]`);
-    if (old && old.isConnected) old.replaceWith(_faceCard(c, i));
-}
-
-function _momentsCell() {
-    return GRID_SIZES[_cfg.options.grid_size || 'medium'] || 140;
-}
-
-function _momentsMonthCardHtml(m) {
-    const samples = (m.samples || []).slice(0, 4);
-    const imgs = samples.map(s => `<img src="${_thumbUrl(s, 200)}" alt="" loading="lazy" onerror="_psThumbError(this)">`).join('');
-    return `<button class="ps-month-card" data-testid="ps-moments-month-${m.month}" data-action="_momentsToggleMonth" data-args="[${_jsArg(m.month)}]" title="${_escAttr(m.label)} — ${m.count} items">
-        <span class="ps-month-mosaic">${imgs}</span>
-        <span class="ps-month-meta"><span class="ps-month-name">${_escHtml(m.label)}</span><span class="ps-month-total">${m.count} items</span></span>
-    </button>`;
-}
-
-async function _loadMoments() {
-    if (!_active()) return;
-    const scroll = document.getElementById('ps-grid-scroll');
-    if (!scroll) return;
-
-    let host = document.getElementById('ps-moments');
-    if (!host) {
-        host = document.createElement('div');
-        host.id = 'ps-moments';
-        const sentinel = document.getElementById('ps-sentinel');
-        scroll.insertBefore(host, sentinel || null);
-    }
-    host.innerHTML = '<div class="ps-loading"><span class="ps-spinner"></span><span>Loading Moments…</span></div>';
-
-    // Lightbox list is rebuilt from the curated data below; keep paging inert.
-    _items = []; _offset = 0; _total = 0;
-    const cell = _momentsCell();
-    try {
-        const [stats, hl, tl] = await Promise.all([
-            apiFetch('/api/moments/stats').then(r => r.ok ? r.json() : null),
-            apiFetch('/api/moments/highlights?limit=24').then(r => r.ok ? r.json() : null),
-            apiFetch('/api/moments/timeline?per_month=4').then(r => r.ok ? r.json() : null),
-        ]);
-        if (!_active()) return;
-        _momentsTotal = stats ? (stats.total || 0) : 0;
-
-        const highlights = (hl && hl.highlights) || [];
-        const months = (tl && tl.months) || [];
-        _momentsHighlights = highlights;
-        _items = [...highlights];   // lightbox navigates the curated list (+ expanded month)
-
-        let html = '';
-        if (stats) {
-            html += `<section class="ps-hero" data-testid="ps-moments-stats">
-                <div>
-                    <div class="ps-hero-kicker">Your library</div>
-                    <div class="ps-hero-title">${stats.total || 0} memories</div>
-                    <div class="ps-hero-sub">${stats.images || 0} photos · ${stats.videos || 0} videos · ${_fmtSize(stats.total_size || 0)} · ${stats.folders || 0} folders</div>
-                </div>
-                <div class="ps-hero-stats">
-                    <div class="ps-hero-stat"><b>${stats.images || 0}</b><span>Photos</span></div>
-                    <div class="ps-hero-stat"><b>${stats.videos || 0}</b><span>Videos</span></div>
-                    <div class="ps-hero-stat"><b>${stats.folders || 0}</b><span>Folders</span></div>
-                </div>
-            </section>`;
-        }
-
-        html += `<section class="ps-section">
-            <div class="ps-section-head"><h3 data-testid="ps-moments-hl-title">Highlights</h3><span>Rediscover your best shots</span></div>
-            ${highlights.length ? `<div data-testid="ps-moments-highlights" class="ps-grid" style="padding:0;grid-template-columns:${_gridCols(cell)};">${highlights.map((it, i) => _tileHtml(it, i)).join('')}</div>` : `<div class="ps-empty"><span class="ps-empty-ic">${_svg('sparkles')}</span><b>No media yet</b><span>Add a folder to start building your library.</span></div>`}
-        </section>`;
-
-        html += `<section class="ps-section">
-            <div class="ps-section-head"><h3>Timeline</h3><span>Browse by month</span></div>
-            ${months.length ? `<div class="ps-months" data-testid="ps-moments-months">${months.map(_momentsMonthCardHtml).join('')}</div>` : ''}
-            <div id="ps-moments-expanded"></div>
-        </section>`;
-
-        host.innerHTML = html;
-        const st = document.querySelector('[data-testid="ps-status"]');
-        if (st) st.textContent = `${_momentsTotal} items`;
-    } catch (e) {
-        host.innerHTML = `<div class="ps-empty"><span class="ps-empty-ic">${_svg('image')}</span><b>Could not load Moments</b><span>${_escHtml(e.message)}</span></div>`;
-    }
-}
-
-async function _momentsToggleMonth(mk) {
-    const box = document.getElementById('ps-moments-expanded');
-    if (!box) return;
-    if (_momentsExpanded === mk) {   // collapse
-        _momentsExpanded = null;
-        box.innerHTML = '';
-        _items = [..._momentsHighlights];
-        return;
-    }
-    _momentsExpanded = mk;
-    box.innerHTML = '<div class="ps-loading"><span class="ps-spinner"></span><span>Loading month…</span></div>';
-    try {
-        const r = await apiFetch(`/api/moments/month?month=${encodeURIComponent(mk)}&limit=120`);
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const d = await r.json();
-        if (!_active()) return;
-        const hlCount = _momentsHighlights.length;
-        _items = [..._momentsHighlights, ...d.items];
-        box.innerHTML = `<div class="ps-section-head" style="margin:4px 0 2px;">
-            <h3>${_escHtml(d.label)}</h3>
-            <span>${d.count} items${d.items.length < d.count ? ` (showing ${d.items.length})` : ''}</span></div>
-        <div data-testid="ps-moments-month-items" class="ps-grid" style="padding:0;grid-template-columns:${_gridCols(_momentsCell())};">
-            ${d.items.map((it, i) => _tileHtml(it, hlCount + i)).join('')}</div>`;
-    } catch (e) {
-        box.innerHTML = `<div class="ps-empty"><span class="ps-empty-ic">${_svg('image')}</span><b>Could not load month</b><span>${_escHtml(e.message)}</span></div>`;
-    }
-}
-
 // Share a whole library folder as one link → Shared Links app with path pre-filled.
 function _psShareFolder(i, e) {
     if (e && e.stopPropagation) e.stopPropagation();
@@ -2280,12 +1998,12 @@ window._psFacetParent = _psFacetParent;
 // are wired from the host in _initSubmodules() once frontend/grid.js and
 // frontend/grid-actions.js load (#250).
 window._psSetViewMode = _psSetViewMode;
-window._psNavMoments = _psNavMoments;
-window._momentsToggleMonth = _momentsToggleMonth;
+// The moments/faces window exports (_psNavMoments/_momentsToggleMonth/
+// _psNavFaces) are wired from the host in _initSubmodules() once
+// frontend/moments.js and frontend/faces.js load (#252).
 // The calendar/map window exports (_psNavCalendar/_psNavMap/_psCal*) are
 // wired from the host in _initSubmodules() once frontend/calendar.js and
 // frontend/map.js load (#251).
-window._psNavFaces = _psNavFaces;
 window._psNavCamera = _psNavCamera;
 window._psNavFavorites = _psNavFavorites;
 window._psNavAlbum = _psNavAlbum;
@@ -2325,12 +2043,14 @@ const _PS_ACTIONS = {
     // the grid/selection actions (_tileClick/_favToggle/_psDeleteSelected/…)
     // come from frontend/grid.js + grid-actions.js there too (#250); the
     // calendar/map actions (_psNavCalendar/_psNavMap/_psCal*) from
-    // frontend/calendar.js + frontend/map.js (#251).
-    _momentsToggleMonth, _psAddToAlbumModal, _psAlbumCreate,
+    // frontend/calendar.js + frontend/map.js (#251); the moments/faces actions
+    // (_psNavMoments/_momentsToggleMonth/_psNavFaces) from frontend/moments.js +
+    // frontend/faces.js (#252).
+    _psAddToAlbumModal, _psAlbumCreate,
     _psAlbumCreateFromModal, _psAlbumDelete, _psAlbumPick, _psCloseAlbumModal,
     _psFacetGo, _psFacetParent, _psNavAlbum, _psNavAll,
-    _psNavCamera, _psNavFaces, _psNavFavorites, _psNavFolder,
-    _psNavMoments, _psNavPrivate, _psRemoveFolder, _psRemoveFromAlbum,
+    _psNavCamera, _psNavFavorites, _psNavFolder,
+    _psNavPrivate, _psRemoveFolder, _psRemoveFromAlbum,
     _psSetViewMode, _psShareAlbum, _psShareAlbumLink, _psShareFolder,
     _psTogglePinSettings: window._psTogglePinSettings, _psToggleSidebar,
 };
