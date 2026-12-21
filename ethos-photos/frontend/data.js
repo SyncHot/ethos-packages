@@ -13,7 +13,7 @@ async function _loadConfig() {
         const r = await apiFetch('/api/gallery/config');
         if (r.ok) {
             const d = await r.json();
-            H._cfg = { folders: d.folders || [], options: { ..._cfg.options, ...(d.options || {}) } };
+            H._cfg = { folders: d.folders || [], options: { ...H._cfg.options, ...(d.options || {}) } };
         }
     } catch (e) { console.error('PhotoStation config load failed:', e); }
 }

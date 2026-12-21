@@ -15,7 +15,7 @@ async function _renderSidebar() {
         H._countFor('', 'all'),
         H._refreshPrivateCount(),
         H._loadAlbums(),
-        ..._cfg.folders.map((f, i) => H._countFor(f.path, 'f' + i)),
+        ...H._cfg.folders.map((f, i) => H._countFor(f.path, 'f' + i)),
     ]);
     if (!_active()) return;
     _updateHeading();

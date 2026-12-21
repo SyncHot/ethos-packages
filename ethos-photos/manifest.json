@@ -93,7 +93,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos/frontend/data.js",
-      "sha256": "429f3637224a9b7dea6d0e5ec63beed2db1b51e58bd7b5c069f04d5f46210a16",
+      "sha256": "3e793a4091a6b4d39583d4f1e238370983835c4f5e886347e9a7e115591a6645",
       "path": "frontend/data.js",
       "mode": 420
     },
@@ -105,13 +105,13 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos/frontend/sidebar.js",
-      "sha256": "90b7346b35e34dface5afdbc0822e39382c8ecbc94dbd6675de994ddaa10bdf4",
+      "sha256": "9cd7a3b2fa2e293fd5874727d4d5569fe06fb0fc2aace8d17060b809b8445046",
       "path": "frontend/sidebar.js",
       "mode": 420
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos/frontend/albums.js",
-      "sha256": "3141eba104c3ac6a690f92eb840ac37f42443212a63a80c72e5bbe9a69d41817",
+      "sha256": "c7a1d2ce181de719d46c31253040a77b23fdbbf9350d552406dd1ef65f1de96e",
       "path": "frontend/albums.js",
       "mode": 420
     }

@@ -171,7 +171,7 @@ async function _psAlbumDelete(id, e) {
 }
 
 function _psAddToAlbumModal() {
-    const paths = [..._selected];
+    const paths = [...H._selected];
     if (!paths.length) return;
     document.getElementById('ps-album-modal')?.remove();
     const rows = H._albums.map(a => `
@@ -197,7 +197,7 @@ function _psAddToAlbumModal() {
 }
 
 async function _psAlbumPick(id) {
-    const paths = [..._selected];
+    const paths = [...H._selected];
     const d = await apiFetch(`/api/gallery/albums/${id}/add`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths }) }).then(r => r.json()).catch(() => null);
     document.getElementById('ps-album-modal')?.remove();
     if (!d || !d.ok) return;
@@ -211,7 +211,7 @@ async function _psAlbumCreateFromModal() {
     const d = await apiFetch('/api/gallery/albums', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }).then(r => r.json()).catch(() => null);
     if (!d || !d.ok) return;
     // add the selection straight into the fresh album
-    const paths = [..._selected];
+    const paths = [...H._selected];
     await apiFetch(`/api/gallery/albums/${d.album.id}/add`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths }) }).then(r => r.json()).catch(() => null);
     document.getElementById('ps-album-modal')?.remove();
     await _loadAlbums();
@@ -219,7 +219,7 @@ async function _psAlbumCreateFromModal() {
 }
 
 async function _psRemoveFromAlbum() {
-    const paths = [..._selected];
+    const paths = [...H._selected];
     if (!H._albumView || H._isSharedAlbum() || !paths.length) return;
     const d = await apiFetch(`/api/gallery/albums/${H._albumView}/remove`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths }) }).then(r => r.json()).catch(() => null);
     if (!d || !d.ok) return;
