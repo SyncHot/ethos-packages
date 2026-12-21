@@ -61,15 +61,23 @@ function _initSubmodules() {
             // app.js-owned symbols; `_ctx`/`_cfg`/`_body` are reassigned per
             // render/config-load/window-open, so the host exposes live getters
             // (editor #222 pattern) and submodules never hold a stale copy.
-            Object.assign(_host, { apiFetch, _saveConfigPatch, _renderShell,
-                // Lightbox host surface (#249): the app.js functions the viewer
-                // calls — function declarations are hoisted and stable, so a
-                // plain reference is safe to destructure at factory time.
-                _loadMore, _active, _isVideo, _privMediaUrl, _thumbUrl,
+            Object.assign(_host, { apiFetch, poll, _saveConfigPatch, _renderShell,
+                // Grid/selection host surface (#250): the app.js functions the
+                // grid submodules call — function declarations are hoisted and
+                // stable, so a plain reference is safe to destructure at factory
+                // time. The lightbox host surface (#249) overlaps here: _loadMore,
+                // _appendTiles, _updateTileSelection, _bumpPrivacyCounts and
+                // _updateActionBar arrive from grid.js/grid-actions.js below —
+                // those submodules must load before lightbox.js, which
+                // destructures them at factory-creation time.
+                _active, _isVideo, _privMediaUrl, _thumbUrl,
                 _triggerDownload, _downloadUrlFor, _psPrivateRequest,
-                _psEnsureSession, _bumpPrivacyCounts, _updateActionBar,
-                _reloadView, _loadMoments, _appendTiles, _updateTileSelection,
-                _renderSidebar });
+                _psEnsureSession, _reloadView, _loadMoments, _renderSidebar,
+                // grid.js helpers (#250)
+                _cellPx, _durationOf, _showDateHeaders, _monthKeyOf,
+                _monthHeaderHtml, _dateKeyOf, _dayHeaderHtml, _fetchPage,
+                _loadCalendar, _rescanBaseline, _watchRescan, _countFor,
+                _isSharedAlbum });
             Object.defineProperty(_host, '_ctx', { get: () => _ctx, configurable: true });
             Object.defineProperty(_host, '_cfg', { get: () => _cfg, configurable: true });
             Object.defineProperty(_host, '_body', { get: () => _body, configurable: true });
@@ -83,17 +91,46 @@ function _initSubmodules() {
             Object.defineProperty(_host, '_privateView', { get: () => _privateView, configurable: true });
             Object.defineProperty(_host, '_selected', { get: () => _selected, configurable: true });
             Object.defineProperty(_host, '_psToken', { get: () => _psToken, configurable: true });
+            // Grid/selection live state (#250) — reassigned per view load or by
+            // user actions; getters/setters keep the submodules fresh (#222).
+            Object.defineProperty(_host, '_calDays', { get: () => _calDays, configurable: true });
+            Object.defineProperty(_host, '_psViewMode', { get: () => _psViewMode, configurable: true });
+            Object.defineProperty(_host, '_gen', { get: () => _gen, configurable: true });
+            Object.defineProperty(_host, '_counts', { get: () => _counts, configurable: true });
+            Object.defineProperty(_host, '_momentsTotal', { get: () => _momentsTotal, configurable: true });
+            Object.defineProperty(_host, '_lastMonthKey', { get: () => _lastMonthKey, set: (v) => { _lastMonthKey = v; }, configurable: true });
+            Object.defineProperty(_host, '_lastDayKey', { get: () => _lastDayKey, set: (v) => { _lastDayKey = v; }, configurable: true });
+            Object.defineProperty(_host, '_observer', { get: () => _observer, set: (v) => { _observer = v; }, configurable: true });
+            Object.defineProperty(_host, '_loadingPage', { get: () => _loadingPage, set: (v) => { _loadingPage = v; }, configurable: true });
+            Object.defineProperty(_host, '_statusTimer', { get: () => _statusTimer, set: (v) => { _statusTimer = v; }, configurable: true });
+            Object.defineProperty(_host, '_wasScanning', { get: () => _wasScanning, set: (v) => { _wasScanning = v; }, configurable: true });
+            Object.defineProperty(_host, '_searchTimer', { get: () => _searchTimer, set: (v) => { _searchTimer = v; }, configurable: true });
+            Object.defineProperty(_host, '_query', { get: () => _query, set: (v) => { _query = v; }, configurable: true });
+            Object.defineProperty(_host, '_searchSeq', { get: () => _searchSeq, set: (v) => { _searchSeq = v; }, configurable: true });
+            Object.defineProperty(_host, '_tagView', { get: () => _tagView, set: (v) => { _tagView = v; }, configurable: true });
+            Object.defineProperty(_host, '_blurryView', { get: () => _blurryView, set: (v) => { _blurryView = v; }, configurable: true });
+            Object.defineProperty(_host, '_calendarView', { get: () => _calendarView, set: (v) => { _calendarView = v; }, configurable: true });
+            Object.defineProperty(_host, '_calDay', { get: () => _calDay, set: (v) => { _calDay = v; }, configurable: true });
+            Object.defineProperty(_host, '_favView', { get: () => _favView, set: (v) => { _favView = v; }, configurable: true });
+            Object.defineProperty(_host, '_albumView', { get: () => _albumView, set: (v) => { _albumView = v; }, configurable: true });
+            Object.defineProperty(_host, '_cameraView', { get: () => _cameraView, set: (v) => { _cameraView = v; }, configurable: true });
+            Object.defineProperty(_host, '_mapView', { get: () => _mapView, set: (v) => { _mapView = v; }, configurable: true });
+            Object.defineProperty(_host, '_facesView', { get: () => _facesView, set: (v) => { _facesView = v; }, configurable: true });
+            Object.defineProperty(_host, '_selectMode', { get: () => _selectMode, set: (v) => { _selectMode = v; }, configurable: true });
+            Object.defineProperty(_host, '_lastSelIdx', { get: () => _lastSelIdx, set: (v) => { _lastSelIdx = v; }, configurable: true });
             _host._invalidateCountCache = () => { _counts = {}; };
-            const [sharedMod, pickerMod, lightboxMod] = await Promise.all([
+            const [sharedMod, pickerMod, gridMod, gridActMod, lightboxMod] = await Promise.all([
                 _loadSubmodule('shared.js'),
                 _loadSubmodule('picker.js'),
+                _loadSubmodule('grid.js'),
+                _loadSubmodule('grid-actions.js'),
                 _loadSubmodule('lightbox.js'),
             ]);
             // shared.js joins first: picker.js and lightbox.js destructure its
             // pure helpers from the host at factory-creation time.
             Object.assign(_host, sharedMod);
             ({ _svg, _escHtml, _escAttr, _jsArg, _token, _rawUrl, _extOf, _baseName,
-               _parentPath, _fmtSize, _fmtDuration, _fmtDate } = sharedMod);
+               _parentPath, _fmtSize, _fmtDate } = sharedMod);
             Object.assign(_host, pickerMod.createPickerModule(_host));
             // The extracted picker keeps its window exports and allowlist
             // entries — no new actions are added (#248).
@@ -103,6 +140,42 @@ function _initSubmodules() {
                 window[k] = _host[k];
                 _PS_ACTIONS[k] = _host[k];
             }
+            // The grid + selection submodules (#250) load before the lightbox —
+            // it destructures _loadMore/_appendTiles/_updateTileSelection/
+            // _bumpPrivacyCounts/_updateActionBar from the host at factory time.
+            Object.assign(_host, gridMod.createGridModule(_host));
+            // The extracted grid keeps its window exports and allowlist entries
+            // — no new actions are added (#250).
+            for (const k of ['_psOnSearch', '_psClearSearch', '_gridKeyNav',
+                             '_psOnSort', '_psFilterByTag', '_psClearTag',
+                             '_psToggleBlurry', '_psClearBlurry',
+                             '_psSelectAllInView', '_psThumbError']) {
+                window[k] = _host[k];
+            }
+            for (const k of ['_psOnSearch', '_psClearSearch', '_psOnSort',
+                             '_psFilterByTag', '_psClearTag', '_psToggleBlurry',
+                             '_psClearBlurry', '_psSelectAllInView']) {
+                _PS_ACTIONS[k] = _host[k];
+            }
+            Object.assign(_host, gridActMod.createGridActionsModule(_host));
+            for (const k of ['_tileClick', '_psToggleSelectMode', '_psLoadMore',
+                             '_psClearSelection', '_psDeleteSelected',
+                             '_psTogglePrivateSelected', '_favToggle',
+                             '_psFavoriteSelected', '_psDownloadSelected',
+                             '_psShareSelected', '_psToggleSettings',
+                             '_psOptVideos', '_psOptGridSize', '_psRescanNow']) {
+                window[k] = _host[k];
+                _PS_ACTIONS[k] = _host[k];
+            }
+            // app.js call sites use bound locals (the functions are stable);
+            // all nine come from the two grid submodules above.
+            _tileHtml = _host._tileHtml; _appendTiles = _host._appendTiles;
+            _updateTileSelection = _host._updateTileSelection;
+            _updateActionBar = _host._updateActionBar;
+            _updateStatus = _host._updateStatus; _updateLoadMore = _host._updateLoadMore;
+            _setupObserver = _host._setupObserver;
+            _startStatusPolling = _host._startStatusPolling;
+            _refreshPrivateCount = _host._refreshPrivateCount;
             // The lightbox (#249) keeps its window exports and allowlist
             // entries too; app.js call sites use the bound locals below.
             Object.assign(_host, lightboxMod.createLightboxModule(_host));
@@ -154,6 +227,11 @@ let _gen = 0;                // generation counter — drops stale page response
 // (_lightboxIndex, zoom/pan, strip thumbs, meta caches).
 let _lbOpen = null, _stopWinWatcher = null;
 let _lbResetView = null, _lbClearTagsCache = null;
+// Grid/selection functions live in frontend/grid.js + grid-actions.js (#250);
+// they are bound from the host in _initSubmodules() before the first render.
+let _tileHtml = null, _appendTiles = null, _updateTileSelection = null;
+let _updateActionBar = null, _updateStatus = null, _updateLoadMore = null;
+let _setupObserver = null, _startStatusPolling = null, _refreshPrivateCount = null;
 let _fmCollection = null;    // {files:[...], dir:''} from File Manager double-click
 let _searchTimer = null;
 let _statusTimer = null;
@@ -204,7 +282,7 @@ let _durationCache = new Map();   // path → seconds (filled from items or /met
 // Pure helpers and the icon set live in frontend/shared.js (#248) — single
 // source of truth; these bindings are assigned once in _initSubmodules().
 let _svg, _escHtml, _escAttr, _jsArg, _token, _rawUrl, _extOf, _baseName,
-    _parentPath, _fmtSize, _fmtDuration, _fmtDate;
+    _parentPath, _fmtSize, _fmtDate;
 
 // Private items live on disk as ciphertext — they are only served through the
 // session-gated gallery endpoints (PIN-unlocked), never via /api/files/*.
@@ -2486,712 +2564,6 @@ async function _momentsToggleMonth(mk) {
     }
 }
 
-function _tileHtml(it, i) {
-    const video = _isVideo(it);
-    const thumb = Math.min(720, Math.round(_cellPx() * 1.8));
-    const dur = _durationOf(it);
-    const durTxt = video && dur != null ? _fmtDuration(dur) : '';
-    const meta = [_fmtDate(it.taken || it.modified), it.size != null ? _fmtSize(it.size) : ''].filter(Boolean).join(' · ');
-    return `<figure class="ps-tile" tabindex="-1" data-testid="ps-item-${i}" data-path="${_escAttr(it.path)}" data-action="_tileClick" data-args="[${i}]" title="${_escAttr(it.name)}${durTxt ? ' — ' + durTxt : ''}">
-        <img class="ps-tile-img" src="${_thumbUrl(it, thumb)}" alt="" loading="lazy" decoding="async" onerror="_psThumbError(this)">
-        <span class="ps-tile-shade"></span>
-        ${video ? `<span class="ps-tile-badge" title="Video${durTxt ? ' — ' + durTxt : ''}">${_svg('play')}<span>${durTxt || 'Video'}</span></span>` : ''}
-        <figcaption class="ps-tile-info">
-            <span class="ps-tile-name">${_escHtml(it.name)}</span>
-            ${meta ? `<span class="ps-tile-meta">${_escHtml(meta)}</span>` : ''}
-        </figcaption>
-        <span class="ps-tile-check" title="Select"></span>
-        <button class="ps-fav${it.favorite ? ' on' : ''}" data-testid="ps-fav-${i}" data-action="_favToggle" data-args="[${i}]" title="${it.favorite ? 'Remove from Favorites' : 'Add to Favorites'}">${_svg('star')}</button>
-    </figure>`;
-}
-
-function _appendTiles(from) {
-    const grid = document.getElementById('ps-grid');
-    if (!grid) return;
-    grid.querySelector('[data-testid="ps-loading"]')?.remove();
-    if (from === 0) { _lastMonthKey = null; _lastDayKey = null; }   // full re-render → groups restart
-    const dateHeaders = _psViewMode !== 'timeline' && _showDateHeaders();
-    let html = '';
-    for (let i = from; i < _items.length; i++) {
-        const it = _items[i];
-        if (_psViewMode === 'timeline') {
-            const mk = _monthKeyOf(it);
-            if (mk && mk !== _lastMonthKey) {
-                _lastMonthKey = mk;
-                html += _monthHeaderHtml(mk);
-            } else if (!mk) {
-                _lastMonthKey = null; // undated item — next dated one starts a new group
-            }
-        } else if (dateHeaders) {
-            const dk = _dateKeyOf(it);
-            if (dk && dk !== _lastDayKey) {
-                _lastDayKey = dk;
-                html += _dayHeaderHtml(dk);
-            } else if (!dk) {
-                _lastDayKey = null;
-            }
-        }
-        html += _tileHtml(it, i);
-    }
-    if (html) {
-        grid.insertAdjacentHTML('beforeend', html);
-        _ensureGridTabStop();   // roving focus: keep exactly one tab stop in the grid
-    }
-}
-
-function _psThumbError(img) {
-    // Video thumbs return 202 (queued) while ffmpeg is busy → retry, else placeholder.
-    const src = img.src || '';
-    if (src.includes('/video-thumbnail') || src.includes('/private-thumb')) {
-        const n = Number(img.dataset.retries || 0);
-        if (n < 8) {
-            img.dataset.retries = String(n + 1);
-            setTimeout(() => { if (img.isConnected) img.src = src; }, 3000);
-            return;
-        }
-    }
-    const tile = img.closest('.ps-tile');
-    if (tile) {
-        img.remove();
-        const video = !!tile.querySelector('span[title*="video"]') || src.includes('video-thumbnail');
-        tile.insertAdjacentHTML('afterbegin', `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:30px;">${video ? '🎬' : '🖼️'}</div>`);
-    }
-}
-
-function _setupObserver() {
-    const sentinel = document.getElementById('ps-sentinel');
-    const scroller = document.getElementById('ps-grid-scroll');
-    if (!sentinel || !scroller) return;
-    if (_observer) _observer.disconnect();
-    _observer = new IntersectionObserver((entries) => {
-        if (entries.some(e => e.isIntersecting)) _loadMore();
-    }, { root: scroller, rootMargin: '400px 0px' });
-    _observer.observe(sentinel);
-}
-
-async function _loadMore() {
-    if (_loadingPage || _offset >= _total) return;
-    const gen = _gen;
-    const start = _items.length;
-    await _fetchPage(false);
-    if (gen !== _gen) return;   // a navigation happened while the page was in flight
-    if (start < _items.length) _appendTiles(start);
-    _updateLoadMore();
-    _updateStatus();
-}
-
-// Explicit affordance for touch devices / when the IntersectionObserver sentinel
-// is missed — the grid pages in 90 items at a time.
-async function _psLoadMore() {
-    const btn = document.querySelector('[data-testid="ps-loadmore-btn"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
-    await _loadMore();
-    if (btn) btn.disabled = false;
-    _updateLoadMore();
-}
-
-function _updateLoadMore() {
-    const box = document.getElementById('ps-loadmore');
-    if (!box) return;
-    const more = _items.length > 0 && !_momentsView
-        && !(_calendarView && !_calDay) && _offset < _total;
-    box.style.display = more ? 'block' : 'none';
-    const btn = box.querySelector('button');
-    if (btn && more) { btn.disabled = false; btn.textContent = `Load more (${_items.length} of ${_total})`; }
-}
-
-// ── Multi-select + bulk delete ───────────────────────────────────────────────
-
-function _tileClick(i, e) {
-    const it = _items[i];
-    if (!it) return;
-    if (_selectMode || (e && (e.ctrlKey || e.metaKey))) {
-        _toggleSelectItem(i, e);
-    } else {
-        _lbOpen(i);
-    }
-}
-
-function _toggleSelectItem(i, e) {
-    const it = _items[i];
-    if (!it) return;
-    if (e && e.shiftKey && _lastSelIdx >= 0 && _lastSelIdx !== i) {
-        // Range select from the anchor tile to this one.
-        const [a, b] = [_lastSelIdx, i].sort((x, y) => x - y);
-        for (let k = a; k <= b; k++) if (_items[k]) _selected.add(_items[k].path);
-    } else {
-        const p = it.path;
-        if (_selected.has(p)) _selected.delete(p); else _selected.add(p);
-        _lastSelIdx = i;
-    }
-    _updateTileSelection();
-    _updateActionBar();
-}
-
-function _psToggleSelectMode() {
-    if (_isSharedAlbum()) {
-        if (window.addNotification) window.addNotification('Shared albums are read-only', 'info');
-        return;
-    }
-    _selectMode = !_selectMode;
-    const btn = document.querySelector('[data-testid="ps-select-btn"]');
-    if (btn) {
-        btn.classList.toggle('on', _selectMode);
-        const label = btn.querySelector('span');
-        if (label) label.textContent = _selectMode ? 'Selecting' : 'Select';
-    }
-    const allBtn = document.getElementById('ps-selectall-btn');
-    if (allBtn) allBtn.style.display = _selectMode ? '' : 'none';
-    _updateTileSelection();
-}
-
-// Select every photo currently loaded in the grid ("select all in view").
-function _psSelectAllInView() {
-    if (!_selectMode) return;
-    for (const it of _items) if (it && it.path) _selected.add(it.path);
-    _lastSelIdx = -1;
-    _updateTileSelection();
-    _updateActionBar();
-}
-
-function _psClearSelection() {
-    _selected.clear();
-    _lastSelIdx = -1;
-    _updateTileSelection();
-    _updateActionBar();
-}
-
-// Refresh check badges / selection rings on all rendered tiles.
-function _updateTileSelection() {
-    const grid = document.getElementById('ps-grid');
-    if (!grid) return;
-    grid.classList.toggle('ps-select-mode', _selectMode);
-    for (const el of grid.children) {
-        if (el.dataset && el.dataset.path != null) {
-            el.classList.toggle('selected', _selected.has(el.dataset.path));
-        }
-    }
-}
-
-function _updateActionBar() {
-    const bar = document.getElementById('ps-actionbar');
-    if (!bar) return;
-    const n = _selected.size;
-    bar.style.display = n ? 'flex' : 'none';
-    const cnt = document.querySelector('[data-testid="ps-actionbar-count"]');
-    if (cnt) cnt.textContent = `${n} selected`;
-}
-
-// Bulk delete: move all selected items to the shared trash.
-async function _psDeleteSelected() {
-    const paths = [..._selected];
-    if (!paths.length) return;
-    const ok = await _ctx.modal.confirm(
-        'Move to trash',
-        `Move ${paths.length} item${paths.length === 1 ? '' : 's'} to the trash?\nYou can restore them later from File Manager → Trash.`,
-    );
-    if (!ok) return;
-    const task = _ctx.progress?.startTask
-        ? _ctx.progress.startTask({
-            appId: 'pkg-ethos-photos',
-            title: `Moving ${paths.length} item${paths.length === 1 ? '' : 's'} to trash`,
-            total: paths.length,
-            detail: 'Trash…',
-            testIdPrefix: 'ps-trash',
-        })
-        : null;
-    let removedCount = 0, failedCount = 0, firstErr = '';
-    for (let i = 0; i < paths.length; i += 500) {   // backend caps one call at 500 paths
-        const chunk = paths.slice(i, i + 500);
-        try {
-            const r = await apiFetch('/api/gallery/trash', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ paths: chunk }),
-            });
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            const d = await r.json();
-            const failed = (d.failed || []).length;
-            removedCount += chunk.length - failed;
-            failedCount += failed;
-            if (failed && !firstErr) firstErr = d.failed[0].error;
-        } catch (e) {
-            failedCount += chunk.length;
-            if (!firstErr) firstErr = e.message;
-        }
-        task?.update({
-            index: Math.min(paths.length, i + chunk.length),
-            percent: Math.round((Math.min(paths.length, i + chunk.length) / paths.length) * 100),
-        });
-    }
-    task?.finish(failedCount ? 'failed' : 'done', {
-        percent: 100,
-        detail: failedCount ? `${removedCount} moved, ${failedCount} failed: ${firstErr}` : `${removedCount} moved to trash`,
-    });
-    _selected.clear();
-    _lastSelIdx = -1;
-    if (_fmCollection) {   // keep the File Manager lightbox collection in sync
-        const gone = new Set(paths);
-        _fmCollection.files = _fmCollection.files.filter(f => !gone.has(f.path));
-    }
-    await _reloadView();   // re-fetch the grid so it matches disk
-    _renderSidebar();      // counts/albums changed
-    if (window.addNotification) {
-        if (removedCount && !failedCount) window.addNotification(`Moved ${removedCount} item${removedCount === 1 ? '' : 's'} to trash`, 'success');
-        else if (removedCount) window.addNotification(`Moved ${removedCount}, failed ${failedCount}: ${firstErr}`, 'error');
-        else window.addNotification('Delete failed: ' + firstErr, 'error');
-    }
-}
-
-// Keep sidebar counts accurate after a privacy toggle without re-fetching:
-// delta = +1 per item moved into Private (−1 when made public).
-function _bumpPrivacyCounts(delta) {
-    if (!delta) return;
-    if (_counts.all != null) _counts.all = Math.max(0, _counts.all - delta);
-    if (_counts.private != null) _counts.private = Math.max(0, _counts.private + delta);
-    const allEl = document.querySelector('[data-testid="ps-nav-all"] .ps-nav-count');
-    const privEl = document.querySelector('[data-testid="ps-nav-private"] .ps-nav-count');
-    if (allEl) allEl.textContent = _counts.all;
-    if (privEl) privEl.textContent = _counts.private;
-}
-
-// Bulk privacy toggle: move selected items to/from the Private section.
-// Files stay on disk — only the index flag changes, so "Make Public" is
-// always lossless and instant.
-async function _psTogglePrivateSelected() {
-    const paths = [..._selected];
-    if (!paths.length) return;
-    const makePrivate = !_privateView;   // normal view → hide them; Private section → unhide
-    let updatedCount = 0, failedCount = 0, firstErr = '';
-    for (let i = 0; i < paths.length; i += 500) {   // backend caps one call at 500 paths
-        const chunk = paths.slice(i, i + 500);
-        try {
-            let r = await _psPrivateRequest(chunk, makePrivate);
-            if (!r.ok && (r.status === 403 || r.status === 409)) {
-                // No PIN set yet / no active Private session → prompt once, retry.
-                const ok = await _psEnsureSession();
-                if (ok) r = await _psPrivateRequest(chunk, makePrivate);
-            }
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            const d = await r.json();
-            updatedCount += d.updated || 0;
-            failedCount += (d.failed || []).length;
-            if ((d.failed || []).length && !firstErr) firstErr = d.failed[0].error;
-        } catch (e) {
-            failedCount += chunk.length;
-            if (!firstErr) firstErr = e.message;
-        }
-    }
-    _selected.clear();
-    _lastSelIdx = -1;
-    await _reloadView();   // items move between the normal and private scopes
-    _bumpPrivacyCounts(makePrivate ? updatedCount : -updatedCount);
-    _renderSidebar();      // folder counts change as well
-    if (window.addNotification) {
-        const verb = makePrivate ? 'moved to Private' : 'made public';
-        if (updatedCount && !failedCount) window.addNotification(`${updatedCount} item${updatedCount === 1 ? '' : 's'} ${verb}`, 'success');
-        else if (updatedCount) window.addNotification(`${updatedCount} ${verb}, failed ${failedCount}: ${firstErr}`, 'error');
-        else window.addNotification('Failed to update privacy: ' + firstErr, 'error');
-    }
-}
-
-// ── Status / search / sort / options ──────────────────────────────────────────
-
-async function _updateStatus() {
-    const el = document.querySelector('[data-testid="ps-status"]');
-    if (!el) return;
-    try {
-        const r = await apiFetch('/api/gallery/rescan-status');
-        if (!r.ok) return;
-        const d = await r.json();
-        // The Private count is available without unlocking the PIN (it is just
-        // a number — the items themselves stay session-gated).
-        if (typeof d.private_items === 'number') {
-            _counts.private = d.private_items;
-            const privEl = document.querySelector('[data-testid="ps-nav-private"] .ps-nav-count');
-            if (privEl) privEl.textContent = d.private_items;
-        }
-        const shownTotal = _momentsView ? (_momentsTotal || d.items || 0) : (_total || d.items || 0);
-        if (d.scanning) el.textContent = `Indexing… ${d.items} items`;
-        else if (_momentsView) el.textContent = `${shownTotal} items`;
-        else if (_calendarView && !_calDay) el.textContent = `${_calDays.length} day${_calDays.length === 1 ? '' : 's'}`;
-        else el.textContent = `${_items.length} / ${_total || 0} items`;
-        // A rescan finishing (Add folder / Rescan now / restored from trash)
-        // must refresh the grid and the sidebar counts — silence here made the
-        // app look stuck on an empty library until it was reopened.
-        const scanning = !!d.scanning;
-        if (_wasScanning && !scanning && _active()) {
-            _wasScanning = false;
-            if (_momentsView) _loadMoments(); else _reloadView();
-            _renderSidebar();
-            return;
-        }
-        _wasScanning = scanning;
-    } catch (e) { /* non-fatal */ }
-}
-
-async function _refreshPrivateCount() {
-    if (_psToken) return _countFor('', 'private', 'private');
-    try {
-        const r = await apiFetch('/api/gallery/rescan-status');
-        if (!r.ok) return;
-        const d = await r.json();
-        if (typeof d.private_items === 'number') _counts.private = d.private_items;
-    } catch (e) { /* non-fatal */ }
-}
-
-function _startStatusPolling() {
-    if (_statusTimer) { _statusTimer(); _statusTimer = null; }
-    // `_statusTimer` is the shared poller's stop() handle (core/poller.js).
-    _statusTimer = poll(_updateStatus, 5000,
-                        { appId: 'gallery', immediate: false, name: 'gallery-status' });
-    _updateStatus();
-}
-
-function _psOnSearch(v) {
-    clearTimeout(_searchTimer);
-    _searchTimer = setTimeout(() => { _applySearch(v); }, 300);
-}
-
-// Tag-first search: when the typed text is an exact AI tag (case-insensitive —
-// the core `tag` filter), filter the timeline through it instead of free text.
-// The probe is a limit=1 items query against the caller's cached suggestions;
-// any failure falls back to plain name/folder/camera search. Decision recorded
-// on ethos-packages#47: an exact tag match wins over filename matches.
-async function _applySearch(v) {
-    if (!_active()) return;
-    const q = (v || '').trim();
-    if (_calendarView) { _query = q; _loadCalendar(); return; }   // filter the month panel too
-    const seq = ++_searchSeq;
-    let asTag = false;
-    if (q) {
-        try {
-            const r = await apiFetch(`/api/gallery/items?tag=${encodeURIComponent(q)}&limit=1`);
-            if (r.ok) { const d = await r.json(); asTag = (d.total || 0) > 0; }
-        } catch { asTag = false; }   // probe failure → plain free-text search
-    }
-    if (seq !== _searchSeq || !_active()) return;   // a newer keystroke won
-    if (asTag) { _tagView = q; _query = ''; }
-    else { _tagView = null; _query = q; }
-    _reloadView();
-}
-
-function _psClearSearch() {
-    _query = '';
-    const si = document.getElementById('ps-search-input');
-    if (si) si.value = '';
-    if (_calendarView) { _loadCalendar(); return; }
-    _reloadView();
-}
-
-// Clear the active AI tag filter (facet chip ×).
-function _psClearTag() {
-    _tagView = null;
-    _reloadView();
-}
-
-// ── Blurry filter (core `blurry=1` on /items, EthOS ≥ 2.56.70) ──────────────
-// Toggles a "only low-sharpness photos" scope over the current folder/view.
-// Like the tag filter it composes with the folder scope; the facet chip clears
-// it. Unscored libraries simply answer with the informative empty state — the
-// filter never fails when the Photos ML engine has not run yet.
-function _psToggleBlurry() {
-    _blurryView = !_blurryView;
-    const btn = document.getElementById('ps-blurry-btn');
-    if (btn) btn.classList.toggle('on', _blurryView);
-    _reloadView();
-}
-
-function _psClearBlurry() {
-    _blurryView = false;
-    _renderShell();
-}
-
-// Filter the timeline by an AI tag (tag chips in the photo info panel). Like a
-// search it scopes the item grid: special views are left, the folder scope and
-// free text are cleared, the tag composes with whatever folder is selected.
-function _psFilterByTag(tag) {
-    const t = String(tag || '').trim();
-    if (!t || !_active()) return;
-    _momentsView = false;
-    _mapView = false;
-    _facesView = false;
-    _calendarView = false; _calDay = null;
-    _favView = false;
-    _albumView = null;
-    _cameraView = null;
-    _privateView = false;
-    _tagView = t;
-    _query = '';
-    const si = document.getElementById('ps-search-input');
-    if (si) si.value = '';
-    _renderShell();
-}
-
-// ── Keyboard navigation (P0.10): roving focus across the grid ───────────────
-// One tile carries tabindex=0; arrows/Home/End/PageUp/PageDown move it,
-// Enter/Space activate (open lightbox, or toggle selection in select mode).
-
-function _ensureGridTabStop() {
-    const grid = document.getElementById('ps-grid');
-    if (!grid) return;
-    const tiles = grid.querySelectorAll('.ps-tile');
-    if (!tiles.length) return;
-    let has = false;
-    for (const el of tiles) { if (el.getAttribute('tabindex') === '0') { has = true; break; } }
-    if (!has) tiles[0].setAttribute('tabindex', '0');
-}
-
-function _setGridFocus(i) {
-    const grid = document.getElementById('ps-grid');
-    if (!grid) return;
-    const tile = grid.querySelector(`[data-testid="ps-item-${i}"]`);
-    if (!tile) return;
-    for (const el of grid.querySelectorAll('.ps-tile')) el.setAttribute('tabindex', '-1');
-    tile.setAttribute('tabindex', '0');
-    tile.focus();
-    tile.scrollIntoView({ block: 'nearest' });
-}
-
-function _gridKeyNav(e) {
-    const grid = document.getElementById('ps-grid');
-    if (!grid) return;
-    const t = e.target;
-    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown', 'Enter', ' '];
-    if (!keys.includes(e.key)) return;
-
-    let idx = -1;
-    const tileEl = t.closest ? t.closest('.ps-tile') : null;
-    if (tileEl) {
-        const m = (tileEl.getAttribute('data-testid') || '').match(/^ps-item-(\d+)$/);
-        if (m) idx = Number(m[1]);
-    }
-
-    // Columns from the real layout (grid gap is 6px).
-    let cols = 1;
-    const firstTile = grid.querySelector('.ps-tile');
-    if (firstTile) {
-        const w = firstTile.getBoundingClientRect().width;
-        if (w > 0) cols = Math.max(1, Math.round((grid.clientWidth + 6) / (w + 6)));
-    }
-
-    if (e.key === 'Enter' || e.key === ' ') {
-        if (idx >= 0 && _items[idx]) { e.preventDefault(); _tileClick(idx, e); }
-        return;
-    }
-    const maxIdx = _items.length - 1;   // only loaded items are navigable
-    let next = idx < 0 ? 0 : idx;
-    if (idx >= 0) {
-        switch (e.key) {
-            case 'ArrowLeft': next = Math.max(0, idx - 1); break;
-            case 'ArrowRight': next = Math.min(maxIdx, idx + 1); break;
-            case 'ArrowUp': next = Math.max(0, idx - cols); break;
-            case 'ArrowDown': next = Math.min(maxIdx, idx + cols); break;
-            case 'Home': next = 0; break;
-            case 'End': next = maxIdx; break;
-            case 'PageUp': next = Math.max(0, idx - cols * 8); break;
-            case 'PageDown': next = Math.min(maxIdx, idx + cols * 8); break;
-        }
-    }
-    e.preventDefault();
-    _setGridFocus(next);
-}
-
-async function _psOnSort(v) {
-    _cfg.options.sort = v;
-    await _saveConfigPatch({ options: { sort: v } });
-    _reloadView();
-}
-
-function _psToggleSettings() {
-    const pop = document.getElementById('ps-settings-pop');
-    if (!pop) return;
-    // Keep the popup below the toolbar — it wraps to multiple rows on mobile.
-    const tb = document.getElementById('ps-toolbar');
-    if (tb) pop.style.top = (tb.offsetHeight + 6) + 'px';
-    pop.style.display = pop.style.display === 'none' ? 'flex' : 'none';
-}
-
-async function _psOptVideos(checked) {
-    await _saveConfigPatch({ options: { include_videos: checked } });
-    _reloadView();
-}
-
-async function _psOptGridSize(v) {
-    await _saveConfigPatch({ options: { grid_size: v } });
-    if (_active()) _renderShell();
-}
-
-async function _psRescanNow() {
-    try {
-        const before = await _rescanBaseline();
-        await apiFetch('/api/gallery/rescan', { method: 'POST' });
-        if (window.addNotification) window.addNotification('Library rescan started', 'success');
-        _watchRescan(before);
-    } catch (e) {
-        if (window.addNotification) window.addNotification('Rescan failed: ' + e.message, 'error');
-    }
-    _updateStatus();
-}
-
-
-// Favorites (P0.7): star toggle on tiles, lightbox and the action bar.
-function _favToggle(i, e) {
-    if (e && e.stopPropagation) e.stopPropagation();
-    const it = _items[i];
-    if (!it) return;
-    const next = !it.favorite;
-    it.favorite = next;   // optimistic
-    const el = document.querySelector(`[data-testid="ps-fav-${i}"]`);
-    if (el) el.classList.toggle('on', next);
-    apiFetch('/api/gallery/favorite', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paths: [it.path], favorite: next }),
-    }).then(r => r.json()).catch(() => null).then(d => {
-        if (!d || !d.ok) {   // revert
-            it.favorite = !next;
-            const el2 = document.querySelector(`[data-testid="ps-fav-${i}"]`);
-            if (el2) el2.classList.toggle('on', !next);
-            return;
-        }
-        if (_favView && !next) _reloadView();   // unstarred inside Favorites → tile leaves the grid
-    });
-}
-
-async function _psFavoriteSelected() {
-    const paths = [..._selected];
-    if (!paths.length) return;
-    const byPath = new Map(_items.map(it => [it.path, it]));
-    const allFav = paths.every(p => (byPath.get(p) || {}).favorite);
-    for (const p of paths) { const it = byPath.get(p); if (it) it.favorite = !allFav; }
-    const d = await apiFetch('/api/gallery/favorite', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paths, favorite: !allFav }),
-    }).then(r => r.json()).catch(() => null);
-    if (!d || !d.ok) { _reloadView(); return; }
-    for (const p of paths) {
-        const tile = document.querySelector(`.ps-tile[data-path="${CSS.escape(p)}"] .ps-fav`);
-        if (tile) tile.classList.toggle('on', !allFav);
-    }
-    if (_favView && allFav) _reloadView();   // unfavorited inside Favorites → tiles leave the grid
-}
-
-async function _psDownloadSelected() {
-    const paths = [..._selected];
-    if (!paths.length) return;
-    const byPath = new Map(_items.map(it => [it.path, it]));
-    for (let i = 0; i < paths.length; i++) {
-        const p = paths[i];
-        const it = byPath.get(p);
-        _triggerDownload(_downloadUrlFor(it || { path: p }), it ? it.name : p.split('/').pop());
-        if (i < paths.length - 1) await new Promise(r => setTimeout(r, 350)); // let the browser accept each download
-    }
-}
-
-// Share selected photos via public share links (Shared Links app).
-// One photo → open Shared Links with the path pre-filled so the user picks
-// expiry/label. Several photos → create one 7-day link per photo directly.
-// Private items are encrypted at rest and can never be served through a
-// public link — they're skipped with an explanatory toast.
-
-// Options modal for bulk sharing (mirrors the Shared Links create form):
-// expiry + max downloads applied to every selected photo.
-function _psShareOptionsModal(count) {
-    return new Promise((resolve) => {
-        const ov = document.createElement('div');
-        ov.id = 'ps-share-overlay';
-        ov.style.cssText = 'position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px);';
-        ov.innerHTML = `
-            <div style="width:min(380px,90vw);background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.55);">
-                <div style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--text-1);margin-bottom:6px;">${_svg('share', 'width:16px;height:16px;')} Share ${count} photo${count === 1 ? '' : 's'}</div>
-                <div id="ps-share-hint" style="font-size:12.5px;line-height:1.45;color:var(--text-3);margin-bottom:14px;">One public link for all ${count} photos (Shared Links). Recipients can browse them, download single photos or grab everything as a .zip — no account needed.</div>
-                <label style="display:block;font-size:12px;color:var(--text-3);margin-bottom:4px;">Expires</label>
-                <select aria-label="Share Expiry" id="ps-share-expiry" style="width:100%;box-sizing:border-box;background:var(--surface-2,#1e293b);border:1px solid var(--border);border-radius:8px;color:var(--text-1);font-size:14px;padding:9px 12px;margin-bottom:12px;">
-                    <option value="">Never</option>
-                    <option value="1">1 day</option>
-                    <option value="7" selected>7 days</option>
-                    <option value="30">30 days</option>
-                </select>
-                <label style="display:block;font-size:12px;color:var(--text-3);margin-bottom:4px;">Max downloads per link (optional)</label>
-                <input id="ps-share-maxdl" type="number" min="1" placeholder="∞" autocomplete="off"
-                    style="width:100%;box-sizing:border-box;background:var(--surface-2,#1e293b);border:1px solid var(--border);border-radius:8px;color:var(--text-1);font-size:14px;padding:9px 12px;margin-bottom:16px;">
-                <div style="display:flex;gap:8px;justify-content:flex-end;">
-                    <button id="ps-share-cancel" class="btn-ghost" style="font-size:13px;padding:8px 14px;border-radius:8px;">Cancel</button>
-                    <button id="ps-share-ok" style="background:#0e7490;border:none;color:#fff;font-size:13px;font-weight:600;padding:8px 18px;border-radius:8px;cursor:pointer;">Create link</button>
-                </div>
-            </div>`;
-        document.body.appendChild(ov);
-        const maxEl = ov.querySelector('#ps-share-maxdl');
-        if (maxEl) maxEl.focus();
-
-        let done = false;
-        const close = (opts) => { if (!done) { done = true; ov.remove(); resolve(opts); } };
-        ov.querySelector('#ps-share-cancel').onclick = () => close(null);
-        ov.onclick = (e) => { if (e.target === ov) close(null); };
-        const escKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(null); } };
-        document.addEventListener('keydown', escKey, true);
-        const submit = () => {
-            const exp = Number(ov.querySelector('#ps-share-expiry').value || 0);
-            const maxDl = parseInt(maxEl.value, 10) > 0 ? parseInt(maxEl.value, 10) : null;
-            document.removeEventListener('keydown', escKey, true);
-            close({ expires_in_days: exp || null, max_downloads: maxDl });
-        };
-        ov.querySelector('#ps-share-ok').onclick = submit;
-        const onKey = (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
-        ov.addEventListener('keydown', onKey);
-    });
-}
-
-async function _psShareSelected() {
-    const paths = [..._selected];
-    if (!paths.length) return;
-    const byPath = new Map(_items.map(it => [it.path, it]));
-    const items = paths.map(p => byPath.get(p)).filter(Boolean);
-    const privCount = items.filter(it => it.private).length;
-    if (privCount && window.addNotification) {
-        window.addNotification(
-            `${privCount} private photo${privCount === 1 ? '' : 's'} skipped — they're encrypted at rest. Make them public first to share.`,
-            'warning');
-    }
-    const shareable = items.filter(it => !it.private);
-    if (!shareable.length) return;
-
-    if (shareable.length === 1) {
-        window.__fmShareCtx = { path: shareable[0].path, name: shareable[0].name };
-        window.openApp('shared-links');
-        return;
-    }
-
-    const opts = await _psShareOptionsModal(shareable.length);
-    if (!opts) return;
-
-    // ONE link for all selected photos — recipients get a gallery page where
-    // they can browse, download single photos, or grab everything as .zip.
-    try {
-        const payload = { paths: shareable.map(it => it.path), name: `${shareable.length} photos` };
-        if (opts.expires_in_days) payload.expires_in_days = opts.expires_in_days;
-        if (opts.max_downloads) payload.max_downloads = opts.max_downloads;
-        const r = await apiFetch('/api/share-links', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-        });
-        if (!r.ok) {
-            let detail = `HTTP ${r.status}`;
-            try { detail = (await r.json()).detail || detail; } catch (_) {}
-            throw new Error(detail);
-        }
-        const expLabel = opts.expires_in_days ? `expires in ${opts.expires_in_days} day${opts.expires_in_days === 1 ? '' : 's'}` : 'no expiry';
-        if (window.addNotification) {
-            window.addNotification(`Share link created for ${shareable.length} photos (${expLabel})`, 'success');
-        }
-    } catch (e) {
-        if (window.addNotification) window.addNotification(e.message, 'error');
-        return;
-    }
-    window.openApp('shared-links');
-}
-
 // Share a whole library folder as one link → Shared Links app with path pre-filled.
 function _psShareFolder(i, e) {
     if (e && e.stopPropagation) e.stopPropagation();
@@ -3292,29 +2664,21 @@ window._psSelectFolder = _psSelectFolder;
 window._psRemoveFolder = _psRemoveFolder;
 window._psFacetGo = _psFacetGo;
 window._psFacetParent = _psFacetParent;
-window._psOnSearch = _psOnSearch;
-window._psClearSearch = _psClearSearch;
-window._gridKeyNav = _gridKeyNav;
-window._psOnSort = _psOnSort;
+// The grid/selection window exports (_psOnSearch/_tileClick/_favToggle/…)
+// are wired from the host in _initSubmodules() once frontend/grid.js and
+// frontend/grid-actions.js load (#250).
 window._psSetViewMode = _psSetViewMode;
 window._psNavMoments = _psNavMoments;
 window._momentsToggleMonth = _momentsToggleMonth;
 window._psNavCalendar = _psNavCalendar;
 window._psNavMap = _psNavMap;
 window._psNavFaces = _psNavFaces;
-window._psFilterByTag = _psFilterByTag;
-window._psClearTag = _psClearTag;
-window._psToggleBlurry = _psToggleBlurry;
-window._psClearBlurry = _psClearBlurry;
-window._psSelectAllInView = _psSelectAllInView;
 window._psCalShift = _psCalShift;
 window._psCalPickDay = _psCalPickDay;
 window._psCalClearDay = _psCalClearDay;
 window._psNavCamera = _psNavCamera;
 window._psCalShiftDay = _psCalShiftDay;
 window._psNavFavorites = _psNavFavorites;
-window._favToggle = _favToggle;
-window._psFavoriteSelected = _psFavoriteSelected;
 window._psNavAlbum = _psNavAlbum;
 window._psShareAlbum = _psShareAlbum;
 window._psShareAlbumLink = _psShareAlbumLink;
@@ -3326,22 +2690,10 @@ window._psAddToAlbumModal = _psAddToAlbumModal;
 window._psAlbumPick = _psAlbumPick;
 window._psAlbumCreateFromModal = _psAlbumCreateFromModal;
 window._psRemoveFromAlbum = _psRemoveFromAlbum;
-window._psToggleSettings = _psToggleSettings;
-window._psOptVideos = _psOptVideos;
-window._psOptGridSize = _psOptGridSize;
-window._psRescanNow = _psRescanNow;
-window._psToggleSidebar = _psToggleSidebar;
-window._psThumbError = _psThumbError;
-window._tileClick = _tileClick;
-window._psToggleSelectMode = _psToggleSelectMode;
-window._psLoadMore = _psLoadMore;
-window._psClearSelection = _psClearSelection;
-window._psDeleteSelected = _psDeleteSelected;
-window._psTogglePrivateSelected = _psTogglePrivateSelected;
 // The lightbox window exports (_lbOpen/_lbClose/…) are wired from the host in
-// _initSubmodules() once frontend/lightbox.js loads (#249).
-window._psDownloadSelected = _psDownloadSelected;
-window._psShareSelected = _psShareSelected;
+// _initSubmodules() once frontend/lightbox.js loads (#249); the grid/selection
+// exports likewise come from frontend/grid.js + grid-actions.js (#250).
+window._psToggleSidebar = _psToggleSidebar;
 window._psShareFolder = _psShareFolder;
 window.__galleryImages = () => _items;
 
@@ -3360,20 +2712,17 @@ function _psCloseAlbumModal() {
 }
 
 const _PS_ACTIONS = {
-    // The _lb* actions are added from the lightbox host in _initSubmodules() (#249).
-    _favToggle,
+    // The _lb* actions are added from the lightbox host in _initSubmodules() (#249);
+    // the grid/selection actions (_tileClick/_favToggle/_psDeleteSelected/…)
+    // come from frontend/grid.js + grid-actions.js there too (#250).
     _momentsToggleMonth, _psAddToAlbumModal, _psAlbumCreate,
     _psAlbumCreateFromModal, _psAlbumDelete, _psAlbumPick, _psCalClearDay,
-    _psCalPickDay, _psCalShift, _psCalShiftDay, _psClearBlurry, _psClearSearch,
-    _psClearSelection, _psClearTag, _psCloseAlbumModal, _psDeleteSelected,
-    _psDownloadSelected, _psFacetGo, _psFacetParent, _psFavoriteSelected, _psFilterByTag,
-    _psLoadMore, _psNavAlbum, _psNavAll, _psNavCalendar, _psNavCamera,
-    _psNavFaces, _psNavFavorites, _psNavFolder, _psNavMap, _psNavMoments, _psNavPrivate,
-    _psOnSearch, _psOnSort, _psOptGridSize, _psOptVideos, _psRemoveFolder, _psRemoveFromAlbum, _psRescanNow, _psSelectAllInView,
-    _psSetViewMode, _psShareAlbum, _psShareAlbumLink, _psShareFolder, _psShareSelected,
-    _psToggleBlurry, _psTogglePinSettings: window._psTogglePinSettings,
-    _psTogglePrivateSelected, _psToggleSelectMode, _psToggleSettings, _psToggleSidebar,
-    _tileClick,
+    _psCalPickDay, _psCalShift, _psCalShiftDay, _psCloseAlbumModal,
+    _psFacetGo, _psFacetParent, _psNavAlbum, _psNavAll, _psNavCalendar,
+    _psNavCamera, _psNavFaces, _psNavFavorites, _psNavFolder, _psNavMap,
+    _psNavMoments, _psNavPrivate, _psRemoveFolder, _psRemoveFromAlbum,
+    _psSetViewMode, _psShareAlbum, _psShareAlbumLink, _psShareFolder,
+    _psTogglePinSettings: window._psTogglePinSettings, _psToggleSidebar,
 };
 
 let _psDelegationInstalled = false;
