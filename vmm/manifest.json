@@ -7,6 +7,9 @@
   "icon": "🖥️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vmm/icon.svg",
   "category": "tools",
+  "screenshots": [
+    "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vmm/screenshots/vmm.png"
+  ],
   "author": "SyncHot",
   "homepage": "https://github.com/SyncHot/ethos-packages",
   "license": "MIT",
