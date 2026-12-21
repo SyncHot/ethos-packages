@@ -75,7 +75,9 @@ function _initSubmodules() {
             // (assigned to the host before grid.js is created — the grid
             // destructures it at factory time).
             Object.defineProperty(_host, '_ctx', { get: () => _ctx, configurable: true });
-            Object.defineProperty(_host, '_cfg', { get: () => _cfg, configurable: true });
+            // Setter added for the data submodule (#254): _loadConfig replaces the
+            // whole config object after a fetch.
+            Object.defineProperty(_host, '_cfg', { get: () => _cfg, set: (v) => { _cfg = v; }, configurable: true });
             Object.defineProperty(_host, '_body', { get: () => _body, configurable: true });
             // Live view state the lightbox reads (and in two cases writes):
             // reassigned per view load, so getters/setters keep it fresh (#222).
@@ -164,8 +166,7 @@ function _initSubmodules() {
             // shared.js joins first: picker.js and lightbox.js destructure its
             // pure helpers from the host at factory-creation time.
             Object.assign(_host, sharedMod);
-            ({ _svg, _escHtml, _escAttr, _jsArg, _token, _rawUrl, _extOf, _baseName,
-               _parentPath } = sharedMod);
+            ({ _token, _rawUrl, _extOf } = sharedMod);
             // The #254 sweep modules join right after shared.js — picker/calendar/
             // moments/grid/lightbox/map/faces destructure their exports (_viewParams,
             // _renderShell, _reloadView, _saveConfigPatch, _isSharedAlbum, _svgNode,
@@ -216,7 +217,6 @@ function _initSubmodules() {
             // The calendar submodule (#251) loads before grid.js — the grid
             // destructures _loadCalendar from the host at factory time.
             Object.assign(_host, calMod.createCalendarModule(_host));
-            _loadCalendar = _host._loadCalendar;
             // The extracted calendar keeps its window exports and allowlist
             // entries — no new actions are added (#251).
             for (const k of ['_psNavCalendar', '_psCalShift', '_psCalPickDay',
@@ -229,7 +229,6 @@ function _initSubmodules() {
             // own _tileHtml use resolves lazily through the host (grid.js assigns it
             // to the host before any Moments render).
             Object.assign(_host, momentsMod.createMomentsModule(_host));
-            _loadMoments = _host._loadMoments;
             for (const k of ['_psNavMoments', '_momentsToggleMonth']) {
                 window[k] = _host[k];
                 _PS_ACTIONS[k] = _host[k];
@@ -261,17 +260,9 @@ function _initSubmodules() {
                 window[k] = _host[k];
                 _PS_ACTIONS[k] = _host[k];
             }
-            // app.js call sites use bound locals (the functions are stable);
-            // all eight come from the two grid submodules above. _tileHtml is
-            // no longer bound here — the moments submodule (#252) reads it
-            // lazily through the host (H._tileHtml).
-            _appendTiles = _host._appendTiles;
-            _updateTileSelection = _host._updateTileSelection;
-            _updateActionBar = _host._updateActionBar;
-            _updateStatus = _host._updateStatus; _updateLoadMore = _host._updateLoadMore;
-            _setupObserver = _host._setupObserver;
-            _startStatusPolling = _host._startStatusPolling;
-            _refreshPrivateCount = _host._refreshPrivateCount;
+            // The grid helpers are host-resident only since #254 — no app.js
+            // call sites bind them locally anymore. _tileHtml stays lazy on the
+            // host (the moments submodule (#252) reads it through H._tileHtml).
             // The lightbox (#249) keeps its window exports and allowlist
             // entries too; app.js call sites use the bound locals below.
             Object.assign(_host, lightboxMod.createLightboxModule(_host));
@@ -287,7 +278,6 @@ function _initSubmodules() {
             // The map submodule (#251) loads after lightbox.js — it destructures
             // _lbOpen from the lightbox host at factory-creation time.
             Object.assign(_host, mapMod.createMapModule(_host));
-            _loadMap = _host._loadMap;
             for (const k of ['_psNavMap']) {
                 window[k] = _host[k];
                 _PS_ACTIONS[k] = _host[k];
@@ -340,17 +330,10 @@ let _gen = 0;                // generation counter — drops stale page response
 // (_lightboxIndex, zoom/pan, strip thumbs, meta caches).
 let _lbOpen = null, _stopWinWatcher = null;
 let _lbResetView = null, _lbClearTagsCache = null;
-// Calendar + map entry points (#251 — P3-05d): bound once frontend/calendar.js
-// and frontend/map.js load in _initSubmodules(); the panels own their state.
-let _loadCalendar = null, _loadMap = null;
-// Moments/faces loaders arrive from frontend/moments.js / frontend/faces.js
-// (#252) and are bound in _initSubmodules() before the first render.
-let _loadMoments = null, _loadFaces = null;
-// Grid/selection functions live in frontend/grid.js + grid-actions.js (#250);
-// they are bound from the host in _initSubmodules() before the first render.
-let _appendTiles = null, _updateTileSelection = null;
-let _updateActionBar = null, _updateStatus = null, _updateLoadMore = null;
-let _setupObserver = null, _startStatusPolling = null, _refreshPrivateCount = null;
+// The calendar/map/moments/faces/grid entry points (#249–#252) and the grid
+// helpers no longer need bound locals: after the #254 sweep every app.js call
+// site goes through _host (or lives in the submodules themselves), so the
+// loaders are host-resident only.
 let _fmCollection = null;    // {files:[...], dir:''} from File Manager double-click
 let _searchTimer = null;
 let _statusTimer = null;
@@ -393,15 +376,14 @@ let _albums = [];           // [{id,name,count,created}] from /api/gallery/album
 let _sharedAlbums = [];     // [{owner,id,name}] from /api/sharing/incoming?kind=album
 let _cameraView = null;      // camera string being viewed | null
 let _cameras = [];           // [{camera, count}] from /api/gallery/cameras
-let _dayNav = null;          // { prev: dateStr|null, next: dateStr|null } — day navigation in Calendar view
 let _durationCache = new Map();   // path → seconds (filled from items or /meta)
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 // Pure helpers and the icon set live in frontend/shared.js (#248) — single
-// source of truth; these bindings are assigned once in _initSubmodules().
-let _svg, _escHtml, _escAttr, _jsArg, _token, _rawUrl, _extOf, _baseName,
-    _parentPath;
+// source of truth. Only the three app.js call sites below still bind them
+// locally; everything else resolves through the host (#254).
+let _token, _rawUrl, _extOf;
 
 // Private items live on disk as ciphertext — they are only served through the
 // session-gated gallery endpoints (PIN-unlocked), never via /api/files/*.
@@ -518,7 +500,7 @@ function renderGallery(winBody) {
     _tagView = null; _lbClearTagsCache();
     _blurryView = false; _blurryWarned = false;
     _sharedAlbums = [];
-    _cameraView = null; _cameras = []; _dayNav = null; _durationCache.clear();
+    _cameraView = null; _cameras = []; _durationCache.clear();
     _lbResetView(); _counts = {}; _currentFolder = '';
     _selectMode = false; _selected.clear(); _lastSelIdx = -1;
     if (_statusTimer) { clearInterval(_statusTimer); _statusTimer = null; }
