@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-21T11:45:08+00:00",
+  "generated_at": "2026-12-21T11:52:24+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -76,10 +76,12 @@
       "system_requires": [
         "docker"
       ],
-      "screenshots": [],
+      "screenshots": [
+        "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/domains/screenshots/domains.png"
+      ],
       "changelog": "1.2.3: resource guard — proxy 256 MB / 1 CPU, UI 128 MB / 0.5 CPU, PID caps and 10 MB × 3 rotated logs so a runaway proxy cannot starve or fill the NAS. 1.2.2: the proxy container reports the health of Caddy's admin API and the control plane probes its own /api/health, so a dead route engine is visible instead of looking healthy. 1.2.1: requires EthOS 2.0. 1.2.0: the window follows the AntiVirus layout — a left rail with Overview, Routes, Certificates, Settings and Diagnostics, status pills, stat tiles and action cards. Routes show their options as chips, the form keeps headers/Host/streaming under Advanced, and the ACME email field is no longer overwritten by the background refresh. 1.1.1: read certificates from Caddy's actual storage root (/data/caddy/certificates), so the certificate list and expiry show up. per-route response headers and permanent redirects, plus a bulk route import so an existing proxy configuration (for example Nginx Proxy Manager) can be migrated in one step. 1.0.0: initial release: Caddy-based reverse proxy with automatic Let's Encrypt certificates, per-domain routes to any host:port (including EthOS itself), WebSocket and streaming support, live certificate expiry, a DNS preflight check and the proxy log in one native EthOS window.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/domains/manifest.json",
-      "manifest_sha256": "110355b745e94f5f40aa588f983343bdde98d4e7618464995d6bf3df9cc6cf21",
+      "manifest_sha256": "dea97988513d848facf168c2f855f811c7204154c7f6c82ecccfc8c566de1c00",
       "size_bytes": 98065
     },
     {
@@ -172,10 +174,12 @@
       "runtime": "files",
       "capabilities": [],
       "system_requires": [],
-      "screenshots": [],
+      "screenshots": [
+        "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-cleaner/screenshots/ethos-cleaner.png"
+      ],
       "changelog": "2.0.0: rebuilt on the shared EthOS shell with progress+cancel scans, a space map, trash-safe deletes, cache/Docker/journal cleanup and reclaim history. 1.0.1: light theme was white-on-white and is fixed; Browse… uses the EthOS folder picker; scans, deletes and journal vacuum report progress in the shared task panel; the Biggest files view parses again. 1.0.0: first release. The Disk Cleaner desktop app moves out of the core install; every delete still goes through EthOS's scoped file service.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-cleaner/manifest.json",
-      "manifest_sha256": "a8757315c660f865a0ab4a7b67cbd18d1c84ef4d463ab8409d08f565a2b16acc",
+      "manifest_sha256": "79329c50d71fd6806a547f54bdd109e44f1b4c6cf5116bd0b0702b9508966740",
       "size_bytes": 90153
     },
     {
@@ -538,10 +542,12 @@
       "system_requires": [
         "samba"
       ],
-      "screenshots": [],
+      "screenshots": [
+        "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-shares/screenshots/ethos-shares.png"
+      ],
       "changelog": "1.3.0: complete native window with permission masks, structured user/group ACLs, and Samba password management for existing Linux accounts. Failed service reloads restore the prior config and show an error.\n1.2.1: light theme, package-window refresh, and EthOS folder picker. 1.2.0: Samba host dependency managed through the root helper.\n1.1.0: missing-dependency state. 1.0.0: first release.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-shares/manifest.json",
-      "manifest_sha256": "c7158eeea5785bf8056e766e0ca30d4ff7e555c9b550a0e3e6296f21df13fde3",
+      "manifest_sha256": "54bb6eba87a65dfbc07a61e06ea336d606f848b35e7a5d38a71916b6191339ce",
       "size_bytes": 31237
     },
     {
@@ -705,10 +711,12 @@
       "system_requires": [
         "docker"
       ],
-      "screenshots": [],
+      "screenshots": [
+        "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/screenshots/ethos-vpn.png"
+      ],
       "changelog": "1.0.1: fix — a connected peer could not reach anything. The WireGuard image adds the server address as a /32, so the container had no route back into the tunnel subnet and replies were dropped after NAT (handshake fine, zero data). The watcher now re-asserts `ip route replace 10.8.0.0/24 dev wg0` every cycle, which also heals a container restart. 1.0.0: first release — kernel WireGuard endpoint on UDP 51820 with the linuxserver/wireguard 1.0.20260223 image, a python control plane and a native EthOS window. Peers are full-tunnel (all IPv4 traffic through home) or split-tunnel (home LAN + NAS only), each with its own X25519 keypair and preshared key; the configuration downloads as a .conf for the WireGuard Android/iOS app. Peer changes are applied live by a watcher with wg setconf — no container restart — and the window shows handshake and transfer counters. Needs the EthOS net_admin capability (2.52.0) so the container can create its own wg0 inside its own network namespace; host networking, privileged mode and devices stay rejected.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/manifest.json",
-      "manifest_sha256": "7e2dd9e794dc1e01b8ce295229d07a83c74bd99437c2cb1662979fb71651970d",
+      "manifest_sha256": "0c090f25b19125f1541a789fb07f2384795a9f95e4bc4c071dc51956133e7c19",
       "size_bytes": 96970
     },
     {
