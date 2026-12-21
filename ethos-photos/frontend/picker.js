@@ -13,7 +13,7 @@ export function createPickerModule(H) {
     let _pickerSelected = new Set();
 
 async function _psShowPicker() {
-    if (!_body) return;
+    if (!H._body) return;
     // Prefer the shared EthOS picker; the in-window browser below stays as a
     // fallback for older cores (it can still add several folders at once).
     if (typeof H._ctx.pickFolder === 'function') {
@@ -30,7 +30,7 @@ async function _psShowPicker() {
     _pickerDirs = [];
     _pickerSelected = new Set();
     if (document.getElementById('ps-picker')) document.getElementById('ps-picker').remove();
-    _body.style.position = 'relative';
+    H._body.style.position = 'relative';
     const el = document.createElement('div');
     el.id = 'ps-picker';
     el.className = 'ps-picker';
@@ -54,7 +54,7 @@ async function _psShowPicker() {
                 <button data-testid="ps-picker-add" data-action="_psAddSelected" class="ps-primary-btn" style="height:34px;font-size:12.5px;">Add selected</button>
             </div>
         </div>`;
-    _body.appendChild(el);
+    H._body.appendChild(el);
     _psLoadPickerMounts();
     _psLoadPickerDirs();
 }
