@@ -35,6 +35,60 @@ function poll(fn, intervalMs, { immediate = true } = {}) {
     };
 }
 
+// ── Submodule loader (#248 — ethos-nas P3-05a) ───────────────────────────────
+// The entry is a blob module, so siblings cannot be imported statically:
+// shared.js / picker.js are fetched through the package UI asset endpoint and
+// instantiated against the shared host `_host` (ethos-editor pattern, #218–#224).
+// render() awaits _initSubmodules() before the first paint.
+const _host = {};
+let _submodulesPromise = null;
+
+async function _loadSubmodule(name) {
+    const res = await apiFetch(`/api/packages/${encodeURIComponent(_ctx.pkg.id)}/ui/frontend/${name}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status} loading frontend/${name}`);
+    const source = await res.text();
+    const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+    try {
+        return await import(/* webpackIgnore: true */ url);
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
+function _initSubmodules() {
+    if (!_submodulesPromise) {
+        _submodulesPromise = (async () => {
+            // app.js-owned symbols; `_ctx`/`_cfg`/`_body` are reassigned per
+            // render/config-load/window-open, so the host exposes live getters
+            // (editor #222 pattern) and submodules never hold a stale copy.
+            Object.assign(_host, { apiFetch, _saveConfigPatch, _renderShell });
+            Object.defineProperty(_host, '_ctx', { get: () => _ctx, configurable: true });
+            Object.defineProperty(_host, '_cfg', { get: () => _cfg, configurable: true });
+            Object.defineProperty(_host, '_body', { get: () => _body, configurable: true });
+            _host._invalidateCountCache = () => { _counts = {}; };
+            const [sharedMod, pickerMod] = await Promise.all([
+                _loadSubmodule('shared.js'),
+                _loadSubmodule('picker.js'),
+            ]);
+            // shared.js joins first: picker.js destructures its pure helpers
+            // from the host at factory-creation time.
+            Object.assign(_host, sharedMod);
+            ({ _svg, _escHtml, _escAttr, _jsArg, _token, _rawUrl, _extOf, _baseName,
+               _parentPath, _fmtSize, _fmtDuration, _fmtDate } = sharedMod);
+            Object.assign(_host, pickerMod.createPickerModule(_host));
+            // The extracted picker keeps its window exports and allowlist
+            // entries — no new actions are added (#248).
+            for (const k of ['_psShowPicker', '_psHidePicker', '_psBrowseTo',
+                             '_psPickerToggle', '_psPickerOpen', '_psPickerCtx',
+                             '_psAddSelected']) {
+                window[k] = _host[k];
+                _PS_ACTIONS[k] = _host[k];
+            }
+        })();
+    }
+    return _submodulesPromise;
+}
+
 const VIDEO_EXTS = new Set(['.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v', '.wmv', '.flv']);
 
 const SORTS = [
@@ -50,46 +104,6 @@ const PAGE_SIZE = 90;
 // ── SVG icon set (stroke icons, inherit currentColor) ─────────────────────────
 // Emoji glyphs rendered differently on every platform; a small inline icon set
 // keeps the UI consistent and crisp in dark and light themes.
-const ICONS = {
-    camera: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1l1-1.6A1 1 0 0 1 9.3 4h5.4a1 1 0 0 1 .8.4L16.5 6h1A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.2"/>',
-    sparkles: '<path d="M12 3.5l1.6 4.2 4.2 1.6-4.2 1.6L12 15l-1.6-4.1L6.2 9.3l4.2-1.6z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
-    grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>',
-    timeline: '<path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h6"/>',
-    star: '<path d="M12 3.8l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/>',
-    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3.5 10h17"/>',
-    mapPin: '<path d="M12 21s-6.5-5.35-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.65 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/>',
-    users: '<circle cx="9" cy="8.2" r="3.1"/><path d="M3.6 19.4c.7-3.1 2.8-4.9 5.4-4.9s4.7 1.8 5.4 4.9"/><circle cx="16.8" cy="9.4" r="2.3"/><path d="M16.2 14.5c2.2.4 3.8 1.9 4.3 4.3"/>',
-    lock: '<rect x="4.5" y="10" width="15" height="10" rx="2.4"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/>',
-    folder: '<path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.8l1.8 2.2h7.4a2 2 0 0 1 2 2v6.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
-    folderPlus: '<path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.8l1.8 2.2h7.4a2 2 0 0 1 2 2v6.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 11v5"/><path d="M9.5 13.5h5"/>',
-    image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.4"/><circle cx="8.6" cy="9.6" r="1.6"/><path d="M4.5 17l4.6-4.4a1.4 1.4 0 0 1 1.9 0l3 2.9a1.4 1.4 0 0 0 1.9 0l1.6-1.5 2.5 2.4"/>',
-    video: '<rect x="3" y="6" width="13" height="12" rx="2.2"/><path d="M16 10.2l4-2.2v8l-4-2.2z"/>',
-    search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.5 15.5L20 20"/>',
-    settings: '<path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/>',
-    checkSquare: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 12.2l2.6 2.6L16 9.6"/>',
-    plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
-    minus: '<path d="M5 12h14"/>',
-    close: '<path d="M6 6l12 12"/><path d="M18 6L6 18"/>',
-    chevronLeft: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
-    chevronRight: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
-    arrowUp: '<path d="M12 19V5"/><path d="M6.5 10.5L12 5l5.5 5.5"/>',
-    download: '<path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4.5 19.5h15"/>',
-    share: '<path d="M9.5 13.5l5-3"/><path d="M9.5 10.5l5 3"/><circle cx="6.5" cy="12" r="2.4"/><circle cx="17.5" cy="7" r="2.4"/><circle cx="17.5" cy="17" r="2.4"/>',
-    link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
-    trash: '<path d="M4.5 7h15"/><path d="M9.5 7V5.2a1.2 1.2 0 0 1 1.2-1.2h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/><path d="M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12"/><path d="M10 11v5"/><path d="M14 11v5"/>',
-    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
-    zoom: '<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9"/><path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9"/><path d="M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/>',
-    play: '<path d="M8 5.5v13l11-6.5z"/>',
-    menu: '<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>',
-    refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4.5V9h-4.5"/>',
-    key: '<circle cx="8" cy="15" r="3.5"/><path d="M10.5 12.5L19 4"/><path d="M16.5 6.5L19 9"/>',
-    unlock: '<rect x="4.5" y="10" width="15" height="10" rx="2.4"/><path d="M8 10V7.5a4 4 0 0 1 7.5-1.9"/>',
-    blur: '<circle cx="12" cy="12" r="7.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2"/>',
-};
-function _svg(name, style) {
-    const paths = ICONS[name] || ICONS.image;
-    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${style ? ` style="${style}"` : ''}>${paths}</svg>`;
-}
 
 // ── State ─────────────────────────────────────────────────────────────────────
 let _body = null;            // .window-body element of the current window
@@ -107,9 +121,6 @@ let _gen = 0;                // generation counter — drops stale page response
 let _lightboxIndex = -1;     // -1 → lightbox closed
 let _lbZoom = { scale: 1, x: 0, y: 0 };   // image zoom/pan state (images only)
 let _fmCollection = null;    // {files:[...], dir:''} from File Manager double-click
-let _pickerPath = '/home';
-let _pickerDirs = [];
-let _pickerSelected = new Set();
 let _searchTimer = null;
 let _statusTimer = null;
 let _wasScanning = false;    // previous /rescan-status scanning flag (auto-refresh on completion)
@@ -157,13 +168,11 @@ let _durationCache = new Map();   // path → seconds (filled from items or /met
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function _escHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-function _escAttr(s) { return String(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
-// Safe JS string literal for embedding paths in inline onclick attributes.
-function _jsArg(s) { return JSON.stringify(String(s)).replace(/"/g, '&quot;'); }
+// Pure helpers and the icon set live in frontend/shared.js (#248) — single
+// source of truth; these bindings are assigned once in _initSubmodules().
+let _svg, _escHtml, _escAttr, _jsArg, _token, _rawUrl, _extOf, _baseName,
+    _parentPath, _fmtSize, _fmtDuration, _fmtDate;
 
-function _token() { return encodeURIComponent(localStorage.getItem('token') || ''); }
-function _rawUrl(path) { return `/api/files/raw?path=${encodeURIComponent(path)}&token=${_token()}`; }
 // Private items live on disk as ciphertext — they are only served through the
 // session-gated gallery endpoints (PIN-unlocked), never via /api/files/*.
 function _privMediaUrl(it) {
@@ -200,30 +209,9 @@ function _thumbUrl(it, size) {
     return `${ep}?path=${encodeURIComponent(it.path)}&size=${px}&token=${_token()}`;
 }
 
-function _extOf(name) { const n = String(name); const i = n.lastIndexOf('.'); return i < 0 ? '' : '.' + n.slice(i + 1).toLowerCase(); }
 function _isVideo(it) { return it.type === 'video' || VIDEO_EXTS.has(_extOf(it.name)); }
-function _baseName(p) { const s = String(p || '').replace(/\/+$/, ''); return s.split('/').pop() || '/'; }
-function _parentPath(p) {
-    const s = String(p || '').replace(/\/+$/, '');
-    const i = s.lastIndexOf('/');
-    return i <= 0 ? (i === 0 ? '/' : '') : s.slice(0, i);
-}
 
-function _fmtSize(n) {
-    if (n == null) return '';
-    const u = ['B', 'KB', 'MB', 'GB', 'TB'];
-    let i = 0;
-    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-    return `${n >= 10 || i === 0 ? Math.round(n) : n.toFixed(1)} ${u[i]}`;
-}
 
-function _fmtDuration(sec) {
-    if (sec == null || !(sec > 0)) return '';
-    sec = Math.round(sec);
-    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-    if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-    return `${m}:${String(s).padStart(2, '0')}`;
-}
 
 function _durationOf(it) {
     if (_durationCache.has(it.path)) return _durationCache.get(it.path);
@@ -232,13 +220,6 @@ function _durationOf(it) {
     return d;
 }
 
-function _fmtDate(epoch, withTime = false) {
-    if (!epoch) return '';
-    const d = new Date(Number(epoch) * 1000);
-    const day = d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-    if (!withTime) return day;
-    return `${day}, ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
-}
 
 function _cellPx() { return GRID_SIZES[_cfg.options.grid_size] || 140; }
 // Grid template that keeps ≥2 columns on phones (cells capped at 44vw).
@@ -3021,179 +3002,6 @@ async function _psRescanNow() {
     _updateStatus();
 }
 
-// ════════════════════════════════════════════
-// APP: PhotoStation — Folder picker (add to library)
-// ════════════════════════════════════════════
-
-async function _psShowPicker() {
-    if (!_body) return;
-    // Prefer the shared EthOS picker; the in-window browser below stays as a
-    // fallback for older cores (it can still add several folders at once).
-    if (typeof _ctx.pickFolder === 'function') {
-        const picked = await _ctx.pickFolder({
-            title: 'Add photo folder',
-            startPath: '/home',
-            roots: ['/home', '/mnt', '/media'],
-            acceptLabel: 'Add folder',
-        });
-        if (picked) await _psAddFolders([picked]);
-        return;
-    }
-    _pickerPath = '/home';
-    _pickerDirs = [];
-    _pickerSelected = new Set();
-    if (document.getElementById('ps-picker')) document.getElementById('ps-picker').remove();
-    _body.style.position = 'relative';
-    const el = document.createElement('div');
-    el.id = 'ps-picker';
-    el.className = 'ps-picker';
-    el.setAttribute('data-testid', 'ps-picker');
-    el.innerHTML = `
-        <div class="ps-picker-head">
-            <div class="ps-brand-mark" style="width:32px;height:32px;border-radius:10px;">${_svg('folderPlus')}</div>
-            <div>
-                <div class="ps-picker-title">Add photo folder</div>
-                <div class="ps-picker-sub">Tap to select · double-tap or long-press to open</div>
-            </div>
-            <button class="ps-picker-close" data-testid="ps-picker-close" data-action="_psHidePicker" title="Close">${_svg('close')}</button>
-        </div>
-        <div class="ps-picker-mounts" data-testid="ps-picker-mounts"></div>
-        <div class="ps-picker-bc" data-testid="ps-picker-bc"></div>
-        <div id="ps-picker-list" class="ps-picker-list"></div>
-        <div class="ps-picker-foot">
-            <span data-testid="ps-picker-count" style="font-size:12.5px;color:var(--text-2);"></span>
-            <div style="display:flex;gap:8px;">
-                <button data-testid="ps-picker-cancel" data-action="_psHidePicker" class="ps-text-btn">Cancel</button>
-                <button data-testid="ps-picker-add" data-action="_psAddSelected" class="ps-primary-btn" style="height:34px;font-size:12.5px;">Add selected</button>
-            </div>
-        </div>`;
-    _body.appendChild(el);
-    _psLoadPickerMounts();
-    _psLoadPickerDirs();
-}
-
-function _psHidePicker() {
-    const el = document.getElementById('ps-picker');
-    if (el) el.remove();
-}
-
-async function _psLoadPickerMounts() {
-    const el = document.querySelector('[data-testid="ps-picker-mounts"]');
-    if (!el) return;
-    const mounts = [{ name: 'Home', path: '/home' }];
-    try {
-        const r = await apiFetch('/api/gallery/mounts');
-        if (r.ok) {
-            for (const m of (await r.json()) || []) {
-                if (!mounts.some(x => x.path === m.path)) mounts.push(m);
-            }
-        }
-    } catch (e) { /* non-fatal */ }
-    el.innerHTML = mounts.map(m =>
-        `<button class="ps-chip" data-testid="ps-picker-mount" data-action="_psBrowseTo" data-args="[${_jsArg(m.path)}]">${_svg(m.path === '/home' ? 'folder' : 'grid')}<span>${_escHtml(m.name)}</span></button>`
-    ).join('');
-}
-
-function _psBrowseTo(path) {
-    _pickerPath = path || '/';
-    _pickerSelected = new Set();
-    _psLoadPickerDirs();
-}
-
-function _psRenderPickerBc() {
-    const el = document.querySelector('[data-testid="ps-picker-bc"]');
-    if (!el) return;
-    const parts = _pickerPath.split('/').filter(Boolean);
-    let html = `<span data-action="_psBrowseTo" data-args="[${_jsArg('/')}]" style="cursor:pointer;color: var(--text-2);">/</span>`;
-    let acc = '';
-    for (let i = 0; i < parts.length; i++) {
-        const p = parts[i];
-        acc += '/' + p;
-        // The leading "/" already acts as the separator for the first part.
-        if (i > 0) html += `<span style="color: var(--text-3);">/</span>`;
-        html += `<span data-action="_psBrowseTo" data-args="[${_jsArg(acc)}]" style="cursor:pointer;color:${acc === _pickerPath ? 'var(--text-1)' : 'var(--text-2)'};">${_escHtml(p)}</span>`;
-    }
-    el.innerHTML = html;
-}
-
-async function _psLoadPickerDirs() {
-    _psRenderPickerBc();
-    const list = document.getElementById('ps-picker-list');
-    if (!list) return;
-    list.innerHTML = '<div class="ps-loading" style="grid-column:1/-1"><span class="ps-spinner"></span><span>Loading…</span></div>';
-    let dirs = [];
-    try {
-        const r = await apiFetch(`/api/gallery/browse?path=${encodeURIComponent(_pickerPath)}`);
-        if (r.ok) dirs = (await r.json()) || [];
-    } catch (e) { console.error('PhotoStation browse failed:', e); }
-    _pickerDirs = dirs;
-    let html = '';
-    const parent = _parentPath(_pickerPath);
-    if (_pickerPath !== '/' && parent) {
-        html += `<div class="ps-pick-card" data-testid="ps-picker-up" data-action="_psBrowseTo" data-args="[${_jsArg(parent)}]"><span class="ps-pick-ic">${_svg('arrowUp')}</span><span class="ps-pick-name">.. (parent)</span></div>`;
-    }
-    for (let i = 0; i < dirs.length; i++) {
-        const sel = _pickerSelected.has(dirs[i].path);
-        html += `<div class="ps-pick-card${sel ? ' sel' : ''}" data-testid="ps-picker-dir-${i}" data-action="_psPickerToggle" data-args="[${i}]" data-action-dbl="_psPickerOpen" data-action-ctx="_psPickerCtx">
-            <span class="ps-pick-ic">${_svg(sel ? 'checkSquare' : 'folder')}</span>
-            <span class="ps-pick-name">${_escHtml(dirs[i].name)}</span></div>`;
-    }
-    if (!dirs.length) html += '<div class="ps-empty" style="grid-column:1/-1"><span class="ps-empty-ic">' + _svg('folder') + '</span><b>No subfolders</b><span>Pick a parent folder or add this one directly.</span></div>';
-    list.innerHTML = html;
-    _psUpdatePickerCount();
-}
-
-function _psPickerToggle(i) {
-    const d = _pickerDirs[i];
-    if (!d) return;
-    if (_pickerSelected.has(d.path)) _pickerSelected.delete(d.path);
-    else _pickerSelected.add(d.path);
-    const card = document.querySelector(`[data-testid="ps-picker-dir-${i}"]`);
-    if (card) {
-        const sel = _pickerSelected.has(d.path);
-        card.classList.toggle('sel', sel);
-        const icon = card.querySelector('.ps-pick-ic');
-        if (icon) icon.innerHTML = _svg(sel ? 'checkSquare' : 'folder');
-    }
-    _psUpdatePickerCount();
-}
-
-function _psPickerOpen(i) {
-    const d = _pickerDirs[i];
-    if (d) _psBrowseTo(d.path);
-}
-
-// Long-press / right-click opens a folder — touch-friendly alternative to double-tap.
-function _psPickerCtx(i, e) {
-    if (e && e.preventDefault) e.preventDefault();
-    _psPickerOpen(i);
-}
-
-function _psUpdatePickerCount() {
-    const el = document.querySelector('[data-testid="ps-picker-count"]');
-    if (el) el.textContent = `${_pickerSelected.size} folder${_pickerSelected.size === 1 ? '' : 's'} selected`;
-}
-
-async function _psAddSelected() {
-    const paths = [..._pickerSelected];
-    if (!paths.length) return;
-    await _psAddFolders(paths);
-}
-
-async function _psAddFolders(paths) {
-    const existing = new Set(_cfg.folders.map(f => f.path));
-    const add = paths.filter(p => !existing.has(p)).map(p => ({ path: p }));
-    if (!add.length) { _psHidePicker(); return; }
-    const ok = await _saveConfigPatch({ folders: [..._cfg.folders, ...add] });
-    if (!ok) {
-        if (window.addNotification) window.addNotification('Failed to save library folders', 'error');
-        return;
-    }
-    _psHidePicker();
-    _counts = {};
-    if (window.addNotification) window.addNotification('Folder added — scanning…', 'success');
-    _renderShell();
-}
 
 // ════════════════════════════════════════════
 // APP: PhotoStation — Lightbox viewer (flicker-free)
@@ -4099,13 +3907,6 @@ function renderGallery(winBody) {
 // APP: PhotoStation — Global exports for inline handlers
 // ════════════════════════════════════════════
 
-window._psShowPicker = _psShowPicker;
-window._psHidePicker = _psHidePicker;
-window._psBrowseTo = _psBrowseTo;
-window._psPickerToggle = _psPickerToggle;
-window._psPickerOpen = _psPickerOpen;
-window._psPickerCtx = _psPickerCtx;
-window._psAddSelected = _psAddSelected;
 window._psNavAll = _psNavAll;
 window._psNavPrivate = _psNavPrivate;
 window._psNavFolder = _psNavFolder;
@@ -4192,17 +3993,16 @@ function _psCloseAlbumModal() {
 const _PS_ACTIONS = {
     _favToggle, _lbClose, _lbDeleteCurrent, _lbDownloadCurrent, _lbNext, _lbPrev,
     _lbResetZoom, _lbShareCurrent, _lbToggleFavorite, _lbToggleMeta, _lbTogglePrivateCurrent,
-    _momentsToggleMonth, _psAddSelected, _psAddToAlbumModal, _psAlbumCreate,
-    _psAlbumCreateFromModal, _psAlbumDelete, _psAlbumPick, _psBrowseTo, _psCalClearDay,
+    _momentsToggleMonth, _psAddToAlbumModal, _psAlbumCreate,
+    _psAlbumCreateFromModal, _psAlbumDelete, _psAlbumPick, _psCalClearDay,
     _psCalPickDay, _psCalShift, _psCalShiftDay, _psClearBlurry, _psClearSearch,
     _psClearSelection, _psClearTag, _psCloseAlbumModal, _psDeleteSelected,
     _psDownloadSelected, _psFacetGo, _psFacetParent, _psFavoriteSelected, _psFilterByTag,
-    _psHidePicker, _psLoadMore, _psNavAlbum, _psNavAll, _psNavCalendar, _psNavCamera,
+    _psLoadMore, _psNavAlbum, _psNavAll, _psNavCalendar, _psNavCamera,
     _psNavFaces, _psNavFavorites, _psNavFolder, _psNavMap, _psNavMoments, _psNavPrivate,
-    _psOnSearch, _psOnSort, _psOptGridSize, _psOptVideos, _psPickerCtx, _psPickerOpen,
-    _psPickerToggle, _psRemoveFolder, _psRemoveFromAlbum, _psRescanNow, _psSelectAllInView,
+    _psOnSearch, _psOnSort, _psOptGridSize, _psOptVideos, _psRemoveFolder, _psRemoveFromAlbum, _psRescanNow, _psSelectAllInView,
     _psSetViewMode, _psShareAlbum, _psShareAlbumLink, _psShareFolder, _psShareSelected,
-    _psShowPicker, _psToggleBlurry, _psTogglePinSettings: window._psTogglePinSettings,
+    _psToggleBlurry, _psTogglePinSettings: window._psTogglePinSettings,
     _psTogglePrivateSelected, _psToggleSelectMode, _psToggleSettings, _psToggleSidebar,
     _tileClick,
 };
@@ -4248,5 +4048,6 @@ export { renderGallery };
 export async function render(container, ctx) {
     _ctx = ctx;
     ctx.log('info', 'Photos opened');
+    await _initSubmodules();
     await renderGallery(container);
 }
