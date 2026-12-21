@@ -30,6 +30,25 @@ button sizes. Only the content and the product emoji change.
 | Progress | `ctx.progress.startTask(...).update(...)/.finish(...)`; never a hand-rolled progress bar |
 | Dialogs | `ctx.modal.confirm/alert/form`; never a second modal implementation |
 
+### Theme vocabulary — one rule, no drift
+
+Every native package styles with **its own palette tokens**: the `--pkg-*` block below (or a
+consistently prefixed equivalent such as `--dc-*`, `--av-*`) with **≥ 8 variables**, a light base on
+the root, a `:root.dark` override and `color-scheme` in both palettes. Component rules reference
+only the package's own tokens.
+
+- EthOS host variables (`--text-*`, `--surface-*`, `--bg-*`, `--border-*`, `--accent*`) are **not**
+  a package palette. Styling with them *instead of* own tokens is contract drift: it follows the
+  host theme but breaks the per-package checklist and makes a redesign learn a new vocabulary per
+  app. The documented media exceptions (`ethos-video`, `ethos-music`) may reference host variables
+  **in addition to** their own token block, never as a substitute.
+- A raw literal palette (hard-coded hex/rgba outside the token block) is the same drift in the other
+  direction — every rule has to be touched by a theme change.
+- Either/or, with no third option: **own tokens, both themes** — or the package is not shippable.
+- Enforced by S16 in the core QA sweep (`ethos-nas` → `scripts/ethos-qa static`): ≥ 8 own variables
+  plus a theme switch required; host-variable-only styles warn ("contract drift"), literal-only
+  styles warn, no tokens at all is an error.
+
 ## Skeleton
 
 Copy this and replace `<prefix>`/`<Product>`; keep the class names and values identical.
@@ -165,6 +184,8 @@ contract, not suggestions.
 ## Do not
 
 - Do not hard-code surface/text colours outside the token block.
+- Do not style with EthOS host variables or a literal palette instead of your own token block
+  (see "Theme vocabulary — one rule, no drift" above).
 - Do not use teal/purple gradients, glassmorphism, or a different accent.
 - Do not add a second progress component or modal system.
 - Do not put emoji icons in the nav (brand emoji only).

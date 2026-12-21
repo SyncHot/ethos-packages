@@ -62,6 +62,11 @@ Rules:
 - Contrast: body/secondary text ≥ 4.5:1, large text ≥ 3:1, focus rings visible on both surfaces.
 - Translucency and glow gradients need a lighter variant in light mode; dark radials over a white
   background look like dirt. Put them in variables too (`--pkg-glow-1`, `--pkg-glow-2`).
+- **Own tokens are the palette.** EthOS host variables (`--text-*`, `--surface-*`, `--bg-*`,
+  `--border-*`) and raw literals are not a package palette — styling with them instead of your own
+  token block is contract drift (QA sweep S16 in `ethos-nas scripts/ethos-qa`). The media exceptions
+  (`ethos-video`, `ethos-music`) may reference host variables *in addition to* their own tokens.
+  Full rule: `.github/skills/package-ui/SKILL.md` → "Theme vocabulary — one rule, no drift".
 
 ## Native modules: react to runtime toggles
 
