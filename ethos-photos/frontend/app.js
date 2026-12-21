@@ -73,27 +73,39 @@ function _initSubmodules() {
                 _active, _isVideo, _privMediaUrl, _thumbUrl,
                 _triggerDownload, _downloadUrlFor, _psPrivateRequest,
                 _psEnsureSession, _reloadView, _loadMoments, _renderSidebar,
+                _viewParams, _svgNode,
                 // grid.js helpers (#250)
                 _cellPx, _durationOf, _showDateHeaders, _monthKeyOf,
                 _monthHeaderHtml, _dateKeyOf, _dayHeaderHtml, _fetchPage,
-                _loadCalendar, _rescanBaseline, _watchRescan, _countFor,
+                _rescanBaseline, _watchRescan, _countFor,
                 _isSharedAlbum });
+            // Calendar/map host surface (#251): _viewParams feeds the
+            // calendar's month/day fetches; _svgNode builds the map/faces
+            // state icons. _loadCalendar arrives from frontend/calendar.js
+            // (assigned to the host before grid.js is created — the grid
+            // destructures it at factory time).
             Object.defineProperty(_host, '_ctx', { get: () => _ctx, configurable: true });
             Object.defineProperty(_host, '_cfg', { get: () => _cfg, configurable: true });
             Object.defineProperty(_host, '_body', { get: () => _body, configurable: true });
             // Live view state the lightbox reads (and in two cases writes):
             // reassigned per view load, so getters/setters keep it fresh (#222).
-            Object.defineProperty(_host, '_items', { get: () => _items, configurable: true });
-            Object.defineProperty(_host, '_offset', { get: () => _offset, configurable: true });
+            // Setters added for the map submodule (#251): _loadMap empties the
+            // paged grid while the geo list is mounted; the lightbox navigates it.
+            Object.defineProperty(_host, '_items', { get: () => _items, set: (v) => { _items = v; }, configurable: true });
+            Object.defineProperty(_host, '_offset', { get: () => _offset, set: (v) => { _offset = v; }, configurable: true });
             Object.defineProperty(_host, '_total', { get: () => _total, set: (v) => { _total = v; }, configurable: true });
             Object.defineProperty(_host, '_fmCollection', { get: () => _fmCollection, set: (v) => { _fmCollection = v; }, configurable: true });
-            Object.defineProperty(_host, '_momentsView', { get: () => _momentsView, configurable: true });
-            Object.defineProperty(_host, '_privateView', { get: () => _privateView, configurable: true });
+            Object.defineProperty(_host, '_momentsView', { get: () => _momentsView, set: (v) => { _momentsView = v; }, configurable: true });
+            Object.defineProperty(_host, '_privateView', { get: () => _privateView, set: (v) => { _privateView = v; }, configurable: true });
+            // Calendar/map live state (#251) — the calendar/map submodules
+            // read and write these through the host (#222 pattern).
+            Object.defineProperty(_host, '_currentFolder', { get: () => _currentFolder, set: (v) => { _currentFolder = v; }, configurable: true });
+            Object.defineProperty(_host, '_calMonth', { get: () => _calMonth, set: (v) => { _calMonth = v; }, configurable: true });
             Object.defineProperty(_host, '_selected', { get: () => _selected, configurable: true });
             Object.defineProperty(_host, '_psToken', { get: () => _psToken, configurable: true });
             // Grid/selection live state (#250) — reassigned per view load or by
             // user actions; getters/setters keep the submodules fresh (#222).
-            Object.defineProperty(_host, '_calDays', { get: () => _calDays, configurable: true });
+            Object.defineProperty(_host, '_calDays', { get: () => _calDays, set: (v) => { _calDays = v; }, configurable: true });
             Object.defineProperty(_host, '_psViewMode', { get: () => _psViewMode, configurable: true });
             Object.defineProperty(_host, '_gen', { get: () => _gen, configurable: true });
             Object.defineProperty(_host, '_counts', { get: () => _counts, configurable: true });
@@ -115,28 +127,46 @@ function _initSubmodules() {
             Object.defineProperty(_host, '_albumView', { get: () => _albumView, set: (v) => { _albumView = v; }, configurable: true });
             Object.defineProperty(_host, '_cameraView', { get: () => _cameraView, set: (v) => { _cameraView = v; }, configurable: true });
             Object.defineProperty(_host, '_mapView', { get: () => _mapView, set: (v) => { _mapView = v; }, configurable: true });
+            Object.defineProperty(_host, '_mapItems', { get: () => _mapItems, set: (v) => { _mapItems = v; }, configurable: true });
+            Object.defineProperty(_host, '_mapTotal', { get: () => _mapTotal, set: (v) => { _mapTotal = v; }, configurable: true });
+            Object.defineProperty(_host, '_mapHoverIdx', { get: () => _mapHoverIdx, set: (v) => { _mapHoverIdx = v; }, configurable: true });
+            Object.defineProperty(_host, '_mapThemeObs', { get: () => _mapThemeObs, set: (v) => { _mapThemeObs = v; }, configurable: true });
+            Object.defineProperty(_host, '_mapResizeFn', { get: () => _mapResizeFn, set: (v) => { _mapResizeFn = v; }, configurable: true });
             Object.defineProperty(_host, '_facesView', { get: () => _facesView, set: (v) => { _facesView = v; }, configurable: true });
             Object.defineProperty(_host, '_selectMode', { get: () => _selectMode, set: (v) => { _selectMode = v; }, configurable: true });
             Object.defineProperty(_host, '_lastSelIdx', { get: () => _lastSelIdx, set: (v) => { _lastSelIdx = v; }, configurable: true });
             _host._invalidateCountCache = () => { _counts = {}; };
-            const [sharedMod, pickerMod, gridMod, gridActMod, lightboxMod] = await Promise.all([
+            const [sharedMod, pickerMod, calMod, gridMod, gridActMod, lightboxMod, mapMod] = await Promise.all([
                 _loadSubmodule('shared.js'),
                 _loadSubmodule('picker.js'),
+                _loadSubmodule('calendar.js'),
                 _loadSubmodule('grid.js'),
                 _loadSubmodule('grid-actions.js'),
                 _loadSubmodule('lightbox.js'),
+                _loadSubmodule('map.js'),
             ]);
             // shared.js joins first: picker.js and lightbox.js destructure its
             // pure helpers from the host at factory-creation time.
             Object.assign(_host, sharedMod);
             ({ _svg, _escHtml, _escAttr, _jsArg, _token, _rawUrl, _extOf, _baseName,
-               _parentPath, _fmtSize, _fmtDate } = sharedMod);
+               _parentPath, _fmtSize } = sharedMod);
             Object.assign(_host, pickerMod.createPickerModule(_host));
             // The extracted picker keeps its window exports and allowlist
             // entries — no new actions are added (#248).
             for (const k of ['_psShowPicker', '_psHidePicker', '_psBrowseTo',
                              '_psPickerToggle', '_psPickerOpen', '_psPickerCtx',
                              '_psAddSelected']) {
+                window[k] = _host[k];
+                _PS_ACTIONS[k] = _host[k];
+            }
+            // The calendar submodule (#251) loads before grid.js — the grid
+            // destructures _loadCalendar from the host at factory time.
+            Object.assign(_host, calMod.createCalendarModule(_host));
+            _loadCalendar = _host._loadCalendar;
+            // The extracted calendar keeps its window exports and allowlist
+            // entries — no new actions are added (#251).
+            for (const k of ['_psNavCalendar', '_psCalShift', '_psCalPickDay',
+                             '_psCalClearDay', '_psCalShiftDay']) {
                 window[k] = _host[k];
                 _PS_ACTIONS[k] = _host[k];
             }
@@ -188,6 +218,14 @@ function _initSubmodules() {
                 window[k] = _host[k];
                 _PS_ACTIONS[k] = _host[k];
             }
+            // The map submodule (#251) loads last — it destructures _lbOpen
+            // from the lightbox host at factory-creation time.
+            Object.assign(_host, mapMod.createMapModule(_host));
+            _loadMap = _host._loadMap;
+            for (const k of ['_psNavMap']) {
+                window[k] = _host[k];
+                _PS_ACTIONS[k] = _host[k];
+            }
         })();
     }
     return _submodulesPromise;
@@ -227,6 +265,9 @@ let _gen = 0;                // generation counter — drops stale page response
 // (_lightboxIndex, zoom/pan, strip thumbs, meta caches).
 let _lbOpen = null, _stopWinWatcher = null;
 let _lbResetView = null, _lbClearTagsCache = null;
+// Calendar + map entry points (#251 — P3-05d): bound once frontend/calendar.js
+// and frontend/map.js load in _initSubmodules(); the panels own their state.
+let _loadCalendar = null, _loadMap = null;
 // Grid/selection functions live in frontend/grid.js + grid-actions.js (#250);
 // they are bound from the host in _initSubmodules() before the first render.
 let _tileHtml = null, _appendTiles = null, _updateTileSelection = null;
@@ -282,7 +323,7 @@ let _durationCache = new Map();   // path → seconds (filled from items or /met
 // Pure helpers and the icon set live in frontend/shared.js (#248) — single
 // source of truth; these bindings are assigned once in _initSubmodules().
 let _svg, _escHtml, _escAttr, _jsArg, _token, _rawUrl, _extOf, _baseName,
-    _parentPath, _fmtSize, _fmtDate;
+    _parentPath, _fmtSize;
 
 // Private items live on disk as ciphertext — they are only served through the
 // session-gated gallery endpoints (PIN-unlocked), never via /api/files/*.
@@ -1300,23 +1341,6 @@ async function _loadCameras() {
     } catch (e) { _cameras = []; }
 }
 
-function _psCalShiftDay(delta) {
-    if (!_calDay) return;
-    const d = new Date(_calDay + 'T12:00:00');
-    d.setDate(d.getDate() + delta);
-    const mk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const newDate = `${mk}-${String(d.getDate()).padStart(2, '0')}`;
-    if (mk !== _calMonth) {
-        _calMonth = mk;
-        _calDay = null;
-        _loadCalendar();
-    } else {
-        _calDay = newDate;
-        _reloadView();
-        _renderCalendarPanel();
-    }
-}
-
 // Enter the Private section: only items flagged private are shown.
 // Requires an active PIN session — prompts to create/enter the PIN first.
 async function _psNavPrivate() {
@@ -1580,13 +1604,6 @@ function _psNavMoments() {
     _renderShell();
 }
 
-// ── Calendar view (P0.6) ─────────────────────────────────────────────────────
-
-function _calCurrentMonth() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
 function _psNavFavorites() {
     if (_favView && !_query) return;
     _favView = true;
@@ -1620,47 +1637,6 @@ function _psNavAlbum(id) {
     const si = document.getElementById('ps-search-input');
     if (si) si.value = '';
     _renderShell();
-}
-
-async function _psNavCalendar() {
-    if (_calendarView && !_query) return;
-    _favView = false;
-    _albumView = null;
-    _cameraView = null;
-    _calendarView = true;
-    _privateView = false;
-    _momentsView = false;
-    _mapView = false;
-    _facesView = false;
-    _currentFolder = '';
-    _calDay = null;
-    _calMonth = _calCurrentMonth();
-    _calDays = [];
-    _query = '';
-    const si = document.getElementById('ps-search-input');
-    if (si) si.value = '';
-    _renderShell();
-    // Opening the calendar on an empty current month (library's newest photo
-    // may be months/years old) looks broken — jump to the latest month that
-    // actually has media.
-    await _calPickDefaultMonth();
-}
-
-async function _calPickDefaultMonth() {
-    if (!_calendarView) return;
-    const params = _viewParams();
-    params.delete('sort'); params.delete('day'); params.delete('offset'); params.delete('limit');
-    try {
-        const r = await apiFetch(`/api/gallery/months?${params.toString()}`);
-        if (!r.ok || !_active() || !_calendarView) return;
-        const months = (await r.json()).months || [];
-        const newest = months[0]?.month;
-        const currentHasMedia = months.some(m => m.month === _calMonth);
-        if (newest && !currentHasMedia && newest !== _calMonth) {
-            _calMonth = newest;
-            await _loadCalendar();
-        }
-    } catch (e) { /* calendar still usable with the current month */ }
 }
 
 // ── Albums (P0.8): named collections of library items ───────────────────────
@@ -1887,379 +1863,15 @@ async function _psRemoveFromAlbum() {
     _reloadView();   // items leave the grid
 }
 
-function _psCalShift(delta) {
-    let [y, m] = _calMonth.split('-').map(Number);
-    m += delta;
-    while (m < 1) { m += 12; y--; }
-    while (m > 12) { m -= 12; y++; }
-    _calMonth = `${y}-${String(m).padStart(2, '0')}`;
-    _calDay = null;
-    _loadCalendar();
-}
-
-function _psCalPickDay(dateStr) {
-    if (_calDay === dateStr) return;
-    _calDay = dateStr;
-    _reloadView();
-    _renderCalendarPanel();   // re-render from cache to show the selection ring
-}
-
-function _psCalClearDay() {
-    _calDay = null;
-    _reloadView();
-    _renderCalendarPanel();
-}
-
-async function _loadCalendar() {
-    const host = document.getElementById('ps-cal-host');
-    if (!host || !_calendarView) return;
-    host.innerHTML = '<div class="ps-loading"><span class="ps-spinner"></span><span>Loading calendar…</span></div>';
-    const month = _calMonth;
-    const params = _viewParams({ month });
-    params.delete('sort'); params.delete('day');
-    try {
-        const r = await apiFetch(`/api/gallery/calendar?${params.toString()}`);
-        if (!r.ok || !_active() || month !== _calMonth || !_calendarView) return;
-        const d = await r.json();
-        _calDays = d.days || [];
-        _renderCalendarPanel();
-    } catch (e) {
-        host.innerHTML = `<div class="ps-empty"><span class="ps-empty-ic">${_svg('calendar')}</span><b>Could not load calendar</b><span>${_escHtml(e.message)}</span></div>`;
-    }
-}
-
-function _calMonthLabel() {
-    const [y, m] = _calMonth.split('-').map(Number);
-    return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-}
-
-function _renderCalendarPanel() {
-    const host = document.getElementById('ps-cal-host');
-    if (!host || !_calendarView) return;
-    const byDate = {};
-    for (const d of _calDays) byDate[d.date] = d;
-    const [y, m] = _calMonth.split('-').map(Number);
-    const firstDow = (new Date(y, m - 1, 1).getDay() + 6) % 7;   // Monday-first grid
-    const daysInMonth = new Date(y, m, 0).getDate();
-    let cells = '';
-    for (let i = 0; i < firstDow; i++) cells += '<div class="ps-cal-empty"></div>';
-    for (let dnum = 1; dnum <= daysInMonth; dnum++) {
-        const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(dnum).padStart(2, '0')}`;
-        const dd = byDate[dateStr];
-        const has = !!(dd && dd.count > 0);
-        const sel = _calDay === dateStr;
-        const s0 = has && dd.samples && dd.samples[0] ? dd.samples[0] : null;
-        const bg = s0
-            ? `<img class="ps-cal-bg" src="${_thumbUrl({ path: s0.path, name: s0.name, type: s0.type, private: s0.private }, 200)}" alt="" loading="lazy">`
-            : '';
-        cells += `<div class="ps-cal-day${has ? ' has' : ''}${sel ? ' sel' : ''}" data-testid="ps-cal-day-${dnum}" ${has ? `data-action="_psCalPickDay" data-args="[${_jsArg(dateStr)}]"` : ''} title="${dateStr}${dd ? ` — ${dd.count} item${dd.count === 1 ? '' : 's'}` : ''}">
-            ${bg}
-            <span class="ps-cal-num">${dnum}</span>
-            ${dd ? `<span class="ps-cal-count" data-testid="ps-cal-count-${dnum}">${dd.count}</span>` : ''}
-        </div>`;
-    }
-    host.innerHTML = `
-        <div class="ps-cal-card" data-testid="ps-cal-panel">
-            <div class="ps-cal-head">
-                <span class="ps-cal-month" data-testid="ps-cal-label">${_calMonthLabel()}</span>
-                <div class="ps-cal-nav">
-                    <button class="ps-cal-navbtn" data-testid="ps-cal-prev" data-action="_psCalShift" data-args="[-1]" title="Previous month">${_svg('chevronLeft')}</button>
-                    <button class="ps-cal-navbtn" data-testid="ps-cal-next" data-action="_psCalShift" data-args="[1]" title="Next month">${_svg('chevronRight')}</button>
-                </div>
-            </div>
-            <div class="ps-cal-week">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(w => `<span>${w}</span>`).join('')}</div>
-            <div class="ps-cal-grid">${cells}</div>
-        </div>
-        ${_calDay ? `<div class="ps-cal-quickbar">
-            <button class="ps-cal-qbtn" data-testid="ps-cal-day-prev" data-action="_psCalShiftDay" data-args="[-1]" title="Previous day">${_svg('chevronLeft')}</button>
-            <button class="ps-cal-daychip" data-testid="ps-cal-daychip" data-action="_psCalClearDay" title="Show the whole month again">${_svg('calendar')}<span>${_escHtml(_fmtDate(Date.parse(_calDay + 'T12:00:00') / 1000))}</span><span style="color:var(--text-3);">· that day only</span>${_svg('close')}</button>
-            <button class="ps-cal-qbtn" data-testid="ps-cal-day-next" data-action="_psCalShiftDay" data-args="[1]" title="Next day">${_svg('chevronRight')}</button>
-        </div>` : ''}`;
-    const grid = document.getElementById('ps-grid');
-    if (grid && !_calDay) {
-        grid.innerHTML = `<div class="ps-empty" data-testid="ps-cal-hint"><span class="ps-empty-ic">${_svg('calendar')}</span><b>Pick a day</b><span>Days with photos are highlighted on the calendar.</span></div>`;
-    }
-}
-
-// ── Map view (F-10e): geo-tagged photos on a world map ───────────────────────
-// The EthOS CSP is ``img-src 'self' data: blob:``, so remote tile servers are
-// out; this is the documented v1 fallback — an equirectangular canvas plot of
-// the markers over a graticule background. Data comes from /api/gallery/geo
-// (core-scoped, private/encrypted items never included). Clicking a marker
-// opens the photo in the lightbox, which navigates the geo list.
-
-function _psNavMap() {
-    if (_mapView && !_query) return;
-    _mapView = true;
-    _momentsView = false;
-    _facesView = false;
-    _calendarView = false; _calDay = null;
-    _favView = false;
-    _albumView = null;
-    _cameraView = null;
-    _privateView = false;
-    _currentFolder = '';
-    _query = '';
-    const si = document.getElementById('ps-search-input');
-    if (si) si.value = '';
-    _renderShell();
-}
-
-async function _loadMap() {
-    const scroll = document.getElementById('ps-grid-scroll');
-    if (!scroll || !_mapView) return;
-    let host = document.getElementById('ps-map-host');
-    if (!host) {
-        host = document.createElement('div');
-        host.id = 'ps-map-host';
-        const sentinel = document.getElementById('ps-sentinel');
-        scroll.insertBefore(host, sentinel || null);
-    }
-    host.innerHTML = '<div class="ps-loading"><span class="ps-spinner"></span><span>Loading map…</span></div>';
-    // The lightbox navigates this list; keep the paged grid inert while open.
-    _items = []; _offset = 0; _total = 0;
-    try {
-        const r = await apiFetch('/api/gallery/geo?limit=2000');
-        if (!r.ok || !_active() || !_mapView) return;
-        const d = await r.json();
-        _mapItems = (d.items || []).filter(it => it.lat != null && it.lon != null);
-        _mapTotal = Number(d.total) || _mapItems.length;
-        _renderMapPanel();
-    } catch (e) {
-        if (_active() && _mapView) {
-            host.replaceChildren(_mapStateNode('ps-map-error', 'Could not load map', e.message));
-        }
-    }
-}
-
-// Icon as a DOM node (parsed, never injected) so the map states can be built
-// without innerHTML — file names and error messages go in via textContent.
+// Icon as a DOM node (parsed, never injected) so the map/faces states can be
+// built without innerHTML — file names and error messages go in via textContent.
+// The map submodule (#251) consumes it through the host.
 function _svgNode(name) {
     const markup = _svg(name).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
     const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
     const el = doc.documentElement;
     if (!el || doc.getElementsByTagName('parsererror').length) return document.createComment('icon');
     return document.importNode(el, true);
-}
-
-function _mapStateNode(testid, title, body) {
-    const div = document.createElement('div');
-    div.className = 'ps-empty';
-    div.setAttribute('data-testid', testid);
-    const ic = document.createElement('span');
-    ic.className = 'ps-empty-ic';
-    ic.appendChild(_svgNode('mapPin'));
-    const b = document.createElement('b');
-    b.textContent = title;
-    const sp = document.createElement('span');
-    sp.textContent = body;
-    div.append(ic, b, sp);
-    return div;
-}
-
-function _renderMapPanel() {
-    const host = document.getElementById('ps-map-host');
-    if (!host || !_mapView) return;
-    if (!_mapItems.length) {
-        host.replaceChildren(_mapStateNode('ps-map-empty', 'No geo-tagged photos',
-            'Photos whose EXIF data carries a GPS location will appear here after the next library scan.'));
-        return;
-    }
-    const shown = _mapItems.length;
-    const card = document.createElement('div');
-    card.className = 'ps-map-card';
-    card.setAttribute('data-testid', 'ps-map-panel');
-    const head = document.createElement('div');
-    head.className = 'ps-map-head';
-    const count = document.createElement('span');
-    count.className = 'ps-map-count';
-    count.setAttribute('data-testid', 'ps-map-count');
-    count.textContent = `${shown} geo-tagged photo${shown === 1 ? '' : 's'}${_mapTotal > shown ? ` of ${_mapTotal}` : ''}`;
-    const hint = document.createElement('span');
-    hint.className = 'ps-map-hint';
-    hint.textContent = 'Click a marker to open the photo';
-    head.append(count, hint);
-    const wrapEl = document.createElement('div');
-    wrapEl.className = 'ps-map-wrap';
-    wrapEl.setAttribute('data-testid', 'ps-map-wrap');
-    const canvas = document.createElement('canvas');
-    canvas.id = 'ps-map-canvas';
-    canvas.setAttribute('data-testid', 'ps-map-canvas');
-    canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', 'Map of geo-tagged photos');
-    const tip = document.createElement('div');
-    tip.id = 'ps-map-tip';
-    tip.className = 'ps-map-tip';
-    tip.style.display = 'none';
-    wrapEl.append(canvas, tip);
-    card.append(head, wrapEl);
-    host.replaceChildren(card);
-    _mapBindCanvas();
-}
-
-function _mapColors() {
-    const cs = getComputedStyle(document.querySelector('.ps-app') || document.body);
-    const v = (name, fb) => (cs.getPropertyValue(name) || '').trim() || fb;
-    return {
-        bg: v('--surface-1', '#12161f'),
-        grid: v('--border', 'rgba(148,163,184,.18)'),
-        marker: v('--accent', '#3b82f6'),
-        ring: v('--surface-0', '#0b0e14'),
-        text: v('--text-3', '#8b95a5'),
-    };
-}
-
-function _mapNiceStep(span) {
-    const steps = [0.5, 1, 2, 5, 10, 15, 30, 45, 90];
-    for (const s of steps) if (span / s <= 8) return s;
-    return 90;
-}
-
-function _mapDraw(canvas) {
-    const wrap = canvas.parentElement;
-    if (!wrap || !_mapView) return;
-    const w = Math.max(300, wrap.clientWidth - 20 || 640);
-    const h = Math.round(Math.min(560, Math.max(300, w * 0.5)));
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    canvas.style.width = w + 'px';
-    canvas.style.height = h + 'px';
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const C = _mapColors();
-    ctx.fillStyle = C.bg;
-    ctx.fillRect(0, 0, w, h);
-
-    const items = _mapItems;
-    let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
-    for (const it of items) {
-        if (it.lat < minLat) minLat = it.lat;
-        if (it.lat > maxLat) maxLat = it.lat;
-        if (it.lon < minLon) minLon = it.lon;
-        if (it.lon > maxLon) maxLon = it.lon;
-    }
-    // Pad degenerate spans so a single photo does not blow the projection up.
-    const padLat = Math.max((maxLat - minLat) * 0.12, 0.25);
-    const padLon = Math.max((maxLon - minLon) * 0.12, 0.25);
-    minLat = Math.max(minLat - padLat, -85); maxLat = Math.min(maxLat + padLat, 85);
-    minLon = Math.max(minLon - padLon, -180); maxLon = Math.min(maxLon + padLon, 180);
-
-    const m = 26;   // margin for the graticule labels
-    const px = lon => m + (lon - minLon) / ((maxLon - minLon) || 1) * (w - 2 * m);
-    const py = lat => m + (maxLat - lat) / ((maxLat - minLat) || 1) * (h - 2 * m);
-
-    // Graticule + degree labels — the only "geography" without remote tiles.
-    ctx.strokeStyle = C.grid;
-    ctx.lineWidth = 1;
-    ctx.font = '10px ui-monospace,SFMono-Regular,Menlo,monospace';
-    ctx.fillStyle = C.text;
-    const latStep = _mapNiceStep(maxLat - minLat);
-    for (let la = Math.ceil(minLat / latStep) * latStep; la <= maxLat + 1e-9; la += latStep) {
-        const y = py(la);
-        ctx.beginPath(); ctx.moveTo(m, y); ctx.lineTo(w - m, y); ctx.stroke();
-        ctx.fillText(`${la.toFixed(latStep < 1 ? 1 : 0)}°`, 4, Math.max(y - 3, 10));
-    }
-    const lonStep = _mapNiceStep(maxLon - minLon);
-    for (let lo = Math.ceil(minLon / lonStep) * lonStep; lo <= maxLon + 1e-9; lo += lonStep) {
-        const x = px(lo);
-        ctx.beginPath(); ctx.moveTo(x, m); ctx.lineTo(x, h - m); ctx.stroke();
-        ctx.fillText(`${lo.toFixed(lonStep < 1 ? 1 : 0)}°`, Math.min(x + 3, w - 26), h - 8);
-    }
-
-    // Markers; hit-test list kept in CSS px for click/hover.
-    const pts = [];
-    items.forEach((it, i) => {
-        const x = px(it.lon), y = py(it.lat);
-        pts.push({ x, y, i });
-        const hov = i === _mapHoverIdx;
-        ctx.beginPath();
-        ctx.arc(x, y, hov ? 6.5 : 4.2, 0, Math.PI * 2);
-        ctx.fillStyle = C.marker;
-        ctx.globalAlpha = hov ? 1 : 0.85;
-        ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.lineWidth = hov ? 2 : 1.4;
-        ctx.strokeStyle = C.ring;
-        ctx.stroke();
-    });
-    canvas._mapPts = pts;
-}
-
-function _mapHit(canvas, ev) {
-    const r = canvas.getBoundingClientRect();
-    const x = ev.clientX - r.left, y = ev.clientY - r.top;
-    let best = -1, bestD = 14 * 14;
-    for (const p of (canvas._mapPts || [])) {
-        const d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
-        if (d < bestD) { bestD = d; best = p.i; }
-    }
-    return best;
-}
-
-function _mapOnClick(ev) {
-    const canvas = ev.currentTarget;
-    const i = _mapHit(canvas, ev);
-    if (i < 0 || !_mapItems[i]) return;
-    _items = _mapItems.slice();   // lightbox navigates the geo list
-    _lbOpen(i);
-}
-
-function _mapOnMove(ev) {
-    const canvas = ev.currentTarget;
-    const i = _mapHit(canvas, ev);
-    const tip = document.getElementById('ps-map-tip');
-    if (i !== _mapHoverIdx) {
-        _mapHoverIdx = i;
-        _mapDraw(canvas);
-    }
-    if (!tip) return;
-    if (i < 0) { tip.style.display = 'none'; canvas.style.cursor = 'default'; return; }
-    canvas.style.cursor = 'pointer';
-    const it = _mapItems[i];
-    const p = (canvas._mapPts || []).find(q => q.i === i);
-    if (!p) return;
-    const b = document.createElement('b');
-    b.textContent = it.name;
-    tip.replaceChildren(b);
-    if (it.taken) {
-        const s = document.createElement('span');
-        s.textContent = _fmtDate(it.taken);
-        tip.appendChild(s);
-    }
-    tip.style.display = 'flex';
-    // +10: the canvas sits inside .ps-map-wrap's 10px padding; the tip is
-    // absolutely positioned against the wrap. Flip below near the top edge.
-    const wrapW = canvas.parentElement ? canvas.parentElement.clientWidth : 400;
-    tip.classList.toggle('below', p.y < 70);
-    tip.style.left = Math.min(Math.max(p.x + 10, 85), Math.max(wrapW - 85, 85)) + 'px';
-    tip.style.top = (p.y + 10) + 'px';
-}
-
-function _mapOnLeave() {
-    const canvas = document.getElementById('ps-map-canvas');
-    const tip = document.getElementById('ps-map-tip');
-    if (tip) tip.style.display = 'none';
-    if (canvas && _mapHoverIdx !== -1) { _mapHoverIdx = -1; _mapDraw(canvas); }
-}
-
-function _mapBindCanvas() {
-    const canvas = document.getElementById('ps-map-canvas');
-    if (!canvas) return;
-    _mapDraw(canvas);
-    canvas.addEventListener('click', _mapOnClick);
-    canvas.addEventListener('mousemove', _mapOnMove);
-    canvas.addEventListener('mouseleave', _mapOnLeave);
-    // Window resize + EthOS light/dark toggle (class on <html>) both need an
-    // explicit re-draw — canvas pixels do not follow CSS variables by them-
-    // selves. Old listeners were dropped at the top of _renderShell().
-    _mapResizeFn = () => { if (_mapView) _mapDraw(canvas); };
-    window.addEventListener('resize', _mapResizeFn);
-    _mapThemeObs = new MutationObserver(() => {
-        if (_mapView && document.getElementById('ps-map-canvas')) _mapDraw(canvas);
-    });
-    _mapThemeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 }
 
 // ── Faces view (Photos ML engine clusters) ───────────────────────────────────
@@ -2670,14 +2282,11 @@ window._psFacetParent = _psFacetParent;
 window._psSetViewMode = _psSetViewMode;
 window._psNavMoments = _psNavMoments;
 window._momentsToggleMonth = _momentsToggleMonth;
-window._psNavCalendar = _psNavCalendar;
-window._psNavMap = _psNavMap;
+// The calendar/map window exports (_psNavCalendar/_psNavMap/_psCal*) are
+// wired from the host in _initSubmodules() once frontend/calendar.js and
+// frontend/map.js load (#251).
 window._psNavFaces = _psNavFaces;
-window._psCalShift = _psCalShift;
-window._psCalPickDay = _psCalPickDay;
-window._psCalClearDay = _psCalClearDay;
 window._psNavCamera = _psNavCamera;
-window._psCalShiftDay = _psCalShiftDay;
 window._psNavFavorites = _psNavFavorites;
 window._psNavAlbum = _psNavAlbum;
 window._psShareAlbum = _psShareAlbum;
@@ -2714,12 +2323,13 @@ function _psCloseAlbumModal() {
 const _PS_ACTIONS = {
     // The _lb* actions are added from the lightbox host in _initSubmodules() (#249);
     // the grid/selection actions (_tileClick/_favToggle/_psDeleteSelected/…)
-    // come from frontend/grid.js + grid-actions.js there too (#250).
+    // come from frontend/grid.js + grid-actions.js there too (#250); the
+    // calendar/map actions (_psNavCalendar/_psNavMap/_psCal*) from
+    // frontend/calendar.js + frontend/map.js (#251).
     _momentsToggleMonth, _psAddToAlbumModal, _psAlbumCreate,
-    _psAlbumCreateFromModal, _psAlbumDelete, _psAlbumPick, _psCalClearDay,
-    _psCalPickDay, _psCalShift, _psCalShiftDay, _psCloseAlbumModal,
-    _psFacetGo, _psFacetParent, _psNavAlbum, _psNavAll, _psNavCalendar,
-    _psNavCamera, _psNavFaces, _psNavFavorites, _psNavFolder, _psNavMap,
+    _psAlbumCreateFromModal, _psAlbumDelete, _psAlbumPick, _psCloseAlbumModal,
+    _psFacetGo, _psFacetParent, _psNavAlbum, _psNavAll,
+    _psNavCamera, _psNavFaces, _psNavFavorites, _psNavFolder,
     _psNavMoments, _psNavPrivate, _psRemoveFolder, _psRemoveFromAlbum,
     _psSetViewMode, _psShareAlbum, _psShareAlbumLink, _psShareFolder,
     _psTogglePinSettings: window._psTogglePinSettings, _psToggleSidebar,
