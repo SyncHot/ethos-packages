@@ -146,9 +146,8 @@ function _initSubmodules() {
             Object.defineProperty(_host, '_pinSet', { get: () => _pinSet, set: (v) => { _pinSet = v; }, configurable: true });
             Object.defineProperty(_host, '_blurryWarned', { get: () => _blurryWarned, set: (v) => { _blurryWarned = v; }, configurable: true });
             _host._invalidateCountCache = () => { _counts = {}; };
-            const [stylesMod, dataMod, shellMod, sidebarMod, albumsMod,
+            const [dataMod, shellMod, sidebarMod, albumsMod,
                    sharedMod, pickerMod, calMod, momentsMod, gridMod, gridActMod, lightboxMod, mapMod, facesMod] = await Promise.all([
-                _loadSubmodule('styles.js'),
                 _loadSubmodule('data.js'),
                 _loadSubmodule('shell.js'),
                 _loadSubmodule('sidebar.js'),
@@ -172,7 +171,6 @@ function _initSubmodules() {
             // _renderShell, _reloadView, _saveConfigPatch, _isSharedAlbum, _svgNode,
             // _psToast, the month/day helpers, …) from the host at factory-creation
             // time, so the assignment order below is load-bearing.
-            Object.assign(_host, stylesMod);   // _ensureStyles (verbatim; #253 replaces it)
             Object.assign(_host, dataMod.createDataModule(_host));
             Object.assign(_host, shellMod.createShellModule(_host));
             Object.assign(_host, sidebarMod.createSidebarModule(_host));
@@ -437,8 +435,9 @@ function _cellPx() { return GRID_SIZES[_cfg.options.grid_size] || 140; }
 function _gridCols(cell) { return `repeat(auto-fill,minmax(min(${cell}px,44vw),1fr))`; }
 function _active() { return !!(_body && _body.isConnected); }
 
-// _ensureStyles moved to frontend/styles.js (#254); child G (#253)
-// replaces the injection with a static stylesheet.
+// _ensureStyles is gone (#253): the stylesheet is a static frontend/styles.css
+// loaded once via <link> by _loadStylesheet() below — no runtime <style>
+// injection from JS string literals anywhere under frontend/.
 
 // ════════════════════════════════════════════
 // APP: PhotoStation — API layer → frontend/data.js (#254)
@@ -459,8 +458,21 @@ function _active() { return !!(_body && _body.isConnected); }
 
 // _renderWelcome moved to frontend/albums.js (#254).
 
+// ── Static stylesheet (#253 — ethos-nas P3-05g, child 7 of 7) ───────────────
+// Replaces the old runtime <style> injection (_ensureStyles): the CSS lives in
+// frontend/styles.css and is served by the core package UI asset endpoint
+// (/api/packages/<id>/ui/...). One <link> per document, idempotent.
+function _loadStylesheet() {
+    if (document.getElementById('ps-styles')) return;
+    const link = document.createElement('link');
+    link.id = 'ps-styles';
+    link.rel = 'stylesheet';
+    link.href = `/api/packages/${encodeURIComponent(_ctx.pkg.id)}/ui/frontend/styles.css`;
+    document.head.appendChild(link);
+}
+
 async function _initApp(openLightboxIndex) {
-    _host._ensureStyles();
+    _loadStylesheet();
     await _host._loadConfig();
     if (!_active()) return;
     if (_fmCollection && _fmCollection.files.length && openLightboxIndex != null) {
