@@ -61,30 +61,14 @@ function _initSubmodules() {
             // app.js-owned symbols; `_ctx`/`_cfg`/`_body` are reassigned per
             // render/config-load/window-open, so the host exposes live getters
             // (editor #222 pattern) and submodules never hold a stale copy.
-            Object.assign(_host, { apiFetch, poll, _saveConfigPatch, _renderShell,
-                // Grid/selection host surface (#250): the app.js functions the
-                // grid submodules call — function declarations are hoisted and
-                // stable, so a plain reference is safe to destructure at factory
-                // time. The lightbox host surface (#249) overlaps here: _loadMore,
-                // _appendTiles, _updateTileSelection, _bumpPrivacyCounts and
-                // _updateActionBar arrive from grid.js/grid-actions.js below —
-                // those submodules must load before lightbox.js, which
-                // destructures them at factory-creation time.
+            // The data/shell/sidebar/albums layers moved to frontend/data.js,
+            // shell.js, sidebar.js and albums.js (#254) and join the host there;
+            // what stays is the entry plumbing, the pure helpers and the constants.
+            Object.assign(_host, { apiFetch, poll,
                 _active, _isVideo, _privMediaUrl, _thumbUrl,
-                _triggerDownload, _downloadUrlFor, _psPrivateRequest,
-                _psEnsureSession, _reloadView, _renderSidebar,
-                _viewParams, _svgNode,
-                // Moments/faces host surface (#252): _gridCols + GRID_SIZES feed
-                // the moments cell/grid math; _psToast is the shared toast helper
-                // the faces rename commits through. _loadMoments arrives from
-                // frontend/moments.js below (assigned before grid.js is created —
-                // the grid/lightbox factories destructure it at factory time).
-                _gridCols, GRID_SIZES, _psToast,
-                // grid.js helpers (#250)
-                _cellPx, _durationOf, _showDateHeaders, _monthKeyOf,
-                _monthHeaderHtml, _dateKeyOf, _dayHeaderHtml, _fetchPage,
-                _rescanBaseline, _watchRescan, _countFor,
-                _isSharedAlbum });
+                _triggerDownload, _downloadUrlFor,
+                _gridCols, GRID_SIZES, SORTS, PAGE_SIZE,
+                _cellPx, _durationOf });
             // Calendar/map host surface (#251): _viewParams feeds the
             // calendar's month/day fetches; _svgNode builds the map/faces
             // state icons. _loadCalendar arrives from frontend/calendar.js
@@ -108,13 +92,13 @@ function _initSubmodules() {
             Object.defineProperty(_host, '_currentFolder', { get: () => _currentFolder, set: (v) => { _currentFolder = v; }, configurable: true });
             Object.defineProperty(_host, '_calMonth', { get: () => _calMonth, set: (v) => { _calMonth = v; }, configurable: true });
             Object.defineProperty(_host, '_selected', { get: () => _selected, configurable: true });
-            Object.defineProperty(_host, '_psToken', { get: () => _psToken, configurable: true });
+            Object.defineProperty(_host, '_psToken', { get: () => _psToken, set: (v) => { _psToken = v; }, configurable: true });
             // Grid/selection live state (#250) — reassigned per view load or by
             // user actions; getters/setters keep the submodules fresh (#222).
             Object.defineProperty(_host, '_calDays', { get: () => _calDays, set: (v) => { _calDays = v; }, configurable: true });
-            Object.defineProperty(_host, '_psViewMode', { get: () => _psViewMode, configurable: true });
-            Object.defineProperty(_host, '_gen', { get: () => _gen, configurable: true });
-            Object.defineProperty(_host, '_counts', { get: () => _counts, configurable: true });
+            Object.defineProperty(_host, '_psViewMode', { get: () => _psViewMode, set: (v) => { _psViewMode = v; }, configurable: true });
+            Object.defineProperty(_host, '_gen', { get: () => _gen, set: (v) => { _gen = v; }, configurable: true });
+            Object.defineProperty(_host, '_counts', { get: () => _counts, set: (v) => { _counts = v; }, configurable: true });
             Object.defineProperty(_host, '_momentsTotal', { get: () => _momentsTotal, set: (v) => { _momentsTotal = v; }, configurable: true });
             // Moments/faces live state (#252) — the moments/faces submodules read
             // and write these through the host (#222 pattern); renderGallery()
@@ -148,8 +132,25 @@ function _initSubmodules() {
             Object.defineProperty(_host, '_facesView', { get: () => _facesView, set: (v) => { _facesView = v; }, configurable: true });
             Object.defineProperty(_host, '_selectMode', { get: () => _selectMode, set: (v) => { _selectMode = v; }, configurable: true });
             Object.defineProperty(_host, '_lastSelIdx', { get: () => _lastSelIdx, set: (v) => { _lastSelIdx = v; }, configurable: true });
+            // Data/sidebar/albums live state (#254) — the data/shell/sidebar/albums
+            // submodules read and write these through the host (#222 pattern);
+            // renderGallery() below still resets the locals directly.
+            Object.defineProperty(_host, '_albums', { get: () => _albums, set: (v) => { _albums = v; }, configurable: true });
+            Object.defineProperty(_host, '_sharedAlbums', { get: () => _sharedAlbums, set: (v) => { _sharedAlbums = v; }, configurable: true });
+            Object.defineProperty(_host, '_cameras', { get: () => _cameras, set: (v) => { _cameras = v; }, configurable: true });
+            Object.defineProperty(_host, '_facets', { get: () => _facets, set: (v) => { _facets = v; }, configurable: true });
+            Object.defineProperty(_host, '_facetParent', { get: () => _facetParent, set: (v) => { _facetParent = v; }, configurable: true });
+            Object.defineProperty(_host, '_monthMeta', { get: () => _monthMeta, set: (v) => { _monthMeta = v; }, configurable: true });
+            Object.defineProperty(_host, '_pinSet', { get: () => _pinSet, set: (v) => { _pinSet = v; }, configurable: true });
+            Object.defineProperty(_host, '_blurryWarned', { get: () => _blurryWarned, set: (v) => { _blurryWarned = v; }, configurable: true });
             _host._invalidateCountCache = () => { _counts = {}; };
-            const [sharedMod, pickerMod, calMod, momentsMod, gridMod, gridActMod, lightboxMod, mapMod, facesMod] = await Promise.all([
+            const [stylesMod, dataMod, shellMod, sidebarMod, albumsMod,
+                   sharedMod, pickerMod, calMod, momentsMod, gridMod, gridActMod, lightboxMod, mapMod, facesMod] = await Promise.all([
+                _loadSubmodule('styles.js'),
+                _loadSubmodule('data.js'),
+                _loadSubmodule('shell.js'),
+                _loadSubmodule('sidebar.js'),
+                _loadSubmodule('albums.js'),
                 _loadSubmodule('shared.js'),
                 _loadSubmodule('picker.js'),
                 _loadSubmodule('calendar.js'),
@@ -165,6 +166,44 @@ function _initSubmodules() {
             Object.assign(_host, sharedMod);
             ({ _svg, _escHtml, _escAttr, _jsArg, _token, _rawUrl, _extOf, _baseName,
                _parentPath } = sharedMod);
+            // The #254 sweep modules join right after shared.js — picker/calendar/
+            // moments/grid/lightbox/map/faces destructure their exports (_viewParams,
+            // _renderShell, _reloadView, _saveConfigPatch, _isSharedAlbum, _svgNode,
+            // _psToast, the month/day helpers, …) from the host at factory-creation
+            // time, so the assignment order below is load-bearing.
+            Object.assign(_host, stylesMod);   // _ensureStyles (verbatim; #253 replaces it)
+            Object.assign(_host, dataMod.createDataModule(_host));
+            Object.assign(_host, shellMod.createShellModule(_host));
+            Object.assign(_host, sidebarMod.createSidebarModule(_host));
+            Object.assign(_host, albumsMod.createAlbumsModule(_host));
+            // The sidebar submodule (#254) keeps its window exports and allowlist
+            // entries — no new actions are added.
+            for (const k of ['_psNavAll', '_psNavFolder', '_psNavCamera',
+                             '_psNavPrivate', '_psSelectFolder', '_psRemoveFolder',
+                             '_psFacetGo', '_psFacetParent', '_psToggleSidebar',
+                             '_psSetViewMode', '_psNavFavorites', '_psNavAlbum']) {
+                window[k] = _host[k];
+                _PS_ACTIONS[k] = _host[k];
+            }
+            // The shell submodule (#254): the PIN-settings entry point regains its
+            // window export + allowlist slot (it moved out of app.js verbatim).
+            for (const k of ['_psTogglePinSettings']) {
+                window[k] = _host[k];
+                _PS_ACTIONS[k] = _host[k];
+            }
+            // The albums submodule (#254) keeps its window exports and allowlist
+            // entries; _psLinkCopy/_psLinkOpen stay window-only (the modal wires
+            // them via addEventListener, exactly as before).
+            for (const k of ['_psShareAlbum', '_psShareAlbumLink',
+                             '_psAlbumCreate', '_psAlbumDelete', '_psAddToAlbumModal',
+                             '_psAlbumPick', '_psAlbumCreateFromModal',
+                             '_psRemoveFromAlbum', '_psCloseAlbumModal', '_psShareFolder']) {
+                window[k] = _host[k];
+                _PS_ACTIONS[k] = _host[k];
+            }
+            for (const k of ['_psLinkCopy', '_psLinkOpen']) {
+                window[k] = _host[k];
+            }
             Object.assign(_host, pickerMod.createPickerModule(_host));
             // The extracted picker keeps its window exports and allowlist
             // entries — no new actions are added (#248).
@@ -417,1527 +456,46 @@ function _cellPx() { return GRID_SIZES[_cfg.options.grid_size] || 140; }
 function _gridCols(cell) { return `repeat(auto-fill,minmax(min(${cell}px,44vw),1fr))`; }
 function _active() { return !!(_body && _body.isConnected); }
 
-function _ensureStyles() {
-    if (document.getElementById('ps-styles')) return;
-    const st = document.createElement('style');
-    st.id = 'ps-styles';
-    st.textContent = `
-        /* ══ Photos — modern UI (Synology Photos / QuMagie inspired) ══════════ */
-        .ps-app{position:relative;display:flex;height:100%;min-height:0;background:var(--surface-0);color:var(--text-1);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;}
-        .ps-app *,.ps-app *::before,.ps-app *::after{box-sizing:border-box;}
-        .ps-app button,.ps-app input,.ps-app select{font-family:inherit;}
-        .ps-app svg{display:block;flex-shrink:0;}
-
-        /* ── Sidebar ─────────────────────────────────────────────────────── */
-        .ps-sidebar{width:236px;flex:0 0 236px;display:flex;flex-direction:column;min-height:0;background:var(--surface-1);border-right:1px solid var(--border);z-index:40;}
-        .ps-brand{display:flex;align-items:center;gap:10px;padding:16px 16px 12px;}
-        .ps-brand-mark{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#6366f1,#0ea5e9);box-shadow:0 10px 22px -8px rgba(56,132,255,.65);}
-        .ps-brand-mark svg{width:19px;height:19px;}
-        .ps-brand-title{font-size:15px;font-weight:700;letter-spacing:-.25px;line-height:1.15;}
-        .ps-brand-sub{font-size:11px;color:var(--text-3);margin-top:2px;}
-        .ps-nav{flex:1;overflow-y:auto;padding:0 10px 10px;display:flex;flex-direction:column;gap:2px;}
-        .ps-nav::-webkit-scrollbar{width:6px;}
-        .ps-nav::-webkit-scrollbar-thumb{background:var(--surface-2);border-radius:99px;}
-        .ps-nav-group{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 10px 6px;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3);}
-        .ps-nav-group button{border:none;background:transparent;color:var(--text-3);cursor:pointer;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;transition:background .14s,color .14s;}
-        .ps-nav-group button:hover{background:var(--surface-2);color:var(--text-1);}
-        .ps-nav-group button svg{width:13px;height:13px;}
-        .ps-nav-item{position:relative;display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:10px;cursor:pointer;font-size:12.8px;color:var(--text-2);transition:background .14s,color .14s;user-select:none;}
-        .ps-nav-item:hover{background:var(--surface-2);color:var(--text-1);}
-        .ps-nav-item.active{background:var(--accent-glow);color:var(--text-1);font-weight:600;}
-        .ps-nav-item.active::before{content:'';position:absolute;left:-10px;top:50%;width:3px;height:18px;margin-top:-9px;border-radius:0 3px 3px 0;background:var(--accent);}
-        .ps-nav-ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--surface-2);color:var(--text-2);transition:background .14s,color .14s;}
-        .ps-nav-ic svg{width:15px;height:15px;}
-        .ps-nav-item.active .ps-nav-ic{background:var(--accent);color:#fff;}
-        .ps-nav-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-        .ps-nav-count{font-size:10.5px;color:var(--text-3);font-variant-numeric:tabular-nums;}
-        .ps-nav-actions{display:flex;align-items:center;gap:2px;opacity:0;transition:opacity .14s;}
-        .ps-nav-item:hover .ps-nav-actions{opacity:1;}
-        .ps-nav-mini{border:none;background:transparent;color:var(--text-3);cursor:pointer;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;}
-        .ps-nav-mini:hover{background:var(--surface-0);color:var(--text-1);}
-        .ps-nav-mini svg{width:12px;height:12px;}
-        .ps-side-foot{padding:10px;border-top:1px solid var(--border);}
-        .ps-side-btn{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;height:34px;border-radius:10px;border:1px dashed var(--border);background:transparent;color:var(--text-2);font-size:12.5px;font-weight:600;cursor:pointer;transition:border-color .14s,color .14s,background .14s;}
-        .ps-side-btn:hover{border-color:var(--accent);color:var(--text-1);background:var(--accent-glow);}
-        .ps-side-btn svg{width:14px;height:14px;}
-
-        /* ── Main + top bar ──────────────────────────────────────────────── */
-        .ps-main{position:relative;display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;}
-        .ps-topbar{display:flex;align-items:center;gap:12px;padding:11px 18px;border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--surface-0) 90%,transparent);backdrop-filter:blur(16px) saturate(1.5);z-index:20;flex-wrap:wrap;row-gap:8px;}
-        .ps-heading{display:flex;flex-direction:column;gap:1px;min-width:0;}
-        .ps-title-row{display:flex;align-items:center;gap:8px;min-width:0;}
-        .ps-title{margin:0;font-size:16.5px;font-weight:700;letter-spacing:-.3px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px;}
-        .ps-subtitle{font-size:11.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:320px;}
-        .ps-toolbar-controls{display:flex;align-items:center;gap:8px;flex:1;min-width:0;justify-content:flex-end;flex-wrap:wrap;row-gap:6px;}
-        .ps-search{display:flex;align-items:center;gap:8px;flex:1 1 190px;min-width:140px;max-width:340px;height:34px;padding:0 11px;border-radius:10px;background:var(--surface-1);border:1px solid var(--border);transition:border-color .15s,box-shadow .15s;}
-        .ps-search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow);}
-        .ps-search svg{width:14px;height:14px;color:var(--text-3);}
-        .ps-search input{flex:1;min-width:0;height:100%;background:none;border:none;outline:none;color:var(--text-1);font-size:13px;}
-        .ps-search input::placeholder{color:var(--text-3);}
-        .ps-search input::-webkit-search-cancel-button{display:none;}
-        .ps-select{height:34px;padding:0 26px 0 10px;border-radius:10px;border:1px solid var(--border);background-color:var(--surface-1);color:var(--text-2);font-size:12px;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;}
-        .ps-select:focus{outline:none;border-color:var(--accent);}
-        .ps-seg{display:flex;gap:2px;padding:3px;border-radius:10px;background:var(--surface-1);border:1px solid var(--border);}
-        .ps-seg button{width:28px;height:26px;display:grid;place-items:center;border:none;border-radius:7px;background:transparent;color:var(--text-3);cursor:pointer;transition:background .14s,color .14s;}
-        .ps-seg button svg{width:14px;height:14px;}
-        .ps-seg button:hover{color:var(--text-1);background:var(--surface-2);}
-        .ps-seg button.on{background:var(--accent);color:#fff;}
-        .ps-icon-btn{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-2);cursor:pointer;transition:background .14s,color .14s,border-color .14s;}
-        .ps-icon-btn svg{width:15px;height:15px;}
-        .ps-icon-btn:hover{background:var(--surface-2);color:var(--text-1);}
-        .ps-icon-btn.on{background:var(--accent);border-color:var(--accent);color:#fff;}
-        .ps-text-btn{height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-2);font-size:12.5px;font-weight:600;cursor:pointer;transition:background .14s,color .14s,border-color .14s;}
-        .ps-text-btn:hover{background:var(--surface-2);color:var(--text-1);}
-        .ps-text-btn.on{background:var(--accent);border-color:var(--accent);color:#fff;}
-        .ps-text-btn svg{width:14px;height:14px;}
-        .ps-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--surface-1);border:1px solid var(--border);color:var(--text-3);font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums;}
-        .ps-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.02em;white-space:nowrap;}
-        .ps-badge svg{width:11px;height:11px;}
-        .ps-badge.moments{color:#a78bfa;background:rgba(167,139,250,.14);border:1px solid rgba(167,139,250,.4);}
-        .ps-badge.private{color:#f59e0b;background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.4);}
-        .ps-menu-btn{display:none;width:34px;height:34px;place-items:center;border-radius:10px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-2);cursor:pointer;}
-
-        /* ── Filter chips ────────────────────────────────────────────────── */
-        .ps-chips{display:none;gap:6px;padding:10px 18px 0;overflow-x:auto;flex-shrink:0;scrollbar-width:none;}
-        .ps-chips::-webkit-scrollbar{display:none;}
-        .ps-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:var(--surface-1);border:1px solid var(--border);color:var(--text-2);font-size:12px;cursor:pointer;white-space:nowrap;transition:background .14s,border-color .14s,color .14s;}
-        .ps-chip:hover{background:var(--surface-2);color:var(--text-1);border-color:var(--accent);}
-        .ps-chip svg{width:13px;height:13px;}
-        .ps-chip .ps-chip-count{color:var(--text-3);font-size:11px;}
-
-        /* ── Scroll area + grid ──────────────────────────────────────────── */
-        .ps-scroll{flex:1;min-height:0;overflow-y:auto;scroll-behavior:smooth;}
-        .ps-scroll::-webkit-scrollbar{width:8px;}
-        .ps-scroll::-webkit-scrollbar-thumb{background:var(--surface-2);border-radius:99px;}
-        .ps-grid{display:grid;gap:6px;padding:14px 18px 28px;align-content:start;}
-        .ps-day-header,.ps-month{grid-column:1/-1;position:sticky;top:0;z-index:6;display:flex;align-items:baseline;gap:10px;padding:10px 2px 7px;background:var(--surface-0);}
-        .ps-day-title,.ps-month-label{font-size:13px;font-weight:700;letter-spacing:-.1px;color:var(--text-1);}
-        .ps-day-line{flex:1;height:1px;background:var(--border);transform:translateY(-3px);}
-        .ps-day-count,.ps-month-count{font-size:11px;color:var(--text-3);}
-        .ps-month{padding-top:16px;}
-        .ps-month .ps-month-label{font-size:15px;}
-
-        /* ── Tiles ───────────────────────────────────────────────────────── */
-        .ps-tile{position:relative;margin:0;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:var(--surface-2);cursor:pointer;isolation:isolate;outline:none;transition:box-shadow .18s;animation:psTileIn .22s ease both;}
-        @keyframes psTileIn{from{opacity:0;transform:scale(.985);}to{opacity:1;transform:none;}}
-        .ps-tile:hover{box-shadow:0 12px 30px -10px rgba(0,0,0,.6);}
-        .ps-tile-img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s cubic-bezier(.22,.61,.36,1);}
-        .ps-tile:hover .ps-tile-img{transform:scale(1.055);}
-        .ps-tile-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 42%,rgba(0,0,0,.78));opacity:0;transition:opacity .18s;pointer-events:none;}
-        .ps-tile:hover .ps-tile-shade,.ps-tile:focus-visible .ps-tile-shade{opacity:1;}
-        .ps-tile-info{position:absolute;left:0;right:0;bottom:0;padding:8px 10px 9px;display:flex;flex-direction:column;gap:1px;opacity:0;transform:translateY(4px);transition:opacity .18s,transform .18s;pointer-events:none;}
-        .ps-tile:hover .ps-tile-info,.ps-tile:focus-visible .ps-tile-info{opacity:1;transform:none;}
-        .ps-tile-name{color:#fff;font-size:11.5px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px rgba(0,0,0,.6);}
-        .ps-tile-meta{color:rgba(255,255,255,.72);font-size:10.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-        .ps-tile-badge{position:absolute;top:7px;right:7px;display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:7px;background:rgba(8,10,14,.62);backdrop-filter:blur(6px);color:#fff;font-size:10px;font-weight:600;letter-spacing:.02em;}
-        .ps-tile-badge svg{width:10px;height:10px;fill:currentColor;stroke:none;}
-        .ps-tile-check{position:absolute;top:7px;left:7px;width:22px;height:22px;border-radius:50%;background:rgba(8,10,14,.45);border:2px solid rgba(255,255,255,.85);display:none;place-items:center;z-index:3;transition:background .12s,border-color .12s;}
-        .ps-tile-check::after{content:'';width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px);display:none;}
-        #ps-grid.ps-select-mode .ps-tile-check{display:grid;}
-        .ps-tile.selected .ps-tile-check{background:var(--accent);border-color:#fff;display:grid;}
-        .ps-tile.selected .ps-tile-check::after{display:block;}
-        .ps-tile.selected{outline:3px solid var(--accent);outline-offset:-3px;}
-        .ps-tile.selected .ps-tile-img{filter:brightness(.8);}
-        .ps-tile:focus-visible{outline:3px solid #f59e0b;outline-offset:-3px;z-index:2;}
-        .ps-fav{position:absolute;right:6px;bottom:6px;z-index:3;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:none;background:rgba(8,10,14,.4);backdrop-filter:blur(6px);color:#fff;cursor:pointer;opacity:0;transition:opacity .14s,background .14s,color .14s,padding .14s;}
-        .ps-fav svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;}
-        .ps-fav:hover{background:rgba(8,10,14,.7);}
-        .ps-tile:hover .ps-fav{opacity:1;}
-        .ps-fav.on{opacity:1;color:#fbbf24;background:rgba(8,10,14,.55);}
-        .ps-fav.on svg{fill:currentColor;stroke:currentColor;}
-
-        /* ── Empty / loading states ──────────────────────────────────────── */
-        .ps-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:56px 0;color:var(--text-3);font-size:13px;text-align:center;}
-        .ps-empty-ic{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:var(--surface-1);border:1px solid var(--border);color:var(--text-2);margin-bottom:4px;}
-        .ps-empty-ic svg{width:28px;height:28px;}
-        .ps-empty b{color:var(--text-1);font-size:15px;font-weight:700;}
-        .ps-loading{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 0;color:var(--text-3);font-size:12.5px;}
-        .ps-spinner{width:26px;height:26px;border-radius:50%;border:2.5px solid var(--surface-2);border-top-color:var(--accent);animation:psSpin .8s linear infinite;}
-        @keyframes psSpin{to{transform:rotate(360deg);}}
-
-        /* ── Floating selection action bar ───────────────────────────────── */
-        .ps-actionbar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:3px;padding:7px;border-radius:16px;background:color-mix(in srgb,var(--surface-1) 94%,transparent);backdrop-filter:blur(20px) saturate(1.6);border:1px solid var(--border);box-shadow:0 18px 48px -12px rgba(0,0,0,.65);animation:psBarIn .18s ease both;}
-        @keyframes psBarIn{from{opacity:0;transform:translate(-50%,8px);}to{opacity:1;transform:translate(-50%,0);}}
-        .ps-act-count{padding:0 10px 0 6px;font-size:12px;font-weight:700;color:var(--text-1);white-space:nowrap;}
-        .ps-act{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:10px;border:none;background:transparent;color:var(--text-2);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .14s,color .14s;}
-        .ps-act svg{width:14px;height:14px;}
-        .ps-act:hover{background:var(--surface-2);color:var(--text-1);}
-        .ps-act.danger:hover{background:rgba(248,113,113,.15);color:#f87171;}
-        .ps-act.warn:hover{background:rgba(245,158,11,.15);color:#f59e0b;}
-        .ps-act.ok:hover{background:rgba(34,197,94,.15);color:#4ade80;}
-        .ps-act.info:hover{background:rgba(59,130,246,.15);color:#60a5fa;}
-        .ps-act-div{width:1px;height:20px;background:var(--border);margin:0 3px;}
-        @media (max-width:900px){.ps-act span{display:none;}.ps-act{padding:0 9px;}}
-
-        /* ── Settings popover ───────────────────────────────────────────── */
-        .ps-pop{position:absolute;top:64px;right:18px;z-index:40;width:250px;padding:8px;border-radius:14px;background:var(--surface-1);border:1px solid var(--border);box-shadow:0 24px 60px -16px rgba(0,0,0,.7);display:none;flex-direction:column;gap:2px;animation:psPopIn .14s ease both;}
-        @keyframes psPopIn{from{opacity:0;transform:translateY(-4px) scale(.985);}to{opacity:1;transform:none;}}
-        .ps-pop-row{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:9px;font-size:12.5px;color:var(--text-1);cursor:pointer;}
-        .ps-pop-row:hover{background:var(--surface-2);}
-        .ps-pop-row svg{width:14px;height:14px;color:var(--text-3);}
-        .ps-pop-row select{margin-left:auto;height:26px;padding:0 6px;border-radius:7px;border:1px solid var(--border);background:var(--surface-0);color:var(--text-1);font-size:12px;}
-        .ps-pop-sep{height:1px;background:var(--border);margin:5px 4px;}
-        .ps-pop-btn{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:none;border-radius:9px;background:transparent;color:var(--text-2);font-size:12.5px;text-align:left;cursor:pointer;}
-        .ps-pop-btn:hover{background:var(--surface-2);color:var(--text-1);}
-        .ps-pop-btn svg{width:14px;height:14px;}
-        .ps-switch{position:relative;width:34px;height:20px;margin-left:auto;flex-shrink:0;}
-        .ps-switch input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1;}
-        .ps-switch span{position:absolute;inset:0;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);transition:background .16s,border-color .16s;}
-        .ps-switch span::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4);transition:transform .16s;}
-        .ps-switch input:checked + span{background:var(--accent);border-color:var(--accent);}
-        .ps-switch input:checked + span::after{transform:translateX(14px);}
-
-        /* ── Moments ────────────────────────────────────────────────────── */
-        #ps-moments{display:flex;flex-direction:column;gap:24px;padding:18px 20px 40px;min-height:100%;}
-        .ps-hero{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:24px 26px;border-radius:20px;color:#fff;background:linear-gradient(118deg,#4338ca 0%,#2563eb 48%,#06b6d4 100%);box-shadow:0 24px 48px -22px rgba(37,99,235,.85);}
-        .ps-hero::after{content:'';position:absolute;right:-60px;top:-90px;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.28),transparent 68%);pointer-events:none;}
-        .ps-hero-kicker{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.78;}
-        .ps-hero-title{font-size:26px;font-weight:800;letter-spacing:-.8px;line-height:1.12;margin-top:6px;}
-        .ps-hero-sub{font-size:12.5px;opacity:.85;margin-top:6px;}
-        .ps-hero-stats{position:relative;display:flex;gap:10px;flex-wrap:wrap;}
-        .ps-hero-stat{min-width:76px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(6px);text-align:center;}
-        .ps-hero-stat b{display:block;font-size:17px;font-weight:800;letter-spacing:-.4px;}
-        .ps-hero-stat span{font-size:10.5px;opacity:.82;}
-        .ps-section{display:flex;flex-direction:column;gap:12px;}
-        .ps-section-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;}
-        .ps-section-head h3{margin:0;font-size:14.5px;font-weight:700;letter-spacing:-.2px;color:var(--text-1);}
-        .ps-section-head span{font-size:11.5px;color:var(--text-3);}
-        .ps-months{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));}
-        .ps-month-card{display:flex;flex-direction:column;gap:9px;padding:9px;border-radius:16px;background:var(--surface-1);border:1px solid var(--border);cursor:pointer;text-align:left;transition:border-color .16s,transform .16s,box-shadow .16s;}
-        .ps-month-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 16px 32px -18px rgba(0,0,0,.6);}
-        .ps-month-mosaic{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:2px;aspect-ratio:16/9.4;border-radius:11px;overflow:hidden;background:var(--surface-2);}
-        .ps-month-mosaic img{width:100%;height:100%;object-fit:cover;display:block;}
-        .ps-month-mosaic img:first-child{grid-row:span 2;}
-        .ps-month-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 3px 2px;}
-        .ps-month-name{font-size:12.5px;font-weight:700;color:var(--text-1);}
-        .ps-month-total{font-size:11px;color:var(--text-3);}
-
-        /* ── Calendar ───────────────────────────────────────────────────── */
-        .ps-cal-card{margin:16px 18px 6px;padding:14px;border-radius:18px;background:var(--surface-1);border:1px solid var(--border);}
-        .ps-cal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
-        .ps-cal-month{font-size:15px;font-weight:700;letter-spacing:-.3px;color:var(--text-1);}
-        .ps-cal-nav{display:flex;gap:6px;}
-        .ps-cal-navbtn{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;border:1px solid var(--border);background:var(--surface-0);color:var(--text-2);cursor:pointer;transition:background .14s,color .14s;}
-        .ps-cal-navbtn:hover{background:var(--surface-2);color:var(--text-1);}
-        .ps-cal-navbtn svg{width:13px;height:13px;}
-        .ps-cal-week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:6px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);text-align:center;}
-        .ps-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;}
-        .ps-cal-day{position:relative;min-height:78px;border-radius:11px;overflow:hidden;border:1px solid transparent;background:var(--surface-2);padding:6px;display:flex;flex-direction:column;}
-        .ps-cal-day.has{cursor:pointer;border-color:var(--border);}
-        .ps-cal-day.has:hover{border-color:var(--accent);}
-        .ps-cal-day.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-glow);}
-        .ps-cal-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.45;transition:opacity .16s,transform .3s;}
-        .ps-cal-day.has:hover .ps-cal-bg{opacity:.6;transform:scale(1.04);}
-        .ps-cal-day.sel .ps-cal-bg{opacity:.68;}
-        .ps-cal-num{position:relative;z-index:1;font-size:11.5px;font-weight:700;color:var(--text-1);}
-        .ps-cal-day.has .ps-cal-num,.ps-cal-day.sel .ps-cal-num{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.85);}
-        .ps-cal-count{position:relative;z-index:1;margin-top:auto;align-self:flex-start;padding:1px 6px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:9.5px;font-weight:700;backdrop-filter:blur(4px);}
-        .ps-cal-empty{min-height:78px;}
-        .ps-cal-quickbar{display:flex;align-items:center;gap:6px;margin:2px 18px 6px;}
-        .ps-cal-qbtn{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-2);cursor:pointer;flex-shrink:0;}
-        .ps-cal-qbtn:hover{background:var(--surface-2);color:var(--text-1);}
-        .ps-cal-qbtn svg{width:13px;height:13px;}
-
-        /* ── Map view (geo-tagged photos) ───────────────────────────────── */
-        .ps-map-card{margin:16px 18px 6px;border-radius:18px;background:var(--surface-1);border:1px solid var(--border);overflow:hidden;}
-        .ps-map-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap;row-gap:4px;}
-        .ps-map-count{font-size:12.5px;font-weight:600;color:var(--text-1);}
-        .ps-map-hint{font-size:11px;color:var(--text-3);}
-        .ps-map-wrap{position:relative;padding:10px;}
-        .ps-map-wrap canvas{display:block;width:100%;border-radius:12px;}
-        .ps-map-tip{position:absolute;transform:translate(-50%,calc(-100% - 12px));background:var(--surface-0);border:1px solid var(--border);color:var(--text-1);border-radius:9px;padding:6px 10px;font-size:11.5px;pointer-events:none;display:flex;flex-direction:column;gap:1px;box-shadow:0 8px 20px -8px rgba(0,0,0,.45);z-index:5;max-width:230px;}
-        .ps-map-tip.below{transform:translate(-50%,14px);}
-        .ps-map-tip b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;}
-        .ps-map-tip span{color:var(--text-3);font-size:10.5px;}
-        .ps-cal-daychip{flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--surface-1);border:1px solid var(--border);color:var(--text-2);font-size:12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-        .ps-cal-daychip:hover{border-color:var(--accent);color:var(--text-1);}
-        .ps-cal-daychip svg{width:13px;height:13px;flex-shrink:0;}
-
-        /* ── Faces view (Photos ML clusters) ─────────────────────────────── */
-        .ps-faces-card{margin:16px 18px 6px;border-radius:18px;background:var(--surface-1);border:1px solid var(--border);overflow:hidden;}
-        .ps-faces-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap;row-gap:4px;}
-        .ps-faces-count{font-size:12.5px;font-weight:600;color:var(--text-1);}
-        .ps-faces-hint{font-size:11px;color:var(--text-3);}
-        .ps-faces-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:14px;padding:16px;}
-        .ps-face-card{display:flex;flex-direction:column;gap:8px;border-radius:14px;border:1px solid var(--border);background:var(--surface-0);padding:8px;cursor:pointer;transition:border-color .14s,transform .14s;min-width:0;}
-        .ps-face-card:hover{border-color:var(--accent);transform:translateY(-1px);}
-        .ps-face-thumb{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:9px;background:var(--surface-2);display:block;}
-        .ps-face-info{display:flex;flex-direction:column;gap:2px;padding:2px 4px 4px;min-width:0;}
-        .ps-face-name{align-self:flex-start;max-width:100%;background:none;border:none;padding:0;font-size:12.5px;font-weight:600;color:var(--text-1);cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-        .ps-face-name.add{color:var(--text-3);font-weight:500;font-style:italic;}
-        .ps-face-name.add:hover{color:var(--accent);}
-        .ps-face-count{font-size:10.5px;color:var(--text-3);}
-        .ps-face-input{width:100%;box-sizing:border-box;background:var(--surface-2);border:1px solid var(--accent);border-radius:8px;color:var(--text-1);font-size:12.5px;padding:4px 8px;outline:none;}
-        .ps-meta-tags{display:flex;flex-wrap:wrap;gap:6px;}
-        .ps-meta-tags .ps-chip{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);color:rgba(255,255,255,.92);}
-        .ps-meta-tags .ps-chip:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);}
-        .ps-meta-tags .ps-chip svg{width:12px;height:12px;}
-
-        /* ── Lightbox ───────────────────────────────────────────────────── */
-        #ps-lightbox{position:fixed;inset:0;z-index:9500;display:flex;flex-direction:column;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#05070b;overflow:hidden;}
-        #ps-lb-backdrop{position:absolute;inset:-8%;background-position:center;background-size:cover;filter:blur(70px) brightness(.42) saturate(1.35);transform:scale(1.08);opacity:.95;transition:background-image .3s ease;pointer-events:none;}
-        #ps-lightbox::after{content:'';position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 40%,rgba(0,0,0,.08),rgba(0,0,0,.72));pointer-events:none;}
-        .ps-lb-topbar{position:relative;z-index:3;display:flex;align-items:center;gap:10px;padding:12px 16px;background:linear-gradient(rgba(4,6,10,.75),transparent);}
-        .ps-lb-counter{font-size:12px;font-weight:700;letter-spacing:.02em;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.16);font-variant-numeric:tabular-nums;backdrop-filter:blur(10px);flex-shrink:0;}
-        .ps-lb-name{font-size:13px;font-weight:600;color:rgba(255,255,255,.92);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
-        .ps-lb-actions{display:flex;align-items:center;gap:5px;margin-left:auto;flex-shrink:0;}
-        .ps-lb-btn{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.1);backdrop-filter:blur(10px);color:rgba(255,255,255,.88);font-size:14px;cursor:pointer;transition:background .14s,color .14s;}
-        .ps-lb-btn svg{width:16px;height:16px;}
-        .ps-lb-btn:hover{background:rgba(255,255,255,.22);color:#fff;}
-        .ps-lb-btn.on{color:#fbbf24;}
-        .ps-lb-btn.on svg{fill:currentColor;stroke:currentColor;}
-        .ps-lb-btn.priv{color:#f59e0b;}
-        .ps-lb-btn.danger:hover{background:rgba(248,113,113,.28);color:#fca5a5;}
-        .ps-lb-btn.close{font-size:19px;}
-        #ps-lb-media{position:relative;z-index:2;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px 70px;touch-action:none;overflow:hidden;}
-        #ps-lb-media img,#ps-lb-media video{max-width:100%;max-height:100%;object-fit:contain;border-radius:14px;box-shadow:0 32px 80px -20px rgba(0,0,0,.9);user-select:none;background:#000;}
-        .ps-lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(10,12,18,.55);backdrop-filter:blur(12px);color:#fff;display:none;place-items:center;cursor:pointer;z-index:3;transition:background .14s;}
-        .ps-lb-nav:hover{background:rgba(255,255,255,.22);}
-        .ps-lb-nav svg{width:20px;height:20px;}
-        .ps-lb-nav.prev{left:14px;}
-        .ps-lb-nav.next{right:14px;}
-        .ps-lb-foot{position:relative;z-index:3;display:flex;flex-direction:column;gap:7px;padding:8px 16px 14px;background:linear-gradient(transparent,rgba(4,6,10,.82));}
-        .ps-lb-info{text-align:center;font-size:11.5px;color:rgba(255,255,255,.55);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-        .ps-lb-strip{display:flex;gap:6px;padding:8px;overflow-x:auto;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(14px);scrollbar-width:none;}
-        .ps-lb-strip::-webkit-scrollbar{display:none;}
-        .ps-strip-thumb{width:52px;height:52px;object-fit:cover;border-radius:8px;cursor:pointer;border:2px solid transparent;opacity:.6;flex-shrink:0;transition:border-color .12s,opacity .12s,transform .12s;}
-        .ps-strip-thumb:hover{opacity:.9;transform:translateY(-1px);}
-        .ps-strip-thumb.active{border-color:#60a5fa !important;opacity:1 !important;}
-        .ps-lb-meta{position:absolute;top:0;right:0;bottom:0;width:min(340px,86vw);z-index:6;display:none;flex-direction:column;background:rgba(12,14,20,.95);backdrop-filter:blur(22px);border-left:1px solid rgba(255,255,255,.1);}
-        .ps-lb-meta-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.1);}
-        .ps-lb-meta-head b{font-size:13.5px;font-weight:700;}
-        .ps-lb-meta-body{flex:1;overflow-y:auto;}
-        .ps-meta-row{display:flex;gap:12px;padding:8px 16px;border-bottom:1px solid rgba(255,255,255,.05);font-size:12.5px;}
-        .ps-meta-k{width:82px;flex-shrink:0;color:rgba(255,255,255,.45);}
-        .ps-meta-v{color:rgba(255,255,255,.92);word-break:break-word;}
-
-        /* ── Folder picker ──────────────────────────────────────────────── */
-        .ps-picker{position:absolute;inset:0;z-index:55;display:flex;flex-direction:column;background:var(--surface-0);color:var(--text-1);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;}
-        .ps-picker-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--border);}
-        .ps-picker-title{font-size:15px;font-weight:700;letter-spacing:-.2px;}
-        .ps-picker-sub{font-size:12px;color:var(--text-3);}
-        .ps-picker-close{margin-left:auto;width:32px;height:32px;display:grid;place-items:center;border:none;border-radius:9px;background:var(--surface-1);color:var(--text-2);cursor:pointer;}
-        .ps-picker-close svg{width:15px;height:15px;}
-        .ps-picker-close:hover{background:var(--surface-2);color:var(--text-1);}
-        .ps-picker-mounts{display:flex;gap:6px;padding:10px 18px;overflow-x:auto;scrollbar-width:none;}
-        .ps-picker-mounts::-webkit-scrollbar{display:none;}
-        .ps-picker-bc{display:flex;align-items:center;gap:3px;flex-wrap:wrap;padding:8px 18px;font-size:12.5px;color:var(--text-2);background:var(--surface-1);border-top:1px solid var(--border);border-bottom:1px solid var(--border);}
-        .ps-picker-list{flex:1;overflow-y:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start;}
-        .ps-pick-card{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 10px;border-radius:14px;background:var(--surface-1);border:1px solid var(--border);cursor:pointer;transition:border-color .14s,background .14s,transform .14s;}
-        .ps-pick-card:hover{border-color:var(--accent);transform:translateY(-1px);}
-        .ps-pick-card.sel{border-color:var(--accent);background:var(--accent-glow);}
-        .ps-pick-ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:var(--surface-2);color:var(--text-2);}
-        .ps-pick-card.sel .ps-pick-ic{background:var(--accent);color:#fff;}
-        .ps-pick-ic svg{width:20px;height:20px;}
-        .ps-pick-name{font-size:12px;color:var(--text-1);text-align:center;word-break:break-word;line-height:1.3;}
-        .ps-picker-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 18px;border-top:1px solid var(--border);background:var(--surface-1);}
-
-        /* PIN / dialog inputs */
-        .ps-pin-input{width:100%;box-sizing:border-box;background:var(--surface-0);border:1px solid var(--border);border-radius:10px;color:var(--text-1);font-size:16px;letter-spacing:.3em;padding:10px 12px;margin-bottom:10px;outline:none;transition:border-color .14s,box-shadow .14s;}
-        .ps-pin-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow);}
-
-        /* ── Welcome ────────────────────────────────────────────────────── */
-        .ps-welcome{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:32px;text-align:center;background:radial-gradient(120% 90% at 50% 0%,var(--accent-glow),transparent 62%);}
-        .ps-welcome-ic{width:88px;height:88px;border-radius:28px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#6366f1,#0ea5e9);box-shadow:0 24px 54px -18px rgba(59,130,246,.8);margin-bottom:6px;}
-        .ps-welcome-ic svg{width:40px;height:40px;}
-        .ps-welcome h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.4px;color:var(--text-1);}
-        .ps-welcome p{margin:0;max-width:370px;font-size:13px;line-height:1.6;color:var(--text-2);}
-        .ps-welcome-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center;}
-        .ps-primary-btn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 18px;border-radius:11px;border:none;background:var(--accent);color:#fff;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 10px 24px -10px var(--accent);transition:transform .14s,background .14s;}
-        .ps-primary-btn:hover{background:var(--accent-hover);transform:translateY(-1px);}
-        .ps-primary-btn svg{width:15px;height:15px;}
-
-        /* ── Responsive ────────────────────────────────────────────────── */
-        @media (max-width:768px){
-            .ps-sidebar{position:absolute;left:0;top:0;bottom:0;z-index:60;transform:translateX(-105%);transition:transform .22s cubic-bezier(.22,.61,.36,1);box-shadow:0 0 60px rgba(0,0,0,.6);}
-            .ps-sidebar.open{transform:none;}
-            .ps-menu-btn{display:grid;}
-            .ps-topbar{padding:9px 12px;gap:9px;}
-            .ps-title{font-size:15px;max-width:44vw;}
-            .ps-subtitle{display:none;}
-            .ps-toolbar-controls{gap:6px;}
-            #ps-select-btn span{display:none;}
-            #ps-select-btn{padding:0 9px;}
-            .ps-search{flex:1 1 100%;max-width:none;order:-1;}
-            .ps-search input{font-size:16px;}
-            .ps-status-pill{display:none;}
-            .ps-grid{padding:10px 10px 92px;gap:4px;}
-            .ps-tile{border-radius:9px;}
-            .ps-tile-info{opacity:1;transform:none;}
-            .ps-tile-shade{opacity:.55;}
-            .ps-fav{opacity:1;}
-            .ps-actionbar{left:10px;right:10px;transform:none;bottom:12px;flex-wrap:wrap;justify-content:center;}
-            .ps-act-count{width:100%;text-align:center;padding:2px 0 4px;}
-            .ps-lb-topbar{flex-wrap:wrap;row-gap:6px;padding:10px;}
-            .ps-lb-actions{gap:3px;}
-            .ps-lb-btn{width:32px;height:32px;}
-            .ps-lb-name{order:3;width:100%;}
-            #ps-lb-media{padding:4px 8px;}
-            .ps-lb-nav{display:none !important;}
-            .ps-cal-card{margin:10px 10px 4px;padding:10px;}
-            .ps-cal-day,.ps-cal-empty{min-height:56px;padding:4px;}
-            .ps-cal-count{font-size:8.5px;padding:0 4px;}
-            .ps-cal-quickbar{margin:2px 10px 4px;}
-            .ps-faces-card{margin:10px 10px 4px;}
-            .ps-faces-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;padding:10px;}
-            .ps-months{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));}
-            .ps-hero{padding:18px;border-radius:16px;}
-            .ps-hero-title{font-size:22px;}
-            .ps-hero-stats{width:100%;}
-            #ps-moments{padding:12px 12px 32px;gap:18px;}
-        }
-        @media (hover:none){
-            .ps-nav-actions{opacity:1;}
-            .ps-fav{opacity:1;}
-            .ps-tile-info{opacity:1;transform:none;}
-            .ps-tile-shade{opacity:.5;}
-        }`;
-    document.head.appendChild(st);
-}
+// _ensureStyles moved to frontend/styles.js (#254); child G (#253)
+// replaces the injection with a static stylesheet.
 
 // ════════════════════════════════════════════
-// APP: PhotoStation — API layer
+// APP: PhotoStation — API layer → frontend/data.js (#254)
 // ════════════════════════════════════════════
 
-async function _loadConfig() {
-    try {
-        const r = await apiFetch('/api/gallery/config');
-        if (r.ok) {
-            const d = await r.json();
-            _cfg = { folders: d.folders || [], options: { ..._cfg.options, ...(d.options || {}) } };
-        }
-    } catch (e) { console.error('PhotoStation config load failed:', e); }
-}
-
-async function _saveConfigPatch(patch) {
-    // Folder changes and the include-videos toggle trigger a background rescan.
-    // Capture the scan timestamp first so completion can be detected reliably
-    // even when the scan finishes before the next status poll.
-    const triggersScan = Array.isArray(patch.folders)
-        || (patch.options && Object.prototype.hasOwnProperty.call(patch.options, 'include_videos'));
-    const before = triggersScan ? await _rescanBaseline() : 0;
-    let ok = false;
-    try {
-        const r = await apiFetch('/api/gallery/config', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(patch),
-        });
-        if (r.ok) {
-            const d = await r.json();
-            if (Array.isArray(d.folders)) _cfg.folders = d.folders;
-            Object.assign(_cfg.options, d.options || {});
-            ok = true;
-        }
-    } catch (e) { console.error('PhotoStation config save failed:', e); }
-    if (ok && triggersScan) _watchRescan(before);
-    return ok;
-}
-
-async function _rescanBaseline() {
-    try {
-        const r = await apiFetch('/api/gallery/rescan-status');
-        if (r.ok) return (await r.json()).scanned_at || 0;
-    } catch (e) { /* non-fatal */ }
-    return 0;
-}
-
-// Poll until the index reports a newer scan timestamp, then refresh the view.
-// (A 5s status poll can easily miss a fast incremental scan.)
-async function _watchRescan(before, maxMs = 300000) {
-    const started = Date.now();
-    while (Date.now() - started < maxMs) {
-        await new Promise(r => setTimeout(r, 2000));
-        if (!_active()) return;
-        try {
-            const r = await apiFetch('/api/gallery/rescan-status');
-            if (!r.ok) return;
-            const d = await r.json();
-            if ((d.scanned_at || 0) > (before || 0)) {
-                if (_momentsView) _loadMoments(); else _reloadView();
-                _renderSidebar();
-                return;
-            }
-        } catch (e) { return; }
-    }
-}
-
-// Current view → query params for the data endpoints.  Camera is sent as its
-// own parameter (it composes with the free-text search server-side); merging
-// the two into one `q` string made camera+search always return nothing.
-function _viewParams(extra = {}) {
-    const sort = _psViewMode === 'timeline' ? 'date_desc' : (_cfg.options.sort || 'date_desc');
-    const params = new URLSearchParams({ sort, ...extra });
-    // Folder scoping applies to the Private section too — the backend supports
-    // view=private&folder=…, and without it private folder facets did nothing.
-    if (_currentFolder) params.set('folder', _currentFolder);
-    if (_query) params.set('q', _query);
-    if (_tagView) params.set('tag', _tagView);
-    if (_cameraView) params.set('camera', _cameraView);
-    if (_calendarView && _calDay) params.set('day', _calDay);
-    if (_favView) params.set('fav', '1');
-    if (_blurryView) params.set('blurry', '1');
-    if (_albumView) {
-        const shared = _sharedAlbumRef();
-        params.set('album', shared ? shared.id : _albumView);
-        if (shared) params.set('owner', shared.owner);
-    }
-    if (_privateView) { params.set('view', 'private'); if (_psToken) params.set('ps', _psToken); }
-    return params;
-}
-
-// Shared albums are identified by '@owner:albumId' so the existing _albumView
-// navigation (and its reset points) keeps working without a second state flag.
-function _sharedAlbumRef() {
-    const raw = String(_albumView || '');
-    if (!raw.startsWith('@')) return null;
-    const ix = raw.indexOf(':');
-    if (ix < 0) return null;
-    return { owner: raw.slice(1, ix), id: raw.slice(ix + 1) };
-}
-
-function _albumMeta() {
-    const shared = _sharedAlbumRef();
-    if (shared) {
-        return _sharedAlbums.find(x => x.owner === shared.owner && x.id === shared.id)
-            || { ...shared, name: shared.id };
-    }
-    return _albums.find(x => x.id === _albumView) || null;
-}
-
-function _isSharedAlbum() { return Boolean(_sharedAlbumRef()); }
-
-// Fetches are serialized through a promise chain: an in-flight request can
-// never make a newer view silently skip its fetch (the old code returned
-// early while a previous page was still loading, leaving the grid stuck on
-// "Loading photos…" forever).  `_gen` still drops results for views the user
-// has already navigated away from.
-let _fetchChain = Promise.resolve();
-
-function _fetchPage(reset) {
-    if (!reset && _offset >= _total) return Promise.resolve();
-    const gen = _gen;
-    const params = _viewParams({ offset: String(reset ? 0 : _offset), limit: String(PAGE_SIZE) });
-    const run = () => _doFetchPage(reset, gen, params);
-    _fetchChain = _fetchChain.then(run, run);
-    return _fetchChain;
-}
-
-async function _doFetchPage(reset, gen, params) {
-    _loadingPage = true;
-    try {
-        let r = await apiFetch(`/api/gallery/items?${params.toString()}`);
-        if (!r.ok && _privateView && r.status === 403) {
-            // Private session expired mid-browse → re-prompt for the PIN once.
-            _psToken = null;
-            const ok = await _psPinModal('enter');
-            if (ok && _psToken) { params.set('ps', _psToken); r = await apiFetch(`/api/gallery/items?${params.toString()}`); }
-        }
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const d = await r.json();
-        if (gen !== _gen) return;
-        if (_blurryView && !_blurryWarned && (d.items || []).some(it => it && it.sharpness == null)) {
-            // A core older than 2.56.70 ignores ?blurry=1 and serves unscored
-            // items — say so once instead of silently showing the whole library.
-            _blurryWarned = true;
-            if (window.addNotification) window.addNotification('The blurry filter needs EthOS 2.56.70 or newer — this core does not score photos yet', 'error');
-        }
-        if (reset) { _items = []; _offset = 0; }
-        _total = d.total || 0;
-        _facets = d.folders || [];
-        _items.push(...(d.items || []));
-        _offset += (d.items || []).length;
-    } catch (e) {
-        console.error('PhotoStation load failed:', e);
-        if (gen === _gen && window.addNotification) window.addNotification('Failed to load photos: ' + e.message, 'error');
-    } finally {
-        _loadingPage = false;
-    }
-}
-
-async function _reloadView() {
-    const gen = ++_gen;
-    const grid = document.getElementById('ps-grid');
-    if (grid) grid.innerHTML = '<div class="ps-loading" data-testid="ps-loading"><span class="ps-spinner"></span><span>Loading photos…</span></div>';
-    _items = []; _offset = 0; _facets = []; _total = 0;
-    _lastMonthKey = null;
-    _lastDayKey = null;
-    if (_calendarView && !_calDay) {
-        const g2 = document.getElementById('ps-grid');
-        if (g2) g2.innerHTML = `<div class="ps-empty" data-testid="ps-cal-hint"><span class="ps-empty-ic">${_svg('calendar')}</span><b>Pick a day</b><span>Days with photos are highlighted on the calendar.</span></div>`;
-        _renderFacets();
-        _updateLoadMore();
-        _updateStatus();
-        return;
-    }
-    await _fetchPage(true);
-    if (gen !== _gen) return;   // another navigation started while fetching
-    if (_psViewMode === 'timeline') _loadMonthsMeta();
-    if (grid) grid.innerHTML = '';   // drop the loading placeholder before appending tiles
-    if (_items.length) {
-        _appendTiles(0);
-    } else if (grid) {
-        const title = _query ? `No matches for “${_escHtml(_query)}”`
-            : _tagView ? `No photos tagged “${_escHtml(_tagView)}”`
-                : _cameraView ? `No photos from ${_escHtml(_cameraView)}`
-                    : (_calendarView && _calDay) ? `No photos on ${_calDay}`
-                        : _favView ? 'No favorites yet'
-                            : _privateView ? 'Nothing private yet'
-                                : _blurryView ? 'No blurry photos here'
-                                    : 'No photos in this folder';
-        const hint = _favView ? 'Hover a photo and click the star to save it here.'
-            : _privateView ? 'Select photos and choose “Make private”.'
-                : _tagView ? 'Try another tag, or clear the tag chip above.'
-                    : _blurryView ? 'Photos are scored by the sharpness analysis (Photos ML engine). Nothing matches when every photo is sharp enough — or when the library has not been analysed yet.'
-                        : 'Add a folder or run a rescan to build your library.';
-        grid.innerHTML = `<div class="ps-empty" data-testid="ps-empty">
-            <span class="ps-empty-ic">${_svg(_favView ? 'star' : _privateView ? 'lock' : _blurryView ? 'blur' : 'image')}</span>
-            <b>${title}</b>
-            <span>${hint}</span></div>`;
-    }
-    _selected.clear(); _lastSelIdx = -1;
-    _renderFacets();
-    _updateTileSelection();
-    _updateActionBar();
-    _updateStatus();
-    _updateLoadMore();
-}
-
 // ════════════════════════════════════════════
-// APP: PhotoStation — Shell (sidebar + toolbar + grid)
+// APP: PhotoStation — Shell + Private PIN → frontend/shell.js (#254)
 // ════════════════════════════════════════════
 
-function _renderShell() {
-    if (!_body) return;
-    if (_observer) { _observer.disconnect(); _observer = null; }
-    // Map listeners are re-bound after each render (_mapBindCanvas); drop the
-    // old ones so they cannot fire against a detached canvas.
-    if (_mapThemeObs) { _mapThemeObs.disconnect(); _mapThemeObs = null; }
-    if (_mapResizeFn) { window.removeEventListener('resize', _mapResizeFn); _mapResizeFn = null; }
-    const cell = _cellPx();
-    _body.innerHTML = `
-        <div class="ps-app" data-testid="ps-shell">
-            <aside class="ps-sidebar" data-testid="ps-sidebar">
-                <div class="ps-brand">
-                    <div class="ps-brand-mark">${_svg('camera')}</div>
-                    <div style="min-width:0;">
-                        <div class="ps-brand-title">Photos</div>
-                        <div class="ps-brand-sub">Personal media library</div>
-                    </div>
-                </div>
-                <nav class="ps-nav" data-testid="ps-nav"></nav>
-                <div class="ps-side-foot">
-                    <button class="ps-side-btn" data-testid="ps-add-folder-btn" data-action="_psShowPicker">${_svg('plus')} Add folder</button>
-                </div>
-            </aside>
-            <main class="ps-main">
-                <header class="ps-topbar" id="ps-toolbar" data-testid="ps-toolbar">
-                    <button class="ps-menu-btn" data-testid="ps-menu-btn" data-action="_psToggleSidebar" title="Menu">${_svg('menu')}</button>
-                    <div class="ps-heading">
-                        <div class="ps-title-row">
-                            <h1 class="ps-title" id="ps-title">All Photos</h1>
-                            ${_privateView ? `<span class="ps-badge private" data-testid="ps-private-badge">${_svg('lock')} Private</span>` : ''}
-                            ${_momentsView ? `<span class="ps-badge moments" data-testid="ps-moments-badge">${_svg('sparkles')} Moments</span>` : ''}
-                        </div>
-                        <div class="ps-subtitle" id="ps-subtitle"></div>
-                    </div>
-                    <div class="ps-toolbar-controls" data-testid="ps-toolbar-controls">
-                        <label class="ps-search" title="Search by name, folder or camera">
-                            ${_svg('search')}
-                            <input data-testid="ps-search" id="ps-search-input" type="search" placeholder="Search photos, folders, cameras…" autocomplete="off" data-action="_psOnSearch">
-                        </label>
-                        <select aria-label="Sort" class="ps-select" data-testid="ps-sort" data-action="_psOnSort" title="Sort order">
-                            ${SORTS.map(s => `<option value="${s.id}" ${(_cfg.options.sort || 'date_desc') === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
-                        </select>
-                        <div class="ps-seg" data-testid="ps-view-toggle" title="Grid or timeline view">
-                            <button class="${_psViewMode === 'grid' ? 'on' : ''}" data-testid="ps-view-grid" data-action="_psSetViewMode" data-args="[&quot;grid&quot;]" title="Grid view">${_svg('grid')}</button>
-                            <button class="${_psViewMode === 'timeline' ? 'on' : ''}" data-testid="ps-view-timeline" data-action="_psSetViewMode" data-args="[&quot;timeline&quot;]" title="Timeline — grouped by month">${_svg('timeline')}</button>
-                        </div>
-                        <button class="ps-text-btn${_blurryView ? ' on' : ''}" data-testid="ps-blurry-btn" id="ps-blurry-btn" data-action="_psToggleBlurry" title="Show only blurry (unclear) photos — scored by the Photos ML sharpness analysis">${_svg('blur')}<span>Blurry</span></button>
-                        ${_isSharedAlbum() ? '' : `<button class="ps-text-btn${_selectMode ? ' on' : ''}" data-testid="ps-select-btn" id="ps-select-btn" data-action="_psToggleSelectMode" title="Click tiles to select multiple items (Ctrl/⌘+click works too)">
-                            ${_svg('checkSquare')}<span>${_selectMode ? 'Selecting' : 'Select'}</span>
-                        </button>
-                        <button class="ps-text-btn" data-testid="ps-selectall-btn" id="ps-selectall-btn" data-action="_psSelectAllInView" title="Select every photo in the current view" style="${_selectMode ? '' : 'display:none;'}">${_svg('checkSquare')}<span>Select all</span></button>`}
-                        <button class="ps-icon-btn" data-testid="ps-settings-btn" id="ps-settings-btn" data-action="_psToggleSettings" title="Library settings">${_svg('settings')}</button>
-                        <span class="ps-pill ps-status-pill" data-testid="ps-status" id="ps-status"></span>
-                    </div>
-                </header>
-                <div id="ps-settings-pop" class="ps-pop" style="display:none;">
-                    <div class="ps-pop-row">
-                        ${_svg('video')} <span>Include videos</span>
-                        <label class="ps-switch"><input type="checkbox" data-testid="ps-opt-videos" ${_cfg.options.include_videos !== false ? 'checked' : ''} data-action="_psOptVideos"><span></span></label>
-                    </div>
-                    <label class="ps-pop-row">
-                        ${_svg('grid')} <span>Thumbnail size</span>
-                        <select aria-label="Opt Gridsize" data-testid="ps-opt-gridsize" data-action="_psOptGridSize">
-                            <option value="small" ${_cfg.options.grid_size === 'small' ? 'selected' : ''}>Small</option>
-                            <option value="medium" ${(_cfg.options.grid_size || 'medium') === 'medium' ? 'selected' : ''}>Medium</option>
-                            <option value="large" ${_cfg.options.grid_size === 'large' ? 'selected' : ''}>Large</option>
-                        </select>
-                    </label>
-                    <div class="ps-pop-sep"></div>
-                    <button class="ps-pop-btn" data-testid="ps-pin-btn" data-action="_psTogglePinSettings" title="Set or change the PIN that protects and encrypts the Private section">${_svg('key')} Private PIN (set / change)</button>
-                    <button class="ps-pop-btn" data-testid="ps-rescan-btn" data-action="_psRescanNow">${_svg('refresh')} Rescan library now</button>
-                </div>
-                <div class="ps-chips" data-testid="ps-facets"></div>
-                <div class="ps-scroll" id="ps-grid-scroll">
-                    <div id="ps-cal-host"></div>
-                    <div id="ps-grid" class="ps-grid" data-testid="ps-grid" onkeydown="_gridKeyNav(event)" style="grid-template-columns:${_gridCols(cell)};"></div>
-                    <div id="ps-sentinel" style="height:2px;"></div>
-                    <div id="ps-loadmore" style="display:none;padding:0 18px 26px;text-align:center;">
-                        <button class="ps-text-btn" data-testid="ps-loadmore-btn" data-action="_psLoadMore">Load more</button>
-                    </div>
-                </div>
-                <div id="ps-actionbar" class="ps-actionbar" data-testid="ps-actionbar">
-                    <span class="ps-act-count" data-testid="ps-actionbar-count"></span>
-                    <button class="ps-act warn" data-testid="ps-private-selected-btn" data-action="_psTogglePrivateSelected" title="Move selected items to/from the Private section (encrypted at rest)">${_privateView ? _svg('unlock') : _svg('lock')}<span>${_privateView ? 'Make public' : 'Make private'}</span></button>
-                    ${_albumView ? `<button class="ps-act danger" data-testid="ps-album-remove-btn" data-action="_psRemoveFromAlbum" title="Remove selected items from this album (files stay on disk)">${_svg('minus')}<span>From album</span></button>` : ''}
-                    <button class="ps-act ok" data-testid="ps-album-add-btn" data-action="_psAddToAlbumModal" title="Add selected items to an album">${_svg('folderPlus')}<span>Album</span></button>
-                    <button class="ps-act" data-testid="ps-fav-selected-btn" data-action="_psFavoriteSelected" title="Star/unstar the selected items">${_svg('star')}<span>Favorite</span></button>
-                    <button class="ps-act info" data-testid="ps-download-selected-btn" data-action="_psDownloadSelected" title="Download selected items (private items download as PIN-encrypted files)">${_svg('download')}<span>Download</span></button>
-                    <button class="ps-act info" data-testid="ps-share-selected-btn" data-action="_psShareSelected" title="Create public share link(s) for the selected photos">${_svg('share')}<span>Share</span></button>
-                    <div class="ps-act-div"></div>
-                    <button class="ps-act danger" data-testid="ps-delete-selected-btn" data-action="_psDeleteSelected" title="Move selected items to trash">${_svg('trash')}<span>Delete</span></button>
-                    <button class="ps-act" data-testid="ps-clear-selection-btn" data-action="_psClearSelection" title="Clear selection">${_svg('close')}</button>
-                </div>
-            </main>
-        </div>`;
-    _updateHeading();
-    _renderSidebar();
-    _setupObserver();
-    _startStatusPolling();
-    if (_momentsView) {
-        const ctl = document.querySelector('[data-testid="ps-toolbar-controls"]');
-        if (ctl) ctl.style.display = 'none';
-        const grid = document.getElementById('ps-grid');
-        if (grid) grid.style.display = 'none';
-        _loadMoments();
-    } else if (_mapView) {
-        const ctl = document.querySelector('[data-testid="ps-toolbar-controls"]');
-        if (ctl) ctl.style.display = 'none';
-        const grid = document.getElementById('ps-grid');
-        if (grid) grid.style.display = 'none';
-        _loadMap();
-    } else if (_facesView) {
-        const ctl = document.querySelector('[data-testid="ps-toolbar-controls"]');
-        if (ctl) ctl.style.display = 'none';
-        const grid = document.getElementById('ps-grid');
-        if (grid) grid.style.display = 'none';
-        _loadFaces();
-    } else {
-        const host = document.getElementById('ps-moments');
-        if (host) host.remove();
-        if (_calendarView) _loadCalendar();
-        _reloadView();
-    }
-}
+// _countFor moved to frontend/data.js (#254).
 
-// ── Sidebar ───────────────────────────────────────────────────────────────────
-
-// ════════════════════════════════════════════
-// APP: PhotoStation — Private PIN (gate + at-rest encryption)
-// ════════════════════════════════════════════
-
-async function _psPinStatus() {
-    try {
-        const r = await apiFetch('/api/gallery/private-pin/status');
-        if (r.ok) { const d = await r.json(); _pinSet = !!d.set; }
-    } catch (e) { /* keep previous value */ }
-    return _pinSet;
-}
-
-// PIN prompt. mode: 'enter' | 'create' | 'change'. Resolves true on success
-// (_psToken set), false when cancelled or failed.
-function _psPinModal(mode) {
-    return new Promise((resolve) => {
-        const titles = { enter: 'Unlock Private section', create: 'Create a Private PIN', change: 'Change Private PIN' };
-        const hints = {
-            enter: 'Enter your PIN to view private photos.',
-            create: 'Private photos are encrypted on disk with this PIN. If you forget it, they cannot be recovered — choose something memorable (min 6 characters).',
-            change: 'All encrypted private files will be re-encrypted with the new PIN.',
-        };
-        const fields = {
-            enter: [{ id: 'pin1', label: 'PIN' }],
-            create: [{ id: 'pin1', label: 'New PIN (min 6 characters)' }, { id: 'pin2', label: 'Repeat PIN' }],
-            change: [{ id: 'pin0', label: 'Current PIN' }, { id: 'pin1', label: 'New PIN (min 6 characters)' }, { id: 'pin2', label: 'Repeat new PIN' }],
-        }[mode];
-
-        const ov = document.createElement('div');
-        ov.id = 'ps-pin-overlay';
-        ov.style.cssText = 'position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px);';
-        const inputHtml = fields.map(f => `
-            <label style="display:block;font-size:12px;color:var(--text-3);margin-bottom:4px;">${f.label}</label>
-            <input id="${f.id}" type="password" autocomplete="off" spellcheck="false" class="ps-pin-input">`).join('');
-        ov.innerHTML = `
-            <div style="width:min(360px,90vw);background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.55);">
-                <div style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--text-1);margin-bottom:6px;">${_svg('lock', 'width:16px;height:16px;')} ${titles[mode]}</div>
-                <div id="ps-pin-hint" style="font-size:12.5px;line-height:1.45;color:var(--text-3);margin-bottom:14px;">${hints[mode]}</div>
-                ${inputHtml}
-                <div id="ps-pin-error" style="display:none;font-size:12.5px;color:#f87171;margin:-4px 0 10px;"></div>
-                <div style="display:flex;gap:8px;justify-content:flex-end;">
-                    <button id="ps-pin-cancel" class="btn-ghost" style="font-size:13px;padding:8px 14px;border-radius:8px;">Cancel</button>
-                    <button id="ps-pin-ok" style="background:var(--accent);border:none;color:#fff;font-size:13px;font-weight:600;padding:8px 18px;border-radius:8px;cursor:pointer;">${mode === 'enter' ? 'Unlock' : 'Save PIN'}</button>
-                </div>
-            </div>`;
-        document.body.appendChild(ov);
-        const first = ov.querySelector('#pin1'); if (first) first.focus();
-
-        let done = false;
-        const cleanup = () => { document.removeEventListener('keydown', escKey, true); };
-        const close = (ok) => { if (!done) { done = true; cleanup(); ov.remove(); resolve(ok); } };
-        const errEl = () => { const e = ov.querySelector('#ps-pin-error'); e.style.display = 'block'; return e; };
-        const val = (id) => { const el = ov.querySelector('#' + id); return el ? el.value : ''; };
-
-        ov.querySelector('#ps-pin-cancel').onclick = () => close(false);
-        ov.onclick = (e) => { if (e.target === ov) close(false); }
-        const escKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(false); } };
-        document.addEventListener('keydown', escKey, true);
-
-        const submit = async () => {
-            try {
-                if (mode !== 'enter' && val('pin1') !== val('pin2')) { errEl().textContent = 'PINs do not match'; return; }
-                let r;
-                if (mode === 'enter') {
-                    r = await apiFetch('/api/gallery/private-pin/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: val('pin1') }) });
-                } else if (mode === 'create') {
-                    r = await apiFetch('/api/gallery/private-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set', new_pin: val('pin1') }) });
-                } else {
-                    r = await apiFetch('/api/gallery/private-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'change', old_pin: val('pin0'), new_pin: val('pin1') }) });
-                }
-                if (!r.ok) {
-                    let msg = `HTTP ${r.status}`;
-                    try { const e2 = await r.clone().json(); if (e2.detail) msg = typeof e2.detail === 'string' ? e2.detail : JSON.stringify(e2.detail); } catch (_) {}
-                    errEl().textContent = msg === 'wrong_pin' ? 'Wrong PIN — try again.' : msg;
-                    return;
-                }
-                const d = await r.json();
-                _psToken = d.ps_token || null;
-                _pinSet = true;
-                close(true);
-            } catch (e) { errEl().textContent = e.message; }
-        };
-        ov.querySelector('#ps-pin-ok').onclick = submit;
-        const onKey = (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
-        ov.addEventListener('keydown', onKey);
-    });
-}
-
-// Ensure a Private session exists before an operation that needs the key.
-async function _psEnsureSession() {
-    if (_psToken) return true;
-    const set = await _psPinStatus();
-    return await _psPinModal(set ? 'enter' : 'create');
-}
-
-// POST /api/gallery/private with the active session token attached.
-async function _psPrivateRequest(paths, makePrivate) {
-    return apiFetch('/api/gallery/private', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paths, private: makePrivate, ps: _psToken || '' }),
-    });
-}
-
-window._psTogglePinSettings = async () => {
-    const pop = document.getElementById('ps-settings-pop');
-    if (pop) pop.style.display = 'none';
-    const set = await _psPinStatus();
-    const ok = await _psPinModal(set ? 'change' : 'create');
-    if (ok && window.addNotification) {
-        window.addNotification(set ? 'Private PIN changed — files re-encrypted' : 'Private PIN created', 'success');
-    }
-};
-
-async function _countFor(folder, key, view) {
-    try {
-        const params = new URLSearchParams({ offset: '0', limit: '1', sort: _cfg.options.sort || 'date_desc' });
-        if (folder) params.set('folder', folder);
-        if (view) { params.set('view', view); if (_psToken) params.set('ps', _psToken); }
-        const r = await apiFetch(`/api/gallery/items?${params.toString()}`);
-        if (!r.ok) return;
-        const d = await r.json();
-        _counts[key] = d.total || 0;
-    } catch (e) { /* non-fatal */ }
-}
-
-async function _renderSidebar() {
-    const nav = document.querySelector('[data-testid="ps-nav"]');
-    if (!nav) return;
-    await Promise.all([
-        _countFor('', 'all'),
-        _refreshPrivateCount(),
-        _loadAlbums(),
-        ..._cfg.folders.map((f, i) => _countFor(f.path, 'f' + i)),
-    ]);
-    if (!_active()) return;
-    _updateHeading();
-    const special = _momentsView || _calendarView || _mapView || _facesView || _favView || _albumView || _privateView || _cameraView;
-    let html = `<div class="ps-nav-group" style="padding-top:8px;">Library</div>`;
-    html += _navRow('ps-nav-moments', 'sparkles', 'Moments', null, _momentsView, 'data-action="_psNavMoments"', 'Curated highlights and month timeline');
-    html += _navRow('ps-nav-all', 'grid', 'All Photos', _counts.all, !special && _currentFolder === '', 'data-action="_psNavAll"', 'Everything in your library');
-    html += _navRow('ps-nav-favorites', 'star', 'Favorites', null, _favView, 'data-action="_psNavFavorites"', 'Photos you starred');
-    html += _navRow('ps-nav-calendar', 'calendar', 'Calendar', null, _calendarView, 'data-action="_psNavCalendar"', 'Browse photos by day on a calendar');
-    html += _navRow('ps-nav-map', 'mapPin', 'Map', null, _mapView, 'data-action="_psNavMap"', 'Geo-tagged photos on a world map');
-    html += _navRow('ps-nav-faces', 'users', 'Faces', null, _facesView, 'data-action="_psNavFaces"', 'People detected in your photos');
-    html += _navRow('ps-nav-private', 'lock', 'Private', _counts.private, _privateView, 'data-action="_psNavPrivate"', 'Hidden items — encrypted at rest');
-    html += `<div class="ps-nav-group" data-testid="ps-albums-header">Albums
-        <button data-testid="ps-album-new" data-action="_psAlbumCreate" title="New album">${_svg('plus')}</button></div>`;
-    html += _albums.map(a => _navRow(
-        `ps-nav-album-${a.id}`, 'folder', a.name, a.count, _albumView === a.id,
-        `data-action="_psNavAlbum" data-args="[${_jsArg(a.id)}]"`, a.name,
-        `<button class="ps-nav-mini" data-testid="ps-album-share-${a.id}" data-action="_psShareAlbum" data-args="[${_jsArg(a.id)}]" title="Share album with other users">${_svg('share')}</button>`
-        + `<button class="ps-nav-mini" data-testid="ps-album-link-${a.id}" data-action="_psShareAlbumLink" data-args="[${_jsArg(a.id)}]" title="Create a public link (no account needed)">${_svg('link')}</button>`
-        + `<button class="ps-nav-mini" data-testid="ps-album-del-${a.id}" data-action="_psAlbumDelete" data-args="[${_jsArg(a.id)}]" title="Delete album (items stay on disk)">${_svg('close')}</button>`,
-    )).join('');
-    if (_sharedAlbums.length) {
-        html += `<div class="ps-nav-group" data-testid="ps-shared-albums-header">Shared with me</div>`;
-        html += _sharedAlbums.map(a => {
-            const ref = '@' + a.owner + ':' + a.id;
-            return _navRow(
-                `ps-nav-shared-album-${a.owner}-${a.id}`, 'share', a.name, null, _albumView === ref,
-                `data-action="_psNavAlbum" data-args="[${_jsArg(ref)}]"`, `${a.owner} · ${a.name}`,
-                `<span class="ps-nav-mini" title="Read-only — shared by ${_escAttr(a.owner)}">${_svg('lock')}</span>`,
-            );
-        }).join('');
-    }
-    html += `<div class="ps-nav-group" data-testid="ps-folders-header">Folders</div>`;
-    html += _cfg.folders.map((f, i) => _navRow(
-        `ps-nav-folder-${i}`, 'folder', f.name, _counts['f' + i], !_privateView && _currentFolder === f.path,
-        `data-action="_psNavFolder" data-args="[${i}]"`, f.path,
-        `<button class="ps-nav-mini" data-testid="ps-share-folder-${i}" data-action="_psShareFolder" data-args="[${i}]" title="Create public share link for this folder">${_svg('share')}</button>`
-        + `<button class="ps-nav-mini" data-testid="ps-remove-folder-${i}" data-action="_psRemoveFolder" data-args="[${i}]" title="Remove from library">${_svg('close')}</button>`,
-    )).join('');
-    nav.innerHTML = html;
-}
-
-// One sidebar row: tinted icon square + label + optional count + hover actions.
-function _navRow(testid, icon, label, count, active, dataAttr, title, actions) {
-    const cnt = `<span class="ps-nav-count">${count != null && count !== '' ? count : ''}</span>`;
-    return `<div class="ps-nav-item${active ? ' active' : ''}" data-testid="${testid}" ${dataAttr}${title ? ` title="${_escAttr(title)}"` : ''}>
-        <span class="ps-nav-ic">${_svg(icon)}</span>
-        <span class="ps-nav-label">${_escHtml(label)}</span>
-        ${cnt}${actions ? `<span class="ps-nav-actions">${actions}</span>` : ''}
-    </div>`;
-}
-
-// Page title/subtitle for the current scope (top bar heading).
-function _viewTitle() {
-    if (_momentsView) return ['Moments', 'Rediscover your library'];
-    if (_calendarView) return ['Calendar', 'Browse your photos by day'];
-    if (_mapView) return ['Map', 'Where your photos were taken'];
-    if (_facesView) return ['Faces', 'People detected in your photos'];
-    if (_favView) return ['Favorites', 'Everything you starred'];
-    if (_albumView) {
-        const a = _albumMeta();
-        const shared = _sharedAlbumRef();
-        return [a ? a.name : 'Album', shared ? `Shared by ${shared.owner}` : 'Album'];
-    }
-    if (_privateView) return ['Private', 'PIN-protected, encrypted at rest'];
-    if (_cameraView) return [_cameraView, 'Photos from this camera'];
-    if (_currentFolder) return [_baseName(_currentFolder), _currentFolder];
-    return ['All Photos', 'Everything in your library'];
-}
-
-function _updateHeading() {
-    const [title, sub] = _viewTitle();
-    const t = document.getElementById('ps-title');
-    if (t) t.textContent = title;
-    const s = document.getElementById('ps-subtitle');
-    if (s) s.textContent = sub;
-}
-
-function _psNavAll() { _psSelectFolder(''); }
-function _psNavFolder(i) { const f = _cfg.folders[i]; if (f) _psSelectFolder(f.path); }
-
-function _psNavCamera(cam) {
-    _cameraView = cam || null;
-    _momentsView = false;
-    _mapView = false;
-    _facesView = false;
-    _calendarView = false; _calDay = null;
-    _favView = false;
-    _albumView = null;
-    _privateView = false;
-    _currentFolder = '';
-    // The search box shows only the free-text part; the camera chip carries
-    // the rest, so keep the two sources in sync.
-    _query = '';
-    const si = document.getElementById('ps-search-input');
-    if (si) si.value = '';
-    _renderShell();
-}
-
-async function _loadCameras() {
-    // Exclude the camera filter itself so the list shows every camera that
-    // still matches the current folder/search/favourites/album scope.
-    const params = _viewParams();
-    params.delete('sort'); params.delete('camera'); params.delete('day');
-    try {
-        const r = await apiFetch(`/api/gallery/cameras?${params.toString()}`);
-        if (!r.ok || !_active()) return;
-        const d = await r.json();
-        _cameras = d.cameras || [];
-    } catch (e) { _cameras = []; }
-}
-
-// Enter the Private section: only items flagged private are shown.
-// Requires an active PIN session — prompts to create/enter the PIN first.
-async function _psNavPrivate() {
-    if (_privateView && !_query) return;
-    if (!_psToken) {
-        const set = await _psPinStatus();
-        const ok = await _psPinModal(set ? 'enter' : 'create');
-        if (!ok || !_psToken) return;   // cancelled / wrong PIN → stay where we are
-    }
-    _momentsView = false;
-    _mapView = false;
-    _facesView = false;
-    _calendarView = false; _calDay = null;
-    _favView = false;
-    _albumView = null;
-    _privateView = true;
-    _cameraView = null;
-    _currentFolder = '';
-    _query = '';
-    const si = document.getElementById('ps-search-input');
-    if (si) si.value = '';
-    _renderShell();
-}
-
-// Mobile drawer toggle (no-op on desktop — the button is hidden there).
-function _psToggleSidebar() {
-    const sb = document.querySelector('[data-testid="ps-sidebar"]');
-    if (!sb) return;
-    let bd = document.getElementById('ps-sb-backdrop');
-    const open = !sb.classList.contains('open');
-    sb.classList.toggle('open', open);
-    if (open && !bd) {
-        bd = document.createElement('div');
-        bd.id = 'ps-sb-backdrop';
-        bd.style.cssText = 'position:absolute;inset:0;z-index:34;background:rgba(0,0,0,.45);display:none;cursor:pointer;';
-        const shell = _body && _body.querySelector('[data-testid="ps-shell"]');
-        if (shell) { shell.appendChild(bd); bd.onclick = () => _psToggleSidebar(); }
-    }
-    if (bd) bd.style.display = open ? 'block' : 'none';
-}
-
-function _psSelectFolder(path) {
-    // Special views (Calendar, Favorites, Album, Camera, Private, Moments) all
-    // reset `_currentFolder` to '', so a plain "path === _currentFolder" check
-    // used to make the sidebar "All Photos" entry a no-op from those views.
-    const inSpecialView = _privateView || _momentsView || _calendarView || _mapView || _facesView
-        || _favView || _albumView || _cameraView;
-    _privateView = false;
-    _momentsView = false;
-    _mapView = false;
-    _facesView = false;
-    _calendarView = false; _calDay = null;
-    _favView = false;
-    _albumView = null;
-    _cameraView = null;
-    if (!inSpecialView && path === _currentFolder && !_query) return;
-    _currentFolder = path || '';
-    _query = '';
-    _renderShell();
-}
-
-async function _psRemoveFolder(i) {
-    const f = _cfg.folders[i];
-    if (!f) return;
-    if (window.showModalConfirm) {
-        const ok = await window.showModalConfirm('Remove Folder', `Remove "${f.name}" from the PhotoStation library?\nFiles on disk are not deleted.`);
-        if (!ok) return;
-    }
-    await _saveConfigPatch({ folders: _cfg.folders.filter(x => x.path !== f.path) });
-    if (_currentFolder === f.path || _currentFolder.startsWith(f.path + '/')) _currentFolder = '';
-    _counts = {};
-    _renderShell();
-}
-
-// ── Facet chips (subfolders of the current scope) ─────────────────────────────
-
-function _psFacetGo(i) {
-    const f = _facets[i];
-    if (!f) return;
-    // Inside the Private section stay private — folder chips drill down there
-    // too (the backend supports folder scoping with view=private).
-    if (_privateView) { _currentFolder = f.path; _renderShell(); return; }
-    _psSelectFolder(f.path);
-}
-function _psFacetParent() {
-    if (!_facetParent || _facetParent === '/') return;
-    if (_privateView) { _currentFolder = _facetParent; _renderShell(); return; }
-    _psSelectFolder(_facetParent);
-}
-
-function _renderFacets() {
-    const el = document.querySelector('[data-testid="ps-facets"]');
-    if (!el) return;
-    const searchChip = _query
-        ? `<button class="ps-chip" data-testid="ps-search-chip" data-action="_psClearSearch" title="Clear search">${_svg('search')}<span>${_escHtml(_query)}</span>${_svg('close')}</button>`
-        : '';
-    const tagChip = _tagView
-        ? `<button class="ps-chip" data-testid="ps-tag-chip" data-action="_psClearTag" title="Clear tag filter">${_svg('sparkles')}<span>${_escHtml(_tagView)}</span>${_svg('close')}</button>`
-        : '';
-    const blurryChip = _blurryView
-        ? `<button class="ps-chip" data-testid="ps-blurry-chip" data-action="_psClearBlurry" title="Clear blurry filter">${_svg('blur')}<span>Blurry</span>${_svg('close')}</button>`
-        : '';
-    if (_albumView) {
-        const a = _albumMeta();
-        const shared = _sharedAlbumRef();
-        el.innerHTML = `<button class="ps-chip" data-testid="ps-album-chip" data-action="_psNavAll" title="Back to All Photos">${_svg(shared ? 'share' : 'folder')}<span>${_escHtml(a ? a.name : 'Album')}${shared ? ' · ' + _escHtml(shared.owner) : ''}</span>${_svg('close')}</button>${searchChip}${tagChip}${blurryChip}`;
-        el.style.display = 'flex';
-        return;
-    }
-    let html = searchChip + tagChip + blurryChip;
-    if (_cameraView) {
-        html += `<button class="ps-chip" data-testid="ps-camera-chip" data-action="_psNavCamera" data-args="[null]" title="Clear camera filter">${_svg('camera')}<span>${_escHtml(_cameraView)}</span>${_svg('close')}</button>`;
-    }
-    _facetParent = (_currentFolder && _currentFolder !== '/') ? _parentPath(_currentFolder) : '';
-    const isLibraryRoot = _cfg.folders.some(f => f.path === _currentFolder);
-    if (isLibraryRoot || _facetParent === '/') _facetParent = '';
-    if (_facetParent && _facetParent !== '/') {
-        html += `<button class="ps-chip" data-testid="ps-facet-parent" data-action="_psFacetParent">${_svg('arrowUp')}<span>${_escHtml(_baseName(_facetParent))}</span></button>`;
-    }
-    for (let i = 0; i < _facets.length; i++) {
-        const f = _facets[i];
-        // '.' means media sitting directly in the current folder — the grid
-        // already shows it, so the chip would be a no-op.
-        if (f.name === '.') continue;
-        html += `<button class="ps-chip" data-testid="ps-facet-${i}" data-action="_psFacetGo" data-args="[${i}]">${_svg('folder')}<span>${_escHtml(f.name)}</span><span class="ps-chip-count">${f.count}</span></button>`;
-    }
-    el.innerHTML = html;
-    el.style.display = html ? 'flex' : 'none';
-}
-
-// ── Grid tiles + infinite scroll ──────────────────────────────────────────────
-
-// ── Timeline (month-grouped) view ────────────────────────────────────────────
-
-function _monthKeyOf(it) {
-    const ts = it.taken || it.modified;
-    if (!ts) return '';
-    const d = new Date(Number(ts) * 1000);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
-function _monthLabelOf(mk) {
-    const meta = _monthMeta[mk];
-    if (meta && meta.label) return meta.label;
-    const [y, m] = mk.split('-').map(Number);
-    return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-}
-
-function _monthCountText(m) {
-    if (!m) return '';
-    const bits = [];
-    if (m.images) bits.push(`${m.images} photo${m.images === 1 ? '' : 's'}`);
-    if (m.videos) bits.push(`${m.videos} video${m.videos === 1 ? '' : 's'}`);
-    return bits.join(' · ');
-}
-
-function _monthHeaderHtml(mk) {
-    return `<div class="ps-month" data-mk="${mk}">
-        <span class="ps-month-label">${_escHtml(_monthLabelOf(mk))}</span>
-        <span class="ps-month-count" data-testid="ps-month-count-${mk}">${_monthCountText(_monthMeta[mk])}</span>
-        <span class="ps-day-line"></span>
-    </div>`;
-}
-
-// ── Day grouping (grid view, date sort) ──────────────────────────────────────
-// Synology Photos groups the library by day ("Today", "Yesterday", dates) —
-// the month headers stay for the timeline mode.
-function _showDateHeaders() {
-    const sort = _psViewMode === 'timeline' ? 'date_desc' : (_cfg.options.sort || 'date_desc');
-    return sort === 'date_desc' || sort === 'date_asc';
-}
-
-function _dateKeyOf(it) {
-    const ts = it.taken || it.modified;
-    if (!ts) return '';
-    const d = new Date(Number(ts) * 1000);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function _dayLabelOf(dk) {
-    const d = new Date(dk + 'T12:00:00');
-    if (isNaN(d.getTime())) return dk;
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const that = new Date(d); that.setHours(0, 0, 0, 0);
-    const diff = Math.round((today - that) / 86400000);
-    if (diff === 0) return 'Today';
-    if (diff === 1) return 'Yesterday';
-    if (diff === -1) return 'Tomorrow';
-    return d.toLocaleDateString(undefined, {
-        weekday: 'long', day: 'numeric', month: 'long',
-        year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric',
-    });
-}
-
-function _dayHeaderHtml(dk) {
-    return `<div class="ps-day-header" data-day="${dk}">
-        <span class="ps-day-title">${_escHtml(_dayLabelOf(dk))}</span>
-        <span class="ps-day-line"></span>
-    </div>`;
-}
-
-async function _loadMonthsMeta() {
-    if (_fmCollection) return; // File Manager collection — no index-backed counts
-    const myGen = _gen;
-    const params = _viewParams();
-    params.delete('sort'); params.delete('offset'); params.delete('limit');
-    params.delete('day');
-    try {
-        const r = await apiFetch(`/api/gallery/months?${params.toString()}`);
-        if (!r.ok || myGen !== _gen) return; // view changed while loading
-        const d = await r.json();
-        const meta = {};
-        for (const m of d.months || []) meta[m.month] = m;
-        _monthMeta = meta;
-        // Patch counts on headers already rendered.
-        const grid = document.getElementById('ps-grid');
-        if (!grid) return;
-        for (const hdr of grid.querySelectorAll('.ps-month')) {
-            const mk = hdr.dataset.mk;
-            const m = meta[mk];
-            if (!m) continue;
-            const lbl = hdr.querySelector('.ps-month-label');
-            if (lbl) lbl.textContent = _monthLabelOf(mk);
-            const cnt = hdr.querySelector('.ps-month-count');
-            if (cnt) cnt.textContent = _monthCountText(m);
-        }
-    } catch (e) { /* counts are optional */ }
-}
-
-function _psSetViewMode(mode) {
-    if (_psViewMode === mode || !_active()) return;
-    _psViewMode = mode;
-    const sel = document.querySelector('[data-testid="ps-sort"]');
-    if (sel) {
-        sel.disabled = mode === 'timeline';
-        sel.value = mode === 'timeline' ? 'date_desc' : (_cfg.options.sort || 'date_desc');
-    }
-    for (const [id, on] of [['ps-view-grid', mode === 'grid'], ['ps-view-timeline', mode === 'timeline']]) {
-        const b = document.querySelector(`[data-testid="${id}"]`);
-        if (b) b.classList.toggle('on', on);
-    }
-    _reloadView();
-}
-
-function _psNavFavorites() {
-    if (_favView && !_query) return;
-    _favView = true;
-    _albumView = null;
-    _cameraView = null;
-    _privateView = false;
-    _momentsView = false;
-    _mapView = false;
-    _facesView = false;
-    _calendarView = false; _calDay = null;
-    _currentFolder = '';
-    _query = '';
-    const si = document.getElementById('ps-search-input');
-    if (si) si.value = '';
-    _renderShell();
-}
-
-function _psNavAlbum(id) {
-    if (_albumView === id && !_query) return;
-    if (String(id).startsWith('@')) { _selectMode = false; _selected.clear(); }
-    _albumView = id;
-    _cameraView = null;
-    _privateView = false;
-    _momentsView = false;
-    _mapView = false;
-    _facesView = false;
-    _calendarView = false; _calDay = null;
-    _favView = false;
-    _currentFolder = '';
-    _query = '';
-    const si = document.getElementById('ps-search-input');
-    if (si) si.value = '';
-    _renderShell();
-}
-
-// ── Albums (P0.8): named collections of library items ───────────────────────
-
-async function _loadAlbums() {
-    try {
-        const [r, sharedRes] = await Promise.all([
-            apiFetch('/api/gallery/albums'),
-            apiFetch('/api/sharing/incoming?kind=album').catch(() => null),
-        ]);
-        if (!r.ok || !_active()) return;
-        const d = await r.json();
-        _albums = d.albums || [];
-        if (sharedRes && sharedRes.ok) {
-            const sd = await sharedRes.json().catch(() => ({}));
-            _sharedAlbums = (sd.grants || []).map(g => ({
-                owner: g.owner, id: g.resource, name: g.label || g.resource,
-            }));
-        } else {
-            _sharedAlbums = [];
-        }
-    } catch (e) { /* keep the previous list */ }
-}
-
-async function _psShareAlbum(id, e) {
-    if (e && e.stopPropagation) e.stopPropagation();
-    const album = _albums.find(x => x.id === id);
-    if (!album || !_ctx?.share) return;
-    await _ctx.share.open({ kind: 'album', resource: id, label: album.name });
-    await _loadAlbums();
-    _renderSidebar();
-}
-
-// Public share link for the album (issue #5): recipients need no EthOS
-// account. The core resolves the album live on every request and always
-// excludes private/encrypted items; the link dies with the album.
-let _shareLinkUrl = '';
-
-// Pin the shape of a share URL before it is stored, rendered or opened:
-// http(s), any host, exactly one /api/share-links/public/<token> path.
-function _isShareLinkUrl(u) {
-    return typeof u === 'string'
-        && /^https?:\/\/[^/\s]+\/api\/share-links\/public\/[A-Za-z0-9_-]+$/.test(u);
-}
-
-function _psToast(msg, kind) {
-    try { _ctx.notifications.toast(String(msg), kind); } catch (_) { /* window closing */ }
-}
-
-async function _psShareAlbumLink(id, e) {
-    if (e && e.stopPropagation) e.stopPropagation();
-    const album = _albums.find(x => x.id === id);
-    if (!album) return;
-    let d = null;
-    try {
-        d = await apiFetch('/api/share-links', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ album_id: id }),
-        }).then(r => r.json());
-    } catch (err) { /* surfaced below */ }
-    if (!d || !d.token || !_isShareLinkUrl(d.url)) {
-        _psToast('Could not create the public link — update EthOS NAS first', 'error');
-        return;
-    }
-    _shareLinkUrl = d.url;
-    _psShareLinkModal(d);
-}
-
-function _psShareLinkModal(link) {
-    document.getElementById('ps-link-modal')?.remove();
-    // Built with the DOM API (no innerHTML): every value is a text node or a
-    // property assignment, so nothing here can inject markup.
-    const overlay = document.createElement('div');
-    overlay.id = 'ps-link-modal';
-    // 9600 like the PIN/share modals: app windows stack at z ≥ 502 (core window-manager),
-    // so a low z-index here renders the modal behind every other window (ethos-nas #1).
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;';
-    const card = document.createElement('div');
-    card.style.cssText = 'background:var(--surface-1);border:1px solid var(--border);border-radius:14px;width:min(480px,92vw);padding:16px;';
-
-    const title = document.createElement('div');
-    title.style.cssText = 'font-size:14.5px;font-weight:700;color: var(--text-1);margin-bottom:4px;';
-    title.textContent = `Public link — ${link.name}`;
-
-    const note = document.createElement('div');
-    note.style.cssText = 'font-size:12px;color: var(--text-3);margin-bottom:10px;';
-    note.textContent = 'Anyone with this URL can view the album — no account needed. Private items are never included and the link follows the album live.';
-
-    const input = document.createElement('input');
-    input.dataset.testid = 'ps-link-url';
-    input.readOnly = true;
-    input.value = _shareLinkUrl;
-    input.addEventListener('click', () => input.select());
-    input.style.cssText = 'width:100%;box-sizing:border-box;background:var(--surface-2);border:1px solid var(--border);color: var(--text-1);font-size:12.5px;padding:8px 10px;border-radius:8px;font-family:ui-monospace,SFMono-Regular,monospace;';
-
-    const row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:8px;margin-top:12px;';
-    const copyBtn = document.createElement('button');
-    copyBtn.dataset.testid = 'ps-link-copy';
-    copyBtn.textContent = 'Copy link';
-    copyBtn.addEventListener('click', () => _psLinkCopy(copyBtn));
-    copyBtn.style.cssText = 'flex:1;background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.5);color:#60a5fa;font-size:13px;padding:8px;border-radius:8px;cursor:pointer;';
-    const openBtn = document.createElement('button');
-    openBtn.textContent = 'Open';
-    openBtn.addEventListener('click', _psLinkOpen);
-    openBtn.style.cssText = 'background:var(--surface-1);border:1px solid var(--border);color: var(--text-2);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;';
-    const closeBtn = document.createElement('button');
-    closeBtn.textContent = 'Close';
-    closeBtn.addEventListener('click', () => overlay.remove());
-    closeBtn.style.cssText = 'background:var(--surface-1);border:1px solid var(--border);color: var(--text-2);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;';
-
-    row.append(copyBtn, openBtn, closeBtn);
-    card.append(title, note, input, row);
-    overlay.appendChild(card);
-    document.body.appendChild(overlay);
-}
-
-async function _psLinkCopy(button) {
-    try {
-        await navigator.clipboard.writeText(_shareLinkUrl);
-        if (button) {
-            const original = button.textContent;
-            button.textContent = 'Copied';
-            setTimeout(() => { button.textContent = original; }, 1400);
-        }
-    } catch (err) {
-        _psToast('Could not copy — select the URL and copy manually', 'error');
-    }
-}
-
-function _psLinkOpen() {
-    // Only ever opens a validated same-shape share URL, via an anchor click
-    // (no window.open redirect surface).
-    if (!_isShareLinkUrl(_shareLinkUrl)) return;
-    const a = document.createElement('a');
-    a.href = _shareLinkUrl;
-    a.target = '_blank';
-    a.rel = 'noopener';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-}
-
-async function _psAlbumCreate() {
-    const name = await window.showPrompt('New Album', 'Name for the new album:');
-    if (!name || !String(name).trim()) return;
-    const d = await apiFetch('/api/gallery/albums', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }).then(r => r.json()).catch(() => null);
-    if (!d || !d.ok) return;
-    await _loadAlbums();
-    _renderSidebar();
-}
-
-async function _psAlbumDelete(id, e) {
-    if (e && e.stopPropagation) e.stopPropagation();
-    const a = _albums.find(x => x.id === id);
-    if (!a) return;
-    const ok = await window.showModalConfirm('Delete Album', `Delete album "${a.name}"?\nItems stay on disk and in your library.`);
-    if (!ok) return;
-    const d = await apiFetch(`/api/gallery/albums/${id}`, { method: 'DELETE' }).then(r => r.json()).catch(() => null);
-    if (!d || !d.ok) return;
-    const wasViewing = _albumView === id;
-    if (wasViewing) _albumView = null;
-    await _loadAlbums();
-    if (wasViewing) _renderShell(); else _renderSidebar();
-}
-
-function _psAddToAlbumModal() {
-    const paths = [..._selected];
-    if (!paths.length) return;
-    document.getElementById('ps-album-modal')?.remove();
-    const rows = _albums.map(a => `
-        <div data-testid="ps-album-pick-${a.id}" data-action="_psAlbumPick" data-args="[${_jsArg(a.id)}]" style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:8px;cursor:pointer;font-size:13.5px;color: var(--text-1);">
-            <span>${_svg('folder', 'width:14px;height:14px;color:var(--text-3);')}</span><span style="flex:1;">${_escHtml(a.name)}</span><span style="font-size:11px;color: var(--text-3);">${a.count}</span></div>`).join('');
-    const m = document.createElement('div');
-    m.id = 'ps-album-modal';
-    // 9600 like the PIN/share modals — app windows stack at z ≥ 502 (ethos-nas #1).
-    m.style.cssText = 'position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;';
-    m.innerHTML = `
-        <div style="background:var(--surface-1);border:1px solid var(--border);border-radius:14px;width:min(380px,92vw);max-height:70vh;display:flex;flex-direction:column;padding:16px;">
-            <div style="font-size:14.5px;font-weight:700;color: var(--text-1);margin-bottom:4px;">Add to album</div>
-            <div style="font-size:12px;color: var(--text-3);margin-bottom:10px;">${paths.length} item${paths.length === 1 ? '' : 's'} selected</div>
-            <div style="overflow-y:auto;display:flex;flex-direction:column;gap:2px;margin-bottom:10px;">
-                ${rows || '<div style="padding:8px;font-size:13px;color: var(--text-3);">No albums yet — create one below.</div>'}
-            </div>
-            <div style="display:flex;gap:8px;">
-                <button data-testid="ps-album-modal-new" data-action="_psAlbumCreateFromModal" style="flex:1;background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.5);color:#60a5fa;font-size:13px;padding:8px;border-radius:8px;cursor:pointer;">＋ New album</button>
-                <button data-action="_psCloseAlbumModal" style="background:var(--surface-1);border:1px solid var(--border);color: var(--text-2);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;">Cancel</button>
-            </div>
-        </div>`;
-    document.body.appendChild(m);
-}
-
-async function _psAlbumPick(id) {
-    const paths = [..._selected];
-    const d = await apiFetch(`/api/gallery/albums/${id}/add`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths }) }).then(r => r.json()).catch(() => null);
-    document.getElementById('ps-album-modal')?.remove();
-    if (!d || !d.ok) return;
-    await _loadAlbums();
-    _renderSidebar();
-}
-
-async function _psAlbumCreateFromModal() {
-    const name = await window.showPrompt('New Album', 'Name for the new album:');
-    if (!name || !String(name).trim()) return;
-    const d = await apiFetch('/api/gallery/albums', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }).then(r => r.json()).catch(() => null);
-    if (!d || !d.ok) return;
-    // add the selection straight into the fresh album
-    const paths = [..._selected];
-    await apiFetch(`/api/gallery/albums/${d.album.id}/add`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths }) }).then(r => r.json()).catch(() => null);
-    document.getElementById('ps-album-modal')?.remove();
-    await _loadAlbums();
-    _renderSidebar();
-}
-
-async function _psRemoveFromAlbum() {
-    const paths = [..._selected];
-    if (!_albumView || _isSharedAlbum() || !paths.length) return;
-    const d = await apiFetch(`/api/gallery/albums/${_albumView}/remove`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths }) }).then(r => r.json()).catch(() => null);
-    if (!d || !d.ok) return;
-    _selected.clear();
-    await _loadAlbums();
-    _renderSidebar();
-    _reloadView();   // items leave the grid
-}
-
-// Icon as a DOM node (parsed, never injected) so the map/faces states can be
-// built without innerHTML — file names and error messages go in via textContent.
-// The map submodule (#251) consumes it through the host.
-function _svgNode(name) {
-    const markup = _svg(name).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
-    const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
-    const el = doc.documentElement;
-    if (!el || doc.getElementsByTagName('parsererror').length) return document.createComment('icon');
-    return document.importNode(el, true);
-}
-
-// Share a whole library folder as one link → Shared Links app with path pre-filled.
-function _psShareFolder(i, e) {
-    if (e && e.stopPropagation) e.stopPropagation();
-    const f = _cfg.folders[i];
-    if (!f) return;
-    window.__fmShareCtx = { path: f.path, name: f.name };
-    window.openApp('shared-links');
-}
+// ── Sidebar / navigation / facets / month-day helpers → frontend/sidebar.js (#254)
+// ── Albums / share links / welcome → frontend/albums.js (#254)
 
 // ════════════════════════════════════════════
 // APP: PhotoStation — Entry
 // ════════════════════════════════════════════
 
-function _renderWelcome() {
-    if (!_body) return;
-    _body.innerHTML = `
-        <div class="ps-welcome" data-testid="ps-welcome">
-            <div class="ps-welcome-ic">${_svg('camera')}</div>
-            <h2>Welcome to Photos</h2>
-            <p>Add a folder with photos and videos to build your personal library. Everything stays on this NAS — thumbnails, albums, favorites and a private, PIN-encrypted section included.</p>
-            <div class="ps-welcome-actions">
-                <button class="ps-primary-btn" data-testid="ps-welcome-add" data-action="_psShowPicker">${_svg('folderPlus')} Choose folder</button>
-            </div>
-        </div>`;
-}
+// _renderWelcome moved to frontend/albums.js (#254).
 
 async function _initApp(openLightboxIndex) {
-    _ensureStyles();
-    await _loadConfig();
+    _host._ensureStyles();
+    await _host._loadConfig();
     if (!_active()) return;
     if (_fmCollection && _fmCollection.files.length && openLightboxIndex != null) {
-        _renderShell();
+        _host._renderShell();
         setTimeout(() => _lbOpen(openLightboxIndex), 60);
         return;
     }
     if (!_cfg.folders.length && !_currentFolder) {
         // A recipient with no library of their own still needs the sidebar:
         // shared albums live there and are the only thing to browse.
-        await _loadAlbums();
+        await _host._loadAlbums();
         if (!_active()) return;
-        if (_sharedAlbums.length) _renderShell();
-        else _renderWelcome();
+        if (_sharedAlbums.length) _host._renderShell();
+        else _host._renderWelcome();
     } else {
-        _renderShell();
+        _host._renderShell();
     }
 }
 
@@ -1947,7 +505,7 @@ function renderGallery(winBody) {
     // Invalidate any fetch from a previous window instance so its results can
     // never land in the freshly opened view.
     _gen++;
-    _fetchChain = Promise.resolve();
+    _host._resetFetchChain();
     _loadingPage = false;
     _wasScanning = false;
     _items = []; _offset = 0; _total = 0; _facets = []; _query = ''; _privateView = false;
@@ -1987,41 +545,10 @@ function renderGallery(winBody) {
 // APP: PhotoStation — Global exports for inline handlers
 // ════════════════════════════════════════════
 
-window._psNavAll = _psNavAll;
-window._psNavPrivate = _psNavPrivate;
-window._psNavFolder = _psNavFolder;
-window._psSelectFolder = _psSelectFolder;
-window._psRemoveFolder = _psRemoveFolder;
-window._psFacetGo = _psFacetGo;
-window._psFacetParent = _psFacetParent;
-// The grid/selection window exports (_psOnSearch/_tileClick/_favToggle/…)
-// are wired from the host in _initSubmodules() once frontend/grid.js and
-// frontend/grid-actions.js load (#250).
-window._psSetViewMode = _psSetViewMode;
-// The moments/faces window exports (_psNavMoments/_momentsToggleMonth/
-// _psNavFaces) are wired from the host in _initSubmodules() once
-// frontend/moments.js and frontend/faces.js load (#252).
-// The calendar/map window exports (_psNavCalendar/_psNavMap/_psCal*) are
-// wired from the host in _initSubmodules() once frontend/calendar.js and
-// frontend/map.js load (#251).
-window._psNavCamera = _psNavCamera;
-window._psNavFavorites = _psNavFavorites;
-window._psNavAlbum = _psNavAlbum;
-window._psShareAlbum = _psShareAlbum;
-window._psShareAlbumLink = _psShareAlbumLink;
-window._psLinkCopy = _psLinkCopy;
-window._psLinkOpen = _psLinkOpen;
-window._psAlbumCreate = _psAlbumCreate;
-window._psAlbumDelete = _psAlbumDelete;
-window._psAddToAlbumModal = _psAddToAlbumModal;
-window._psAlbumPick = _psAlbumPick;
-window._psAlbumCreateFromModal = _psAlbumCreateFromModal;
-window._psRemoveFromAlbum = _psRemoveFromAlbum;
-// The lightbox window exports (_lbOpen/_lbClose/…) are wired from the host in
-// _initSubmodules() once frontend/lightbox.js loads (#249); the grid/selection
-// exports likewise come from frontend/grid.js + grid-actions.js (#250).
-window._psToggleSidebar = _psToggleSidebar;
-window._psShareFolder = _psShareFolder;
+// Every window export below moved out with its module (#254): the sidebar,
+// shell and albums actions are wired from the host in _initSubmodules() once
+// frontend/sidebar.js, frontend/shell.js and frontend/albums.js load — same
+// names, same allowlist entries, no new actions.
 window.__galleryImages = () => _items;
 
 // ════════════════════════════════════════════
@@ -2034,25 +561,14 @@ window.__galleryImages = () => _items;
 // appended by the dispatcher; nested action buttons keep working because closest()
 // resolves to the innermost [data-action] element (they call stopPropagation anyway).
 
-function _psCloseAlbumModal() {
-    document.getElementById('ps-album-modal')?.remove();
-}
+// _psCloseAlbumModal moved to frontend/albums.js (#254).
 
 const _PS_ACTIONS = {
-    // The _lb* actions are added from the lightbox host in _initSubmodules() (#249);
-    // the grid/selection actions (_tileClick/_favToggle/_psDeleteSelected/…)
-    // come from frontend/grid.js + grid-actions.js there too (#250); the
-    // calendar/map actions (_psNavCalendar/_psNavMap/_psCal*) from
-    // frontend/calendar.js + frontend/map.js (#251); the moments/faces actions
-    // (_psNavMoments/_momentsToggleMonth/_psNavFaces) from frontend/moments.js +
-    // frontend/faces.js (#252).
-    _psAddToAlbumModal, _psAlbumCreate,
-    _psAlbumCreateFromModal, _psAlbumDelete, _psAlbumPick, _psCloseAlbumModal,
-    _psFacetGo, _psFacetParent, _psNavAlbum, _psNavAll,
-    _psNavCamera, _psNavFavorites, _psNavFolder,
-    _psNavPrivate, _psRemoveFolder, _psRemoveFromAlbum,
-    _psSetViewMode, _psShareAlbum, _psShareAlbumLink, _psShareFolder,
-    _psTogglePinSettings: window._psTogglePinSettings, _psToggleSidebar,
+    // Every action moved out with its module (#254): the sidebar/shell/albums
+    // actions are registered from the host in _initSubmodules() alongside their
+    // window exports; the lightbox (#249), grid/selection (#250), calendar/map
+    // (#251) and moments/faces (#252) actions are registered there too. The
+    // allowlist shape is unchanged — no new actions are added.
 };
 
 let _psDelegationInstalled = false;
