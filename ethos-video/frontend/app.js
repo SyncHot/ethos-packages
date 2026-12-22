@@ -715,7 +715,8 @@ class VideoStation {
             return;
         }
         const errors = s.errors.length
-            ? `<div class="vd-error">${s.errors.map((e) => this.esc(e)).join('<br>')}</div>` : '';
+            ? `<div class="vd-error" data-testid="vd-error-banner">${s.errors.map((e) => this.esc(e)).join('<br>')}
+                <button class="vd-btn small" type="button" data-action="retry-load" style="margin-top:8px">${svg('refresh')} Retry</button></div>` : '';
         let html = '';
         switch (s.mode) {
             case 'movies': html = this.moviesHtml(); break;
@@ -1172,6 +1173,15 @@ class VideoStation {
             <div class="vd-toolbar">${this.toolbarHtml(s.library.videos || [])}</div>
             ${this.collectionHtml(this.filterItems(s.library.videos || []), 'library')}
         </div>`;
+    }
+
+    // Re-run the load that populated state.errors: a folder listing when the
+    // error came from one, otherwise the whole bootstrap. Both loaders clear
+    // state.errors on success, so the banner disappears by itself.
+    retryLoad() {
+        const s = this.state;
+        if (s.mode === 'library' && s.path) return this.loadFolder(s.path);
+        return this.loadBootstrap();
     }
 
     async loadFolder(path) {
@@ -2704,6 +2714,8 @@ class VideoStation {
             this.renderView();
         } else if (action === 'close-player') {
             this.stopPlayer();
+        } else if (action === 'retry-load') {
+            this.retryLoad();
         } else if (action === 'player-retry') {
             this.retryPlayer();
         } else if (action === 'player-toggle') {
