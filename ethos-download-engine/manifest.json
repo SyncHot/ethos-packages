@@ -18,7 +18,7 @@
     "port": 8103,
     "path": "/health"
   },
-  "changelog": "1.0.0: first release. Download engine (yt-dlp 2026.10.26, offline wheelhouse) behind a loopback HTTP API: /resolve (metadata + direct URL + format list), /download with live progress (/status, /cancel), optional ffmpeg merge when present on the host. Powers source=engine:<id> routing in the Download Manager.",
+  "changelog": "1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
   "compose": null,
   "files": [
     {

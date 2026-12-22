@@ -18,7 +18,7 @@
     "port": 8102,
     "path": "/health"
   },
-  "changelog": "1.0.0: first release. Local torrent engine (aria2c 1.37.0, static binary bundled for x86_64/aarch64) behind a loopback HTTP API: /add (magnet/.torrent), /status, /files, /pause, /resume, /cancel, /limits, per-file progress and speed limits, session resume across restarts.",
+  "changelog": "1.0.0: first release. Local torrent engine (aria2c, static binary for x86_64/aarch64) behind a loopback HTTP API: /add, /status, /files, /pause, /resume, /cancel, /limits, per-file progress and session resume.",
   "compose": null,
   "files": [
     {
