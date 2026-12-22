@@ -97,7 +97,10 @@ def link_show_argv(name: str) -> list[str]:
 
 
 def tun_add_argv(tap: str) -> list[str]:
-    return ["ip", "tuntap", "add", f"dev={tap}", "mode", "tap"]
+    # Space-separated `dev <name>`: iproute2 6.1 (Debian 12) parses the
+    # `dev=<name>` keyword form as a literal interface name "dev=<name>",
+    # which then never matches the qemu ifname (found on the QA VM, #73).
+    return ["ip", "tuntap", "add", "dev", tap, "mode", "tap"]
 
 
 def tun_del_argv(tap: str) -> list[str]:

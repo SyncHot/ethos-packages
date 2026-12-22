@@ -71,6 +71,10 @@ fi
 # install here must never keep the service from starting. Plain apt (default
 # list dirs): these are small main-suite packages and tap mode is opt-in.
 TAP_PKGS="iproute2 iptables dnsmasq"
+# A fresh container has empty default list dirs (the engine provisioning above
+# uses its own $LISTS), so refresh before installing — best effort, offline or
+# mirror failures just keep the SLIRP fallback.
+apt-get update -qq 2>/dev/null || true
 if ! apt-get -y --no-install-recommends install $TAP_PKGS 2>/dev/null; then
     echo "WARNING: tap prerequisites unavailable; guest networking stays on SLIRP" >&2
 fi

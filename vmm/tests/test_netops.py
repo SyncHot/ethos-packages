@@ -41,8 +41,8 @@ check("bridge add argv",
       netops.bridge_add_argv() == ["ip", "link", "add", "ethosbr0", "type", "bridge"])
 check("bridge address argv",
       netops.bridge_addr_argv() == ["ip", "addr", "add", "172.30.0.1/24", "dev", "ethosbr0"])
-check("tun add argv",
-      netops.tun_add_argv("vmtapabc123") == ["ip", "tuntap", "add", "dev=vmtapabc123", "mode", "tap"])
+check("tun add argv uses the space-separated dev form",
+      netops.tun_add_argv("vmtapabc123") == ["ip", "tuntap", "add", "dev", "vmtapabc123", "mode", "tap"])
 check("tun del argv", "del" in netops.tun_del_argv("vmtapabc123"))
 check("bridge port argv enslaves the tap",
       netops.bridge_port_argv("vmtapabc123")[-2:] == ["master", "ethosbr0"])
