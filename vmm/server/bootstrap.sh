@@ -10,7 +10,16 @@ set -eu
 CACHE=/data/.engine/apt
 LISTS=/data/.engine/lists
 STATE=/data/.engine/state
-PKGS="python3 qemu-system-x86 qemu-utils novnc ovmf"
+# QEMU comes from bookworm-backports: Debian 12 mainline ships the frozen 7.2
+# series, whose SLIRP user-networking inbound path stalls under guest docker
+# bridge/veth churn — hostfwd connections are accepted but never delivered into
+# the guest (ethos-packages#73 / ethos-nas#332). Backports carries the 10.0
+# series on this same image. Rollback: revert this change and recreate the
+# container; apt then resolves the 7.2 series from main again.
+QEMU_PKGS="qemu-system-x86 qemu-utils"
+OTHER_PKGS="python3 novnc ovmf"
+BACKPORTS_SUITE=bookworm-backports
+BACKPORTS_LIST=/etc/apt/sources.list.d/ethos-vmm-backports.list
 
 mkdir -p "$CACHE" "$LISTS/partial" /data/run /data/.engine
 export DEBIAN_FRONTEND=noninteractive
@@ -26,11 +35,17 @@ ready() {
 
 APT_OPTS="-y --no-install-recommends -o Dir::State::lists=$LISTS -o Dir::Cache::archives=$CACHE"
 
+# Recreated on every start so the persisted list dir in $LISTS always knows the
+# backports suite — offline reinstalls from the cache resolve against it too.
+echo "deb http://deb.debian.org/debian ${BACKPORTS_SUITE} main" > "$BACKPORTS_LIST"
+
 if ! ready; then
     mark apt-cache
     if ls "$CACHE"/*.deb >/dev/null 2>&1; then
         echo "reinstalling the engine from the cached packages"
-        apt-get $APT_OPTS --no-download install $PKGS ||
+        apt-get $APT_OPTS --no-download -t "$BACKPORTS_SUITE" install $QEMU_PKGS ||
+            echo "the cache is incomplete, falling back to the network"
+        apt-get $APT_OPTS --no-download install $OTHER_PKGS ||
             echo "the cache is incomplete, falling back to the network"
     fi
 fi
@@ -39,7 +54,8 @@ if ! ready; then
     mark apt-download
     echo "downloading the engine packages (first start only)"
     apt-get -o Dir::State::lists="$LISTS" update -qq
-    apt-get $APT_OPTS install $PKGS
+    apt-get $APT_OPTS -t "$BACKPORTS_SUITE" install $QEMU_PKGS
+    apt-get $APT_OPTS install $OTHER_PKGS
 fi
 
 if ! ready; then
