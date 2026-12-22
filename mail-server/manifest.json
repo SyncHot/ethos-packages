@@ -24,6 +24,9 @@
     "path": "/api/health"
   },
   "changelog": "1.0.0: first release — docker-mailserver (SMTP 25/465/587, IMAPS 993) + Roundcube webmail on :8096, a read-only mailbox directory API and a native EthOS window (shared package shell, light + dark).",
+  "system_requires": [
+    "docker"
+  ],
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/docker-compose.yml",
     "sha256": "a7c62c95b7825e127b24f8955ae8f064e839ddc60ea9d6efd5d289d4ec2212a3"
@@ -53,8 +56,5 @@
       "path": "files/config.env.example",
       "mode": 420
     }
-  ],
-  "system_requires": [
-    "docker"
   ]
 }
