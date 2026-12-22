@@ -95,6 +95,9 @@ detail dialog (or Stop → Start) — devices are re-detected on every start.
 
 ## Changelog
 
+- **1.0.4** — install-dialog caveat: the bundled `ALLOWED_NETWORKS` default allows LAN access without a
+  Plex login until the server is claimed.
+- **1.0.3** — catalog icon moved to the 256 px package-icon template (rounded-square background).
 - **1.0.2** — `ALLOWED_NETWORKS` setting (LAN + Docker ranges) so the claim/setup wizard is reachable
   without host networking, transcode scratch on its own `plex-transcode` volume, and this walkthrough.
 - **1.0.1** — the icon now ships in `files[]`.
