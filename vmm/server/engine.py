@@ -402,8 +402,10 @@ class Engine:
     def _assign_lease(self, vm: dict) -> str:
         """Pin one bridge address per VM MAC and persist it (stable across boots)."""
         network = dict((vm.get("config") or {}).get("network") or {})
-        if network.get("ip"):
+        if network.get("ip") and netops.in_pool(str(network["ip"])):
             return str(network["ip"])
+        # No saved lease, or one from an older bridge subnet — reassign.
+        network.pop("ip", None)
         taken = netops.used_slots(
             [item for item in self._load() if item.get("id") != vm.get("id")])
         slot = next((candidate

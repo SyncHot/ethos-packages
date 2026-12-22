@@ -50,6 +50,10 @@ check("bridge port argv enslaves the tap",
 print("Netfilter argv")
 check("masquerade probes with -C before appending with -A",
       netops.masquerade_argv(check=True)[3] == "-C" and netops.masquerade_argv()[3] == "-A")
+check("in_pool accepts current-pool leases and rejects stale/off-subnet ones (#73)",
+      netops.in_pool(netops.guest_ip(0)) and netops.in_pool(netops.guest_ip(32))
+      and not netops.in_pool("172.30.0.10") and not netops.in_pool("10.200.1.5")
+      and not netops.in_pool("10.200.0.9") and not netops.in_pool("garbage"))
 check("bridge SNAT masquerades container→guest traffic (return-path fix, #73)",
       netops.snat_bridge_argv() == ["iptables", "-t", "nat", "-A", "POSTROUTING",
                                     "-o", "ethosbr0", "-j", "MASQUERADE"]

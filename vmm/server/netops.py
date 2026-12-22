@@ -66,6 +66,24 @@ def guest_ip(slot: int) -> str:
     return f"{GATEWAY.rsplit('.', 1)[0]}.{POOL_FIRST + slot}"
 
 
+def in_pool(address: str) -> bool:
+    """True when `address` sits inside the current bridge lease pool.
+
+    Guards against stale persisted leases after a bridge-subnet change (the
+    tap subnet moved once during #73 development): an off-pool address must
+    never be re-pinned into dnsmasq/DNAT, or the guest lands on a subnet the
+    bridge does not serve.
+    """
+    prefix = f"{GATEWAY.rsplit('.', 1)[0]}."
+    if not str(address).startswith(prefix):
+        return False
+    try:
+        octet = int(str(address).rsplit(".", 1)[1])
+    except ValueError:
+        return False
+    return POOL_FIRST <= octet <= POOL_LAST
+
+
 def used_slots(vms: list[dict]) -> set[int]:
     """Lease slots already assigned to machines (0-based pool indices)."""
     slots = set()
