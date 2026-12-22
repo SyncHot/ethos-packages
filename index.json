@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-22T11:55:20+00:00",
+  "generated_at": "2026-12-22T12:03:00+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -872,8 +872,8 @@
     {
       "id": "lidarr",
       "name": "Lidarr",
-      "version": "1.0.1",
-      "description": "Music library manager and downloader for artists and albums — monitors releases, talks to your download client and files everything into your music library. Runs the LinuxServer build (no vendor image exists) with a config folder that survives updates.",
+      "version": "1.0.2",
+      "description": "Music library manager and downloader for artists and albums — monitors releases, talks to your download client and files everything into your music library. Runs the LinuxServer build (no vendor image exists) with a config folder that survives updates. Note: Lidarr starts with authentication disabled until the first-run wizard is completed — during that window anyone on your LAN can open the app without a login, so finish the wizard and set Forms authentication before leaving it exposed.",
       "icon": "🎧",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/lidarr/icon.svg",
       "category": "media",
@@ -890,9 +890,9 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.1: catalog icon (256 px package-icon template) so the Package Center does not fall back to the emoji. 1.0.0: first release — Lidarr 3.1.6 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
+      "changelog": "1.0.2: install-dialog caveat — Lidarr starts with authentication disabled until the first-run wizard completes, so the LAN port has no login during that window. 1.0.1: catalog icon (256 px package-icon template) so the Package Center does not fall back to the emoji. 1.0.0: first release — Lidarr 3.1.6 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/lidarr/manifest.json",
-      "manifest_sha256": "9c6d6d6542cdeced45bef3695845eefb65b9e45602d9bfd399e4cb2efce23289",
+      "manifest_sha256": "4adc4e6adce99abebf8b8f0205d6512bccd3e917ac12b8b38c258f454dc6ac8f",
       "size_bytes": 3006
     },
     {
