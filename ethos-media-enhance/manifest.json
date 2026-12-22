@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-media-enhance",
   "name": "Media Enhancements",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Face-aware video thumbnails for Files: picks the frame with the largest face and crops around it instead of using a random shot. OpenCV runs in a private environment that only this package installs. Without this package thumbnails still work — EthOS falls back to the first valid frame.",
   "icon": "🎯",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-media-enhance/icon.svg",
@@ -15,15 +15,15 @@
   "runtime": "venv",
   "healthcheck": {
     "scheme": "http",
-    "port": 8097,
+    "port": 8106,
     "path": "/health"
   },
-  "changelog": "1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. Face detection for movie thumbnails moves out of the EthOS core into this package (OpenCV ~130 MB stays out of the core venv). File Station calls it locally and falls back to the first valid frame when it is not installed.",
+  "changelog": "1.0.3: service port moved from 8097 to 8106 — 8097 belongs to mail-server, so both packages can be installed side by side (QA rule S06). 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. Face detection for movie thumbnails moves out of the EthOS core into this package (OpenCV ~130 MB stays out of the core venv). File Station calls it locally and falls back to the first valid frame when it is not installed.",
   "compose": null,
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-media-enhance/server/main.py",
-      "sha256": "6a8e4044b57f3b32aeaceb039176711823110c223147d7d5073dd37101dd4bf1",
+      "sha256": "49ea76f668e1bea8554a49f75ccbbb0d353ac9f8a94de4d23e8c72eed9cf46f0",
       "path": "server/main.py",
       "mode": 420
     },
@@ -36,7 +36,7 @@
   ],
   "python": {
     "entry": "server/main.py",
-    "port": 8097,
+    "port": 8106,
     "requirements": [
       "opencv-python-headless==4.14.0.94"
     ],

@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-22T16:43:08+00:00",
+  "generated_at": "2026-12-22T16:47:58+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -373,7 +373,7 @@
     {
       "id": "ethos-media-enhance",
       "name": "Media Enhancements",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "description": "Face-aware video thumbnails for Files: picks the frame with the largest face and crops around it instead of using a random shot. OpenCV runs in a private environment that only this package installs. Without this package thumbnails still work — EthOS falls back to the first valid frame.",
       "icon": "🎯",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-media-enhance/icon.svg",
@@ -387,9 +387,9 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. Face detection for movie thumbnails moves out of the EthOS core into this package (OpenCV ~130 MB stays out of the core venv). File Station calls it locally and falls back to the first valid frame when it is not installed.",
+      "changelog": "1.0.3: service port moved from 8097 to 8106 — 8097 belongs to mail-server, so both packages can be installed side by side (QA rule S06). 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. Face detection for movie thumbnails moves out of the EthOS core into this package (OpenCV ~130 MB stays out of the core venv). File Station calls it locally and falls back to the first valid frame when it is not installed.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-media-enhance/manifest.json",
-      "manifest_sha256": "102792c76527565b67a30d49a0ee81df0fbbe8fa34fd3ce1cda7547dc2e82fd1",
+      "manifest_sha256": "0635d9431c4b503673d7bc8ff10cd6341a41ffeb505863cc46647d5a748e5c84",
       "size_bytes": 5240
     },
     {
