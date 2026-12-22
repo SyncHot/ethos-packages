@@ -9,7 +9,7 @@
 # What the overlay adds — everything stays inside the container's own network
 # namespace, the host never sees these interfaces:
 #   - /dev/net/tun + NET_ADMIN: the engine creates its private bridge
-#     (ethosbr0 172.30.0.1/24), one tap per VM, dnsmasq for guest DHCP/DNS and
+#     (ethosbr0 10.200.0.1/24), one tap per VM, dnsmasq for guest DHCP/DNS and
 #     kernel DNAT rules replacing qemu SLIRP hostfwd — the inbound delivery
 #     path that stalls under guest docker bridge/veth churn.
 #   - VMM_NET_MODE=tap: the knob. Set VMM_NET_MODE=slirp in .env to force the

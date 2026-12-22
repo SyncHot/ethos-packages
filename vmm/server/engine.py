@@ -476,6 +476,8 @@ class Engine:
             netops.enable_ip_forwarding()
         if netops.run(netops.masquerade_argv(check=True)).returncode != 0:
             self._netop(netops.masquerade_argv())
+        if netops.run(netops.snat_bridge_argv(check=True)).returncode != 0:
+            self._netop(netops.snat_bridge_argv())
         tap = netops.tap_name(vm["id"])
         if not netops.exists(tap):
             self._netop(netops.tun_add_argv(tap))

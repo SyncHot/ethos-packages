@@ -15,7 +15,7 @@ unit-tested without NET_ADMIN, /dev/net/tun or even Linux.
 Layout inside the container netns (all private to it; the host never sees any
 of these interfaces):
 
-    eth0 (docker) ── MASQUERADE/PREROUTING-DNAT ── ethosbr0 172.30.0.1/24
+    eth0 (docker) ── MASQUERADE/PREROUTING-DNAT ── ethosbr0 10.200.0.1/24
                                                       │
                                               vmtap<vm> (one per VM, qemu)
 
@@ -32,8 +32,14 @@ from pathlib import Path
 TUN_DEVICE = Path("/dev/net/tun")
 
 BRIDGE = "ethosbr0"
-SUBNET = "172.30.0.0/24"
-GATEWAY = "172.30.0.1"
+# Deliberately outside docker's default address pool (172.17.0.0/16 ..
+# 172.31.0.0/16): a guest whose docker auto-allocates a compose network from
+# that pool would otherwise collide with the bridge subnet or with the host-
+# side source IP of DNAT'd inbound traffic, and its replies would be trapped
+# by the more specific connected route (QA VM finding, #73: the first package
+# install grabbed 172.18.0.0/16 and blackholed the guest's return path).
+SUBNET = "10.200.0.0/24"
+GATEWAY = "10.200.0.1"
 PREFIX_LEN = 24
 # Static lease pool for guests; dnsmasq also answers dynamic requests inside
 # this range, but the engine pins one address per VM MAC so DNAT rules and the
@@ -116,6 +122,20 @@ def masquerade_argv(*, check: bool = False) -> list[str]:
     verb = "-C" if check else "-A"
     return ["iptables", "-t", "nat", verb, "POSTROUTING",
             "-s", SUBNET, "!", "-o", BRIDGE, "-j", "MASQUERADE"]
+
+
+def snat_bridge_argv(*, check: bool = False) -> list[str]:
+    """SNAT everything leaving through the bridge (container → guest).
+
+    Without this, DNAT'd inbound traffic keeps the docker-side source IP
+    (172.18.0.x): the guest then replies toward an address that its own docker
+    pool may have auto-allocated, blackholing the return path. Masquerading to
+    the bridge address keeps the whole conversation inside conntrack and on
+    the guest's on-link subnet.
+    """
+    verb = "-C" if check else "-A"
+    return ["iptables", "-t", "nat", verb, "POSTROUTING",
+            "-o", BRIDGE, "-j", "MASQUERADE"]
 
 
 def dnat_argv(host_port: int, address: str, guest_port: int, *,
