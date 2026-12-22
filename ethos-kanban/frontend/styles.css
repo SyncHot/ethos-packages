@@ -1,0 +1,32 @@
+/* EthOS Kanban — own palette tokens.
+ * Contract: .github/skills/package-ui "Theme vocabulary — one rule, no drift"
+ * (ethos-packages#64). Values map 1:1 from the EthOS host tokens
+ * (ethos-nas frontend/static/css/tokens.css) so the look stays neutral;
+ * light is the default, :root.dark overrides. `.kb-modal` carries the same
+ * block because the shared form modal renders outside .kb-root. */
+
+.kb-root,
+.kb-modal {
+    color-scheme: light;
+    --kb-bg: #f5f6f7;          /* host --bg-primary */
+    --kb-surface-0: #ffffff;   /* host --surface-0 */
+    --kb-surface-1: #f4f5f7;   /* host --surface-1 */
+    --kb-surface-2: #e8eaed;   /* host --surface-2 */
+    --kb-text-1: #1f2430;      /* host --text-1 */
+    --kb-text-2: #4b5563;      /* host --text-2 */
+    --kb-text-3: #5b6472;      /* host --text-3 */
+    --kb-border: #e3e5e8;      /* host --border */
+}
+
+:root.dark .kb-root,
+:root.dark .kb-modal {
+    color-scheme: dark;
+    --kb-bg: #0a0f1e;
+    --kb-surface-0: #111827;
+    --kb-surface-1: #1a2332;
+    --kb-surface-2: #243044;
+    --kb-text-1: #e2e8f0;
+    --kb-text-2: #a5b3c4;
+    --kb-text-3: #8b98a9;
+    --kb-border: rgba(255, 255, 255, 0.08);
+}

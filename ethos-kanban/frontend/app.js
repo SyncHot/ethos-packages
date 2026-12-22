@@ -46,14 +46,16 @@ function showConfirm(options) {
 function showPrompt(title, message, defaultValue, callback) {
     // The shared form modal is the only dialog implementation a package may use.
     const inputStyle = 'width:100%;box-sizing:border-box;padding:8px 10px;font-size:13px;border-radius:8px;'
-        + 'border:1px solid var(--border);background:var(--surface-0);color:var(--text-1);';
+        + 'border:1px solid var(--kb-border);background:var(--kb-surface-0);color:var(--kb-text-1);';
     return _ctx.modal.form({
         title,
         confirmLabel: 'OK',
         bodyHtml: `
-            <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:var(--text-3);">${escapeHtml(message)}</p>
-            <input name="value" type="text" data-testid="kanban-prompt-input"
-                   value="${escapeAttr(defaultValue || '')}" style="${inputStyle}">`,
+            <div class="kb-modal">
+                <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:var(--kb-text-3);">${escapeHtml(message)}</p>
+                <input name="value" type="text" data-testid="kanban-prompt-input"
+                       value="${escapeAttr(defaultValue || '')}" style="${inputStyle}">
+            </div>`,
         validate: (values) => (String(values.value || '').trim() ? '' : 'Enter a value'),
         onSubmit: async (values) => {
             const value = String(values.value || '').trim();
@@ -138,23 +140,23 @@ export async function renderKanbanPage(body) {
     _bindActions();
 
     body.innerHTML = `
-        <div id="kanbanApp" data-testid="kanban-app" style="height:100%;display:flex;flex-direction:column;background:var(--bg-primary);font-family:system-ui,sans-serif;color:var(--text-1);">
+        <div id="kanbanApp" class="kb-root" data-testid="kanban-app" style="height:100%;display:flex;flex-direction:column;background:var(--kb-bg);font-family:system-ui,sans-serif;color:var(--kb-text-1);">
             <!-- Toolbar -->
-            <div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap;">
-                <h2 style="margin:0;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px;color:var(--text-1);">
+            <div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--kb-border);flex-wrap:wrap;">
+                <h2 style="margin:0;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px;color:var(--kb-text-1);">
                     <span>🗂️</span> Kanban
                 </h2>
                 <select id="kanbanBoardSelect" data-testid="kanban-board-select" aria-label="Select board"
                         data-kanban-act="switch-board"
-                        style="padding:6px 10px;font-size:13px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-1);cursor:pointer;max-width:240px;"></select>
+                        style="padding:6px 10px;font-size:13px;border-radius:8px;border:1px solid var(--kb-border);background:var(--kb-surface-2);color:var(--kb-text-1);cursor:pointer;max-width:240px;"></select>
                 <button class="btn-ghost" data-testid="kanban-new-board-btn" data-kanban-act="new-board" title="Create a new board"
                         style="padding:6px 12px;font-size:12px;border-radius:8px;background:#2563eb;color:white;border:none;cursor:pointer;">+ New Board</button>
                 <button class="btn-ghost" data-testid="kanban-delete-board-btn" data-kanban-act="delete-board" title="Delete current board"
-                        style="padding:6px 10px;font-size:12px;border-radius:8px;background:none;color:var(--text-3);border:1px solid var(--border);cursor:pointer;">🗑</button>
+                        style="padding:6px 10px;font-size:12px;border-radius:8px;background:none;color:var(--kb-text-3);border:1px solid var(--kb-border);cursor:pointer;">🗑</button>
                 <div style="flex:1;"></div>
-                <span id="kanbanBoardMeta" data-testid="kanban-board-meta" style="font-size:11px;color:var(--text-3);"></span>
+                <span id="kanbanBoardMeta" data-testid="kanban-board-meta" style="font-size:11px;color:var(--kb-text-3);"></span>
                 <button class="btn-ghost" data-testid="kanban-refresh-btn" data-kanban-act="refresh" title="Refresh"
-                        style="padding:6px 12px;font-size:12px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-2);cursor:pointer;">🔄</button>
+                        style="padding:6px 12px;font-size:12px;border-radius:8px;border:1px solid var(--kb-border);background:var(--kb-surface-2);color:var(--kb-text-2);cursor:pointer;">🔄</button>
             </div>
 
             <!-- Board area -->
@@ -198,9 +200,9 @@ function window_kanbanRender() {
     if (!board) {
         meta.textContent = '';
         area.innerHTML = `
-            <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--text-3);">
+            <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--kb-text-3);">
                 <div style="font-size:52px;">🗂️</div>
-                <div style="font-size:15px;font-weight:600;color:var(--text-2);">No boards yet</div>
+                <div style="font-size:15px;font-weight:600;color:var(--kb-text-2);">No boards yet</div>
                 <button class="btn-ghost" data-testid="kanban-empty-new-board" data-kanban-act="new-board"
                         style="padding:8px 18px;font-size:13px;border-radius:8px;background:#2563eb;color:white;border:none;cursor:pointer;">+ Create your first board</button>
             </div>`;
@@ -214,7 +216,7 @@ function window_kanbanRender() {
         <div id="kanbanColumns" data-testid="kanban-columns" style="display:flex;gap:12px;align-items:flex-start;height:100%;min-width:min-content;">
             ${board.columns.map((c, i) => _columnHtml(board, c, i)).join('')}
             <button class="btn-ghost" data-testid="kanban-add-column-btn" data-kanban-act="add-column" title="Add a column"
-                    style="padding:10px 16px;font-size:12px;border-radius:10px;border:1px dashed var(--border);background:transparent;color:var(--text-3);cursor:pointer;white-space:nowrap;">+ Add Column</button>
+                    style="padding:10px 16px;font-size:12px;border-radius:10px;border:1px dashed var(--kb-border);background:transparent;color:var(--kb-text-3);cursor:pointer;white-space:nowrap;">+ Add Column</button>
         </div>`;
 
     _bindDragAndDrop();
@@ -227,31 +229,31 @@ function _columnHtml(board, col, index) {
     const countText = limit ? `${col.cards.length}/${limit}` : `${col.cards.length}`;
     const countStyle = atLimit
         ? 'font-size:11px;font-weight:700;color:white;background:#ef4444;padding:1px 8px;border-radius:999px;'
-        : `font-size:11px;font-weight:600;color:${limit ? 'var(--text-1)' : 'var(--text-3)'};background:var(--surface-2);padding:1px 8px;border-radius:999px;`;
+        : `font-size:11px;font-weight:600;color:${limit ? 'var(--kb-text-1)' : 'var(--kb-text-3)'};background:var(--kb-surface-2);padding:1px 8px;border-radius:999px;`;
     const wipTitle = limit ? `WIP limit: ${limit} card(s) — click to change` : 'No WIP limit — click to set one';
     return `
     <div class="kanban-col" data-testid="kanban-col-${escapeAttr(col.id)}" data-column-id="${escapeAttr(col.id)}"
-         style="width:280px;min-width:280px;display:flex;flex-direction:column;background:var(--surface-1);border:1px solid var(--border);border-radius:12px;max-height:100%;">
-        <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border);">
+         style="width:280px;min-width:280px;display:flex;flex-direction:column;background:var(--kb-surface-1);border:1px solid var(--kb-border);border-radius:12px;max-height:100%;">
+        <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--kb-border);">
             <span data-testid="kanban-col-dot-${escapeAttr(col.id)}" style="width:9px;height:9px;border-radius:50%;background:${dot};flex:none;"></span>
             <span class="kanban-col-title" data-testid="kanban-col-title-${escapeAttr(col.id)}" title="Double-click to rename"
                   data-kanban-act="rename-column" data-kanban-on="dblclick" data-kanban-arg="${escapeAttr(col.id)}"
-                  style="font-size:13px;font-weight:700;cursor:default;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-1);">${escapeHtml(col.title)}</span>
+                  style="font-size:13px;font-weight:700;cursor:default;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--kb-text-1);">${escapeHtml(col.title)}</span>
             <span data-testid="kanban-col-count-${escapeAttr(col.id)}" style="${countStyle}">${countText}</span>
             <button class="btn-ghost" data-testid="kanban-col-wip-${escapeAttr(col.id)}" data-kanban-act="set-wip" data-kanban-arg="${escapeAttr(col.id)}" title="${wipTitle}"
-                    style="font-size:11px;padding:2px 5px;color:var(--text-3);background:none;border:none;cursor:pointer;">${limit ? '🔒' : '∞'}</button>
+                    style="font-size:11px;padding:2px 5px;color:var(--kb-text-3);background:none;border:none;cursor:pointer;">${limit ? '🔒' : '∞'}</button>
             <button class="btn-ghost" data-testid="kanban-col-rename-${escapeAttr(col.id)}" data-kanban-act="rename-column" data-kanban-arg="${escapeAttr(col.id)}" title="Rename column"
-                    style="font-size:11px;padding:2px 5px;color:var(--text-3);background:none;border:none;cursor:pointer;">✏️</button>
+                    style="font-size:11px;padding:2px 5px;color:var(--kb-text-3);background:none;border:none;cursor:pointer;">✏️</button>
             <button class="btn-ghost" data-testid="kanban-col-delete-${escapeAttr(col.id)}" data-kanban-act="delete-column" data-kanban-arg="${escapeAttr(col.id)}" title="Delete column"
-                    style="font-size:11px;padding:2px 5px;color:var(--text-3);background:none;border:none;cursor:pointer;">🗑</button>
+                    style="font-size:11px;padding:2px 5px;color:var(--kb-text-3);background:none;border:none;cursor:pointer;">🗑</button>
         </div>
 
         <div class="kanban-col-cards" data-testid="kanban-col-cards-${escapeAttr(col.id)}" data-column-id="${escapeAttr(col.id)}"
              style="flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:8px;min-height:40px;">${col.cards.map(c => _cardHtml(board, col.id, c)).join('')}</div>
 
-        <div style="padding:8px;border-top:1px solid var(--border);">
+        <div style="padding:8px;border-top:1px solid var(--kb-border);">
             <button class="btn-ghost" data-testid="kanban-add-card-btn-${escapeAttr(col.id)}" data-kanban-act="show-composer" data-kanban-arg="${escapeAttr(col.id)}"
-                    style="width:100%;padding:7px;font-size:12px;border-radius:8px;background:none;border:none;color:var(--text-3);cursor:pointer;text-align:left;">+ Add a card</button>
+                    style="width:100%;padding:7px;font-size:12px;border-radius:8px;background:none;border:none;color:var(--kb-text-3);cursor:pointer;text-align:left;">+ Add a card</button>
             <div id="kanbanComposer${escapeAttr(col.id)}" data-testid="kanban-composer-${escapeAttr(col.id)}" style="display:none;margin-top:6px;"></div>
         </div>
     </div>`;
@@ -264,10 +266,10 @@ function _cardHtml(board, colId, card) {
     return `
     <div class="kanban-card" data-testid="kanban-card-${escapeAttr(card.id)}" data-card-id="${escapeAttr(card.id)}" draggable="true"
          data-kanban-act="card-click" data-kanban-arg="${escapeAttr(card.id)}"
-         style="background:var(--surface-0);border:1px solid var(--border);border-radius:9px;padding:10px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15);transition:border-color .12s, transform .12s;">
-        <div data-testid="kanban-card-title-${escapeAttr(card.id)}" style="font-size:13px;font-weight:600;line-height:1.4;color:var(--text-1);word-break:break-word;">${escapeHtml(card.title)}</div>
+         style="background:var(--kb-surface-0);border:1px solid var(--kb-border);border-radius:9px;padding:10px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15);transition:border-color .12s, transform .12s;">
+        <div data-testid="kanban-card-title-${escapeAttr(card.id)}" style="font-size:13px;font-weight:600;line-height:1.4;color:var(--kb-text-1);word-break:break-word;">${escapeHtml(card.title)}</div>
         ${(labels || due) ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;align-items:center;">${labels}${due}</div>` : ''}
-        ${card.description ? '<div style="margin-top:7px;font-size:11px;color:var(--text-3);">💬 has description</div>' : ''}
+        ${card.description ? '<div style="margin-top:7px;font-size:11px;color:var(--kb-text-3);">💬 has description</div>' : ''}
     </div>`;
 }
 
@@ -277,7 +279,7 @@ function _dueBadge(dueDate) {
     const due = new Date(dueDate + 'T00:00:00');
     const overdue = due < today;
     const label = due.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    return `<span data-testid="kanban-card-due" style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;${overdue ? 'background:#b91c1c;color:#ffffff;' : 'background:var(--surface-2);color:var(--text-2);'}">${overdue ? '⚠' : '📅'} ${escapeHtml(label)}</span>`;
+    return `<span data-testid="kanban-card-due" style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;${overdue ? 'background:#b91c1c;color:#ffffff;' : 'background:var(--kb-surface-2);color:var(--kb-text-2);'}">${overdue ? '⚠' : '📅'} ${escapeHtml(label)}</span>`;
 }
 
 // ── Drag & drop (HTML5 DnD with insertion indicator) ─────────────────────────
@@ -487,12 +489,12 @@ function window_kanbanShowComposer(colId) {
 
     host.innerHTML = `
         <textarea data-testid="kanban-composer-input-${escapeAttr(colId)}" placeholder="What needs to be done?" rows="2"
-                  style="width:100%;box-sizing:border-box;padding:8px;font-size:13px;border-radius:8px;border:1px solid var(--border);background:var(--surface-0);color:var(--text-1);resize:none;"></textarea>
+                  style="width:100%;box-sizing:border-box;padding:8px;font-size:13px;border-radius:8px;border:1px solid var(--kb-border);background:var(--kb-surface-0);color:var(--kb-text-1);resize:none;"></textarea>
         <div style="display:flex;gap:6px;margin-top:6px;">
             <button class="btn-ghost" data-testid="kanban-composer-save-${escapeAttr(colId)}" data-kanban-act="composer-save" data-kanban-arg="${escapeAttr(colId)}"
                     style="padding:5px 12px;font-size:12px;border-radius:7px;background:#2563eb;color:white;border:none;cursor:pointer;">Add card</button>
             <button class="btn-ghost" data-testid="kanban-composer-cancel-${escapeAttr(colId)}" data-kanban-act="show-composer" data-kanban-arg="${escapeAttr(colId)}"
-                    style="padding:5px 12px;font-size:12px;border-radius:7px;background:none;color:var(--text-3);border:1px solid var(--border);cursor:pointer;">Cancel</button>
+                    style="padding:5px 12px;font-size:12px;border-radius:7px;background:none;color:var(--kb-text-3);border:1px solid var(--kb-border);cursor:pointer;">Cancel</button>
         </div>`;
     host.style.display = 'block';
     const ta = host.querySelector('textarea');
@@ -563,12 +565,12 @@ function _openCardModal(card) {
     if (!board) return;
     const labelsValue = (card.labels || []).join(', ');
     const inputStyle = 'width:100%;box-sizing:border-box;padding:9px 11px;font-size:13px;border-radius:8px;'
-        + 'border:1px solid var(--border);background:var(--surface-2);color:var(--text-1);';
+        + 'border:1px solid var(--kb-border);background:var(--kb-surface-2);color:var(--kb-text-1);';
     _ctx.modal.form({
         title: 'Edit card',
         confirmLabel: 'Save',
         bodyHtml: `
-            <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="kb-modal" style="display:flex;flex-direction:column;gap:12px;">
                 <input name="title" data-testid="kanban-modal-title" value="${escapeAttr(card.title)}"
                        placeholder="Card title" style="${inputStyle}">
                 <textarea name="description" data-testid="kanban-modal-desc" rows="4" placeholder="Description (optional)"
@@ -639,6 +641,17 @@ if (typeof window.showPrompt !== 'function') window.showPrompt = showPrompt;
 
 // ── Package entry point ───────────────────────────────────────────────────────
 
+// The palette lives in frontend/styles.css (own --kb-* tokens, light + dark)
+// and is served by the core package UI asset endpoint; one <link> per document.
+function _loadStylesheet() {
+    if (document.getElementById('kb-styles')) return;
+    const link = document.createElement('link');
+    link.id = 'kb-styles';
+    link.rel = 'stylesheet';
+    link.href = `/api/packages/${encodeURIComponent(_ctx.pkg.id)}/ui/frontend/styles.css`;
+    document.head.appendChild(link);
+}
+
 export async function render(container, ctx) {
     _ctx = ctx;
     _helpers = {
@@ -646,6 +659,7 @@ export async function render(container, ctx) {
         escapeAttr: ctx.escape.attr,
         jsAttr: ctx.escape.js,
     };
+    _loadStylesheet();
     _state.boards = [];
     _state.boardId = null;
     ctx.log('info', 'Kanban opened');

@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-kanban",
   "name": "Kanban Board",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Boards, columns and cards with drag and drop, labels, due dates and a card editor. Now a Packages app: the board lives in the package's own service and keeps working for every signed-in account. Boards from the built-in version are imported automatically on first start.",
   "icon": "🗂️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-kanban/icon.svg",
@@ -27,7 +27,7 @@
     "port": 8098,
     "path": "/health"
   },
-  "changelog": "1.0.3: no inline onclick/onchange handlers — every action goes through one delegated listener and ids travel as plain attributes instead of JavaScript inside HTML. 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. The Kanban board moves out of the core install into Package Center, using a private Python environment with no third-party dependencies. Boards from the built-in app are imported on first start.",
+  "changelog": "1.0.4: task — internal refactor, no behavior change: the Kanban UI moved to its own --kb-* palette tokens (light + dark) per the package-ui theme vocabulary (ethos-packages#64). 1.0.3: no inline onclick/onchange handlers — every action goes through one delegated listener and ids travel as plain attributes instead of JavaScript inside HTML. 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. The Kanban board moves out of the core install into Package Center, using a private Python environment with no third-party dependencies. Boards from the built-in app are imported on first start.",
   "compose": null,
   "files": [
     {
@@ -38,8 +38,14 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-kanban/frontend/app.js",
-      "sha256": "7ec3868cc0adc32f83c249d9dd9208f1485406834936578885c606a50fa11620",
+      "sha256": "d951315c84abccddccc7077909c0ad86bb968e5c220e269f06e66998432a962a",
       "path": "frontend/app.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-kanban/frontend/styles.css",
+      "sha256": "f5677e5877b68b39b5aed319cfab970949e79c8169c4cf89729e1030a33b03a2",
+      "path": "frontend/styles.css",
       "mode": 420
     },
     {
