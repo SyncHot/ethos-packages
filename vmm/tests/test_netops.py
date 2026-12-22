@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Tap/bridge network primitives — pure argv builders, no NET_ADMIN needed."""
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SERVER = HERE.parent / "server"
+sys.path.insert(0, str(SERVER))
+
+import netops  # noqa: E402
+
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append((name, bool(ok), detail))
+    print(f"  [{'PASS' if ok else 'FAIL'}] {name}" + (f" — {detail}" if detail and not ok else ""))
+
+
+print("Lease pool")
+check("tap name derives from the vm id", netops.tap_name("vm-abc123") == "vmtapabc123")
+check("tap name stays within 15 chars", len(netops.tap_name("vm-" + "x" * 20)) <= 15)
+check("guest ips cover the pool",
+      netops.guest_ip(0) == "172.30.0.10" and netops.guest_ip(32) == "172.30.0.42")
+try:
+    netops.guest_ip(99)
+    ok = False
+except ValueError:
+    ok = True
+check("guest ip refuses an out-of-pool slot", ok)
+
+vms = [
+    {"config": {"network": {"ip": "172.30.0.11"}}},
+    {"config": {"network": {"ip": "10.0.2.15"}}},
+    {"config": {}},
+]
+check("used_slots reads assigned leases only", netops.used_slots(vms) == {1})
+
+print("Interface argv")
+check("bridge add argv",
+      netops.bridge_add_argv() == ["ip", "link", "add", "ethosbr0", "type", "bridge"])
+check("bridge address argv",
+      netops.bridge_addr_argv() == ["ip", "addr", "add", "172.30.0.1/24", "dev", "ethosbr0"])
+check("tun add argv",
+      netops.tun_add_argv("vmtapabc123") == ["ip", "tuntap", "add", "dev=vmtapabc123", "mode", "tap"])
+check("tun del argv", "del" in netops.tun_del_argv("vmtapabc123"))
+check("bridge port argv enslaves the tap",
+      netops.bridge_port_argv("vmtapabc123")[-2:] == ["master", "ethosbr0"])
+
+print("Netfilter argv")
+check("masquerade probes with -C before appending with -A",
+      netops.masquerade_argv(check=True)[3] == "-C" and netops.masquerade_argv()[3] == "-A")
+dnat = netops.dnat_argv(18190, "172.30.0.11", 9000)
+check("dnat argv targets the eth0 published port",
+      dnat[:6] == ["iptables", "-t", "nat", "-A", "PREROUTING", "-i"] and "eth0" in dnat)
+check("dnat argv rewrites to the guest lease", dnat[-1] == "172.30.0.11:9000")
+check("dnat delete form uses -D",
+      netops.dnat_argv(18190, "172.30.0.11", 9000, delete=True)[3] == "-D")
+check("dnat check form uses -C",
+      netops.dnat_argv(18190, "172.30.0.11", 9000, check=True)[3] == "-C")
+
+print("dnsmasq argv")
+args = netops.dnsmasq_argv("/data/run/dnsmasq.hosts", "127.0.0.11",
+                           "/data/run/dnsmasq.pid", "/data/run/dnsmasq.log")
+check("dnsmasq binds the bridge only",
+      "--interface=ethosbr0" in args and "--bind-interfaces" in args)
+check("dnsmasq serves the static lease pool",
+      any(item.startswith("--dhcp-range=172.30.0.10,172.30.0.42") for item in args))
+check("dnsmasq reads the generated lease file",
+      "--conf-file=/data/run/dnsmasq.hosts" in args)
+check("dnsmasq does not read the container resolv.conf", "--no-resolv" in args)
+check("dnsmasq forwards to the configured upstream", "--server=127.0.0.11" in args)
+check("dhcp host line pins mac to lease",
+      netops.dhcp_host_line("52:54:00:AA:BB:CC", "172.30.0.11")
+      == "dhcp-host=52:54:00:aa:bb:cc,172.30.0.11\n")
+
+print("Availability gate")
+check("tap_available is a bool", isinstance(netops.tap_available(), bool))
+joined = " ".join(sum((netops.bridge_add_argv(), netops.tun_add_argv("t"), dnat, args), []))
+check("no shell metacharacters anywhere", not any(ch in joined for ch in ";&|`$"))
+
+failed = [name for name, ok, _ in results if not ok]
+print(f"\n{len(results) - len(failed)}/{len(results)} checks passed")
+sys.exit(1 if failed else 0)

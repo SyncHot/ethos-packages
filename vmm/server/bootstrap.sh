@@ -11,11 +11,12 @@ CACHE=/data/.engine/apt
 LISTS=/data/.engine/lists
 STATE=/data/.engine/state
 # QEMU comes from bookworm-backports: Debian 12 mainline ships the frozen 7.2
-# series, whose SLIRP user-networking inbound path stalls under guest docker
-# bridge/veth churn — hostfwd connections are accepted but never delivered into
-# the guest (ethos-packages#73 / ethos-nas#332). Backports carries the 10.0
-# series on this same image. Rollback: revert this change and recreate the
-# container; apt then resolves the 7.2 series from main again.
+# series. NOTE (refuted 2026-12-22, ethos-packages#73 / ethos-nas#332): the 10.0
+# series did NOT fix the SLIRP inbound stall — a controlled reproduction wedged
+# identically on 10.0.2 (docs/vm-testing.md). The upgrade stays deployed as a
+# harmless version bump; the actual fix is the tap/bridge guest network path
+# (VMM_NET_MODE=tap, see netops.py). Rollback: revert this change and recreate
+# the container; apt then resolves the 7.2 series from main again.
 QEMU_PKGS="qemu-system-x86 qemu-utils"
 OTHER_PKGS="python3 novnc ovmf"
 BACKPORTS_SUITE=bookworm-backports
@@ -62,6 +63,16 @@ if ! ready; then
     mark engine-install-failed
     echo "engine provisioning failed: QEMU, noVNC or python3 is still missing" >&2
     exit 1
+fi
+
+# Optional tap-mode prerequisites (ethos-packages#73): iproute2 + iptables for
+# the bridge/DNAT plumbing and dnsmasq for guest DHCP/DNS. Best effort — when
+# these are missing the engine falls back to SLIRP user networking, so a failed
+# install here must never keep the service from starting. Plain apt (default
+# list dirs): these are small main-suite packages and tap mode is opt-in.
+TAP_PKGS="iproute2 iptables dnsmasq"
+if ! apt-get -y --no-install-recommends install $TAP_PKGS 2>/dev/null; then
+    echo "WARNING: tap prerequisites unavailable; guest networking stays on SLIRP" >&2
 fi
 
 mark ready

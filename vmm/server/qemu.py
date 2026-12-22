@@ -31,6 +31,18 @@ VNC_HOST = "127.0.0.1"
 FORWARD_HOST_RANGE = (18190, 18194)
 MAX_FORWARDS_PER_VM = 3
 
+# Guest network paths (ethos-packages#73 / ethos-nas#332). "slirp" is the
+# historic user-mode path: qemu terminates TCP locally and delivers it into the
+# guest through hostfwd. That inbound delivery stalls under guest docker
+# bridge/veth churn, so "tap" puts the guest on a real bridge inside the engine
+# container's network namespace instead (see netops.py). The knob is the
+# VMM_NET_MODE environment variable; "slirp" stays the default and tap falls
+# back to it whenever /dev/net/tun, NET_ADMIN or the helper binaries are
+# missing.
+NET_MODE_SLIRP = "slirp"
+NET_MODE_TAP = "tap"
+NET_MODES = (NET_MODE_SLIRP, NET_MODE_TAP)
+
 
 def forward_hosts_available(used: set[int]) -> list[int]:
     """Free host ports from FORWARD_HOST_RANGE, in order."""
@@ -72,8 +84,15 @@ def qemu_version() -> str:
 
 
 def build_argv(vm: dict, *, accel: str, qmp_path: str, pid_path: str,
-               vnc_port: int) -> list[str]:
-    """Return the full `qemu-system-x86_64` argument list for one VM."""
+               vnc_port: int, net_mode: str = NET_MODE_SLIRP,
+               tap_name: str = "") -> list[str]:
+    """Return the full `qemu-system-x86_64` argument list for one VM.
+
+    `net_mode="tap"` wires the first NIC to a pre-created tap device attached
+    to the engine bridge (inbound ports are DNAT-ed by the engine, qemu has no
+    hostfwd in this path). Any other value — including a tap name that never
+    materialised — keeps the SLIRP user-mode path with hostfwd forwards.
+    """
     config = vm.get("config") or {}
     name = str(vm.get("name") or vm.get("id") or "vm")[:60]
     memory = max(MIN_MEMORY_MB, int(config.get("memory_mb") or 1024))
@@ -116,15 +135,24 @@ def build_argv(vm: dict, *, accel: str, qmp_path: str, pid_path: str,
     for item in media:
         argv += ["-drive", f"file={item['path']},media=cdrom,readonly=on"]
     for index, nic in enumerate(config.get("nics") or []):
-        options = f"user,id=net{index}"
-        # Guest port forwards ("open http://nas:18190" for the guest's :9000).
-        # QEMU user networking has no other way in: the guest sits behind SLIRP
-        # and nothing on the host can reach it without hostfwd. The host side is
-        # a container port from FORWARD_HOST_RANGE, which docker-compose
-        # publishes 1:1, so the engine never needs to touch the daemon.
-        if index == 0:
-            for forward in nic.get("forwards") or []:
-                options += f",hostfwd=tcp:0.0.0.0:{int(forward['host'])}-:{int(forward['guest'])}"
+        tap = net_mode == NET_MODE_TAP and bool(tap_name) and index == 0
+        if tap:
+            # Tap/bridge path: the guest is a real L2 citizen of the engine
+            # bridge; inbound delivery no longer depends on qemu SLIRP state.
+            # script=no/downscript=no — the engine owns the interface setup.
+            options = (f"tap,id=net{index},ifname={tap_name},"
+                       "script=no,downscript=no")
+        else:
+            options = f"user,id=net{index}"
+            # Guest port forwards ("open http://nas:18190" for the guest's
+            # :9000). QEMU user networking has no other way in: the guest sits
+            # behind SLIRP and nothing on the host can reach it without
+            # hostfwd. The host side is a container port from
+            # FORWARD_HOST_RANGE, which docker-compose publishes 1:1, so the
+            # engine never needs to touch the daemon.
+            if index == 0:
+                for forward in nic.get("forwards") or []:
+                    options += f",hostfwd=tcp:0.0.0.0:{int(forward['host'])}-:{int(forward['guest'])}"
         argv += [
             "-netdev", options,
             "-device", f"virtio-net-pci,netdev=net{index},mac={nic['mac']}",

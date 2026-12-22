@@ -11,12 +11,14 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import netops
 import qemu
 import store
 from qmp import QMP, QMPError
@@ -70,6 +72,17 @@ def safe_path(raw: str, *, must_exist: bool = True) -> Path:
 
 def _mac() -> str:
     return "52:54:00:" + ":".join(f"{secrets.randbelow(256):02x}" for _ in range(3))
+
+
+def net_mode() -> str:
+    """Guest network path knob (ethos-packages#73): VMM_NET_MODE=slirp|tap.
+
+    "slirp" (the default) keeps the historic qemu user-mode hostfwd path;
+    "tap" puts guests on the engine bridge via netops.py. An unrecognised
+    value is treated as the default — a typo must never brick the VMs.
+    """
+    mode = os.environ.get("VMM_NET_MODE", qemu.NET_MODE_SLIRP).strip().lower()
+    return mode if mode in qemu.NET_MODES else qemu.NET_MODE_SLIRP
 
 
 def _next_vnc(used: set[int]) -> int:
@@ -155,6 +168,7 @@ class Engine:
             "media": config.get("media") or [],
             "mac": (config.get("nics") or [{}])[0].get("mac", ""),
             "forwards": qemu.forwards_of(config),
+            "network_ip": (config.get("network") or {}).get("ip", ""),
             "vnc_port": runtime["vnc_port"],
             "accel": qemu.accelerator(),
         }
@@ -352,6 +366,7 @@ class Engine:
                 self._quit(vm)
             except EngineError:
                 pass  # already stopped: deleting a dead VM must still work
+            self._teardown_network(vm)
             for disk in (vm.get("config") or {}).get("disks") or []:
                 directory = Path(disk["path"]).parent
                 if not keep_disks:
@@ -364,6 +379,142 @@ class Engine:
                     pass  # runtime files disappear with the VM
             vms = [item for item in vms if item.get("id") != vm_id]
             self._save(vms)
+
+    # ── tap/bridge guest networking (ethos-packages#73) ─────────────────────
+    # The SLIRP hostfwd inbound path stalls under guest docker bridge/veth
+    # churn (ethos-nas#332 wedge signature). In "tap" mode the guest lives on
+    # a private bridge inside this container's netns and qemu only moves
+    # frames; inbound ports become kernel DNAT rules. Every step is idempotent
+    # so a container restart + autostart rebuilds the whole path, and any
+    # failure falls back to the SLIRP argv instead of refusing to boot.
+
+    DNSMASQ_HOSTS = RUN_DIR / "dnsmasq.hosts"
+    DNSMASQ_PID = RUN_DIR / "dnsmasq.pid"
+    DNSMASQ_LOG = RUN_DIR / "dnsmasq.log"
+
+    @staticmethod
+    def _netop(argv: list[str]) -> None:
+        result = netops.run(argv)
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "command failed").strip()
+            raise RuntimeError(f"{' '.join(argv[:3])} failed: {detail[:200]}")
+
+    def _assign_lease(self, vm: dict) -> str:
+        """Pin one bridge address per VM MAC and persist it (stable across boots)."""
+        network = dict((vm.get("config") or {}).get("network") or {})
+        if network.get("ip"):
+            return str(network["ip"])
+        taken = netops.used_slots(
+            [item for item in self._load() if item.get("id") != vm.get("id")])
+        slot = next((candidate
+                     for candidate in range(netops.POOL_LAST - netops.POOL_FIRST + 1)
+                     if candidate not in taken), None)
+        if slot is None:
+            raise RuntimeError("no free guest lease slot")
+        address = netops.guest_ip(slot)
+        network.update({"mode": qemu.NET_MODE_TAP, "ip": address})
+        vm.setdefault("config", {})["network"] = network
+        # Persist through a fresh read so concurrent edits are not clobbered.
+        vms = self._load()
+        for item in vms:
+            if item.get("id") == vm.get("id"):
+                item.setdefault("config", {})["network"] = network
+                break
+        self._save(vms)
+        return address
+
+    def _dnsmasq_pid(self) -> int | None:
+        try:
+            pid = int(self.DNSMASQ_PID.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            return None
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return None
+        return pid
+
+    def _sync_dnsmasq(self) -> None:
+        """Regenerate the static lease file; start dnsmasq or reload it."""
+        lines = []
+        for item in self._load():
+            config = item.get("config") or {}
+            network = config.get("network") or {}
+            mac = (config.get("nics") or [{}])[0].get("mac", "")
+            if network.get("ip") and mac:
+                lines.append(netops.dhcp_host_line(str(mac), str(network["ip"])))
+        self.DNSMASQ_HOSTS.write_text("".join(lines), encoding="utf-8")
+        pid = self._dnsmasq_pid()
+        if pid is not None:
+            os.kill(pid, signal.SIGHUP)  # re-read the conf-file (leases changed)
+            return
+        upstream = os.environ.get("VMM_DNS_UPSTREAM", "127.0.0.11")
+        result = netops.run(netops.dnsmasq_argv(
+            str(self.DNSMASQ_HOSTS), upstream, str(self.DNSMASQ_PID),
+            str(self.DNSMASQ_LOG)))
+        if result.returncode != 0:
+            raise RuntimeError(
+                f"dnsmasq failed: {(result.stderr or '').strip()[:200]}")
+
+    def _sync_forwards(self, vm: dict, address: str) -> None:
+        """One DNAT rule per forwarded port — the tap-mode replacement for hostfwd."""
+        for forward in qemu.forwards_of(vm.get("config") or {}):
+            host, guest = int(forward["host"]), int(forward["guest"])
+            if netops.run(netops.dnat_argv(host, address, guest,
+                                           check=True)).returncode == 0:
+                continue
+            self._netop(netops.dnat_argv(host, address, guest))
+
+    def _tap_network(self, vm: dict) -> str:
+        if not netops.tap_available():
+            raise RuntimeError("/dev/net/tun or helper binaries missing")
+        if not netops.exists(netops.BRIDGE):
+            self._netop(netops.bridge_add_argv())
+            self._netop(netops.bridge_addr_argv())
+        self._netop(netops.link_up_argv(netops.BRIDGE))
+        if not netops.ip_forwarding():
+            netops.enable_ip_forwarding()
+        if netops.run(netops.masquerade_argv(check=True)).returncode != 0:
+            self._netop(netops.masquerade_argv())
+        tap = netops.tap_name(vm["id"])
+        if not netops.exists(tap):
+            self._netop(netops.tun_add_argv(tap))
+            self._netop(netops.bridge_port_argv(tap))
+        self._netop(netops.link_up_argv(tap))
+        address = self._assign_lease(vm)
+        self._sync_dnsmasq()
+        self._sync_forwards(vm, address)
+        return tap
+
+    def _prepare_network(self, vm: dict) -> tuple[str, str]:
+        """Return (net_mode, tap_name); tap_name is "" on the SLIRP path."""
+        if net_mode() != qemu.NET_MODE_TAP:
+            return qemu.NET_MODE_SLIRP, ""
+        try:
+            return qemu.NET_MODE_TAP, self._tap_network(vm)
+        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+            print(f"tap networking unavailable for {vm.get('id')}: {exc} "
+                  "— falling back to SLIRP user networking", flush=True)
+            return qemu.NET_MODE_SLIRP, ""
+
+    def _teardown_network(self, vm: dict) -> None:
+        """Best effort: drop this VM's DNAT rules and tap on a hard stop."""
+        network = (vm.get("config") or {}).get("network") or {}
+        if network.get("mode") != qemu.NET_MODE_TAP:
+            return
+        address = str(network.get("ip") or "")
+        for forward in qemu.forwards_of(vm.get("config") or {}):
+            try:
+                netops.run(netops.dnat_argv(int(forward["host"]), address,
+                                            int(forward["guest"]), delete=True))
+            except (OSError, subprocess.SubprocessError):
+                pass  # rules die with the container anyway; never block a stop
+        tap = netops.tap_name(vm["id"])
+        if netops.exists(tap):
+            try:
+                netops.run(netops.tun_del_argv(tap))
+            except (OSError, subprocess.SubprocessError):
+                pass
 
     # ── lifecycle ────────────────────────────────────────────────────────────
     def _quit(self, vm: dict) -> None:
@@ -391,9 +542,11 @@ class Engine:
                 (RUN_DIR / f"{vm['id']}{suffix}").unlink()
             except OSError:
                 pass  # no stale runtime file, nothing to clean
+        mode, tap = self._prepare_network(vm)
         argv = qemu.build_argv(
             vm, accel=qemu.accelerator(), qmp_path=runtime["qmp"],
             pid_path=runtime["pid"], vnc_port=runtime["vnc_port"],
+            net_mode=mode, tap_name=tap,
         )
         try:
             result = subprocess.run(argv, capture_output=True, text=True, timeout=60, check=False)
@@ -447,6 +600,7 @@ class Engine:
             deadline = time.time() + 15
             while time.time() < deadline and self.status(vm) != "stopped":
                 time.sleep(0.3)
+            self._teardown_network(vm)
         elif action == "pause":
             time.sleep(0.3)
             return self.status(vm)

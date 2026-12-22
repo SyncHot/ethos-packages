@@ -96,6 +96,33 @@ plain = {**VM, "config": {**VM["config"], "media": []}}
 check("disk-only boot order", "order=c" in qemu.build_argv(
     plain, accel="kvm", qmp_path="/d/q", pid_path="/d/p", vnc_port=5901))
 
+# ── tap/bridge guest networking (ethos-packages#73) ────────────────────────
+# SLIRP hostfwd inbound delivery stalls under guest docker churn; the tap path
+# puts the first NIC on a pre-created tap device and drops hostfwd entirely.
+TAP_VM = {**VM, "config": {**VM["config"], "nics": [
+    {"model": "virtio", "mac": "52:54:00:aa:bb:cc",
+     "forwards": [{"host": 18190, "guest": 9000}]}]}}
+tap_argv = qemu.build_argv(TAP_VM, accel="kvm", qmp_path="/d/q", pid_path="/d/p",
+                           vnc_port=5901, net_mode="tap", tap_name="vmtapabc123")
+check("tap netdev on the first NIC",
+      "tap,id=net0,ifname=vmtapabc123,script=no,downscript=no" in tap_argv)
+check("no hostfwd in tap mode", not any("hostfwd" in item for item in tap_argv))
+check("mac still passed through in tap mode",
+      any("mac=52:54:00:aa:bb:cc" in item for item in tap_argv))
+slirp_argv = qemu.build_argv(TAP_VM, accel="kvm", qmp_path="/d/q",
+                             pid_path="/d/p", vnc_port=5901)
+check("slirp default keeps the hostfwd forward",
+      any("hostfwd=tcp:0.0.0.0:18190-:9000" in item for item in slirp_argv))
+fallback = qemu.build_argv(TAP_VM, accel="kvm", qmp_path="/d/q", pid_path="/d/p",
+                           vnc_port=5901, net_mode="tap", tap_name="")
+check("tap mode without a device falls back to user netdev",
+      any(item.startswith("user,id=net0") and "hostfwd" in item
+          for item in fallback))
+check("unknown net mode falls back to slirp",
+      any("hostfwd=tcp:0.0.0.0:18190-:9000" in item for item in qemu.build_argv(
+          TAP_VM, accel="kvm", qmp_path="/d/q", pid_path="/d/p", vnc_port=5901,
+          net_mode="bridge", tap_name="vmtapabc123")))
+
 
 # ── engine path validation ──────────────────────────────────────────────────
 TMP = Path(tempfile.mkdtemp(prefix="vmm-test-"))
