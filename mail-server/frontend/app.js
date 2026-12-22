@@ -361,6 +361,10 @@ export function render(container, ctx) {
     function renderMailboxes() {
         titleEl.textContent = 'Mailboxes';
         subtitleEl.textContent = 'Accounts found in the mail server configuration.';
+        // One-shot generated first-account note (ethos-packages#89): shown
+        // while the credentials file exists in the mail config volume, so a
+        // fresh install's login is discoverable here instead of container logs.
+        const firstAccount = state.config?.first_account;
         const rows = state.mailboxes.map((item) => `
             <tr>
                 <td class="path" data-testid="ms-mailbox-address">${esc(item.address)}</td>
@@ -385,6 +389,14 @@ export function render(container, ctx) {
                         <tbody>${rows}</tbody>
                     </table>`}
             </section>
+            ${firstAccount ? `
+            <div class="ms-startup" data-testid="ms-first-account">
+                First account provisioned at install:
+                <code data-testid="ms-first-account-address">${esc(firstAccount.address)}</code>
+                · password <code data-testid="ms-first-account-password">${esc(firstAccount.password)}</code><br>
+                Sign in to the webmail and change it — EthOS stops showing this note once the
+                credentials file is removed from the mail config volume.
+            </div>` : ''}
             <div class="ms-startup" data-testid="ms-hint">
                 This window is read-only: it lists the accounts docker-mailserver already knows.
                 Add, remove or change passwords with <code>setup email …</code> inside the

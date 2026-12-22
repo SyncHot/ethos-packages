@@ -6,12 +6,13 @@ authenticated ``/api/packages/mail-server/proxy/`` endpoint — the same
 loopback pattern vmm uses.
 
 The service is strictly read-only. It never touches mail accounts, never sees
-passwords and never writes: it scans the docker-mailserver config volume for
-account files (the FILE provisioner stores ``address:secret`` lines in ``*.cf``
-files) and reports the addresses plus the static port map to the EthOS window.
-If the scan finds nothing — a fresh install, or a layout this version does not
-know yet — the window shows an empty state with the ``setup email add`` hint
-instead of guessing.
+passwords beyond the one-shot generated first-account note and never writes:
+it scans the docker-mailserver config volume for account files (v17 stores
+``address|{hash}`` lines in ``*.cf`` files; older layouts used
+``address:secret``) and reports the addresses plus the static port map to the
+EthOS window. If the scan finds nothing — a layout this version does not know
+yet — the window shows an empty state with the ``setup email add`` hint instead
+of guessing.
 """
 
 import json
@@ -36,8 +37,14 @@ def _webmail_port() -> int:
 
 WEBMAIL_PORT = _webmail_port()
 
-# `address:secret` — the account-file line format docker-mailserver uses.
-ACCOUNT_LINE = re.compile(r"^([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}):")
+# `address|{hash}` (docker-mailserver v17) or `address:secret` (older layouts).
+ACCOUNT_LINE = re.compile(r"^([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})[|:]")
+
+# One-shot generated first-account note written by files/first-account.sh
+# (ethos-packages#89) so a fresh install's credentials are discoverable in the
+# window instead of only in container logs. Read-only; deleting the file hides
+# the note again.
+FIRST_ACCOUNT_FILE = "ethos-first-account.txt"
 
 PORTS = [
     {"port": 25, "service": "SMTP", "description": "Server-to-server delivery"},
@@ -74,6 +81,27 @@ def scan_mailboxes() -> list[dict]:
     return mailboxes
 
 
+def first_account() -> dict | None:
+    """Return the generated first-account note, or None when absent/unreadable."""
+    path = CONFIG_ROOT / FIRST_ACCOUNT_FILE
+    if not path.is_file():
+        return None
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    fields: dict[str, str] = {}
+    for line in text.splitlines():
+        key, _, value = line.partition("=")
+        if key.strip() and value.strip():
+            fields[key.strip()] = value.strip()
+    address = fields.get("address", "")
+    password = fields.get("password", "")
+    if not address or not password:
+        return None
+    return {"address": address, "password": password}
+
+
 def domains(mailboxes: list[dict]) -> list[str]:
     found = {item["domain"] for item in mailboxes}
     if DOMAIN:
@@ -104,6 +132,7 @@ class Handler(BaseHTTPRequestHandler):
                 "domains": domains(scan_mailboxes()),
                 "ports": PORTS,
                 "webmail_port": WEBMAIL_PORT,
+                "first_account": first_account(),
             })
         elif path == "/api/mailboxes":
             mailboxes = scan_mailboxes()

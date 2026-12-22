@@ -7,14 +7,49 @@
 #             native EthOS window through /api/packages/mail-server/proxy/.
 #
 # Domain/hostname come from MAIL_HOSTNAME / MAIL_DOMAIN so an operator can tune
-# them without editing this file (see files/config.env.example). Mailboxes are
-# created with `setup email add` inside the mail container — the window lists
-# whatever exists, it never writes account files itself.
+# them without editing this file (see files/config.env.example). The one-shot
+# `mail-init` service provisions the first account before Dovecot starts
+# (docker-mailserver v17 crash-loops with zero accounts — ethos-packages#89):
+# MAIL_ADMIN_EMAIL/MAIL_ADMIN_PASSWORD from .env, or generated credentials
+# surfaced once through the window. After that the mail container owns the
+# accounts and the window stays a read-only list.
 
 services:
+  mail-init:
+    # One-shot first-account provisioning; same pinned image as `mail`, but
+    # the entrypoint is replaced by files/first-account.sh (see manifest
+    # files[]). Exits 0 once an account exists — idempotent on restarts.
+    image: ghcr.io/docker-mailserver/docker-mailserver:17.0.0-r10
+    container_name: ethos-mail-init
+    hostname: ${MAIL_HOSTNAME:-mail.ethos.lan}
+    restart: "no"
+    entrypoint: ["/bin/bash", "/ethos-first-account.sh"]
+    environment:
+      TZ: ${TZ:-Europe/Warsaw}
+      MAIL_DOMAIN: ${MAIL_DOMAIN:-ethos.lan}
+      MAIL_ADMIN_EMAIL: ${MAIL_ADMIN_EMAIL:-}
+      MAIL_ADMIN_PASSWORD: ${MAIL_ADMIN_PASSWORD:-}
+    volumes:
+      - mail-config:/tmp/docker-mailserver
+      - ./files/first-account.sh:/ethos-first-account.sh:ro
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   mail:
     image: ghcr.io/docker-mailserver/docker-mailserver:17.0.0-r10
     container_name: ethos-mail
+    # Wait for first-account provisioning so Dovecot never starts with zero
+    # accounts (ethos-packages#89); mail-init exits 0 immediately once an
+    # account exists, so restarts pay no cost.
+    depends_on:
+      mail-init:
+        condition: service_completed_successfully
     # docker-mailserver derives its FQDN from the container hostname; the
     # OVERRIDE_HOSTNAME env keeps Postfix/Dovecot consistent even if a runtime
     # ignores `hostname:`.
