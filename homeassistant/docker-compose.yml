@@ -21,6 +21,17 @@ services:
       # survive an update (and a reinstall, unless "delete package data" is ticked).
       - "${ETHOS_PACKAGE_DATA_DIR:-./data}:/config"
     restart: unless-stopped
+    healthcheck:
+      # The HA image ships Python but not curl/wget, so probe with urllib.
+      # `/` answers 200 both before onboarding (redirect to /onboarding) and
+      # after (frontend); urlopen raises on connection refused and 4xx/5xx.
+      test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8123/\", timeout=5)'"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      # First start builds the recorder database and loads integrations; HA
+      # can take a couple of minutes before the web server answers.
+      start_period: 180s
     # HA documents 1 GB as the minimum and 2 GB as a comfortable baseline; 2 GB
     # leaves headroom for a handful of integrations without starving the NAS.
     mem_limit: 2g
