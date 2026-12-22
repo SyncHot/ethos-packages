@@ -143,7 +143,7 @@ function _renderCalendarPanel() {
         </div>
         ${H._calDay ? `<div class="ps-cal-quickbar">
             <button class="ps-cal-qbtn" data-testid="ps-cal-day-prev" data-action="_psCalShiftDay" data-args="[-1]" title="Previous day">${_svg('chevronLeft')}</button>
-            <button class="ps-cal-daychip" data-testid="ps-cal-daychip" data-action="_psCalClearDay" title="Show the whole month again">${_svg('calendar')}<span>${_escHtml(_fmtDate(Date.parse(H._calDay + 'T12:00:00') / 1000))}</span><span style="color:var(--text-3);">· that day only</span>${_svg('close')}</button>
+            <button class="ps-cal-daychip" data-testid="ps-cal-daychip" data-action="_psCalClearDay" title="Show the whole month again">${_svg('calendar')}<span>${_escHtml(_fmtDate(Date.parse(H._calDay + 'T12:00:00') / 1000))}</span><span style="color:var(--ps-muted);">· that day only</span>${_svg('close')}</button>
             <button class="ps-cal-qbtn" data-testid="ps-cal-day-next" data-action="_psCalShiftDay" data-args="[1]" title="Next day">${_svg('chevronRight')}</button>
         </div>` : ''}`;
     const grid = document.getElementById('ps-grid');

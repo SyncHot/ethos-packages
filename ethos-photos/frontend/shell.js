@@ -159,17 +159,17 @@ function _psPinModal(mode) {
         ov.id = 'ps-pin-overlay';
         ov.style.cssText = 'position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px);';
         const inputHtml = fields.map(f => `
-            <label style="display:block;font-size:12px;color:var(--text-3);margin-bottom:4px;">${f.label}</label>
+            <label style="display:block;font-size:12px;color:var(--ps-muted);margin-bottom:4px;">${f.label}</label>
             <input id="${f.id}" type="password" autocomplete="off" spellcheck="false" class="ps-pin-input">`).join('');
         ov.innerHTML = `
-            <div style="width:min(360px,90vw);background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.55);">
-                <div style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--text-1);margin-bottom:6px;">${_svg('lock', 'width:16px;height:16px;')} ${titles[mode]}</div>
-                <div id="ps-pin-hint" style="font-size:12.5px;line-height:1.45;color:var(--text-3);margin-bottom:14px;">${hints[mode]}</div>
+            <div style="width:min(360px,90vw);background:var(--ps-panel);border:1px solid var(--ps-border);border-radius:14px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.55);">
+                <div style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--ps-text);margin-bottom:6px;">${_svg('lock', 'width:16px;height:16px;')} ${titles[mode]}</div>
+                <div id="ps-pin-hint" style="font-size:12.5px;line-height:1.45;color:var(--ps-muted);margin-bottom:14px;">${hints[mode]}</div>
                 ${inputHtml}
                 <div id="ps-pin-error" style="display:none;font-size:12.5px;color:#f87171;margin:-4px 0 10px;"></div>
                 <div style="display:flex;gap:8px;justify-content:flex-end;">
                     <button id="ps-pin-cancel" class="btn-ghost" style="font-size:13px;padding:8px 14px;border-radius:8px;">Cancel</button>
-                    <button id="ps-pin-ok" style="background:var(--accent);border:none;color:#fff;font-size:13px;font-weight:600;padding:8px 18px;border-radius:8px;cursor:pointer;">${mode === 'enter' ? 'Unlock' : 'Save PIN'}</button>
+                    <button id="ps-pin-ok" style="background:var(--ps-accent);border:none;color:#fff;font-size:13px;font-weight:600;padding:8px 18px;border-radius:8px;cursor:pointer;">${mode === 'enter' ? 'Unlock' : 'Save PIN'}</button>
                 </div>
             </div>`;
         document.body.appendChild(ov);

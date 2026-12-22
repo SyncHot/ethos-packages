@@ -82,14 +82,14 @@ function _psShareLinkModal(link) {
     // so a low z-index here renders the modal behind every other window (ethos-nas #1).
     overlay.style.cssText = 'position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;';
     const card = document.createElement('div');
-    card.style.cssText = 'background:var(--surface-1);border:1px solid var(--border);border-radius:14px;width:min(480px,92vw);padding:16px;';
+    card.style.cssText = 'background:var(--ps-panel);border:1px solid var(--ps-border);border-radius:14px;width:min(480px,92vw);padding:16px;';
 
     const title = document.createElement('div');
-    title.style.cssText = 'font-size:14.5px;font-weight:700;color: var(--text-1);margin-bottom:4px;';
+    title.style.cssText = 'font-size:14.5px;font-weight:700;color: var(--ps-text);margin-bottom:4px;';
     title.textContent = `Public link — ${link.name}`;
 
     const note = document.createElement('div');
-    note.style.cssText = 'font-size:12px;color: var(--text-3);margin-bottom:10px;';
+    note.style.cssText = 'font-size:12px;color: var(--ps-muted);margin-bottom:10px;';
     note.textContent = 'Anyone with this URL can view the album — no account needed. Private items are never included and the link follows the album live.';
 
     const input = document.createElement('input');
@@ -97,7 +97,7 @@ function _psShareLinkModal(link) {
     input.readOnly = true;
     input.value = _shareLinkUrl;
     input.addEventListener('click', () => input.select());
-    input.style.cssText = 'width:100%;box-sizing:border-box;background:var(--surface-2);border:1px solid var(--border);color: var(--text-1);font-size:12.5px;padding:8px 10px;border-radius:8px;font-family:ui-monospace,SFMono-Regular,monospace;';
+    input.style.cssText = 'width:100%;box-sizing:border-box;background:var(--ps-surface);border:1px solid var(--ps-border);color: var(--ps-text);font-size:12.5px;padding:8px 10px;border-radius:8px;font-family:ui-monospace,SFMono-Regular,monospace;';
 
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:8px;margin-top:12px;';
@@ -109,11 +109,11 @@ function _psShareLinkModal(link) {
     const openBtn = document.createElement('button');
     openBtn.textContent = 'Open';
     openBtn.addEventListener('click', _psLinkOpen);
-    openBtn.style.cssText = 'background:var(--surface-1);border:1px solid var(--border);color: var(--text-2);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;';
+    openBtn.style.cssText = 'background:var(--ps-panel);border:1px solid var(--ps-border);color: var(--ps-text-2);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;';
     const closeBtn = document.createElement('button');
     closeBtn.textContent = 'Close';
     closeBtn.addEventListener('click', () => overlay.remove());
-    closeBtn.style.cssText = 'background:var(--surface-1);border:1px solid var(--border);color: var(--text-2);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;';
+    closeBtn.style.cssText = 'background:var(--ps-panel);border:1px solid var(--ps-border);color: var(--ps-text-2);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;';
 
     row.append(copyBtn, openBtn, closeBtn);
     card.append(title, note, input, row);
@@ -175,22 +175,22 @@ function _psAddToAlbumModal() {
     if (!paths.length) return;
     document.getElementById('ps-album-modal')?.remove();
     const rows = H._albums.map(a => `
-        <div data-testid="ps-album-pick-${a.id}" data-action="_psAlbumPick" data-args="[${_jsArg(a.id)}]" style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:8px;cursor:pointer;font-size:13.5px;color: var(--text-1);">
-            <span>${_svg('folder', 'width:14px;height:14px;color:var(--text-3);')}</span><span style="flex:1;">${_escHtml(a.name)}</span><span style="font-size:11px;color: var(--text-3);">${a.count}</span></div>`).join('');
+        <div data-testid="ps-album-pick-${a.id}" data-action="_psAlbumPick" data-args="[${_jsArg(a.id)}]" style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:8px;cursor:pointer;font-size:13.5px;color: var(--ps-text);">
+            <span>${_svg('folder', 'width:14px;height:14px;color:var(--ps-muted);')}</span><span style="flex:1;">${_escHtml(a.name)}</span><span style="font-size:11px;color: var(--ps-muted);">${a.count}</span></div>`).join('');
     const m = document.createElement('div');
     m.id = 'ps-album-modal';
     // 9600 like the PIN/share modals — app windows stack at z ≥ 502 (ethos-nas #1).
     m.style.cssText = 'position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;';
     m.innerHTML = `
-        <div style="background:var(--surface-1);border:1px solid var(--border);border-radius:14px;width:min(380px,92vw);max-height:70vh;display:flex;flex-direction:column;padding:16px;">
-            <div style="font-size:14.5px;font-weight:700;color: var(--text-1);margin-bottom:4px;">Add to album</div>
-            <div style="font-size:12px;color: var(--text-3);margin-bottom:10px;">${paths.length} item${paths.length === 1 ? '' : 's'} selected</div>
+        <div style="background:var(--ps-panel);border:1px solid var(--ps-border);border-radius:14px;width:min(380px,92vw);max-height:70vh;display:flex;flex-direction:column;padding:16px;">
+            <div style="font-size:14.5px;font-weight:700;color: var(--ps-text);margin-bottom:4px;">Add to album</div>
+            <div style="font-size:12px;color: var(--ps-muted);margin-bottom:10px;">${paths.length} item${paths.length === 1 ? '' : 's'} selected</div>
             <div style="overflow-y:auto;display:flex;flex-direction:column;gap:2px;margin-bottom:10px;">
-                ${rows || '<div style="padding:8px;font-size:13px;color: var(--text-3);">No albums yet — create one below.</div>'}
+                ${rows || '<div style="padding:8px;font-size:13px;color: var(--ps-muted);">No albums yet — create one below.</div>'}
             </div>
             <div style="display:flex;gap:8px;">
                 <button data-testid="ps-album-modal-new" data-action="_psAlbumCreateFromModal" style="flex:1;background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.5);color:#60a5fa;font-size:13px;padding:8px;border-radius:8px;cursor:pointer;">＋ New album</button>
-                <button data-action="_psCloseAlbumModal" style="background:var(--surface-1);border:1px solid var(--border);color: var(--text-2);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;">Cancel</button>
+                <button data-action="_psCloseAlbumModal" style="background:var(--ps-panel);border:1px solid var(--ps-border);color: var(--ps-text-2);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;">Cancel</button>
             </div>
         </div>`;
     document.body.appendChild(m);

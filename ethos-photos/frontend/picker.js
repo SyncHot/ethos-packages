@@ -48,7 +48,7 @@ async function _psShowPicker() {
         <div class="ps-picker-bc" data-testid="ps-picker-bc"></div>
         <div id="ps-picker-list" class="ps-picker-list"></div>
         <div class="ps-picker-foot">
-            <span data-testid="ps-picker-count" style="font-size:12.5px;color:var(--text-2);"></span>
+            <span data-testid="ps-picker-count" style="font-size:12.5px;color:var(--ps-text-2);"></span>
             <div style="display:flex;gap:8px;">
                 <button data-testid="ps-picker-cancel" data-action="_psHidePicker" class="ps-text-btn">Cancel</button>
                 <button data-testid="ps-picker-add" data-action="_psAddSelected" class="ps-primary-btn" style="height:34px;font-size:12.5px;">Add selected</button>
@@ -91,14 +91,14 @@ function _psRenderPickerBc() {
     const el = document.querySelector('[data-testid="ps-picker-bc"]');
     if (!el) return;
     const parts = _pickerPath.split('/').filter(Boolean);
-    let html = `<span data-action="_psBrowseTo" data-args="[${_jsArg('/')}]" style="cursor:pointer;color: var(--text-2);">/</span>`;
+    let html = `<span data-action="_psBrowseTo" data-args="[${_jsArg('/')}]" style="cursor:pointer;color: var(--ps-text-2);">/</span>`;
     let acc = '';
     for (let i = 0; i < parts.length; i++) {
         const p = parts[i];
         acc += '/' + p;
         // The leading "/" already acts as the separator for the first part.
-        if (i > 0) html += `<span style="color: var(--text-3);">/</span>`;
-        html += `<span data-action="_psBrowseTo" data-args="[${_jsArg(acc)}]" style="cursor:pointer;color:${acc === _pickerPath ? 'var(--text-1)' : 'var(--text-2)'};">${_escHtml(p)}</span>`;
+        if (i > 0) html += `<span style="color: var(--ps-muted);">/</span>`;
+        html += `<span data-action="_psBrowseTo" data-args="[${_jsArg(acc)}]" style="cursor:pointer;color:${acc === _pickerPath ? 'var(--ps-text)' : 'var(--ps-text-2)'};">${_escHtml(p)}</span>`;
     }
     el.innerHTML = html;
 }
