@@ -43,6 +43,30 @@ check("console port comes from ctx", "ctx.apiFetch('/api/containers')" in source
 # A wrong host port is worse than no console: 8094 only exists in the container.
 check("container port is rejected as a host port", "!== 8094" in source)
 
+print("Shared UI helpers (audit #40 F1-F3)")
+# Destructive delete must go through the core's unified modal; window.confirm
+# is only an older-core fallback inside confirmAction.
+check("delete confirms via ctx.modal.confirm", "ctx.modal.confirm" in source)
+check("no bare window.confirm gate", "if (!window.confirm(" not in source)
+check("confirm fallback exists for old cores", "window.confirm(`${title}" in source)
+# The delete dialog must say the disk file goes away too.
+check("delete warning mentions the disk file", "disk file will be permanently removed" in source)
+# notify() must never silently drop a message: ctx.notifications.toast is the
+# only allowed notification surface (docs/packages.md).
+check("notify falls back to notifications.toast", "ctx.notifications.toast(message, kind)" in source)
+# Failure paths report through the unified Logs app instead of vanishing.
+check("failures log via ctx.log/ctx.logger", "ctx.log('error', what, detail)" in source)
+check("all named failure paths log", all(
+    marker in source for marker in (
+        "logFailure('VM Manager refresh failed'",
+        "logFailure('Storage listing failed'",
+        "logFailure(`VM action '",
+        "logFailure('VM delete failed'",
+        "logFailure('Console open failed'",
+        "logFailure('VM save failed'",
+        "logFailure('VM create failed'",
+    )))
+
 print("Syntax")
 node = shutil.which("node")
 if node:

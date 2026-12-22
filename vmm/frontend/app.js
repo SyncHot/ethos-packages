@@ -366,7 +366,47 @@ export function render(container, ctx) {
 
     // ── plumbing ────────────────────────────────────────────────────────────
     function notify(message, kind) {
-        if (typeof ctx.notify === 'function') ctx.notify(message, kind);
+        if (typeof ctx.notify === 'function') { ctx.notify(message, kind); return; }
+        // docs/packages.md: ctx.notifications is the only allowed notification
+        // surface — fall back to its toast so a message is never silently dropped.
+        if (ctx.notifications && typeof ctx.notifications.toast === 'function') {
+            ctx.notifications.toast(message, kind);
+        }
+    }
+
+    /**
+     * Confirmation for anything that throws data away. The core's unified modal
+     * is the canonical dialog (packages must not hand-roll their own); older
+     * cores fall back to window.confirm so a delete is never silent.
+     */
+    function confirmAction(title, message, okText = 'Delete') {
+        if (ctx.modal && typeof ctx.modal.confirm === 'function') {
+            return new Promise((resolve) => {
+                try {
+                    ctx.modal.confirm({
+                        title,
+                        message,
+                        okText,
+                        danger: true,
+                        onConfirm: () => resolve(true),
+                        onCancel: () => resolve(false),
+                    });
+                } catch (_) { resolve(window.confirm(`${title}\n\n${message}`)); }
+            });
+        }
+        return Promise.resolve(window.confirm(`${title}\n\n${message}`));
+    }
+
+    /**
+     * Report a failure through the unified Logs app (app="pkg:vmm") so API and
+     * engine errors survive a window refresh instead of vanishing with the
+     * inline status line. ctx.log is the native-package contract; ctx.logger
+     * is the older alias.
+     */
+    function logFailure(what, err) {
+        const detail = failure(err);
+        if (typeof ctx.log === 'function') ctx.log('error', what, detail);
+        else if (ctx.logger && typeof ctx.logger.error === 'function') ctx.logger.error(`${what}: ${detail}`);
     }
 
     function say(text, kind = '') {
@@ -440,6 +480,7 @@ export function render(container, ctx) {
             if (starting) {
                 say('The engine is starting. The first run installs QEMU and noVNC — this can take a few minutes; the window refreshes automatically.', '');
             } else {
+                logFailure('VM Manager refresh failed', err);
                 say(failure(err), 'error');
             }
         }
@@ -598,6 +639,7 @@ export function render(container, ctx) {
             state.storagePath = payload.path;
             renderStorage(payload);
         } catch (err) {
+            logFailure('Storage listing failed', err);
             say(failure(err), 'error');
         }
     }
@@ -613,6 +655,7 @@ export function render(container, ctx) {
             await refresh(true);
             say('');
         } catch (err) {
+            logFailure(`VM action '${action}' failed`, err);
             say(failure(err), 'error');
             notify(failure(err), 'error');
         } finally {
@@ -621,12 +664,16 @@ export function render(container, ctx) {
     }
 
     async function removeVm(vmId, name) {
-        if (!window.confirm(`Delete ${name}? The disk is removed from the share.`)) return;
+        const ok = await confirmAction(
+            `Delete ${name}?`,
+            'The virtual machine and its disk file will be permanently removed from the share. This cannot be undone.');
+        if (!ok) return;
         try {
             await ctx.proxy(`api/vms/${encodeURIComponent(vmId)}`, { method: 'DELETE' });
             notify(`${name} deleted`, 'success');
             await refresh(true);
         } catch (err) {
+            logFailure('VM delete failed', err);
             say(failure(err), 'error');
         }
     }
@@ -704,6 +751,7 @@ export function render(container, ctx) {
             consoleFrame.src = url;
             $('[data-console-note]').textContent = '';
         } catch (err) {
+            logFailure('Console open failed', err);
             say(failure(err), 'error');
         }
     }
@@ -772,6 +820,7 @@ export function render(container, ctx) {
                 say('');
                 await refresh(true);
             } catch (err) {
+                logFailure('VM save failed', err);
                 formError.textContent = failure(err);
             }
             return;
@@ -808,6 +857,7 @@ export function render(container, ctx) {
             say('');
             await refresh(true);
         } catch (err) {
+            logFailure('VM create failed', err);
             formError.textContent = failure(err);
         }
     }
