@@ -96,8 +96,23 @@ def build_argv(vm: dict, *, accel: str, qmp_path: str, pid_path: str,
     ]
     if config.get("firmware") == "uefi" and UEFI_CODE.exists():
         argv += ["-drive", f"if=pflash,format=raw,readonly=on,file={UEFI_CODE}"]
-    for disk in config.get("disks") or []:
-        argv += ["-drive", f"file={disk['path']},if=virtio,format=qcow2,cache=writeback,discard=unmap"]
+    # Disks run cache=none + aio=native on a dedicated iothread. The old
+    # cache=writeback let guest writes pile up in the host page cache charged to
+    # qemu (RSS grew toward 2/3 of guest RAM); under host swap pressure the
+    # virtio-blk/writeback path then stalled with vCPUs idle and wedged the
+    # guest during sustained write load (ethos-packages#68 / ethos-nas#332).
+    # O_DIRECT keeps qemu out of the page-cache accounting; the iothread keeps
+    # block I/O off the QEMU main loop so a slow disk cannot stall the VNC/QMP
+    # control path either. `if=none` + explicit virtio-blk-pci is what lets the
+    # drive name an iothread (a plain `-drive if=virtio` cannot).
+    for index, disk in enumerate(config.get("disks") or []):
+        iothread = f"iothread{index}"
+        drive_id = f"hostdisk{index}"
+        argv += ["-object", f"iothread,id={iothread}"]
+        argv += ["-drive",
+                 f"file={disk['path']},if=none,id={drive_id},format=qcow2,"
+                 f"cache=none,aio=native,discard=unmap"]
+        argv += ["-device", f"virtio-blk-pci,drive={drive_id},iothread={iothread}"]
     for item in media:
         argv += ["-drive", f"file={item['path']},media=cdrom,readonly=on"]
     for index, nic in enumerate(config.get("nics") or []):

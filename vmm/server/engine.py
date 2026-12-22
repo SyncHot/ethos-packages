@@ -455,6 +455,48 @@ class Engine:
             return self.status(vm)
         return self.status(vm)
 
+    # ── wedge diagnostics ────────────────────────────────────────────────────
+    def screendump(self, vm_id: str) -> tuple[bytes, str]:
+        """Capture the guest framebuffer through QMP `screendump`.
+
+        The capture runs in the QEMU main loop, not in the guest, so it still
+        works while the guest itself is unresponsive — that is exactly when the
+        image is needed as wedge evidence (ethos-packages#68). Deliberately no
+        `status()` pre-check: a VM whose QMP socket answers is capturable, and
+        a dead socket surfaces as a clear QMP error instead of a misleading
+        "not running". QEMU writes the file itself, so the target must be a
+        path inside the engine container (RUN_DIR = /data/run); it is removed
+        right after reading so no stale capture survives.
+        """
+        with self.lock:
+            vm = self._find(self._load(), vm_id)
+        target = RUN_DIR / f"{vm_id}-console.ppm"
+        try:
+            target.unlink()
+        except OSError:
+            pass  # never serve a capture left over from an earlier attempt
+        try:
+            QMP(self.runtime(vm)["qmp"], timeout=15.0).execute(
+                "screendump", filename=str(target))
+        except QMPError as exc:
+            raise EngineError(f"QMP screendump failed: {exc}", 502) from exc
+        try:
+            data = target.read_bytes()
+        except OSError as exc:
+            raise EngineError(
+                "QEMU accepted screendump but wrote no image", 502) from exc
+        finally:
+            try:
+                target.unlink()
+            except OSError:
+                pass  # the bytes are already in memory; nothing to clean
+        if not data:
+            raise EngineError("QEMU returned an empty screendump", 502)
+        # QEMU writes PPM/PBM; newer builds may produce PNG — detect, do not guess.
+        content_type = ("image/png" if data.startswith(b"\x89PNG")
+                        else "image/x-portable-pixmap")
+        return data, content_type
+
     def recover(self) -> None:
         """Start the VMs marked autostart; the container restarted under us."""
         with self.lock:

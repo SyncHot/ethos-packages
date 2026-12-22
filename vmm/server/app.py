@@ -43,6 +43,18 @@ TICKET_TTL = 120
 ENGINE = engine_module.Engine()
 
 
+class _Raw:
+    """Marker payload: send the bytes verbatim instead of JSON-encoding them.
+
+    Used by the screendump route, where the evidence is an image and a plain
+    `curl -o` must work without base64 decoding.
+    """
+
+    def __init__(self, data: bytes, content_type: str) -> None:
+        self.data = data
+        self.content_type = content_type
+
+
 def _secret() -> bytes:
     try:
         value = SECRET_FILE.read_bytes().strip()
@@ -107,7 +119,12 @@ class _Base(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def send_text(self, text: str, status: int = 200, content_type: str = "text/html; charset=utf-8") -> None:
-        body = text.encode("utf-8")
+        self._send_raw(text.encode("utf-8"), content_type, status)
+
+    def send_bytes(self, body: bytes, content_type: str) -> None:
+        self._send_raw(body, content_type, 200)
+
+    def _send_raw(self, body: bytes, content_type: str, status: int) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -162,9 +179,12 @@ class ApiHandler(_Base):
             sys.stderr.write(f"api error {method} {path}: {exc}\n")
             self.send_json({"detail": f"Engine error: {exc}"}, 500)
         else:
-            self.send_json(payload, status)
+            if isinstance(payload, _Raw):
+                self.send_bytes(payload.data, payload.content_type)
+            else:
+                self.send_json(payload, status)
 
-    def _route(self, method: str, path: str, query: dict) -> tuple[dict, int]:
+    def _route(self, method: str, path: str, query: dict) -> tuple[dict | _Raw, int]:
         if method == "GET" and path == "/api/health":
             step = provisioning_step()
             if step != "ready":
@@ -200,6 +220,11 @@ class ApiHandler(_Base):
             if len(parts) == 2 and parts[1] == "action" and method == "POST":
                 action = str(self.read_json().get("action") or "").strip().lower()
                 return {"item": ENGINE.action(vm_id, action)}, 200
+            if len(parts) == 2 and parts[1] == "screendump" and method == "GET":
+                # Wedge diagnostics: the guest framebuffer via QMP, capturable
+                # while the guest itself is unresponsive (ethos-packages#68).
+                data, content_type = ENGINE.screendump(vm_id)
+                return _Raw(data, content_type), 200
         raise engine_module.EngineError(f"Unknown endpoint: {method} {path}", 404)
 
 

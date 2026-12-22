@@ -71,6 +71,17 @@ check("memory rendered", argv[argv.index("-m") + 1] == "4096")
 check("vnc on loopback", "127.0.0.1:3" in argv)
 check("qmp unix socket", any(item.startswith("unix:/data/run/vm-abc123.qmp") for item in argv))
 check("disk drive present", any("file=/vmhost/mnt/nas/ethos-vm/vm-abc123/disk0.qcow2" in item for item in argv))
+# cache=writeback let guest writes pile up in the host page cache charged to
+# qemu and wedged the guest under sustained write load (ethos-packages#68).
+disk_drives = [item for item in argv if item.startswith("file=")]
+check("no cache=writeback anywhere", not any("cache=writeback" in item for item in argv))
+check("disk uses cache=none + aio=native",
+      any("cache=none" in item and "aio=native" in item and "if=none" in item
+          for item in disk_drives), str(disk_drives))
+check("disk keeps discard=unmap", any("discard=unmap" in item for item in disk_drives))
+check("dedicated iothread object", "-object" in argv and "iothread,id=iothread0" in argv)
+check("virtio-blk device bound to the iothread",
+      "virtio-blk-pci,drive=hostdisk0,iothread=iothread0" in argv)
 check("iso attached", any("media=cdrom" in item for item in argv))
 check("boots cdrom first with media", "order=dc" in argv)
 check("mac passed through", any("mac=52:54:00:aa:bb:cc" in item for item in argv))
@@ -135,6 +146,85 @@ check("ticket is bound to the VM", not app_module.verify_ticket("vm-other", tick
 check("garbage ticket rejected", not app_module.verify_ticket("vm-abc123", "nope"))
 expired = f"{1}.{'a' * 40}"
 check("expired ticket rejected", not app_module.verify_ticket("vm-abc123", expired))
+
+print("QMP screendump (wedge diagnostics)")
+import json as _json  # noqa: E402
+import socket as _socket  # noqa: E402
+import threading as _threading  # noqa: E402
+
+SCR_VM = {
+    "id": "vm-scr",
+    "name": "screendump",
+    "autostart": True,
+    "created_at": "2026-12-22T00:00:00+00:00",
+    "updated_at": "2026-12-22T00:00:00+00:00",
+    "config": {
+        "vcpu": 1, "memory_mb": 512, "firmware": "bios",
+        "disks": [{"id": "disk0", "path": "/vmhost/mnt/share/d.qcow2",
+                   "format": "qcow2", "bus": "virtio", "size_gb": 8}],
+        "media": [],
+        "nics": [{"model": "virtio", "mac": "52:54:00:00:00:09", "forwards": []}],
+        "display": {"type": "vnc", "port": 5901},
+        "boot_order": ["disk", "cdrom"],
+    },
+}
+engine_module.VMS_FILE.write_text(
+    _json.dumps({"schema": 1, "vms": [SCR_VM]}), encoding="utf-8")
+
+
+def fake_qmp_server(socket_path: str, ppm: bytes) -> None:
+    """Minimal QMP peer: greeting, caps ack, then answer screendump by writing
+    the image file itself — exactly what real QEMU does."""
+    server = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
+    server.bind(socket_path)
+    server.listen(1)
+
+    def serve() -> None:
+        conn, _ = server.accept()
+        with conn, conn.makefile("rwb") as handle:
+            # Mirror the real QEMU handshake: greeting → capabilities ack →
+            # answer to our command (the engine reads exactly this order).
+            handle.write((_json.dumps({"event": "GREETING"}) + "\n").encode())
+            handle.flush()
+            caps = _json.loads(handle.readline().decode("utf-8"))
+            assert caps["execute"] == "qmp_capabilities", caps
+            handle.write((_json.dumps({"return": {}}) + "\n").encode())
+            handle.flush()
+            command = _json.loads(handle.readline().decode("utf-8"))
+            assert command["execute"] == "screendump", command
+            Path(command["arguments"]["filename"]).write_bytes(ppm)
+            handle.write((_json.dumps({"return": {}}) + "\n").encode())
+            handle.flush()
+
+    _threading.Thread(target=serve, daemon=True).start()
+
+
+PPM = b"P6\n2 1\n255\n" + bytes([255, 0, 0, 0, 255, 0])
+PNG = b"\x89PNG\r\n\x1a\n" + b"fake-png-body"
+SCR_VM["id"] = "vm-scr"
+fake_qmp_server(str(engine_module.RUN_DIR / "vm-scr.qmp"), PPM)
+# Second machine proves the PNG detection path without touching the first.
+SCR_PNG = {**SCR_VM, "id": "vm-scr-png"}
+engine_module.VMS_FILE.write_text(
+    _json.dumps({"schema": 1, "vms": [SCR_VM, SCR_PNG]}), encoding="utf-8")
+fake_qmp_server(str(engine_module.RUN_DIR / "vm-scr-png.qmp"), PNG)
+
+scr_engine = engine_module.Engine()
+data, content_type = scr_engine.screendump("vm-scr")
+check("screendump returns the guest framebuffer", data == PPM, str(data[:20]))
+check("screendump content type is PPM",
+      content_type == "image/x-portable-pixmap", content_type)
+check("screendump leaves no stale capture file",
+      not (engine_module.RUN_DIR / "vm-scr-console.ppm").exists())
+png_data, png_type = scr_engine.screendump("vm-scr-png")
+check("PNG captures are detected as image/png",
+      png_data == PNG and png_type == "image/png", png_type)
+try:
+    scr_engine.screendump("vm-missing")
+    ok = False
+except engine_module.EngineError as exc:
+    ok = exc.status == 404
+check("screendump of an unknown VM is a 404", ok)
 
 print("WebSocket framing")
 import console as console_module  # noqa: E402

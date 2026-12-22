@@ -21,6 +21,30 @@ container, so a hard cap would make VMs fail to start. Keep the sum of VM memory
 free RAM (the VM form shows the host total); the CPU and PID caps still stop a runaway guest from
 monopolising the host.
 
+## Disk I/O mode
+
+VM disks run with `cache=none` + `aio=native` on a dedicated QEMU iothread. The old
+`cache=writeback` let guest writes accumulate in the host page cache charged to qemu
+(RSS grew toward two thirds of guest RAM); under host swap pressure the virtio-blk path
+then stalled with idle vCPUs and wedged the guest during sustained write load. O_DIRECT
+keeps qemu out of that accounting, and the iothread keeps block I/O off the QEMU main
+loop so a slow disk cannot stall the VNC/QMP control path either.
+
+## Capture a wedged guest (screendump)
+
+When a guest stops responding, the framebuffer can still be captured through QMP — the
+capture runs in the QEMU main loop, not in the guest:
+
+```bash
+curl -s -o /tmp/console.ppm \
+  http://127.0.0.1:8095/api/vms/<vm-id>/screendump
+```
+
+The API is loopback-only (no auth by design — only the NAS itself can reach it). The
+image is a PPM (convert with ImageMagick/`ffmpeg` for viewing); the temporary capture
+file inside the container is removed right after reading. A QMP error here means even
+the QEMU main loop is stuck — record that as evidence too.
+
 ## Development
 
 `frontend/app.js` exports `render(container, ctx)`; the server is stdlib Python. Bump `version`,
