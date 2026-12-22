@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "mail-server",
   "name": "EthOS Mail Server",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Self-hosted mail for the NAS: docker-mailserver (Postfix/Dovecot SMTP + IMAPS) with Roundcube webmail, a native EthOS window that lists mailboxes and ports, and pinned, resource-capped containers.",
   "icon": "✉️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/icon.svg",
@@ -23,13 +23,13 @@
     "port": 8097,
     "path": "/api/health"
   },
-  "changelog": "1.0.0: first release — docker-mailserver (SMTP 25/465/587, IMAPS 993) + Roundcube webmail on :8096, a read-only mailbox directory API and a native EthOS window (shared package shell, light + dark).",
+  "changelog": "1.0.1: webmail host port is configurable via MAIL_WEBMAIL_PORT (default 8096) — the API and window report the remapped port; 1.0.0: first release — docker-mailserver (SMTP 25/465/587, IMAPS 993) + Roundcube webmail on :8096, a read-only mailbox directory API and a native EthOS window (shared package shell, light + dark).",
   "system_requires": [
     "docker"
   ],
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/docker-compose.yml",
-    "sha256": "a7c62c95b7825e127b24f8955ae8f064e839ddc60ea9d6efd5d289d4ec2212a3"
+    "sha256": "a2d586c5d70904f1947378f1230eb96fe77993ee0283edeef3cdc9243ce83dab"
   },
   "files": [
     {
@@ -40,7 +40,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/server/api.py",
-      "sha256": "0dd750a89d2886f2a53178bbcd4dbc1ccc658dae976397b7d4880eb4805a4b39",
+      "sha256": "186b1ec00d925df993f2dabed94a024583b9159795033d0bbda0e79ce3f9fa4c",
       "path": "server/api.py",
       "mode": 420
     },
@@ -52,7 +52,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/files/config.env.example",
-      "sha256": "37615e1301716fc727ea53532549747d3175acb6c559cf363b138feca8be1f5c",
+      "sha256": "5adfc922455f9e030444c9c57481da845f1bd6ca72afd8d0ba7eabce9bae346d",
       "path": "files/config.env.example",
       "mode": 420
     }

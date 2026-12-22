@@ -25,6 +25,17 @@ PORT = int(os.environ.get("MAIL_API_PORT", "8097"))
 HOSTNAME = os.environ.get("MAIL_HOSTNAME", "mail.ethos.lan")
 DOMAIN = os.environ.get("MAIL_DOMAIN", "")
 
+
+def _webmail_port() -> int:
+    """Host port Roundcube is published on (compose MAIL_WEBMAIL_PORT, default 8096)."""
+    try:
+        return int(os.environ.get("MAIL_WEBMAIL_PORT", "8096"))
+    except (TypeError, ValueError):
+        return 8096
+
+
+WEBMAIL_PORT = _webmail_port()
+
 # `address:secret` — the account-file line format docker-mailserver uses.
 ACCOUNT_LINE = re.compile(r"^([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}):")
 
@@ -33,7 +44,7 @@ PORTS = [
     {"port": 465, "service": "SMTPS", "description": "Submission over implicit TLS"},
     {"port": 587, "service": "STARTTLS", "description": "Client submission"},
     {"port": 993, "service": "IMAPS", "description": "IMAP over TLS"},
-    {"port": 8096, "service": "HTTP", "description": "Roundcube webmail"},
+    {"port": WEBMAIL_PORT, "service": "HTTP", "description": "Roundcube webmail"},
 ]
 
 
@@ -92,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
                 "domain": DOMAIN,
                 "domains": domains(scan_mailboxes()),
                 "ports": PORTS,
-                "webmail_port": 8096,
+                "webmail_port": WEBMAIL_PORT,
             })
         elif path == "/api/mailboxes":
             mailboxes = scan_mailboxes()

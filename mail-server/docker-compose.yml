@@ -62,7 +62,9 @@ services:
     container_name: ethos-mail-webmail
     restart: unless-stopped
     ports:
-      - "8096:80"  # Roundcube UI (own login = the mailbox credentials)
+      # Configurable host port (ethos-packages#86): set MAIL_WEBMAIL_PORT in
+      # the package .env when 8096 is taken; the API/window report the value.
+      - "${MAIL_WEBMAIL_PORT:-8096}:80"  # Roundcube UI (own login = the mailbox credentials)
     environment:
       TZ: ${TZ:-Europe/Warsaw}
       ROUNDCUBEMAIL_DEFAULT_HOST: tls://mail:993
@@ -97,6 +99,8 @@ services:
       MAIL_HOSTNAME: ${MAIL_HOSTNAME:-mail.ethos.lan}
       MAIL_DOMAIN: ${MAIL_DOMAIN:-ethos.lan}
       MAIL_API_PORT: "8097"
+      # So /api/config can report the real webmail port when it is remapped.
+      MAIL_WEBMAIL_PORT: ${MAIL_WEBMAIL_PORT:-8096}
     volumes:
       - ./server:/app:ro
       - mail-config:/mail-config:ro
