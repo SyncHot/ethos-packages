@@ -46,27 +46,28 @@ package is a standard, IP-based install:
   and remove the old stack before installing this package on the same host.
 
 ## Backups
-
 EthOS packages backups (`type: "packages"`) rsync this package's data folder as the `ethos-nas`
-service user. The official Home Assistant container runs as **root**, so files it creates — above
-all `config/.storage`, which holds every integration, automation and the owner account — are
-root-owned and often mode `0700`. The backup service cannot read them: `rsync` exits 23 and the
-package is **skipped** from the packages backup instead of failing the whole run.
+service user. Since **1.0.5** the container runs as the EthOS identity (`PUID`/`PGID` env vars —
+the official image's s6-overlay init must start as root, so it is not a compose `user:`), so
+everything Home Assistant writes under `/config` — above all `.storage`, which holds every
+integration, automation and the owner account — is owned by `ethos-nas` and the backup reads it
+without any extra step.
 
-**Interim remedy (until the container runs as a non-root identity — tracked in ethos-packages#85):**
-grant the EthOS service user read access to the data folder once, after the first start:
-
+**Legacy installs (created before 1.0.5)** still have root-owned `config/.storage` (mode `0700`),
+which the backup service cannot read: `rsync` exits 23 and the package is **skipped** from the
+packages backup instead of failing the whole run. Grant the service user read access once, after
+the first start:
 ```bash
 sudo setfacl -m u:ethos-nas:rX <data folder>
 ```
-
 The mask is what blocks access — if `getfacl` shows `user:ethos-nas:rwx #effective:---`, widen it
 with `sudo setfacl -m m::rX <data folder>`. Never "fix" this with a group chmod: on an ACL'd
 directory the group bits are the mask, and `chmod g-w` strips the service user's access.
 Sub-folders Home Assistant created with `0700` before the ACL existed need the same entry
 (`sudo setfacl -R -m u:ethos-nas:rX <data folder>`), or re-create them after the ACL is in place.
 Verify with `sudo -u ethos-nas test -r <data folder>/.storage && echo ok`, then run a packages
-backup and check the history row for homeassistant.
+backup and check the history row for homeassistant. After the 1.0.5 update restarts the container,
+new files are EthOS-owned; only pre-update folders may still need the ACL above.
 
 ## Changelog
 

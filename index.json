@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-22T17:25:21+00:00",
+  "generated_at": "2026-12-22T23:29:19+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -792,7 +792,7 @@
     {
       "id": "homeassistant",
       "name": "Home Assistant",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "description": "Open-source home automation hub: lights, switches, sensors, scenes and automations in one dashboard. Runs the official Home Assistant container (image pinned to ghcr.io/home-assistant/home-assistant:2026.11.2) with its own config folder that survives updates. Note: Home Assistant has no login until the first-run onboarding completes — during that window the UI on port 8123 is open to your LAN and anyone who reaches it first can complete setup and claim the administrator account, so finish onboarding right after installing.",
       "icon": "🏠",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/homeassistant/icon.svg",
@@ -810,10 +810,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.4: compose healthcheck — the container probes its web UI root with Python urllib, so EthOS can detect a failed Home Assistant start (#2, QA sweep S12). 1.0.3: install-dialog caveat — Home Assistant has no login until the first-run onboarding completes, so anyone on the LAN can claim the administrator account during that window (audit #34 F1). 1.0.2: Backups section in the README — how to make the root-owned config/.storage readable by the packages backup service (setfacl remedy, mask gotcha); the compose-level identity fix is tracked in ethos-packages#85. 1.0.1: the image is pinned to 2026.11.2 (the version the NAS runs) instead of the floating `stable` tag, and the catalog icon is added. 1.0.0: first release — official Home Assistant container (stable), config folder that survives updates, SQLite recorder, LAN UI on port 8123.",
+      "changelog": "1.0.5: run as the EthOS identity — PUID/PGID env vars make the container write /config (above all `.storage`, created 0700 by the image) as `ethos-nas`, so packages backups can read it without the setfacl remedy (#85). 1.0.4: compose healthcheck — the container probes its web UI root with Python urllib, so EthOS can detect a failed Home Assistant start (#2, QA sweep S12). 1.0.3: install-dialog caveat — Home Assistant has no login until the first-run onboarding completes, so anyone on the LAN can claim the administrator account during that window (audit #34 F1). 1.0.2: Backups section in the README — how to make the root-owned config/.storage readable by the packages backup service (setfacl remedy, mask gotcha); the compose-level identity fix is tracked in ethos-packages#85. 1.0.1: the image is pinned to 2026.11.2 (the version the NAS runs) instead of the floating `stable` tag, and the catalog icon is added. 1.0.0: first release — official Home Assistant container (stable), config folder that survives updates, SQLite recorder, LAN UI on port 8123.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/homeassistant/manifest.json",
-      "manifest_sha256": "97d60c2252f999c6aab0d445e359d7ec61976e5f3e3882c90738d30dced290f5",
-      "size_bytes": 2576
+      "manifest_sha256": "b9508474bb851bb8b91d5dcc847a1edd353dbb14120c9e806096ff6863c12e22",
+      "size_bytes": 3253
     },
     {
       "id": "influxdb",
@@ -1021,8 +1021,8 @@
       ],
       "changelog": "1.2.5: shared UI helpers in the window — delete confirms through ctx.modal.confirm with an explicit disk-removal warning, notify() falls back to ctx.notifications.toast, and API/engine failures now reach the unified Logs app via ctx.log (audit #40 F1-F3). 1.2.4: wedge-resistant disk I/O and console capture — VM disks now use cache=none + aio=native on a dedicated iothread instead of cache=writeback, and GET /api/vms/<id>/screendump captures the guest framebuffer through QMP. 1.2.3: the engine container now runs an init (tini) as PID 1, so orphaned QEMU processes are reaped — defunct qemu entries no longer accumulate after repeated VM stop/start (the old engine leaked one PID slot per cycle until the container's PID limit would start refusing new processes). 1.2.2: resource guard — 3 CPU cores, 512 PIDs and 10 MB × 3 rotated logs; guest RAM stays operator-controlled because a memory cap would kill VMs. 1.2.1: shorter release notes in Package Center (no behaviour change). 1.2.0: edit a stopped machine — name, vCPU, memory, forwarded guest ports and autostart; disks, firmware and the install image stay read-only. 1.1.0: forward guest ports. A VM runs behind its own NAT, so its web UI was unreachable from the NAS — the only way in was the console. Add a guest port when you create a machine (9000 for an EthOS OS image, 80 for a web appliance) and the card shows a link like http://<this-nas>:18190 → guest 9000. Up to three ports per machine; they come from a published range (18190-18194) and are handed out once, so an address never moves. 1.0.9: Console links point at the right port again. The window asked EthOS for the console's published host port through a variable that does not exist (`_ctx` instead of `ctx`), the error was swallowed by a try/catch, and every link fell back to the container port 8094 — on the NAS that number belongs to another service, so Console opened a dead or foreign page. The lookup now uses `ctx`, retries while Docker republishes the mapping, and refuses to build a URL out of the container port: if the port is not published yet it says so instead of opening a broken link. 1.0.8: the console opens in a new tab when EthOS is served over https — browsers drop an http iframe inside an https page as mixed content, which looked like a blank console with no error. On http (LAN) the console still embeds, and the panel says which mode it used. 1.0.7: picking a bootable image (.img/.img.xz/.qcow2) now pre-selects UEFI firmware and explains why, so an EthOS OS image boots on the first try. 1.0.6: boot a ready-made image, not just an installer — pick a .img/.img.xz/.qcow2 file (for example the EthOS OS release) and it becomes the VM's disk, decompressed and converted to qcow2 in one step, with a free-space check up front. .iso installers still attach as CD-ROM. 1.0.5: the window shows a calm “Starting engine…” state while the first-run QEMU/noVNC installation is still running, instead of a connection-reset error. 1.0.4: the console no longer reserves host port 8094 — Docker maps the container port to a free host port and the window discovers it, so the package starts even when another service already uses 8094. 1.0.3: requires EthOS 2.0. 1.0.2: the console overlay no longer covers the window — it is hidden until you press Console, so the machine list and the create form are always visible. 1.0.1: the browser console connects again — the WebSocket handshake now selects the `binary` subprotocol noVNC asks for, which browsers otherwise reject. Port 8094 shows a short explanation instead of raw JSON when opened directly, the create form pre-fills a real storage root, and picking a folder fills the ISO list automatically. 1.0.0: first release. KVM virtual machines with a browser console: create a VM from an ISO stored on the NAS, start, stop and reset it, follow its live status, and let it start automatically with EthOS. Disks are qcow2 files on a share you pick. Snapshots, cloning and OVA export follow in 1.1.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vmm/manifest.json",
-      "manifest_sha256": "fa3dad799247742b4c7b7bd6ee46ef7feb7ac98ff49fd07a24145ba04815aa64",
-      "size_bytes": 116486
+      "manifest_sha256": "ade3f00e2e85bab9987e42c16cd186ed66577a293ab2eece4c9116df33f6de0a",
+      "size_bytes": 126326
     },
     {
       "id": "webbrowser",

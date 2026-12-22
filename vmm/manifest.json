@@ -46,7 +46,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vmm/server/bootstrap.sh",
-      "sha256": "30e6155c7328513d4fd2641cc6dec27ed8e404fe78585903b92d9ea8eddd7875",
+      "sha256": "94ce290366ba829096b4f0b263f52ac990e81ae895e8b7457acea225da00cafe",
       "path": "server/bootstrap.sh",
       "mode": 420
     },
@@ -58,7 +58,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vmm/server/engine.py",
-      "sha256": "bb92caf821c066424e54ce73a3c3c8c18f51774b8589b55408a99ae0582e5023",
+      "sha256": "b4a68a49781bd54e75a03e7e6df64a5de6ab8c637366a39630f189dbe2536ce1",
       "path": "server/engine.py",
       "mode": 420
     },
@@ -70,7 +70,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vmm/server/qemu.py",
-      "sha256": "ee06f079da2e466a1006999722f16f3c500c167fed1f1a75b3cf4413106b4611",
+      "sha256": "05336a84f343ac03e8e6affa34490f0c63b27409fcbd94a176c6cb4cb7db21ed",
       "path": "server/qemu.py",
       "mode": 420
     },
