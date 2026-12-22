@@ -12,6 +12,12 @@ tab (Home Assistant refuses to be framed).
   `.storage`, the SQLite recorder (`home-assistant_v2.db`), custom components and themes.
 - **First-run onboarding.** Open `http://<nas>:8123`, create the owner account, then add devices and
   automations. Home Assistant has its own login — no EthOS SSO.
+
+  > **Open-window warning:** until the first-run onboarding completes, Home Assistant has **no login at
+  > all** — the setup form is open, not locked. Any device on the LAN that reaches
+  > `http://<nas-ip>:8123` first can complete it and claim the administrator account. Finish
+  > onboarding immediately after installing; if you cannot do it right away, do not expose the
+  > package to the LAN.
 - Web UI and API on host port **8123** (`ui.expose: lan`). If 8123 is already in use, EthOS
   remaps the host side to a free port and records it in the package detail dialog.
 - **Reach other EthOS packages** through `host.docker.internal` (for example the InfluxDB package or
@@ -29,7 +35,9 @@ package is a standard, IP-based install:
 - Some cloud/streaming features that rely on host-level mDNS reflection (for example Google Cast
   discovery) may not find devices automatically.
 - SQLite is the default recorder; there is no bundled PostgreSQL.
-- The port has **no EthOS login**: Home Assistant authenticates its own users. Keep the NAS on a
+- The port has **no EthOS login**: Home Assistant authenticates its own users — but **not until the
+  first-run onboarding completes**. During that window anyone on the LAN can claim the administrator
+  account (see the warning above), so finish onboarding right after installing. Keep the NAS on a
   trusted network and do not forward port 8123 from the internet.
 - **Do not run alongside a manual `homeassistant` Compose stack.** This package's Compose project is
   named `homeassistant` (the package id), the same name Docker Compose gives a stack started from a
