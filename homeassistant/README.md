@@ -2,8 +2,8 @@
 
 Open-source home automation hub for the NAS — lights, switches, sensors, scenes, dashboards and
 automations in one place. Runs the **official** Home Assistant container
-(`ghcr.io/home-assistant/home-assistant:stable`) in an EthOS package; the web UI opens in a browser
-tab (Home Assistant refuses to be framed).
+(`ghcr.io/home-assistant/home-assistant:2026.11.2`, pinned since 1.0.1) in an EthOS package; the
+web UI opens in a browser tab (Home Assistant refuses to be framed).
 
 ## What you get
 
@@ -70,6 +70,8 @@ backup and check the history row for homeassistant.
 
 ## Changelog
 
+- **1.0.3** — install-dialog caveat: Home Assistant has no login until the first-run onboarding
+  completes, so anyone on the LAN can claim the administrator account during that window (audit #34 F1).
 - **1.0.2** — Backups section: how to make the root-owned `config/.storage` readable by the
   packages backup service (`setfacl` remedy, mask gotcha); compose-level identity fix tracked in
   ethos-packages#85.
