@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-22T00:13:41+00:00",
+  "generated_at": "2026-12-22T00:26:19+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -894,6 +894,32 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/lidarr/manifest.json",
       "manifest_sha256": "9c6d6d6542cdeced45bef3695845eefb65b9e45602d9bfd399e4cb2efce23289",
       "size_bytes": 3006
+    },
+    {
+      "id": "mail-server",
+      "name": "EthOS Mail Server",
+      "version": "1.0.0",
+      "description": "Self-hosted mail for the NAS: docker-mailserver (Postfix/Dovecot SMTP + IMAPS) with Roundcube webmail, a native EthOS window that lists mailboxes and ports, and pinned, resource-capped containers.",
+      "icon": "✉️",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/icon.svg",
+      "category": "network",
+      "author": "SyncHot",
+      "homepage": "https://github.com/SyncHot/ethos-packages",
+      "license": "MIT",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "screenshots": [],
+      "changelog": "1.0.0: first release — docker-mailserver (SMTP 25/465/587, IMAPS 993) + Roundcube webmail on :8096, a read-only mailbox directory API and a native EthOS window (shared package shell, light + dark).",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/manifest.json",
+      "manifest_sha256": "9c94541d060e2d6daddd94a68c8f0d186869dd945bb7471aed462adb48c4f74f",
+      "size_bytes": 30266
     },
     {
       "id": "plex",

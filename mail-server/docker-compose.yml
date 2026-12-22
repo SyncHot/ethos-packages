@@ -1,0 +1,124 @@
+# EthOS Mail Server — docker-mailserver (SMTP/IMAP) + Roundcube webmail.
+#
+# Three services, all pinned and capped:
+#   mail    — docker-mailserver: Postfix + Dovecot + rspamd baseline.
+#   webmail — Roundcube, pointed at the `mail` service over the compose network.
+#   api     — a tiny read-only directory service (server/api.py) that feeds the
+#             native EthOS window through /api/packages/mail-server/proxy/.
+#
+# Domain/hostname come from MAIL_HOSTNAME / MAIL_DOMAIN so an operator can tune
+# them without editing this file (see files/config.env.example). Mailboxes are
+# created with `setup email add` inside the mail container — the window lists
+# whatever exists, it never writes account files itself.
+
+services:
+  mail:
+    image: ghcr.io/docker-mailserver/docker-mailserver:17.0.0-r10
+    container_name: ethos-mail
+    # docker-mailserver derives its FQDN from the container hostname; the
+    # OVERRIDE_HOSTNAME env keeps Postfix/Dovecot consistent even if a runtime
+    # ignores `hostname:`.
+    hostname: ${MAIL_HOSTNAME:-mail.ethos.lan}
+    restart: unless-stopped
+    ports:
+      - "25:25"    # SMTP — server-to-server delivery
+      - "465:465"  # SMTPS — submission over implicit TLS
+      - "587:587"  # STARTTLS — client submission
+      - "993:993"  # IMAPS — IMAP over TLS
+    environment:
+      TZ: ${TZ:-Europe/Warsaw}
+      OVERRIDE_HOSTNAME: ${MAIL_HOSTNAME:-mail.ethos.lan}
+      # ClamAV is a separate EthOS package concern (ethos-packages#67 scope:
+      # out); the rspamd baseline stays on, the heavy AV engine stays off.
+      CLAMAV_ENABLED: "0"
+    volumes:
+      - mail-config:/tmp/docker-mailserver
+      - mail-state:/var/mail
+      - mail-logs:/var/log/mail
+    # docker-mailserver runs Postfix + Dovecot + rspamd + fail2ban side by
+    # side; 1 GiB is the smallest cap that survived a cold boot with ClamAV
+    # disabled. Documented exception to the "smallest possible" rule: the
+    # workload genuinely needs it, so it is capped as tightly as it allows.
+    mem_limit: 1g
+    cpus: 2.0
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      # Submission port answers as soon as Postfix is up; the first boot also
+      # generates the default config and a self-signed certificate, hence the
+      # generous start_period.
+      test: ["CMD-SHELL", "timeout 5 bash -c 'exec 3<>/dev/tcp/127.0.0.1/587'"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 240s
+
+  webmail:
+    image: roundcube/roundcubemail:1.7.7-apache
+    container_name: ethos-mail-webmail
+    restart: unless-stopped
+    ports:
+      - "8096:80"  # Roundcube UI (own login = the mailbox credentials)
+    environment:
+      TZ: ${TZ:-Europe/Warsaw}
+      ROUNDCUBEMAIL_DEFAULT_HOST: tls://mail:993
+      ROUNDCUBEMAIL_SMTP_SERVER: tls://mail:465
+      ROUNDCUBEMAIL_DB_TYPE: sqlite
+    volumes:
+      - webmail-data:/var/roundcube/data
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 5 bash -c 'exec 3<>/dev/tcp/127.0.0.1/80'"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+  api:
+    # Read-only mailbox directory for the EthOS window — same loopback-proxy
+    # pattern as vmm: published on 127.0.0.1 only, reachable through EthOS's
+    # authenticated /api/packages/mail-server/proxy/ endpoint.
+    image: python:3.12-alpine
+    container_name: ethos-mail-api
+    restart: unless-stopped
+    command: ["python", "/app/api.py"]
+    environment:
+      MAIL_HOSTNAME: ${MAIL_HOSTNAME:-mail.ethos.lan}
+      MAIL_DOMAIN: ${MAIL_DOMAIN:-ethos.lan}
+      MAIL_API_PORT: "8097"
+    volumes:
+      - ./server:/app:ro
+      - mail-config:/mail-config:ro
+    ports:
+      - "127.0.0.1:8097:8097"
+    mem_limit: 96m
+    cpus: 0.25
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8097/api/health', timeout=3).status==200 else 1)\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  mail-config:
+  mail-state:
+  mail-logs:
+  webmail-data:
