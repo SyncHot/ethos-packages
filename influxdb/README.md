@@ -8,10 +8,17 @@ that embeds the UI.
 - **Data:** `influxdb-data` volume (`/var/lib/influxdb2`) and `influxdb-config`
   (`/etc/influxdb2`), both named Docker volumes that survive updates.
 - **Host requirements:** Docker (installed automatically through Package Center when missing).
-- **Network:** port 8086 is reachable on the LAN. InfluxDB comes with its own login and API tokens,
-  so set a strong password on the first visit.
+- **Network:** port 8086 is reachable on the LAN. InfluxDB has **no login until the first-visit
+  onboarding completes** — during that window anyone on the LAN can open the UI and claim the
+  administrator account, so finish onboarding right after installing and set a strong password.
+  API tokens are created there too.
 
 ## First visit
+
+> **Open-window warning:** until the onboarding below completes, InfluxDB has no login at all — the
+> setup form is open, not locked. Any device on the LAN that reaches `http://<nas-ip>:8086` first can
+> complete the form and claim the administrator account. Finish onboarding immediately after
+> installing; if you cannot do it right away, do not expose the package to the LAN.
 
 Open the **InfluxDB** window (or `http://<nas-ip>:8086`) and complete the onboarding form:
 
@@ -23,7 +30,8 @@ Open the **InfluxDB** window (or `http://<nas-ip>:8086`) and complete the onboar
 The token is shown again under **Data → API Tokens**. A token with all-access rights can write to
 every bucket; create narrower tokens per client when you need to.
 
-Nothing is pre-seeded: a fresh install has no users, so the setup form cannot be bypassed. The
+Nothing is pre-seeded: a fresh install has no users, so the only way in is this setup form — which
+is exactly why the first person to reach it wins (see the warning above). The
 package files are public and signed, which is why no credentials live in them.
 
 ## Home Assistant
@@ -64,10 +72,11 @@ InfluxDB setting.
 
 ## Backups
 
-`influx backup` walks the data directory; run it inside the container and copy the archive out:
+`influx backup` walks the data directory; run it inside the container and copy the archive out.
+Export your API token first — `INFLUX_TOKEN` is not set in the container environment:
 
 ```bash
-docker exec ethos-influxdb influx backup /tmp/influx-backup --token "$INFLUX_TOKEN" --host http://127.0.0.1:8086
+docker exec -e INFLUX_TOKEN ethos-influxdb sh -c 'influx backup /tmp/influx-backup --token "$INFLUX_TOKEN" --host http://127.0.0.1:8086'
 docker cp ethos-influxdb:/tmp/influx-backup ./influx-backup
 ```
 
