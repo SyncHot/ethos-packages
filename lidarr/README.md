@@ -55,6 +55,10 @@ from Settings → General).
 
 ## Changelog
 
+- **1.0.2** — install-dialog caveat: Lidarr starts with authentication disabled until the first-run
+  wizard completes, so the LAN port has no login during that window.
+- **1.0.1** — catalog icon (256 px package-icon template) so the Package Center does not fall back
+  to the emoji.
 - **1.0.0** — first release: Lidarr 3.1.6 (LinuxServer build), config folder that survives updates,
   writable `/mnt` for imports with PUID/PGID and `UMASK=002`, `/media/home` + `/media/media`
   read-only, `/ping` health probe.
