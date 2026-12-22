@@ -1314,7 +1314,7 @@ class VideoStation {
             </div>
             <div class="vd-detail-extra">
                 <section class="vd-panel"><h2>Details</h2>
-                    <p>${tm.overview || 'No synopsis yet. Use “Fetch missing” in Settings → Metadata — keyless sources work without a TMDB key.'}</p>
+                    <p>${tm.overview ? this.esc(tm.overview) : 'No synopsis yet. Use “Fetch missing” in Settings → Metadata — keyless sources work without a TMDB key.'}</p>
                     ${tm.source_label ? `<p class="vd-source" data-testid="vd-metadata-source">Metadata: ${tm.source_url ? `<a href="${this.attr(tm.source_url)}" target="_blank" rel="noopener">${this.esc(tm.source_label)}</a>` : this.esc(tm.source_label)}</p>` : ''}
                     <dl class="vd-kv">
                         <dt>File</dt><dd class="vd-path">${this.esc(item.name || basename(item.path))}</dd>
