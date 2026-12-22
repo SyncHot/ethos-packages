@@ -58,6 +58,10 @@ detail dialog (or Stop → Start) — the devices are re-detected on every start
 
 ## Changelog
 
+- **1.0.3** — install-dialog caveat: Jellyfin is open to the LAN without a login until the first-run
+  setup wizard completes, so any device can claim the admin account during that window; finish the
+  setup right after installing or do not expose port 8094.
+- **1.0.2** — catalog icon moved to the 256 px package-icon template.
 - **1.0.1** — UI moved to host port 8094 (8096–8100 belong to other packages) and the icon now
   ships in `files[]`.
 - **1.0.0** — first release: Jellyfin 10.11.11 pinned, config folder that survives updates, read-only
