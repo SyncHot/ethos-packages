@@ -37,7 +37,34 @@ package is a standard, IP-based install:
   uninstalling this package removes it — which would disconnect the other stack's containers. Stop
   and remove the old stack before installing this package on the same host.
 
+## Backups
+
+EthOS packages backups (`type: "packages"`) rsync this package's data folder as the `ethos-nas`
+service user. The official Home Assistant container runs as **root**, so files it creates — above
+all `config/.storage`, which holds every integration, automation and the owner account — are
+root-owned and often mode `0700`. The backup service cannot read them: `rsync` exits 23 and the
+package is **skipped** from the packages backup instead of failing the whole run.
+
+**Interim remedy (until the container runs as a non-root identity — tracked in ethos-packages#85):**
+grant the EthOS service user read access to the data folder once, after the first start:
+
+```bash
+sudo setfacl -m u:ethos-nas:rX <data folder>
+```
+
+The mask is what blocks access — if `getfacl` shows `user:ethos-nas:rwx #effective:---`, widen it
+with `sudo setfacl -m m::rX <data folder>`. Never "fix" this with a group chmod: on an ACL'd
+directory the group bits are the mask, and `chmod g-w` strips the service user's access.
+Sub-folders Home Assistant created with `0700` before the ACL existed need the same entry
+(`sudo setfacl -R -m u:ethos-nas:rX <data folder>`), or re-create them after the ACL is in place.
+Verify with `sudo -u ethos-nas test -r <data folder>/.storage && echo ok`, then run a packages
+backup and check the history row for homeassistant.
+
 ## Changelog
 
+- **1.0.2** — Backups section: how to make the root-owned `config/.storage` readable by the
+  packages backup service (`setfacl` remedy, mask gotcha); compose-level identity fix tracked in
+  ethos-packages#85.
+- **1.0.1** — image pinned to `2026.11.2`, catalog icon added.
 - **1.0.0** — first release: official `ghcr.io/home-assistant/home-assistant:stable`, config folder
   that survives updates, SQLite recorder, LAN UI on port 8123.

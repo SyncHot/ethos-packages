@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-22T12:35:16+00:00",
+  "generated_at": "2026-12-22T12:47:57+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -792,7 +792,7 @@
     {
       "id": "homeassistant",
       "name": "Home Assistant",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Open-source home automation hub: lights, switches, sensors, scenes and automations in one dashboard. Runs the official Home Assistant container (ghcr.io/home-assistant/home-assistant:stable) with its own config folder that survives updates.",
       "icon": "🏠",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/homeassistant/icon.svg",
@@ -810,9 +810,9 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.1: the image is pinned to 2026.11.2 (the version the NAS runs) instead of the floating `stable` tag, and the catalog icon is added. 1.0.0: first release — official Home Assistant container (stable), config folder that survives updates, SQLite recorder, LAN UI on port 8123.",
+      "changelog": "1.0.2: Backups section in the README — how to make the root-owned config/.storage readable by the packages backup service (setfacl remedy, mask gotcha); the compose-level identity fix is tracked in ethos-packages#85. 1.0.1: the image is pinned to 2026.11.2 (the version the NAS runs) instead of the floating `stable` tag, and the catalog icon is added. 1.0.0: first release — official Home Assistant container (stable), config folder that survives updates, SQLite recorder, LAN UI on port 8123.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/homeassistant/manifest.json",
-      "manifest_sha256": "bbde3d90004b02a457920628908fe2f027e3388faf0b624c48b1149e8cacd1fd",
+      "manifest_sha256": "942f5c84195168c0b265db680c5463e771e621757fb8538bd193dfb1df5089e0",
       "size_bytes": 1980
     },
     {
