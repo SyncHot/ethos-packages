@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "plex",
   "name": "Plex Media Server",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Plex for the NAS: films, series, music and photos with rich metadata, apps on every TV and phone, and hardware transcoding on the host GPU (Intel/AMD Quick Sync via /dev/dri, NVIDIA when the Docker nvidia runtime is configured). The library is mounted read-only from the shares and the database lives in a package folder that survives updates. Note: the bundled ALLOWED_NETWORKS default lets any device on your LAN or Docker networks use Plex without a login until you claim the server and clear that field.",
   "icon": "▶️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/plex/icon.svg",
@@ -48,7 +48,7 @@
       "key": "plex_claim",
       "env": "PLEX_CLAIM",
       "label": "Claim token (plex.tv/claim, optional)",
-      "type": "text",
+      "type": "password",
       "default": "",
       "required": false,
       "max_length": 64
@@ -75,7 +75,7 @@
   "system_requires": [
     "docker"
   ],
-  "changelog": "1.0.4: install-dialog caveat — the bundled ALLOWED_NETWORKS default allows LAN access without a Plex login until the server is claimed. 1.0.3: catalog icon moved to the 256 px package-icon template (rounded-square background). 1.0.2: ALLOWED_NETWORKS setting (LAN + Docker ranges) so the claim/setup wizard can be reached without host networking, transcode scratch on its own volume, and a claim-token walkthrough. 1.0.1: the icon ships in files[]. 1.0.0: first release — Plex Media Server 1.43.5, data folder that survives updates, read-only media, VAAPI/QuickSync via /dev/dri and NVENC, CPU fallback without a GPU.",
+  "changelog": "1.0.5: the claim-token setting is a masked password field — the stored token is never shown and an empty field keeps the stored value. 1.0.4: install-dialog caveat — the bundled ALLOWED_NETWORKS default allows LAN access without a Plex login until the server is claimed. 1.0.3: catalog icon moved to the 256 px package-icon template (rounded-square background). 1.0.2: ALLOWED_NETWORKS setting (LAN + Docker ranges) so the claim/setup wizard can be reached without host networking, transcode scratch on its own volume, and a claim-token walkthrough. 1.0.1: the icon ships in files[]. 1.0.0: first release — Plex Media Server 1.43.5, data folder that survives updates, read-only media, VAAPI/QuickSync via /dev/dri and NVENC, CPU fallback without a GPU.",
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/plex/docker-compose.yml",
     "sha256": "691dee6f8895f1089b2ed27cd10b702d2b6241fe8d395dccef80824c4384c2bd"

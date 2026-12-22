@@ -32,7 +32,8 @@ Pick **one** of these, in order of preference:
 1. **Claim token (recommended, also enables Plex’s own remote access).** Open
    <https://www.plex.tv/claim>, copy the token (`claim-…`, valid ~4 minutes), then
    *Installed → Plex → Settings → Claim token* → **Save**. EthOS recreates the container and the
-   server is claimed as soon as it starts.
+   server is claimed as soon as it starts. The field is masked: a stored token is never shown, and
+   leaving the field empty keeps the stored value (it no longer clears it).
 2. **Sign in from the browser.** Open `http://<nas>:32400/web`, log in with your Plex account and
    complete the wizard. Works because `ALLOWED_NETWORKS` covers the LAN and the Docker gateway.
 
@@ -95,6 +96,8 @@ detail dialog (or Stop → Start) — devices are re-detected on every start.
 
 ## Changelog
 
+- **1.0.5** — the claim-token setting is a masked password field: the stored token is never shown and
+  an empty field keeps the stored value.
 - **1.0.4** — install-dialog caveat: the bundled `ALLOWED_NETWORKS` default allows LAN access without a
   Plex login until the server is claimed.
 - **1.0.3** — catalog icon moved to the 256 px package-icon template (rounded-square background).
