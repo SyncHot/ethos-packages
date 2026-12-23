@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-23T17:00:34+00:00",
+  "generated_at": "2026-12-23T17:23:16+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -239,7 +239,7 @@
     {
       "id": "ethos-download-engine",
       "name": "Download Engine",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Streaming and direct downloads for the EthOS Download Manager: a private yt-dlp engine on loopback that resolves page/stream URLs (YouTube, HLS/DASH, generic media) to direct URLs or delegates the download with live progress. Files land in directories the core validated; ffmpeg is used when present. The heavy extractor stays out of the core.",
       "icon": "📥",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/icon.svg",
@@ -253,10 +253,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.0.1: yt-dlp 2026.10.26 -> 2026.12.12 — keeps the download engine on the same extractor as Music Engine (#135). 1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
+      "changelog": "1.0.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w /resolve i /download (#139). 1.0.1: yt-dlp 2026.10.26 -> 2026.12.12 — keeps the download engine on the same extractor as Music Engine (#135). 1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/manifest.json",
-      "manifest_sha256": "c4609cbc9fde64ec24f29e085a7b2d7d269e67c6d641aa9bbd335cc26cd5f605",
-      "size_bytes": 19882
+      "manifest_sha256": "f66cf72fb79ff5af5c78c3768f0c06643e7ef722a6f1596f96454e3f3fba67bd",
+      "size_bytes": 20809
     },
     {
       "id": "ethos-editor",
@@ -447,7 +447,7 @@
     {
       "id": "ethos-music-engine",
       "name": "Music Engine",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "description": "YouTube search, streaming and downloads for the Music app and the EthOS Music Android app. yt-dlp runs in a private environment that only this package installs, offline from a pinned wheelhouse; EthOS talks to it locally and the core install stays lean. Install it once and Music works exactly as before.",
       "icon": "🎵",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music-engine/icon.svg",
@@ -461,10 +461,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.2.1: yt-dlp 2026.10.26 -> 2026.12.12 — fixes YouTube \"Sign in to confirm you are not a bot\" when clicking searched tracks in /music PWA (#134). 1.2.0: odtwarzanie z YouTube przestaje losowo padać — szersza rotacja klientów yt-dlp i automatyczny retry z losową kolejnością klientów, gdy YouTube zgłosi bot-check (#210). 1.1.0: pliki audio są mniejsze — 128 kbps AAC, format zawsze audio (nigdy wideo), a pobrania powyżej 60 MB są przepakowywane do 96 kbps. 1.0.1: requires EthOS 2.0. 1.0.0: first release. yt-dlp moves out of the EthOS core into this package, so Music keeps working while the core install no longer carries the extractor. Updates ship through Package Center.",
+      "changelog": "1.2.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w resolve/download (#138). 1.2.1: yt-dlp 2026.10.26 -> 2026.12.12 — fixes YouTube \"Sign in to confirm you are not a bot\" when clicking searched tracks in /music PWA (#134). 1.2.0: odtwarzanie z YouTube przestaje losowo padać — szersza rotacja klientów yt-dlp i automatyczny retry z losową kolejnością klientów, gdy YouTube zgłosi bot-check (#210). 1.1.0: pliki audio są mniejsze — 128 kbps AAC, format zawsze audio (nigdy wideo), a pobrania powyżej 60 MB są przepakowywane do 96 kbps. 1.0.1: requires EthOS 2.0. 1.0.0: first release. yt-dlp moves out of the EthOS core into this package, so Music keeps working while the core install no longer carries the extractor. Updates ship through Package Center.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music-engine/manifest.json",
-      "manifest_sha256": "688054c20f6b02c1a4ab6167349c679db18c8e1a799eb25e8d71a8308286cb17",
-      "size_bytes": 13732
+      "manifest_sha256": "27df12064f5cdc43dd7f17eea0a05d0a975263f17dcbb6fef2deb7a0b0e4ecd8",
+      "size_bytes": 14895
     },
     {
       "id": "ethos-photos",

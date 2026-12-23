@@ -299,6 +299,12 @@ private venv. Their manifests pin it in `python.requirements` (`yt-dlp==X.Y.Z`) 
   same YouTube breakage in a different app.
 - yt-dlp is never installed by the core (`requirements.txt` stays without it) and there is no
   auto-updater, Settings toggle or UI update button. An update ships only as a new package release.
+- **EJS is required with yt-dlp 2026.12+**: ship `yt-dlp-ejs==0.9.0` as a second pinned wheel in
+  both engines, pass `js_runtimes={"node": {"path": …}}` (host Node at `/usr/local/bin/node`) and try
+  the `web_music` client first (fallback `web_embedded`). The default `tv_samsung`/`visionos` clients
+  answer `LOGIN_REQUIRED` (“Sign in to confirm you’re not a bot”) even with the latest yt-dlp; without
+  the EJS solver yt-dlp warns that signature/n-challenge solving was skipped and returns no formats.
+  Guard: `tests/test_ytdlp_version_sync.py` checks the shared `yt-dlp-ejs` pin too.
 - Symptom of a stale pin: Music PWA/app searched YouTube tracks fail with
   `Sign in to confirm you're not a bot` / `ERROR: [youtube] …`; core logs show
   `music stream resolve failed`; `GET :8096/health` or `:8103/health` reports the old version.

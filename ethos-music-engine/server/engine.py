@@ -32,7 +32,17 @@ MAX_BODY = 64 * 1024
 # refuse the default client while serving the same request from another one
 # (yt-dlp issue #11528). yt-dlp tries the list in order and falls back. The
 # wider the rotation, the fewer requests hit a dead-end client (#210).
-PLAYER_CLIENTS = ["default", "tv", "web_embedded", "mweb", "android_vr", "ios", "android"]
+PLAYER_CLIENTS = [
+    "web_music",
+    "web_embedded",
+    "default",
+    "tv",
+    "web_safari",
+    "mweb",
+    "android_vr",
+    "ios",
+    "android",
+]
 AUDIO_EXTS = {".m4a", ".mp3", ".opus", ".webm", ".ogg", ".aac"}
 
 # The bot check ("Sign in to confirm you're not a bot") hits individual
@@ -55,11 +65,29 @@ def _is_bot_check(exc: Exception) -> bool:
     return any(marker in text for marker in _BOT_CHECK_MARKERS)
 
 
+# yt-dlp 2026.12+ solves YouTube's JS challenges through EJS (the separate
+# yt-dlp-ejs package) with a JS runtime. Without it the player API returns
+# LOGIN_REQUIRED ("Sign in to confirm you're not a bot") even with the latest
+# extractor. `web_music` is the audio-first client YouTube serves without a
+# PO Token; `web_embedded` is the fallback that works from the same IP (#138).
+def _node_runtime() -> dict:
+    node = shutil.which("node") or ("/usr/local/bin/node" if os.path.exists("/usr/local/bin/node") else "")
+    if not node:
+        return {}
+    return {"node": {"path": node}}
+
+
+def _js_runtime_opts() -> dict:
+    runtime = _node_runtime()
+    return {"js_runtimes": runtime} if runtime else {}
+
+
 def _client_order() -> list[str]:
-    """``default`` first (best formats), the rest shuffled for retry diversity."""
-    order = [c for c in PLAYER_CLIENTS if c != "default"]
-    random.shuffle(order)
-    return ["default", *order]
+    """Keep the EJS-friendly music clients first; shuffle the rest for retries."""
+    preferred = PLAYER_CLIENTS[:2]
+    rest = [c for c in PLAYER_CLIENTS if c not in preferred]
+    random.shuffle(rest)
+    return [*preferred, *rest]
 
 
 def _extract_with_retry(run, opts_for):
@@ -117,13 +145,15 @@ def resolve(video_id: str, fmt: str) -> dict:
             return ydl.extract_info(url, download=False)
 
     def opts_for(clients: list[str]) -> dict:
-        return {
+        opts = {
             "quiet": True,
             "no_warnings": True,
             "skip_download": True,
             "format": fmt or "bestaudio/best",
             "extractor_args": {"youtube": {"player_client": clients}},
         }
+        opts.update(_js_runtime_opts())
+        return opts
 
     info = _extract_with_retry(run, opts_for)
     return {
@@ -141,8 +171,11 @@ def resolve(video_id: str, fmt: str) -> dict:
 # the old 192 kbps setting, and long podcasts stay ~1 MB per minute.
 AUDIO_QUALITY = "128"
 AUDIO_BITRATE_KBPS = 160
+# `/best` is the safety net for clients that only expose a progressive mp4
+# (web_music format 18 / web_embedded format 96); ffmpeg extracts the audio to
+# m4a. Without the fallback those clients fail with "Requested format is not available".
 DOWNLOAD_FORMAT = (
-    f"bestaudio[abr<={AUDIO_BITRATE_KBPS}]/bestaudio[acodec!=none]/bestaudio[ext=m4a]/bestaudio"
+    f"bestaudio[abr<={AUDIO_BITRATE_KBPS}]/bestaudio[acodec!=none]/bestaudio[ext=m4a]/bestaudio/best"
 )
 # A file above this is re-encoded down (96 kbps) instead of being rejected.
 MAX_AUDIO_BYTES = 60 * 1024 * 1024
@@ -202,6 +235,7 @@ def download(video_id: str, dest_dir: str, stem: str) -> dict:
             # The download must use a client YouTube actually serves this video to.
             "extractor_args": {"youtube": {"player_client": clients}},
         }
+        opts.update(_js_runtime_opts())
         if shutil.which("ffmpeg"):
             opts["postprocessors"] = [{
                 "key": "FFmpegExtractAudio",

@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-download-engine",
   "name": "Download Engine",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Streaming and direct downloads for the EthOS Download Manager: a private yt-dlp engine on loopback that resolves page/stream URLs (YouTube, HLS/DASH, generic media) to direct URLs or delegates the download with live progress. Files land in directories the core validated; ffmpeg is used when present. The heavy extractor stays out of the core.",
   "icon": "📥",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/icon.svg",
@@ -18,12 +18,12 @@
     "port": 8103,
     "path": "/health"
   },
-  "changelog": "1.0.1: yt-dlp 2026.10.26 -> 2026.12.12 — keeps the download engine on the same extractor as Music Engine (#135). 1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
+  "changelog": "1.0.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w /resolve i /download (#139). 1.0.1: yt-dlp 2026.10.26 -> 2026.12.12 — keeps the download engine on the same extractor as Music Engine (#135). 1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
   "compose": null,
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/server/engine.py",
-      "sha256": "e6f8910d075f11bcd22ea87b59818e462918da29e5c45c7b6b488b31bd182039",
+      "sha256": "778234980eced44b7d78b180a61cb2fc8458971a676cd560200dd41cf6314b61",
       "path": "server/engine.py",
       "mode": 420
     },
@@ -38,7 +38,8 @@
     "entry": "server/engine.py",
     "port": 8103,
     "requirements": [
-      "yt-dlp==2026.12.12"
+      "yt-dlp==2026.12.12",
+      "yt-dlp-ejs==0.9.0"
     ],
     "requires_python": "3.14",
     "wheels": [
@@ -47,6 +48,12 @@
         "sha256": "76b13e5485f34841bf10807be1103bb9d8e0551c0aef9aedbfd0e8eb69d9d974",
         "arch": "any",
         "filename": "yt_dlp-2026.12.12-py3-none-any.whl"
+      },
+      {
+        "url": "https://files.pythonhosted.org/packages/96/5b/283da7401a1450e3da44781dc95c6877ffb66769094e4cccf2a3f5443a66/yt_dlp_ejs-0.9.0-py3-none-any.whl",
+        "sha256": "26645e3c6ef8cf9fe1ecd99fbbc56c4e2571ee00d0e405bf042b8ceeed55659b",
+        "arch": "any",
+        "filename": "yt_dlp_ejs-0.9.0-py3-none-any.whl"
       }
     ]
   }

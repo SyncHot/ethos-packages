@@ -8,10 +8,12 @@ few dozen MB instead of a hundred.
 
 ## Dependency
 
-- `yt-dlp==2026.12.12` from a hash-pinned offline wheelhouse. Both
-  `ethos-music-engine` and `ethos-download-engine` must pin the same version and
-  wheel hash — guard: `tests/test_ytdlp_version_sync.py`, runbook:
-  `AGENTS.md` → “yt-dlp pin”.
+- `yt-dlp==2026.12.12` and `yt-dlp-ejs==0.9.0` (challenge solver) from a hash-pinned
+  offline wheelhouse; the engine uses Node (`js_runtimes`) and the
+  `web_music` → `web_embedded` client order so YouTube does not answer
+  `LOGIN_REQUIRED` (“Sign in to confirm you’re not a bot”). Both engines must
+  pin the same versions and wheel hashes — guard:
+  `tests/test_ytdlp_version_sync.py`, runbook: `AGENTS.md` → “yt-dlp pin”.
 
 ## Development
 

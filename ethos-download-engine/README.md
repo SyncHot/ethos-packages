@@ -8,8 +8,10 @@ the package owns a private virtualenv, the EthOS core talks to it over
 loopback via `package_client`.
 
 - **Runtime:** `venv` (Python 3.14), entry `server/engine.py`, port **8103**
-- **Dependency:** `yt-dlp==2026.12.12` from a hash-pinned offline wheelhouse (shared pin with
-  `ethos-music-engine`; guard `tests/test_ytdlp_version_sync.py`, runbook `AGENTS.md` → “yt-dlp pin”)
+- **Dependency:** `yt-dlp==2026.12.12` + `yt-dlp-ejs==0.9.0` (EJS challenge solver, Node runtime)
+  from a hash-pinned offline wheelhouse (shared pin with `ethos-music-engine`; guard
+  `tests/test_ytdlp_version_sync.py`, runbook `AGENTS.md` → “yt-dlp pin”); YouTube extraction uses
+  the `web_music` → `web_embedded` client order so the player API does not return `LOGIN_REQUIRED`
 - **ffmpeg:** optional host binary — used for stream merging when present,
   reported by `/health`; without it the engine selects single-file formats
 - **Loopback only:** binds `127.0.0.1`, runs as the `ethos-nas` service user;

@@ -66,6 +66,38 @@ def ffmpeg_available() -> bool:
     return shutil.which("ffmpeg") is not None
 
 
+# yt-dlp 2026.12+ needs EJS (yt-dlp-ejs) + a JS runtime to solve YouTube's
+# challenges; without it the player API answers LOGIN_REQUIRED ("Sign in to
+# confirm you're not a bot"). `web_music`/`web_embedded` are the clients that
+# work without a PO Token from the NAS IP (#139).
+YOUTUBE_PLAYER_CLIENTS = [
+    "web_music",
+    "web_embedded",
+    "default",
+    "tv",
+    "web_safari",
+    "mweb",
+    "android_vr",
+    "ios",
+    "android",
+]
+
+
+def _node_runtime() -> dict:
+    node = shutil.which("node") or ("/usr/local/bin/node" if os.path.exists("/usr/local/bin/node") else "")
+    if not node:
+        return {}
+    return {"node": {"path": node}}
+
+
+def _youtube_opts() -> dict:
+    opts = {"extractor_args": {"youtube": {"player_client": YOUTUBE_PLAYER_CLIENTS}}}
+    runtime = _node_runtime()
+    if runtime:
+        opts["js_runtimes"] = runtime
+    return opts
+
+
 # ── download registry (in-memory, bounded) ───────────────────────────────────
 
 _state_lock = threading.Lock()
@@ -223,6 +255,7 @@ def resolve(url: str) -> dict:
         "no_warnings": True,
         "skip_download": True,
         "noplaylist": True,
+        **_youtube_opts(),
     }
     with _ydl(opts) as ydl:
         info = _first_entry(ydl.extract_info(url, download=False))
@@ -289,6 +322,7 @@ def _run_download(record: dict) -> None:
         "no_warnings": True,
         "noplaylist": True,
         "progress_hooks": [_progress_hook(record)],
+        **_youtube_opts(),
     }
     if ffmpeg_available():
         # Merge separate video+audio when the site serves them apart.

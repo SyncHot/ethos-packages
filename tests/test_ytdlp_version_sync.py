@@ -25,7 +25,7 @@ def _load_python_meta(package: str) -> dict:
 
 def _ytdlp_pin(package: str) -> dict:
     meta = _load_python_meta(package)
-    pins = [r for r in meta.get("requirements", []) if r.lower().startswith("yt-dlp")]
+    pins = [r for r in meta.get("requirements", []) if r.lower().startswith("yt-dlp==")]
     if len(pins) != 1:
         raise AssertionError(f"{package}: expected exactly one yt-dlp requirement, got {pins!r}")
     match = PIN_RE.match(pins[0])
@@ -53,6 +53,25 @@ class YtDlpVersionSyncTest(unittest.TestCase):
                 first["wheel"],
                 f"{pkg} and {ENGINES[0]} ship different yt-dlp wheel URL/sha256",
             )
+
+    def test_ejs_solver_is_pinned_in_both_engines(self) -> None:
+        pins = {}
+        for pkg in ENGINES:
+            meta = _load_python_meta(pkg)
+            reqs = [r for r in meta.get("requirements", []) if r.lower().startswith("yt-dlp-ejs==")]
+            self.assertEqual(len(reqs), 1, f"{pkg}: expected one yt-dlp-ejs pin, got {reqs!r}")
+            version = reqs[0].split("==", 1)[1]
+            wheels = [
+                w for w in meta.get("wheels", [])
+                if str(w.get("filename", "")).lower().startswith("yt_dlp_ejs-")
+            ]
+            self.assertEqual(len(wheels), 1, f"{pkg}: expected one yt-dlp-ejs wheel, got {wheels!r}")
+            wheel = wheels[0]
+            self.assertEqual(wheel.get("filename"), f"yt_dlp_ejs-{version}-py3-none-any.whl")
+            self.assertEqual(wheel.get("arch"), "any")
+            self.assertRegex(str(wheel.get("sha256", "")), SHA_RE)
+            pins[pkg] = (version, wheel)
+        self.assertEqual(pins[ENGINES[0]], pins[ENGINES[1]])
 
     def test_wheel_entry_matches_the_pinned_version(self) -> None:
         for pkg in ENGINES:
