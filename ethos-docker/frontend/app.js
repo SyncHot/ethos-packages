@@ -1167,7 +1167,8 @@ function dockerAction(name, action, btnEl) {
                 const d = await r.json().catch(() => ({}));
                 throw new Error(d.detail || `HTTP ${r.status}`);
             }
-            addNotification('success', `Container "${name}" ${action}ed`);
+            const past = action === 'stop' ? 'stopped' : action === 'restart' ? 'restarted' : 'started';
+            addNotification('success', `Container "${name}" ${past}`);
             _reloadCurrentTab(_windowBody);
         })
         .catch(e => {
