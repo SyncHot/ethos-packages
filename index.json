@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-23T21:34:31+00:00",
+  "generated_at": "2026-12-23T22:25:35+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -541,9 +541,9 @@
     },
     {
       "id": "ethos-shares",
-      "name": "Samba Shares",
-      "version": "1.3.2",
-      "description": "Manage SMB shares, per-user and group access rules, and Samba credentials for existing Linux accounts. Includes permission masks, service status, and safe folder selection. Samba account changes use a narrow EthOS helper; this package ships the desktop app only.",
+      "name": "Samba & NFS Shares",
+      "version": "1.4.0",
+      "description": "Manage SMB shares, per-user and group access rules, Samba credentials for existing Linux accounts, and NFS exports. Includes permission masks, service status, safe folder selection, and one-click NFS server installation. Samba account changes use a narrow EthOS helper; this package ships the desktop app only.",
       "icon": "📁",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-shares/icon.svg",
       "category": "storage",
@@ -555,15 +555,16 @@
       "runtime": "files",
       "capabilities": [],
       "system_requires": [
-        "samba"
+        "samba",
+        "nfs-kernel-server"
       ],
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-shares/screenshots/ethos-shares.png"
       ],
-      "changelog": "1.3.2: failure paths (share refresh, create/update/delete, Samba account load and password changes) are now recorded in the EthOS log store via ctx.log — operation context plus reason, never passwords (#115).\n1.3.1: honest load states — a failed shares/status load shows an error pill and an error card with Retry instead of a stuck \"Connecting\" pill and a misleading empty state; first paint shows loading; add/edit share and the accounts view tolerate transient accounts-fetch failures.\n1.3.0: complete native window with permission masks, structured user/group ACLs, and Samba password management for existing Linux accounts. Failed service reloads restore the prior config and show an error.\n1.2.1: light theme, package-window refresh, and EthOS folder picker. 1.2.0: Samba host dependency managed through the root helper.\n1.1.0: missing-dependency state. 1.0.0: first release.",
+      "changelog": "1.4.0: NFS exports tab — list, add/edit/delete, enable/disable toggles and one-click NFS server installation through /api/shares/nfs* (#146).\n1.3.2: failure paths (share refresh, create/update/delete, Samba account load and password changes) are now recorded in the EthOS log store via ctx.log — operation context plus reason, never passwords (#115).\n1.3.1: honest load states — a failed shares/status load shows an error pill and an error card with Retry instead of a stuck \"Connecting\" pill and a misleading empty state; first paint shows loading; add/edit share and the accounts view tolerate transient accounts-fetch failures.\n1.3.0: complete native window with permission masks, structured user/group ACLs, and Samba password management for existing Linux accounts. Failed service reloads restore the prior config and show an error.\n1.2.1: light theme, package-window refresh, and EthOS folder picker. 1.2.0: Samba host dependency managed through the root helper.\n1.1.0: missing-dependency state. 1.0.0: first release.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-shares/manifest.json",
-      "manifest_sha256": "f1a74f17a4226e0bd279613fe591e027ce23901f4c0494031c55febff5f83688",
-      "size_bytes": 35153
+      "manifest_sha256": "da5394082a74907368e84b14d9a8cc903128fc765f2a493a288784ea769b404b",
+      "size_bytes": 45706
     },
     {
       "id": "ethos-sticky-notes",

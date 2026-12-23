@@ -6,7 +6,7 @@ const STYLE = `
 @media(prefers-reduced-motion:reduce){.sh-root *{transition:none!important;animation:none!important}}
 `;
 
-const VIEWS = { shares: 'Shares', accounts: 'Samba users' };
+const VIEWS = { shares: 'Shares', accounts: 'Samba users', nfs: 'NFS exports' };
 const esc = (ctx, value) => ctx.escape.html(String(value ?? ''));
 const attr = (ctx, value) => ctx.escape.attr(String(value ?? ''));
 
@@ -37,6 +37,8 @@ export async function render(container, ctx) {
         // state or a "Connecting" pill while data is loading or failed.
         load: 'loading', loaded: false, loadError: '',
         accountsState: 'idle', accountsLoaded: false, accountsError: '',
+        // NFS exports view (#146): the same load-state discipline as shares/accounts.
+        nfs: { exports: [], status: null }, nfsState: 'idle', nfsLoaded: false, nfsError: '',
     };
     const root = document.createElement('div');
     root.className = 'sh-root';
@@ -70,6 +72,24 @@ export async function render(container, ctx) {
 
     function servicePill() {
         const pill = $('[data-testid="shares-service-pill"]');
+        if (state.view === 'nfs') {
+            // The pill follows the NFS host status while the NFS view is open (#146).
+            const nfs = state.nfs.status;
+            if (!nfs) {
+                if (state.nfsState === 'error') {
+                    pill.className = 'sh-pill offline'; pill.textContent = 'Status unavailable';
+                }
+                return;
+            }
+            if (nfs.nfs_installed === false) {
+                pill.className = 'sh-pill offline'; pill.textContent = 'NFS missing';
+            } else if (nfs.active) {
+                pill.className = 'sh-pill ready'; pill.textContent = 'NFS active';
+            } else {
+                pill.className = 'sh-pill starting'; pill.textContent = 'NFS inactive';
+            }
+            return;
+        }
         if (!state.status) {
             // Never stay on "Connecting" after a failed load (#114).
             if (state.load === 'error') {
@@ -86,11 +106,16 @@ export async function render(container, ctx) {
         }
     }
 
+    const HEADERS = {
+        shares: ['Shares', 'Folders, access rules, and service health.'],
+        accounts: ['Samba users', 'Samba credentials for existing Linux accounts.'],
+        nfs: ['NFS exports', 'Export folders to the network over NFS.'],
+    };
+
     function header() {
-        const sharesView = state.view === 'shares';
-        $('[data-testid="shares-title"]').textContent = sharesView ? 'Shares' : 'Samba users';
-        $('[data-testid="shares-subtitle"]').textContent = sharesView
-            ? 'Folders, access rules, and service health.' : 'Samba credentials for existing Linux accounts.';
+        const [title, subtitle] = HEADERS[state.view] || HEADERS.shares;
+        $('[data-testid="shares-title"]').textContent = title;
+        $('[data-testid="shares-subtitle"]').textContent = subtitle;
         root.querySelectorAll('[data-action="view"]').forEach((button) => {
             button.classList.toggle('is-active', button.dataset.view === state.view);
         });
@@ -102,6 +127,12 @@ export async function render(container, ctx) {
         const missing = (state.status.missing_tools || []).map((tool) => esc(ctx, tool)).join(', ');
         const hint = state.status.install_hint ? `<code>${esc(ctx, state.status.install_hint)}</code>` : '';
         return `<div class="sh-startup" data-testid="shares-samba-missing"><strong>Samba is not installed.</strong> Changes cannot be validated or applied.${missing ? ` Missing tools: ${missing}.` : ''}${hint ? `<div>${hint}</div>` : ''}</div>`;
+    }
+
+    function nfsDependencyBanner() {
+        if (state.nfs.status?.nfs_installed !== false) return '';
+        const missing = (state.nfs.status.missing_tools || []).map((tool) => esc(ctx, tool)).join(', ');
+        return `<div class="sh-startup" data-testid="shares-nfs-missing"><strong>The NFS server is not installed.</strong> Exports cannot be validated or applied until it is.${missing ? ` Missing tools: ${missing}.` : ''}<div class="sh-row" style="margin-top:8px;"><button class="sh-btn primary" type="button" data-action="install-nfs" data-testid="shares-nfs-install">Install NFS server</button></div></div>`;
     }
 
     function renderShareForm(share) {
@@ -186,8 +217,30 @@ export async function render(container, ctx) {
             <section class="sh-panel"><h2>Available groups</h2><p class="sh-muted">Use <code>@group</code> entries in the share access rules.</p><div class="sh-row sh-groups">${state.accounts.groups.map((group) => `<span class="sh-tag">@${esc(ctx, group.name)}</span>`).join('') || '<span class="sh-muted">No eligible groups found.</span>'}</div></section>`;
     }
 
+    function renderNfs() {
+        header();
+        if (!state.nfsLoaded) {
+            // Loading or failed first load: retryable card, no misleading empty state (#146).
+            viewRoot.innerHTML = state.nfsState === 'error'
+                ? errorCard(state.nfsError, 'nfs-error-card')
+                : loadingCard('nfs-loading');
+            return;
+        }
+        const exports = state.nfs.exports;
+        const enabled = exports.filter((item) => item.enabled !== false).length;
+        const status = state.nfs.status || {};
+        const serverLabel = status.nfs_installed === false ? 'Missing' : status.active ? 'Active' : 'Inactive';
+        viewRoot.innerHTML = `${nfsDependencyBanner()}<section class="sh-summary"><div><span>Exports</span><strong>${exports.length}</strong></div><div><span>Enabled</span><strong>${enabled}</strong></div><div><span>Server</span><strong>${serverLabel}</strong></div><div><span>Kernel</span><strong>${status.kernel_ready ? 'Ready' : 'Not ready'}</strong></div></section>
+            <section class="sh-panel"><div class="sh-toolbar"><div><h2>NFS exports</h2><p class="sh-muted">Changes are validated and applied with exportfs; the exported directories themselves are never touched.</p></div><div class="sh-row"><button class="sh-btn" type="button" data-action="refresh" data-testid="nfs-refresh">Refresh</button><button class="sh-btn primary" type="button" data-action="add-nfs" data-testid="nfs-add" ${status.nfs_installed === false ? 'disabled' : ''}>Add export</button></div></div>
+            ${exports.length ? `<div class="sh-scroll"><table class="sh-table"><thead><tr><th>Path</th><th>Clients</th><th>Status</th><th>Actions</th></tr></thead><tbody>${exports.map((item) => {
+                const on = item.enabled !== false;
+                return `<tr data-testid="nfs-row-${attr(ctx, item.id)}"><td class="path">${esc(ctx, item.path)}</td><td>${(item.clients || []).map((client) => `<span class="sh-tag">${esc(ctx, client)}</span>`).join(' ')}</td><td><span class="sh-tag ${on ? 'ok' : 'warn'}">${on ? 'Enabled' : 'Disabled'}</span></td><td class="actions"><button class="sh-btn small" type="button" data-action="toggle-nfs" data-id="${attr(ctx, item.id)}" data-enabled="${on ? '0' : '1'}" data-testid="nfs-toggle-${attr(ctx, item.id)}">${on ? 'Disable' : 'Enable'}</button> <button class="sh-btn small" type="button" data-action="edit-nfs" data-id="${attr(ctx, item.id)}" data-testid="nfs-edit-${attr(ctx, item.id)}">Edit</button> <button class="sh-btn small danger" type="button" data-action="delete-nfs" data-id="${attr(ctx, item.id)}" data-path="${attr(ctx, item.path)}" data-testid="nfs-delete-${attr(ctx, item.id)}">Delete</button></td></tr>`;
+            }).join('')}</tbody></table></div>` : '<div class="sh-empty" data-testid="nfs-empty"><strong>No NFS exports</strong>Add an export to share a NAS folder with specific clients over NFS.</div>'}</section>`;
+    }
+
     function renderView() {
         if (state.view === 'shares') renderShares();
+        else if (state.view === 'nfs') renderNfs();
         else renderAccounts();
     }
 
@@ -211,6 +264,19 @@ export async function render(container, ctx) {
         }
     }
 
+    // Never throws: the NFS view shows a retryable error card instead (#146).
+    async function loadNfs() {
+        state.nfsState = 'loading';
+        try {
+            const data = await api(ctx, '/api/shares/nfs');
+            state.nfs = { exports: Array.isArray(data.exports) ? data.exports : [], status: data.status || null };
+            state.nfsState = 'ready'; state.nfsLoaded = true; state.nfsError = '';
+        } catch (error) {
+            ctx.log('error', 'Could not load NFS exports', String(error?.message || error));
+            state.nfsState = 'error'; state.nfsError = error.message;
+        }
+    }
+
     async function refresh() {
         if (state.busy) return;
         state.busy = true;
@@ -221,6 +287,10 @@ export async function render(container, ctx) {
             if (state.view === 'accounts') {
                 await loadAccounts();
                 if (state.accountsState === 'error') throw new Error(state.accountsError);
+            }
+            if (state.view === 'nfs') {
+                await loadNfs();
+                if (state.nfsState === 'error') throw new Error(state.nfsError);
             }
             notice('Ready.');
         } catch (error) {
@@ -294,10 +364,51 @@ export async function render(container, ctx) {
         if (result) renderView();
     }
 
+    // Add/edit form for an NFS export (#146). Clients are comma-separated and
+    // may carry per-client options, e.g. "192.168.1.0/24(ro,sync)".
+    async function nfsForm(existing) {
+        const splitClients = (raw) => String(raw || '').split(',').map((item) => item.trim()).filter(Boolean);
+        const bodyHtml = `<p class="sh-muted" style="margin-top:0;">The path must be an existing directory on this host. Clients are hostnames, IPs or CIDR blocks, optionally with <code>(options)</code> — e.g. <code>192.168.1.0/24(ro,sync)</code>.</p>
+            <label for="sh-nfs-path">Directory path</label><input class="ethos-modal-input" id="sh-nfs-path" name="path" maxlength="512" value="${attr(ctx, existing?.path || '')}" placeholder="/mnt/data" data-testid="nfs-form-path">
+            <label for="sh-nfs-clients" style="display:block;margin-top:10px;">Clients (comma-separated)</label><input class="ethos-modal-input" id="sh-nfs-clients" name="clients" maxlength="2048" value="${attr(ctx, (existing?.clients || []).join(', '))}" placeholder="192.168.1.0/24(ro,sync), 10.0.0.5" data-testid="nfs-form-clients">`;
+        await ctx.modal.form({
+            title: existing ? `Edit NFS export — ${existing.path}` : 'Add NFS export',
+            bodyHtml,
+            confirmLabel: existing ? 'Save changes' : 'Add export',
+            validate: (values) => {
+                if (!String(values.path || '').trim().startsWith('/')) return 'Path must be an absolute directory path';
+                if (!splitClients(values.clients).length) return 'At least one client is required';
+                return null;
+            },
+            onSubmit: async (values, { setError }) => {
+                const clients = splitClients(values.clients);
+                try {
+                    if (existing) {
+                        await api(ctx, `/api/shares/nfs/${encodeURIComponent(existing.id)}`, {
+                            method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clients }),
+                        });
+                    } else {
+                        await api(ctx, '/api/shares/nfs', {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ path: String(values.path).trim(), clients }),
+                        });
+                    }
+                    await loadNfs();
+                    notice(existing ? 'Export updated.' : 'Export added.');
+                    notify(existing ? 'Export updated' : 'Export added', 'success');
+                } catch (error) {
+                    ctx.log('error', existing ? `Could not update NFS export ${existing.id}` : 'Could not add NFS export', String(error?.message || error));
+                    setError(error.message); return false;
+                }
+            },
+        });
+        renderView();
+    }
+
     root.addEventListener('click', async (event) => {
         const button = event.target.closest('[data-action]');
         if (!button || !root.contains(button)) return;
-        const { action, view, name } = button.dataset;
+        const { action, view, name, id, path } = button.dataset;
         try {
             if (action === 'view') {
                 state.view = view; state.editing = null; notice('');
@@ -306,6 +417,11 @@ export async function render(container, ctx) {
                     // stale/empty content (#114).
                     state.accountsState = 'loading'; renderView();
                     await loadAccounts();
+                }
+                if (view === 'nfs' && !state.nfsLoaded) {
+                    // Same lazy-load discipline for the NFS view (#146).
+                    state.nfsState = 'loading'; renderView();
+                    await loadNfs();
                 }
                 renderView();
             } else if (action === 'refresh') await refresh();
@@ -335,6 +451,32 @@ export async function render(container, ctx) {
                 if (!confirmed) return;
                 await api(ctx, `/api/shares/accounts/${encodeURIComponent(name)}`, { method: 'DELETE' });
                 await loadAccounts(); notice(`Samba access removed for ${name}.`); notify(`Samba access removed for ${name}`, 'success'); renderView();
+            } else if (action === 'add-nfs') {
+                await nfsForm(null);
+            } else if (action === 'edit-nfs') {
+                const existing = state.nfs.exports.find((item) => item.id === id);
+                if (!existing) throw new Error('NFS export not found');
+                await nfsForm(existing);
+            } else if (action === 'toggle-nfs') {
+                const enable = button.dataset.enabled === '1';
+                await api(ctx, `/api/shares/nfs/${encodeURIComponent(id)}`, {
+                    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: enable }),
+                });
+                await loadNfs();
+                notice(enable ? 'Export enabled.' : 'Export disabled.');
+                notify(enable ? 'Export enabled' : 'Export disabled', 'success');
+                renderView();
+            } else if (action === 'delete-nfs') {
+                const confirmed = await confirm('Delete NFS export', `Remove the NFS export of ${path}? The directory itself is not touched; clients lose access immediately after the reload.`, 'Delete export');
+                if (!confirmed) return;
+                await api(ctx, `/api/shares/nfs/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                await loadNfs(); notice('Export deleted.'); notify('Export deleted', 'success'); renderView();
+            } else if (action === 'install-nfs') {
+                const result = await api(ctx, '/api/shares/nfs/install-server', { method: 'POST' });
+                await loadNfs();
+                notice(result?.already_installed ? 'NFS server already installed.' : 'NFS server installed.');
+                notify(result?.already_installed ? 'NFS server already installed' : 'NFS server installed', 'success');
+                renderView();
             }
         } catch (error) {
             ctx.log('error', `Samba Shares action failed: ${action}${name ? ` (${name})` : ''}`, String(error?.message || error));
