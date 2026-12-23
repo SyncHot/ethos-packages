@@ -35,7 +35,7 @@ function _momentsCell() {
 
 function _momentsMonthCardHtml(m) {
     const samples = (m.samples || []).slice(0, 4);
-    const imgs = samples.map(s => `<img src="${_thumbUrl(s, 200)}" alt="" loading="lazy" onerror="_psThumbError(this)">`).join('');
+    const imgs = samples.map(s => `<img src="${_thumbUrl(s, 200)}" alt="" loading="lazy" data-thumb-error>`).join('');
     return `<button class="ps-month-card" data-testid="ps-moments-month-${m.month}" data-action="_momentsToggleMonth" data-args="[${_jsArg(m.month)}]" title="${_escAttr(m.label)} — ${m.count} items">
         <span class="ps-month-mosaic">${imgs}</span>
         <span class="ps-month-meta"><span class="ps-month-name">${_escHtml(m.label)}</span><span class="ps-month-total">${m.count} items</span></span>

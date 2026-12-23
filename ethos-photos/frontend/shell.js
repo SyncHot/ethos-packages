@@ -81,7 +81,7 @@ function _renderShell() {
                 <div class="ps-chips" data-testid="ps-facets"></div>
                 <div class="ps-scroll" id="ps-grid-scroll">
                     <div id="ps-cal-host"></div>
-                    <div id="ps-grid" class="ps-grid" data-testid="ps-grid" onkeydown="_gridKeyNav(event)" style="grid-template-columns:${_gridCols(cell)};"></div>
+                    <div id="ps-grid" class="ps-grid" data-testid="ps-grid" style="grid-template-columns:${_gridCols(cell)};"></div>
                     <div id="ps-sentinel" style="height:2px;"></div>
                     <div id="ps-loadmore" style="display:none;padding:0 18px 26px;text-align:center;">
                         <button class="ps-text-btn" data-testid="ps-loadmore-btn" data-action="_psLoadMore">Load more</button>

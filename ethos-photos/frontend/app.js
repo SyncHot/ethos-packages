@@ -243,9 +243,10 @@ function _initSubmodules() {
                              '_psSelectAllInView', '_psThumbError']) {
                 window[k] = _host[k];
             }
-            for (const k of ['_psOnSearch', '_psClearSearch', '_psOnSort',
-                             '_psFilterByTag', '_psClearTag', '_psToggleBlurry',
-                             '_psClearBlurry', '_psSelectAllInView']) {
+            for (const k of ['_psOnSearch', '_psClearSearch', '_gridKeyNav',
+                             '_psOnSort', '_psFilterByTag', '_psClearTag',
+                             '_psToggleBlurry', '_psClearBlurry',
+                             '_psSelectAllInView', '_psThumbError']) {
                 _PS_ACTIONS[k] = _host[k];
             }
             Object.assign(_host, gridActMod.createGridActionsModule(_host));
@@ -596,6 +597,26 @@ function _psInstallDelegation() {
     document.addEventListener('contextmenu', (e) => dispatch(e, 'contextmenu'));
     document.addEventListener('input', (e) => dispatch(e, 'input'));
     document.addEventListener('change', (e) => dispatch(e, 'change'));
+    // Thumbnail-error fallback (#120, audit F-02): `error` does not bubble, so
+    // the delegated listener runs in the CAPTURE phase and picks up every
+    // <img data-thumb-error> that fails to load — replaces the surviving
+    // inline onerror="_psThumbError(this)" (grid.js / moments.js).
+    document.addEventListener('error', (e) => {
+        const t = e.target;
+        if (!(t instanceof HTMLImageElement) || !t.hasAttribute('data-thumb-error')) return;
+        const fn = _PS_ACTIONS._psThumbError;
+        if (typeof fn === 'function') fn(t);
+    }, true);
+    // Grid keyboard navigation (#120): #ps-grid is re-rendered through
+    // innerHTML on every shell paint, so a per-element listener would be lost;
+    // one document-level keydown filtered to the grid replaces the surviving
+    // inline onkeydown="_gridKeyNav(event)" (shell.js).
+    document.addEventListener('keydown', (e) => {
+        const t = e.target;
+        if (!(t instanceof Element) || !t.closest('#ps-grid')) return;
+        const fn = _PS_ACTIONS._gridKeyNav;
+        if (typeof fn === 'function') fn(e);
+    });
 }
 _psInstallDelegation();
 

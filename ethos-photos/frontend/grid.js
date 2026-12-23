@@ -24,7 +24,7 @@ function _tileHtml(it, i) {
     const durTxt = video && dur != null ? _fmtDuration(dur) : '';
     const meta = [_fmtDate(it.taken || it.modified), it.size != null ? _fmtSize(it.size) : ''].filter(Boolean).join(' · ');
     return `<figure class="ps-tile" tabindex="-1" data-testid="ps-item-${i}" data-path="${_escAttr(it.path)}" data-action="_tileClick" data-args="[${i}]" title="${_escAttr(it.name)}${durTxt ? ' — ' + durTxt : ''}">
-        <img class="ps-tile-img" src="${_thumbUrl(it, thumb)}" alt="" loading="lazy" decoding="async" onerror="_psThumbError(this)">
+        <img class="ps-tile-img" src="${_thumbUrl(it, thumb)}" alt="" loading="lazy" decoding="async" data-thumb-error>
         <span class="ps-tile-shade"></span>
         ${video ? `<span class="ps-tile-badge" title="Video${durTxt ? ' — ' + durTxt : ''}">${_svg('play')}<span>${durTxt || 'Video'}</span></span>` : ''}
         <figcaption class="ps-tile-info">
