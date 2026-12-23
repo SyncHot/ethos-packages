@@ -671,12 +671,28 @@ export async function renderGitDiffPage(body) {
 }
 
 /**
+ * True while the app window is open and its DOM is still attached.
+ * Closing a window only removes the element (window-manager `winEl.remove()`);
+ * the module stays loaded, so `liveApi`/`els` keep pointing at detached nodes
+ * until the next render. Without this check the Code Editor handoff would
+ * silently write into an invisible DOM after close→reopen (audit #17 F-01).
+ */
+function _isMounted() {
+    return !!liveApi && !!els.repoInput && document.contains(els.repoInput);
+}
+
+/**
  * Open (or focus) the Git Diff app on a specific file.
  * Called from the Code Editor's Source Control panel: window.openGitDiffFor(repo, path, side).
  */
 export function openGitDiffFor(repo, path, side = 'changes') {
     if (!repo) return;
-    if (liveApi) { liveApi.open(repo, path, side); return; }
+    if (_isMounted()) { liveApi.open(repo, path, side); return; }
+    // Window closed (or never opened): drop the stale references and relaunch
+    // through the core alias `git-diff → pkg-ethos-git-diff`; render() consumes
+    // pendingOpen once the fresh DOM is mounted.
+    liveApi = null;
+    els = {};
     pendingOpen = { repo, path, side };
     window.openApp('git-diff');
 }
