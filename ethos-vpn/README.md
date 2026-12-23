@@ -88,3 +88,23 @@ python3 tests/test_vpn.py
 Packages → WireGuard VPN → Uninstall. Both containers and the `vpn-config` / `vpn-data` volumes go
 with it (that deletes the server keys, so every configured phone stops connecting). Afterwards,
 delete the router forward and the `51820/udp` firewall rule.
+
+## Changelog
+
+- **1.0.3** — fix: on a fresh install with zero peers the watcher logged “refusing to apply … no
+  [Interface] section” every ~5 s because the empty peers.conf tripped the apply guard each cycle,
+  burying the Diagnostics apply log in error-shaped lines; an empty file is now recorded without an
+  apply attempt (#98).
+- **1.0.2** — fix: the compose file hardcoded VPN_VERSION 1.0.0, so the window sidebar and
+  /api/state reported a stale version; it now matches the manifest (audit #31 F2).
+- **1.0.1** — fix: a connected peer could not reach anything: the WireGuard image added the server
+  address as a /32, dropping return traffic after NAT. The watcher now re-asserts the tunnel route
+  every cycle, healing restarts too.
+- **1.0.0** — first release: kernel WireGuard endpoint on UDP 51820 with the
+  linuxserver/wireguard 1.0.20260223 image, a python control plane and a native EthOS window. Peers
+  are full-tunnel (all IPv4 traffic through home) or split-tunnel (home LAN + NAS only), each with
+  its own X25519 keypair and preshared key; the configuration downloads as a .conf for the
+  WireGuard Android/iOS app. Peer changes are applied live by a watcher with wg setconf — no
+  container restart — and the window shows handshake and transfer counters. Needs the EthOS
+  net_admin capability (2.52.0) so the container can create its own wg0 inside its own network
+  namespace; host networking, privileged mode and devices stay rejected.
