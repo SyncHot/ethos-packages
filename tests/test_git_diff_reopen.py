@@ -10,9 +10,12 @@ shown, breaking the advertised open → close → editor-handoff flow.
 
 The fix adds ``_isMounted()`` (``liveApi`` + ``els.repoInput`` still attached
 to the document) and makes ``openGitDiffFor()`` fall back to
-``pendingOpen`` + ``window.openApp('git-diff')`` (core alias
+``window.__gitDiffRequest`` + ``window.openApp('git-diff')`` (core alias
 ``git-diff → pkg-ethos-git-diff``) whenever the window is not mounted,
-dropping the stale references first so the next render starts clean.
+dropping the stale references first. The relaunch imports a *fresh* module
+instance (package-windows.js builds a new blob URL per open), so the request
+must travel through the global ``__gitDiffRequest`` that ``render()`` consumes
+on the new DOM — module-level state like ``pendingOpen`` would not survive.
 
 Static pins on the source — the same layer as the other package guards
 (pattern: ``test_photos_error_state.py``).
@@ -57,19 +60,25 @@ class TestGitDiffReopen(unittest.TestCase):
         )
 
     def test_fallback_drops_stale_refs_and_relaunches(self) -> None:
-        # Fallback: clear liveApi/els, queue pendingOpen, relaunch through the
-        # core alias so render() consumes the request on the fresh DOM.
+        # Fallback: clear liveApi/els, queue the request on the global bridge
+        # and relaunch through the core alias so render() consumes it on the
+        # fresh DOM (a new module instance per open — pendingOpen would not
+        # survive the relaunch).
         self.assertRegex(
             self.source,
-            r"liveApi = null;\s*\n\s*els = \{\};\s*\n\s*pendingOpen = \{ repo, path, side \};\s*\n\s*window\.openApp\('git-diff'\);",
-            "fallback must drop stale refs, queue pendingOpen and relaunch via openApp('git-diff') (#132)",
+            r"liveApi = null;\s*\n\s*els = \{\};\s*\n\s*window\.__gitDiffRequest = \{ repo, path, side \};\s*\n\s*window\.openApp\('git-diff'\);",
+            "fallback must drop stale refs, queue __gitDiffRequest and relaunch via openApp('git-diff') (#132)",
         )
 
-    def test_pending_open_consumed_on_fresh_render(self) -> None:
-        # renderGitDiffPage() must still consume pendingOpen on boot (existing
-        # behaviour the fallback relies on) — regression pin.
-        self.assertIn("if (pendingOpen) {", self.source)
-        self.assertIn("pendingOpen = null;", self.source)
+    def test_render_consumes_global_request_on_fresh_dom(self) -> None:
+        # render() reads window.__gitDiffRequest before rendering and applies
+        # it through the fresh liveApi — the channel the fallback relies on.
+        self.assertIn("const request = window.__gitDiffRequest || null;", self.source)
+        self.assertRegex(
+            self.source,
+            r"if \(request && liveApi\) \{",
+            "render() must apply the queued request after the fresh DOM is mounted (#132)",
+        )
 
     def test_core_alias_for_relaunch_exists(self) -> None:
         # The relaunch target `git-diff` must resolve to the package window in
@@ -89,12 +98,12 @@ class TestGitDiffVersionBump(unittest.TestCase):
     def test_version_above_1_0_2(self) -> None:
         version = self.manifest.get("version", "0")
         parts = [int(p) for p in version.split(".")]
-        self.assertGreaterEqual(parts, [1, 0, 3], f"expected >= 1.0.3, got {version}")
+        self.assertGreaterEqual(parts, [1, 0, 4], f"expected >= 1.0.4, got {version}")
 
     def test_changelog_mentions_reopen_fix(self) -> None:
         changelog = str(self.manifest.get("changelog", ""))
-        self.assertIn("1.0.3", changelog)
-        self.assertRegex(changelog.lower(), r"reopen|closed window|handoff", )
+        self.assertIn("1.0.4", changelog)
+        self.assertRegex(changelog.lower(), r"reopen|closed window|handoff")
 
 
 if __name__ == "__main__":

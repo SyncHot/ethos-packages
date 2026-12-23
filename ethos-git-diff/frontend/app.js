@@ -689,11 +689,13 @@ export function openGitDiffFor(repo, path, side = 'changes') {
     if (!repo) return;
     if (_isMounted()) { liveApi.open(repo, path, side); return; }
     // Window closed (or never opened): drop the stale references and relaunch
-    // through the core alias `git-diff → pkg-ethos-git-diff`; render() consumes
-    // pendingOpen once the fresh DOM is mounted.
+    // through the core alias `git-diff → pkg-ethos-git-diff`. The relaunch
+    // imports a FRESH module instance (package-windows.js creates a new blob
+    // URL per open), so the request travels via window.__gitDiffRequest —
+    // render() consumes it on the new DOM (audit #17 F-01, ethos-packages#132).
     liveApi = null;
     els = {};
-    pendingOpen = { repo, path, side };
+    window.__gitDiffRequest = { repo, path, side };
     window.openApp('git-diff');
 }
 
