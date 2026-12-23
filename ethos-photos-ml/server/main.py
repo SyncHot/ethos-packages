@@ -37,6 +37,7 @@ Environment
 
 import json
 import os
+import signal
 import sys
 import threading
 import time
@@ -85,6 +86,10 @@ TAG_TOPK = int(_env_number("PHOTOS_ML_TAG_TOPK", 5))
 TAG_MIN_SCORE = _env_number("PHOTOS_ML_TAG_MIN_SCORE", 0.05)
 TAG_MAX_STORED = 8
 TAG_SAVE_EVERY = 25  # persist tag-scan progress every N computed photos
+# Face/sharpness/tag caches are batched to disk: a crash loses at most the
+# last batch (~25 entries or ~2 s), and the core re-scores on demand anyway.
+STATE_SAVE_EVERY = 25
+STATE_SAVE_INTERVAL = 2.0
 # Sharpness: Laplacian variance of the downscaled grayscale image. ~100 is a
 # common blur floor for phone photos; env-tunable because "blurry" depends on
 # the camera and the eventual delete flow should stay conservative.
@@ -107,6 +112,9 @@ _detector = None
 _recognizer = None
 _tag_net = None
 _tag_labels = None
+_state_dirty = 0
+_last_state_save = time.monotonic()
+_save_lock = threading.Lock()
 
 
 def _log(level: str, message: str) -> None:
@@ -276,19 +284,48 @@ def _load_state() -> None:
 def _save_state() -> bool:
     """Persist state atomically; returns False when the disk is unavailable.
 
-    Callers must NOT hold _lock — the dump itself runs under it so a concurrent
-    scan/tag job cannot mutate the dicts mid-iteration.
+    Serialisation happens under ``_lock`` (consistent snapshot); the temp-file
+    write and ``os.replace`` run outside ``_lock`` so readers/workers are not
+    blocked by disk I/O. ``_save_lock`` serialises concurrent writers. Callers
+    must NOT hold ``_lock``.
     """
     try:
-        os.makedirs(DATA_DIR, exist_ok=True)
-        tmp = STATE_PATH + ".tmp"
-        with _lock, open(tmp, "w", encoding="utf-8") as handle:
-            json.dump(_state, handle)
-        os.replace(tmp, STATE_PATH)
+        with _save_lock:
+            with _lock:
+                payload = json.dumps(_state)
+            os.makedirs(DATA_DIR, exist_ok=True)
+            tmp = STATE_PATH + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as handle:
+                handle.write(payload)
+            os.replace(tmp, STATE_PATH)
         return True
     except OSError as exc:
         _log("error", f"state save failed (continuing in memory): {exc}")
         return False
+
+
+def _mark_state_dirty(count: int = 1) -> None:
+    """Record cache mutations that have not reached state.json yet."""
+    global _state_dirty
+    with _lock:
+        _state_dirty += count
+
+
+def _maybe_save_state(force: bool = False) -> bool:
+    """Flush the batch when ~25 entries or ~2 s accumulated (or force=True)."""
+    global _state_dirty, _last_state_save
+    with _lock:
+        dirty = _state_dirty
+        due_time = (time.monotonic() - _last_state_save) >= STATE_SAVE_INTERVAL
+    if not force:
+        if dirty <= 0 or (dirty < STATE_SAVE_EVERY and not due_time):
+            return False
+    if not _save_state():
+        return False
+    with _lock:
+        _state_dirty = max(0, _state_dirty - dirty)
+        _last_state_save = time.monotonic()
+    return True
 
 
 def _cache_key(info: os.stat_result) -> str:
@@ -332,6 +369,8 @@ def _run_scan(paths: list) -> None:
             }
             with _lock:
                 images[path] = entry
+            _mark_state_dirty()
+            _maybe_save_state()  # periodic flush: ~25 entries or ~2 s
         # sweep: forget paths that vanished from disk or from the library list,
         # then cluster under the same lock so readers never see a half-updated set
         with _lock:
@@ -339,19 +378,20 @@ def _run_scan(paths: list) -> None:
                 if path not in seen or not os.path.isfile(path):
                     images.pop(path, None)
             clusters, face_count = _build_clusters(images)
-        _save_state()
         with _lock:
             _job.update({
                 "state": "idle", "processed": len(paths), "total": len(paths),
                 "last_run_at": time.time(), "last_error": None,
                 "cached": kept,
             })
+        _maybe_save_state(force=True)
         _log("info", f"scan done: {len(images)} images, {face_count} faces, "
                      f"{len(clusters)} clusters in {time.time() - started:.1f}s "
                      f"({kept} cached)")
     except Exception as exc:  # noqa: BLE001 — the core must see the failure
         with _lock:
             _job.update({"state": "idle", "last_error": str(exc)[:300]})
+        _maybe_save_state(force=True)
         _log("error", f"scan failed: {exc}")
 
 
@@ -465,7 +505,8 @@ def _tags_for_path(path: str) -> tuple:
     entry = {"key": key, "tags": tags, "computed_at": time.time()}
     with _lock:
         _state["tags"][path] = entry
-    _save_state()
+    _mark_state_dirty()
+    _maybe_save_state()  # batched with the rest of the cache
     return 200, {"path": path, "tags": tags, "cached": False,
                  "computed_at": entry["computed_at"]}
 
@@ -521,7 +562,8 @@ def _sharpness_for_path(path: str) -> tuple:
              "blurry": sharpness < SHARPNESS_MIN, "computed_at": time.time()}
     with _lock:
         _state["sharpness"][path] = entry
-    _save_state()
+    _mark_state_dirty()
+    _maybe_save_state()  # batched — never one state.json write per photo
     return 200, {"path": path, "sharpness": entry["sharpness"],
                  "blurry": entry["blurry"], "cached": False,
                  "computed_at": entry["computed_at"], "threshold": SHARPNESS_MIN}
@@ -533,7 +575,6 @@ def _run_tag_scan(paths: list) -> None:
         _ensure_tagger()
         tags_state = _state["tags"]
         kept = computed = 0
-        since_save = 0
         for position, path in enumerate(paths):
             with _lock:
                 _tag_job["processed"] = position + 1
@@ -560,10 +601,11 @@ def _run_tag_scan(paths: list) -> None:
             with _lock:
                 tags_state[path] = entry
             computed += 1
-            since_save += 1
-            if since_save >= TAG_SAVE_EVERY:
-                _save_state()  # crash resilience: keep partial progress on disk
-                since_save = 0
+            _mark_state_dirty()
+            if computed % TAG_SAVE_EVERY == 0:
+                _maybe_save_state(force=True)  # crash resilience: partial tag progress
+            else:
+                _maybe_save_state()
         # Bound the cache: forget entries whose file vanished from disk.
         # No library-list sweep here — a partial tag-scan must not wipe other
         # photos' suggestions (the face scan owns that semantic).
@@ -573,19 +615,20 @@ def _run_tag_scan(paths: list) -> None:
                 if not os.path.isfile(path):
                     tags_state.pop(path, None)
                     evicted += 1
-        _save_state()
         with _lock:
             _tag_job.update({
                 "state": "idle", "processed": len(paths), "total": len(paths),
                 "last_run_at": time.time(), "last_error": None,
                 "cached": kept, "computed": computed, "evicted": evicted,
             })
+        _maybe_save_state(force=True)  # flush at the end of the tag scan
         _log("info", f"tag-scan done: {len(tags_state)} tagged images, "
                      f"{computed} computed ({kept} cached, {evicted} evicted) "
                      f"in {time.time() - started:.1f}s")
     except Exception as exc:  # noqa: BLE001 — the core must see the failure
         with _lock:
             _tag_job.update({"state": "idle", "last_error": str(exc)[:300]})
+        _maybe_save_state(force=True)
         _log("error", f"tag-scan failed: {exc}")
 
 
@@ -645,11 +688,24 @@ class Handler(BaseHTTPRequestHandler):
                 snapshot = dict(_job)
                 tag_job = dict(_tag_job)
                 tagged = len(_state["tags"])
+                images = len(_state["images"])
+                sharpness_cached = len(_state["sharpness"])
+                sharpness_times: list[float] = []
+                for entry in _state["sharpness"].values():
+                    if not isinstance(entry, dict):
+                        continue
+                    stamp = entry.get("computed_at")
+                    if isinstance(stamp, (int, float)):
+                        sharpness_times.append(float(stamp))
             snapshot.update({
-                "images": len(_state["images"]),
+                "images": images,
                 "threshold": MATCH_THRESHOLD,
                 "tags": tag_job,
                 "tagged_images": tagged,
+                "sharpness_cached": sharpness_cached,
+                "last_sharpness_at": max(sharpness_times) if sharpness_times else None,
+                "models_loaded": _detector is not None and _recognizer is not None,
+                "tagger_loaded": _tag_net is not None,
             })
             self._reply(200, snapshot)
         elif route == "/clusters":
@@ -713,12 +769,16 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> int:
+    def _on_term(signum, frame):  # noqa: ARG001 — signal handler signature
+        raise KeyboardInterrupt
+
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
     except OSError as exc:
         # Degraded mode: serve without persistence rather than crash-loop.
         _log("error", f"data dir unavailable ({exc}), running in memory only")
     _load_state()
+    signal.signal(signal.SIGTERM, _on_term)
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     server.daemon_threads = True
     _log("info", f"photos-ml listening on 127.0.0.1:{PORT} "
@@ -728,6 +788,7 @@ def main() -> int:
     except KeyboardInterrupt:
         _log("info", "interrupted, shutting down")
     finally:
+        _maybe_save_state(force=True)  # flush any batched cache on shutdown
         server.server_close()
     return 0
 

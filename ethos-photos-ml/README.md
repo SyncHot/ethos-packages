@@ -36,13 +36,19 @@ near-zero means blurry. Photos below `PHOTOS_ML_SHARPNESS_MIN` (default `100.0`)
 are flagged `blurry: true`; results are cached per photo in the same state file so
 the core can filter unclear photos without recomputing.
 
+**State batching** — cache mutations (face scan, tag scan, sharpness) are flushed
+to state.json in batches: every ~25 new/changed entries or ~2 s, with a forced flush
+at the end of each scan/tag-scan and on SIGTERM shutdown. Writes are atomic
+(`tmp` + `os.replace`) and the disk I/O runs outside the in-memory state lock, so a
+large library is not rewritten once per photo.
+
 ## API (loopback only — the core reaches it through `package_client.py`)
 
 | Endpoint | Payload | Returns |
 |---|---|---|
 | `GET /health` | — | `{"ok": true, …}` |
 | `POST /scan` | `{"paths": ["/abs/path.jpg", …]}` | `202 {"accepted": N}` (409 while a scan runs) |
-| `GET /status` | — | `{"state", "processed", "total", "last_run_at", "last_error", "tags", "tagged_images", …}` |
+| `GET /status` | — | `{"state", "processed", "total", "last_run_at", "last_error", "images", "tags", "tagged_images", "sharpness_cached", "last_sharpness_at", "models_loaded", "tagger_loaded", …}` |
 | `GET /clusters` | — | `{"clusters": [{"id", "representative", "size", "members", "faces"}], …}` |
 | `GET /tags?path=<abs>` | — | `{"path", "tags": […], "cached", "computed_at"}` (computes + caches on miss; 404 missing file, 422 undecodable) |
 | `GET /tags` | — | `{"count", "model", "topk", "min_score", "last_run_at"}` |
