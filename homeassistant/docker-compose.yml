@@ -8,14 +8,17 @@ services:
     environment:
       # Chosen in the Package Center install dialog (Installed → Settings later).
       TZ: "${TZ:-Europe/Warsaw}"
-      # Run Home Assistant as the EthOS service account so everything it writes
-      # under /config — above all `.storage`, which a root-running container
-      # creates 0700 — is owned by `ethos-nas` and readable by the packages
-      # backup (docs/packages.md §data folder, ethos-packages#85). The official
-      # image honours both a compose `user:` and its own PUID/PGID hand-off
-      # (both live-verified on the QA VM); this package uses PUID/PGID — the
-      # repo-wide pattern (lidarr/aurral/ethos-dlna) and what `ethos-pack lint`
-      # recognises as a service identity.
+      # HONESTY NOTE (ethos-packages#94, live-verified on the QA VM against
+      # image 2026.11.2): the official Home Assistant image does NOT honour
+      # PUID/PGID — that is a LinuxServer.io convention. The container runs as
+      # root and writes /config (including `.storage`) root-owned; packages
+      # backups still read it because EthOS grants a default ACL on the data
+      # folder, so `.storage` stays readable by the `ethos-nas` backup service
+      # (README §Backups). A compose `user:` was tested and rejected: it works
+      # on a fresh install but breaks existing installs whose `.storage` is
+      # root-owned (EthOS is not root and cannot chown them). The vars are kept
+      # because `ethos-pack lint` recognises them as the service identity and
+      # they cost nothing; do not rely on them changing file ownership.
       PUID: "${ETHOS_SERVICE_UID:-1000}"
       PGID: "${ETHOS_SERVICE_GID:-1000}"
     ports:

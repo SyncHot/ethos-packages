@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "homeassistant",
   "name": "Home Assistant",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Open-source home automation hub: lights, switches, sensors, scenes and automations in one dashboard. Runs the official Home Assistant container (image pinned to ghcr.io/home-assistant/home-assistant:2026.11.2) with its own config folder that survives updates. Note: Home Assistant has no login until the first-run onboarding completes — during that window the UI on port 8123 is open to your LAN and anyone who reaches it first can complete setup and claim the administrator account, so finish onboarding right after installing.",
   "icon": "🏠",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/homeassistant/icon.svg",
@@ -40,13 +40,13 @@
       "max_length": 64
     }
   ],
-  "changelog": "1.0.5: run as the EthOS identity — PUID/PGID env vars make the container write /config (above all `.storage`, created 0700 by the image) as `ethos-nas`, so packages backups can read it without the setfacl remedy (#85). 1.0.4: compose healthcheck — the container probes its web UI root with Python urllib, so EthOS can detect a failed Home Assistant start (#2, QA sweep S12). 1.0.3: install-dialog caveat — Home Assistant has no login until the first-run onboarding completes, so anyone on the LAN can claim the administrator account during that window (audit #34 F1). 1.0.2: Backups section in the README — how to make the root-owned config/.storage readable by the packages backup service (setfacl remedy, mask gotcha); the compose-level identity fix is tracked in ethos-packages#85. 1.0.1: the image is pinned to 2026.11.2 (the version the NAS runs) instead of the floating `stable` tag, and the catalog icon is added. 1.0.0: first release — official Home Assistant container (stable), config folder that survives updates, SQLite recorder, LAN UI on port 8123.",
+  "changelog": "1.0.6: docs correction — the official Home Assistant image does not honour PUID/PGID (live-verified on the QA VM: the container runs as root and writes /config root-owned); packages backups read `.storage` because EthOS grants a default ACL on the data folder, not because of the env vars. Compose comments and README corrected; a compose `user:` was tested and rejected because it breaks existing installs with root-owned config files (audit #34 F4, #94). 1.0.5: run as the EthOS identity — PUID/PGID env vars make the container write /config (above all `.storage`, created 0700 by the image) as `ethos-nas`, so packages backups can read it without the setfacl remedy (#85). [corrected in 1.0.6: PUID/PGID is a no-op on this image; backups work via the EthOS data-folder ACL] 1.0.4: compose healthcheck — the container probes its web UI root with Python urllib, so EthOS can detect a failed Home Assistant start (#2, QA sweep S12). 1.0.3: install-dialog caveat — Home Assistant has no login until the first-run onboarding completes, so anyone on the LAN can claim the administrator account during that window (audit #34 F1). 1.0.2: Backups section in the README — how to make the root-owned config/.storage readable by the packages backup service (setfacl remedy, mask gotcha); the compose-level identity fix is tracked in ethos-packages#85. 1.0.1: the image is pinned to 2026.11.2 (the version the NAS runs) instead of the floating `stable` tag, and the catalog icon is added. 1.0.0: first release — official Home Assistant container (stable), config folder that survives updates, SQLite recorder, LAN UI on port 8123.",
   "system_requires": [
     "docker"
   ],
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/homeassistant/docker-compose.yml",
-    "sha256": "0ea5a2f8846be005c2e6fb884ecee8459848a682697c9897c808cd706ee3282e"
+    "sha256": "552f10efb0d00f5099d3d48b69a327132669fbc9a5e638ce65be10a5dad4d09a"
   },
   "files": [
     {
