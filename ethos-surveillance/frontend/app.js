@@ -97,6 +97,9 @@ const STYLE = `
 .sv-cam { position:relative; border:1px solid var(--sv-border); border-radius:11px; overflow:hidden;
     background:var(--sv-video); }
 .sv-cam video, .sv-cam img { display:block; width:100%; aspect-ratio:16/9; object-fit:contain; background:var(--sv-video); }
+.sv-offline { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
+    width:100%; aspect-ratio:16/9; background:var(--sv-video); color:var(--sv-muted); font-size:12px; }
+.sv-offline b { color:var(--sv-text); font-size:13px; max-width:90%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sv-cam-foot { display:flex; align-items:center; gap:8px; padding:7px 10px; background:var(--sv-surface);
     color:var(--sv-text); font-size:11px; }
 .sv-dot { width:8px; height:8px; border-radius:50%; background:var(--sv-muted); flex:none; }
@@ -415,6 +418,11 @@ function summaryHtml(online, total, eventsToday, recording) {
 function renderLive(view) {
     const enabled = _cameras.filter((c) => c.enabled !== false);
     const picked = enabled.filter((c) => _livePick.has(c.id));
+    // Grid truncation must be visible: when more cameras are picked than the
+    // grid holds, tell the user how many are actually shown (audit #27 F5,
+    // ethos-packages#107).
+    const shown = picked.slice(0, _liveGrid);
+    const hiddenCount = picked.length - shown.length;
     const eventsToday = _events.filter((e) => String(e.at || '').slice(0, 10) === todayIso()).length;
     const recording = _cameras.filter((c) => c.record && c.record.mode !== 'off').length;
     if (!enabled.length) {
@@ -439,8 +447,9 @@ function renderLive(view) {
                 </label>`).join('')}
             </div>
         </div>
+        ${hiddenCount > 0 ? `<div class="sv-muted" data-testid="sv-live-truncated" style="font-size:11px;margin-top:8px;">Showing ${shown.length} of ${picked.length} selected cameras — pick fewer or enlarge the grid.</div>` : ''}
         <div class="sv-grid c${_liveGrid >= 4 ? 2 : 1}" id="sv-live-grid" data-testid="sv-live-grid">
-            ${picked.slice(0, _liveGrid).map((cam) => liveTileHtml(cam)).join('') || '<div class="sv-empty">Pick at least one camera.</div>'}
+            ${shown.map((cam) => liveTileHtml(cam)).join('') || '<div class="sv-empty">Pick at least one camera.</div>'}
         </div>`;
 
     view.querySelector('#sv-layout').addEventListener('change', (event) => {
@@ -453,7 +462,7 @@ function renderLive(view) {
         else _livePick.delete(input.dataset.pick);
         renderSection();
     }));
-    for (const cam of picked.slice(0, _liveGrid)) {
+    for (const cam of shown) {
         const video = view.querySelector(`video[data-live="${cam.id}"]`);
         if (!video) continue;
         attachHls(`live:${cam.id}`, video,
@@ -467,8 +476,11 @@ function liveDotClass(status) {
 }
 
 function liveRateLabel(cam, status) {
+    // Offline wins over REC: an offline camera must never advertise recording
+    // (audit #27 F4, ethos-packages#107).
+    if (!status.online) return 'offline';
     if (cam.record && cam.record.mode !== 'off') return 'REC';
-    return status.online ? `${status.bitrate_kbps || 0} kb/s` : 'offline';
+    return `${status.bitrate_kbps || 0} kb/s`;
 }
 
 /** True when a WS status frame changes something the tiles render structurally
@@ -498,8 +510,18 @@ function updateLiveTiles() {
 
 function liveTileHtml(cam) {
     const status = cam.status || {};
+    // Offline cameras get a readable placeholder (name + "offline") instead of
+    // a bare black <video> (audit #27 F4, ethos-packages#107). The HLS attach
+    // loop skips tiles without a <video>, so no stream is requested.
+    const media = status.online
+        ? `<video data-live="${escAttr(cam.id)}" muted autoplay playsinline></video>`
+        : `<div class="sv-offline" data-testid="sv-live-offline-${escAttr(cam.id)}">
+            <span style="font-size:22px;">📷</span>
+            <b>${esc(cam.name)}</b>
+            <span>offline</span>
+        </div>`;
     return `<div class="sv-cam" data-testid="sv-live-tile-${escAttr(cam.id)}">
-        <video data-live="${escAttr(cam.id)}" muted autoplay playsinline></video>
+        ${media}
         <div class="sv-cam-foot">
             <span class="sv-dot ${liveDotClass(status)}" data-live-dot="${escAttr(cam.id)}"></span>
             <b style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(cam.name)}</b>
