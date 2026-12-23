@@ -72,6 +72,14 @@ class VelvetFrontendTests(unittest.TestCase):
         self.assertIn("color-scheme: light", self.source)
         self.assertIn("color-scheme: dark", self.source)
 
+    def test_modal_inputs_are_theme_aware(self):
+        # Delete-confirm and tag-rename inputs must inherit the theme through
+        # .vl-input tokens (--pkg-*), never hardcoded dark inline colors (#29 F2).
+        for test_id in ("velvet-delete-confirm", "velvet-tag-rename-input"):
+            self.assertIn(f'data-testid="{test_id}"', self.source, test_id)
+        self.assertNotIn("background:#111827", self.source)
+        self.assertNotIn("border:1px solid #334155", self.source)
+
     def test_detail_poster_and_preview_strip_are_preloaded(self):
         # The poster reuses the still the grid already cached — opening a detail
         # must not wait for a fresh ffmpeg grab.

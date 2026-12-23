@@ -1198,7 +1198,7 @@ async function deletePaths(paths) {
             bodyHtml: `<p style="font-size:12px;line-height:1.55;margin:0 0 12px">${unique.length} files · ${fmtBytes(totalSize)}<br>
                 This removes them from disk. It cannot be undone.</p>
                 <label style="display:flex;flex-direction:column;gap:6px;font-size:12px"><span>Type DELETE to confirm</span>
-                <input class="vl-input" name="confirm" autocomplete="off" style="background:#111827;color:#e2e8f0;border:1px solid #334155;border-radius:9px;padding:9px 11px" data-testid="velvet-delete-confirm"></label>`,
+                <input class="vl-input" name="confirm" autocomplete="off" data-testid="velvet-delete-confirm"></label>`,
             confirmLabel: 'Delete permanently',
             validate: (values) => String(values.confirm || '').trim() === 'DELETE'
                 ? null : 'Type DELETE exactly to confirm.',
@@ -1961,7 +1961,7 @@ async function renameTag(tag) {
     const values = await _ctx.modal.form({
         title: 'Rename tag',
         bodyHtml: `<label style="display:flex;flex-direction:column;gap:6px;font-size:12px"><span>New name</span>
-            <input class="vl-input" name="name" value="${attr(tag)}" style="background:#111827;color:#e2e8f0;border:1px solid #334155;border-radius:9px;padding:9px 11px" data-testid="velvet-tag-rename-input"></label>`,
+            <input class="vl-input" name="name" value="${attr(tag)}" data-testid="velvet-tag-rename-input"></label>`,
         confirmLabel: 'Rename',
         validate: (values) => String(values.name || '').trim() ? null : 'Enter a tag name.',
     });
