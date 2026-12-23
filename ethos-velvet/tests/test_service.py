@@ -198,6 +198,33 @@ class VelvetServiceTests(unittest.TestCase):
         self.assertEqual(data["folders"], [])
         self.assertEqual(data["settings"]["quality"], "auto")
 
+    def test_version_matches_manifest(self):
+        #102 — /health and /state must report the package manifest version,
+        # not a hardcoded literal that drifts away from it.
+        with open(os.path.join(ROOT, "manifest.json"), encoding="utf-8") as handle:
+            manifest_version = json.load(handle)["version"]
+        self.assertEqual(main.TOOL_VERSION, manifest_version)
+
+        status, payload, _ = self._request("GET", "/health", user="", role="")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(payload)["version"], manifest_version)
+
+        status, data = self._json("GET", "/state")
+        self.assertEqual(status, 200)
+        self.assertEqual(data["version"], manifest_version)
+
+        # Installed layout: the core writes the verified manifest copy as
+        # ethos-package.json into ETHOS_PACKAGE_DIR — that copy wins.
+        pkg_dir = os.path.join(self.tmp, "installed")
+        os.makedirs(pkg_dir)
+        with open(os.path.join(pkg_dir, "ethos-package.json"), "w", encoding="utf-8") as handle:
+            json.dump({"version": "9.9.9"}, handle)
+        os.environ["ETHOS_PACKAGE_DIR"] = pkg_dir
+        try:
+            self.assertEqual(main._resolve_version(), "9.9.9")
+        finally:
+            os.environ.pop("ETHOS_PACKAGE_DIR", None)
+
     def test_scan_classifies_and_groups_duplicates(self):
         self._seed_library()
         library = self._library()
