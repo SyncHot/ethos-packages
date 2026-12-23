@@ -88,6 +88,19 @@ check("create finishes the task on success", "task?.finish('done'" in source)
 check("create finishes the task on failure", "task?.finish('failed'" in source)
 check("status line only when ctx.progress is absent", "if (!task) say('Creating the disk…')" in source)
 
+print("Console expiry guidance (#92)")
+# The signed console ticket lives two minutes; once it expires the iframe can
+# no longer (re)connect and dies with a black frame. The window cannot see
+# inside the cross-origin frame, so it watches the ticket lifetime plus the
+# iframe load/error events and must surface an actionable note instead.
+check("console session tracks the ticket expiry", "watchConsoleTicket(vmId, name, ticket.exp)" in source)
+check("expiry shows an actionable note", "press Console again to reconnect" in source)
+check("iframe network error is surfaced", "consoleFrame.addEventListener('error'" in source)
+check("load after expiry is surfaced", "Date.now() >= consoleSession.exp * 1000" in source)
+close_body = source.split("function closeConsole()", 1)[1].split("}", 1)[0]
+check("close clears the watchers", "clearConsoleWatchers()" in close_body
+      and "consoleNote('')" in close_body)
+
 print("Syntax")
 node = shutil.which("node")
 if node:

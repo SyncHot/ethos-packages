@@ -352,6 +352,59 @@ export function render(container, ctx) {
     const consoleEl = $('[data-console]');
     const consoleFrame = $('[data-console-frame]');
 
+    // ── console ticket watcher (#92) ────────────────────────────────────────
+    /* The console URL carries a signed two-minute ticket. Once it expires the
+     * frame can no longer (re)connect: a guest reboot plus the noVNC reconnect,
+     * or simply an old link, ends in a black frame with no explanation. The
+     * frame is cross-origin so the window cannot see inside it; instead it
+     * watches what it owns — the ticket lifetime, load events and network
+     * errors — and turns each into an actionable note instead of a dead frame. */
+    let consoleSession = null; // { vmId, name, exp } while a console is open
+    let consoleExpiryTimer = 0;
+
+    function consoleNote(text) {
+        const note = $('[data-console-note]');
+        if (note) note.textContent = text || '';
+    }
+
+    function clearConsoleWatchers() {
+        if (consoleExpiryTimer) { clearTimeout(consoleExpiryTimer); consoleExpiryTimer = 0; }
+        consoleSession = null;
+    }
+
+    function watchConsoleTicket(vmId, name, exp) {
+        clearConsoleWatchers();
+        consoleSession = { vmId, name, exp: Number(exp) || 0 };
+        if (!consoleSession.exp) return;
+        // A small grace keeps the note from firing a moment before the server
+        // actually rejects the ticket (client/server clock skew).
+        const delayMs = Math.max(0, consoleSession.exp * 1000 - Date.now()) + 2000;
+        consoleExpiryTimer = setTimeout(() => {
+            consoleExpiryTimer = 0;
+            if (!consoleSession || consoleEl.hidden) return;
+            if (!document.body.contains(root)) { clearConsoleWatchers(); return; }
+            consoleNote('Console link expired — press Console again to reconnect.');
+        }, delayMs);
+    }
+
+    consoleFrame.addEventListener('error', () => {
+        // Network-level failure (container restarted, port republished): the
+        // frame never loaded at all.
+        if (!consoleSession || consoleEl.hidden) return;
+        consoleNote('Cannot reach the console — press Console again.');
+    });
+
+    consoleFrame.addEventListener('load', () => {
+        if (!consoleSession || consoleEl.hidden) return;
+        if (consoleSession.exp && Date.now() >= consoleSession.exp * 1000) {
+            // The server answered the expired ticket with its "link has
+            // expired" page — the frame looks alive but is dead.
+            consoleNote('Console link expired — press Console again to reconnect.');
+        } else {
+            consoleNote(''); // fresh ticket loaded cleanly: drop any stale warning
+        }
+    });
+
     const state = {
         tab: 'machines',
         host: null,
@@ -733,6 +786,7 @@ export function render(container, ctx) {
             const ticket = await api('api/console/ticket', { vm: vmId });
             $('[data-console-title]').textContent = `${name} — console`;
             consoleEl.hidden = false;
+            clearConsoleWatchers();
             const port = await consoleHostPort();
             const link = $('[data-console-link]');
             if (!port) {
@@ -754,6 +808,7 @@ export function render(container, ctx) {
             const url = `http://${host}:${port}${ticket.url}`;
             link.href = url;
             link.hidden = false;
+            watchConsoleTicket(vmId, name, ticket.exp);
             if (securePage) {
                 consoleFrame.removeAttribute('src');
                 const opened = window.open(url, '_blank', 'noopener');
@@ -763,7 +818,7 @@ export function render(container, ctx) {
                 return;
             }
             consoleFrame.src = url;
-            $('[data-console-note]').textContent = '';
+            consoleNote('');
         } catch (err) {
             logFailure('Console open failed', err);
             say(failure(err), 'error');
@@ -773,6 +828,8 @@ export function render(container, ctx) {
     function closeConsole() {
         consoleEl.hidden = true;
         consoleFrame.src = 'about:blank';
+        clearConsoleWatchers();
+        consoleNote('');
     }
 
     /**
