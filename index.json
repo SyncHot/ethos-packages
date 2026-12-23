@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-23T04:51:38+00:00",
+  "generated_at": "2026-12-23T05:57:53+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -591,7 +591,7 @@
     {
       "id": "ethos-surveillance",
       "name": "Cameras",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "description": "Surveillance Station for EthOS: live HLS wall, continuous or scheduled recording with retention, timeline playback and MP4 export, masked motion zones with Notification Center alerts, per-camera viewer access. The recording engine stays in EthOS so it keeps running headless.",
       "icon": "📹",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-surveillance/icon.svg",
@@ -607,10 +607,10 @@
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-surveillance/screenshots/ethos-surveillance.png"
       ],
-      "changelog": "2.0.1: shorter release notes in Package Center (no behaviour change). 2.0.0: Surveillance Station rewrite — HLS live wall (MJPEG fallback), recording with retention and quota, playback with export, motion zones, per-camera access (requires EthOS 2.25.0). 1.0.2: renamed to Cameras as part of the EthOS 2.0 product naming (ids and APIs unchanged). 1.0.1: requires EthOS 2.0. 1.0.0: first release.",
+      "changelog": "2.0.2: fix live wall restarting every HLS stream on each telemetry tick — status frames now update tiles inline unless a camera goes online/offline (#105). 2.0.1: shorter release notes in Package Center (no behaviour change). 2.0.0: Surveillance Station rewrite — HLS live wall (MJPEG fallback), recording with retention and quota, playback with export, motion zones, per-camera access (requires EthOS 2.25.0). 1.0.2: renamed to Cameras as part of the EthOS 2.0 product naming (ids and APIs unchanged). 1.0.1: requires EthOS 2.0. 1.0.0: first release.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-surveillance/manifest.json",
-      "manifest_sha256": "e38885ee63ffb2d1837b3f121df8251721c4f6ff4b998081c44835f1283f3a9f",
-      "size_bytes": 62112
+      "manifest_sha256": "aebbc37090cbe98fdea008df4ad8fe95ffe5f02116446011207f99caeb9bfc3e",
+      "size_bytes": 64066
     },
     {
       "id": "ethos-sync",

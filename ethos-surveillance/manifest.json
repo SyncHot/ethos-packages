@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-surveillance",
   "name": "Cameras",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Surveillance Station for EthOS: live HLS wall, continuous or scheduled recording with retention, timeline playback and MP4 export, masked motion zones with Notification Center alerts, per-camera viewer access. The recording engine stays in EthOS so it keeps running headless.",
   "icon": "📹",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-surveillance/icon.svg",
@@ -19,12 +19,12 @@
     "mode": "native",
     "entry": "frontend/app.js"
   },
-  "changelog": "2.0.1: shorter release notes in Package Center (no behaviour change). 2.0.0: Surveillance Station rewrite — HLS live wall (MJPEG fallback), recording with retention and quota, playback with export, motion zones, per-camera access (requires EthOS 2.25.0). 1.0.2: renamed to Cameras as part of the EthOS 2.0 product naming (ids and APIs unchanged). 1.0.1: requires EthOS 2.0. 1.0.0: first release.",
+  "changelog": "2.0.2: fix live wall restarting every HLS stream on each telemetry tick — status frames now update tiles inline unless a camera goes online/offline (#105). 2.0.1: shorter release notes in Package Center (no behaviour change). 2.0.0: Surveillance Station rewrite — HLS live wall (MJPEG fallback), recording with retention and quota, playback with export, motion zones, per-camera access (requires EthOS 2.25.0). 1.0.2: renamed to Cameras as part of the EthOS 2.0 product naming (ids and APIs unchanged). 1.0.1: requires EthOS 2.0. 1.0.0: first release.",
   "compose": null,
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-surveillance/frontend/app.js",
-      "sha256": "e32d15691be6d563422df36b195985b808839ce4b98da7ecff5ceb0a3598b889",
+      "sha256": "19cea2399d8ea2a1687f1b35f5dfdefb949bd04a28272fd07eaf2d12197e73e3",
       "path": "frontend/app.js",
       "mode": 420
     },

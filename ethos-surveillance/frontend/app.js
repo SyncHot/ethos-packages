@@ -462,16 +462,49 @@ function renderLive(view) {
     }
 }
 
+function liveDotClass(status) {
+    return status.online ? 'on' : (status.last_error ? 'off' : 'warn');
+}
+
+function liveRateLabel(cam, status) {
+    if (cam.record && cam.record.mode !== 'off') return 'REC';
+    return status.online ? `${status.bitrate_kbps || 0} kb/s` : 'offline';
+}
+
+/** True when a WS status frame changes something the tiles render structurally
+ *  (online state / error), as opposed to telemetry-only fields like bitrate.
+ *  Telemetry-only frames must NOT trigger a full re-render: that would destroy
+ *  and re-attach every HLS stream (audit #27 F2, ethos-packages#105). */
+function statusFrameStructural(prev, next) {
+    return Boolean(prev && prev.online) !== Boolean(next && next.online)
+        || String((prev && prev.last_error) || '') !== String((next && next.last_error) || '');
+}
+
+/** Inline telemetry refresh for the live grid — updates dot/tag text in place,
+ *  never touches the <video> elements or the HLS instances. */
+function updateLiveTiles() {
+    const view = viewEl();
+    if (!view) return;
+    const byId = new Map(_cameras.map((c) => [c.id, c]));
+    for (const el of view.querySelectorAll('[data-live-dot]')) {
+        const cam = byId.get(el.dataset.liveDot);
+        if (cam) el.className = `sv-dot ${liveDotClass(cam.status || {})}`;
+    }
+    for (const el of view.querySelectorAll('[data-live-rate]')) {
+        const cam = byId.get(el.dataset.liveRate);
+        if (cam) el.textContent = liveRateLabel(cam, cam.status || {});
+    }
+}
+
 function liveTileHtml(cam) {
     const status = cam.status || {};
-    const dot = status.online ? 'on' : (status.last_error ? 'off' : 'warn');
     return `<div class="sv-cam" data-testid="sv-live-tile-${escAttr(cam.id)}">
         <video data-live="${escAttr(cam.id)}" muted autoplay playsinline></video>
         <div class="sv-cam-foot">
-            <span class="sv-dot ${dot}"></span>
+            <span class="sv-dot ${liveDotClass(status)}" data-live-dot="${escAttr(cam.id)}"></span>
             <b style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(cam.name)}</b>
-            <span class="sv-tag ${cam.record && cam.record.mode !== 'off' ? 'bad' : ''}" style="margin-left:auto;">
-                ${cam.record && cam.record.mode !== 'off' ? 'REC' : (status.online ? `${status.bitrate_kbps || 0} kb/s` : 'offline')}
+            <span class="sv-tag ${cam.record && cam.record.mode !== 'off' ? 'bad' : ''}" data-live-rate="${escAttr(cam.id)}" style="margin-left:auto;">
+                ${liveRateLabel(cam, status)}
             </span>
             <button class="sv-btn small" data-snap="${escAttr(cam.id)}" title="Snapshot">📷</button>
         </div>
@@ -1113,14 +1146,23 @@ export async function render(container, ctx) {
         _wsStop = ctx.ws.connect('/ws/surveillance', (message) => {
             if (!message || !message.type) return;
             if (message.type === 'status' && Array.isArray(message.cameras)) {
+                let structural = false;
                 for (const status of message.cameras) {
                     const cam = _cameras.find((c) => c.id === status.camera_id);
                     if (cam) {
+                        const prev = cam.status || {};
                         cam.status = status;
                         cam.last_error = status.last_error || '';
+                        if (statusFrameStructural(prev, status)) structural = true;
                     }
                 }
-                if (_section === 'live' || _section === 'cameras') renderSection();
+                if (_section === 'live' || _section === 'cameras') {
+                    // Full re-render only on online/offline or error transitions;
+                    // telemetry-only frames update the live tiles inline so the
+                    // HLS streams keep playing (ethos-packages#105).
+                    if (structural) renderSection();
+                    else if (_section === 'live') updateLiveTiles();
+                }
             } else if (message.type === 'event') {
                 _events.unshift(message.event);
                 if (_section === 'events') renderSection();
