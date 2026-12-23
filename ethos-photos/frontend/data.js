@@ -123,6 +123,11 @@ function _isSharedAlbum() { return Boolean(_sharedAlbumRef()); }
 // has already navigated away from.
 let _fetchChain = Promise.resolve();
 
+// Last failed fetch for the current view generation, cleared on any success.
+// _reloadView() uses it to swap the spinner for an error card with Retry
+// instead of leaving "Loading photos…" up or claiming the view is empty (#121).
+let _lastLoadError = null;
+
 function _fetchPage(reset) {
     if (!reset && H._offset >= H._total) return Promise.resolve();
     const gen = H._gen;
@@ -145,6 +150,7 @@ async function _doFetchPage(reset, gen, params) {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const d = await r.json();
         if (gen !== H._gen) return;
+        _lastLoadError = null;
         if (H._blurryView && !H._blurryWarned && (d.items || []).some(it => it && it.sharpness == null)) {
             // A core older than 2.56.70 ignores ?blurry=1 and serves unscored
             // items — say so once instead of silently showing the whole library.
@@ -158,7 +164,10 @@ async function _doFetchPage(reset, gen, params) {
         H._offset += (d.items || []).length;
     } catch (e) {
         console.error('PhotoStation load failed:', e);
-        if (gen === H._gen && window.addNotification) window.addNotification('Failed to load photos: ' + e.message, 'error');
+        if (gen === H._gen) {
+            _lastLoadError = e;
+            if (window.addNotification) window.addNotification('Failed to load photos: ' + e.message, 'error');
+        }
     } finally {
         H._loadingPage = false;
     }
@@ -181,6 +190,26 @@ async function _reloadView() {
     }
     await _fetchPage(true);
     if (gen !== H._gen) return;   // another navigation started while fetching
+    if (_lastLoadError) {
+        // Initial fetch failed: replace the spinner with a retryable error card
+        // (ethos-shares 1.3.2 pattern, #121) — never a stuck spinner and never
+        // the misleading "No photos in this folder" empty state.
+        const msg = _escHtml(_lastLoadError.message || 'Unknown error');
+        if (grid) {
+            grid.innerHTML = `<div class="ps-error" data-testid="ps-error" role="alert">
+                <span class="ps-empty-ic">${_svg('refresh')}</span>
+                <b>Could not load photos</b>
+                <span>${msg}</span>
+                <button class="ps-retry" type="button" data-testid="ps-retry">Retry</button></div>`;
+            const retry = grid.querySelector('[data-testid="ps-retry"]');
+            if (retry) retry.addEventListener('click', () => { _reloadView(); });
+        }
+        H._selected.clear(); H._lastSelIdx = -1;
+        H._renderFacets();
+        H._updateStatus();
+        H._updateLoadMore();
+        return;
+    }
     if (H._psViewMode === 'timeline') H._loadMonthsMeta();
     if (grid) grid.innerHTML = '';   // drop the loading placeholder before appending tiles
     if (H._items.length) {

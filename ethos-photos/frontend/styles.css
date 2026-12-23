@@ -172,6 +172,10 @@
 .ps-loading{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 0;color:var(--ps-muted);font-size:12.5px;}
 .ps-spinner{width:26px;height:26px;border-radius:50%;border:2.5px solid var(--ps-surface);border-top-color:var(--ps-accent);animation:psSpin .8s linear infinite;}
 @keyframes psSpin{to{transform:rotate(360deg);}}
+.ps-error{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:56px 0;color:var(--ps-muted);font-size:13px;text-align:center;}
+.ps-error b{color:var(--ps-text);font-size:15px;font-weight:700;}
+.ps-retry{margin-top:10px;height:34px;padding:0 18px;border-radius:10px;border:1px solid var(--ps-border);background:var(--ps-accent);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;transition:background .14s;}
+.ps-retry:hover{background:var(--ps-accent-hover);}
 
 /* ── Floating selection action bar ───────────────────────────────── */
 .ps-actionbar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:3px;padding:7px;border-radius:16px;background:color-mix(in srgb,var(--ps-panel) 94%,transparent);backdrop-filter:blur(20px) saturate(1.6);border:1px solid var(--ps-border);box-shadow:0 18px 48px -12px rgba(0,0,0,.65);animation:psBarIn .18s ease both;}
