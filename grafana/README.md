@@ -91,9 +91,10 @@ The same page accepts Prometheus, PostgreSQL, SQLite and other data sources if y
 If you already have a Grafana data directory (for example the old
 `/mnt/SharedDrive/Backup/docker/influx-grafana/grafana-storage`), you can either:
 
-- copy it into the `grafana-data` volume **before the first start**:
+- copy it into the data folder you chose in the install dialog or under **Installed → Settings**
+  (`<target>` = that folder, by default `packages/data/grafana`) **before the first start**:
   ```bash
-  docker run --rm -v ethos-grafana_grafana-data:/data \
+  docker run --rm -v "<target>:/data" \
     -v /mnt/SharedDrive/Backup/docker/influx-grafana/grafana-storage:/old:ro \
     alpine sh -c 'cp -a /old/. /data/ && chown -R 472:0 /data'
   ```
@@ -118,12 +119,34 @@ render large dashboards, raise the memory limit in the package's `docker-compose
 
 ## Updates and uninstall
 
-Package updates keep the `grafana-data` volume. Uninstalling stops and removes the container;
-Package Center asks separately whether the volume and image should be deleted, so dashboards
-survive a reinstall unless you confirm the cleanup.
+Package updates keep the data folder — Grafana starts again on the same files after an update.
+Uninstalling stops and removes the container; Package Center asks separately whether the data
+folder and the image should be deleted, so dashboards survive a reinstall unless you confirm the
+cleanup.
 
 ## Limits
 
 - One Grafana instance, SQLite storage; enough for a home NAS. For HA use an external database and
   object storage, which this package does not set up.
 - Usage reporting and update checks are disabled in the package environment.
+
+## Changelog
+
+- **1.3.2** — the catalog/install-dialog description warns that leaving the administrator password
+  empty starts Grafana with the default `admin`/`admin` account on the LAN-reachable port 3010, and
+  the stale package-volume / built-in-admin wording is gone (data lives in a NAS folder since 1.2.0;
+  the account is created from the dialog settings since 1.1.0).
+- **1.3.1** — the data folder bind falls back to `./data` when the compose file is rendered without
+  EthOS, so a manual `docker compose down/up` in the package folder no longer fails with an empty
+  section between colons.
+- **1.3.0** — fixes a restart loop on the data folder: Grafana 13 runs as uid 472 and cannot write
+  to a folder owned by EthOS, so the package declares that uid and EthOS grants it a POSIX ACL
+  (requires EthOS 2.35.1).
+- **1.2.0** — Grafana keeps its data in a folder on the NAS chosen at install time (default
+  `packages/data/grafana`; **Installed → Settings** to change it) instead of the `grafana-data`
+  named volume, so it can live on a data disk and is visible in Files.
+- **1.1.0** — the administrator login and password can be set in the Package Center install dialog;
+  the values reach the container as `GF_SECURITY_ADMIN_USER` / `GF_SECURITY_ADMIN_PASSWORD` and
+  create the account on the first start.
+- **1.0.0** — first release: Grafana OSS 13.3.1 pinned, web UI on port 3010 (own login), resource
+  caps and rotated logs.
