@@ -218,23 +218,46 @@ async function _reloadView() {
     if (H._items.length) {
         H._appendTiles(0);
     } else if (grid) {
+        // The Blurry empty state distinguishes *not analysed yet* from *every
+        // photo is sharp enough* (#148). The one-shot /ml/status read behind
+        // _psMlEnsureStatus is a pure counter snapshot — it starts no scan
+        // (AC1); when the status is unavailable we keep the safe generic hint.
+        let blurryTitle = 'No blurry photos here';
+        let blurryHint = 'Photos are scored by the sharpness analysis (Photos ML engine). Nothing matches when every photo is sharp enough — or when the library has not been analysed yet.';
+        let blurryCta = false;
+        if (H._blurryView) {
+            const st = (typeof H._psMlEnsureStatus === 'function')
+                ? await H._psMlEnsureStatus().catch(() => null) : null;
+            const an = (st && st.analysis) || {};
+            if (st && an.needs_analysis === false && (Number(an.unscored) || 0) === 0) {
+                blurryTitle = 'Every photo is sharp enough';
+                blurryHint = 'The sharpness analysis has scored your whole library and nothing fell below the blur threshold.';
+            } else if (!st || an.needs_analysis !== false || (Number(an.unscored) || 0) > 0) {
+                blurryTitle = 'Library not analysed yet';
+                blurryHint = 'Run the analysis to score photo sharpness — blurry photos will appear here afterwards.';
+                blurryCta = true;
+            }
+        }
         const title = H._query ? `No matches for “${_escHtml(H._query)}”`
             : H._tagView ? `No photos tagged “${_escHtml(H._tagView)}”`
                 : H._cameraView ? `No photos from ${_escHtml(H._cameraView)}`
                     : (H._calendarView && H._calDay) ? `No photos on ${H._calDay}`
                         : H._favView ? 'No favorites yet'
                             : H._privateView ? 'Nothing private yet'
-                                : H._blurryView ? 'No blurry photos here'
+                                : H._blurryView ? blurryTitle
                                     : 'No photos in this folder';
         const hint = H._favView ? 'Hover a photo and click the star to save it here.'
             : H._privateView ? 'Select photos and choose “Make private”.'
                 : H._tagView ? 'Try another tag, or clear the tag chip above.'
-                    : H._blurryView ? 'Photos are scored by the sharpness analysis (Photos ML engine). Nothing matches when every photo is sharp enough — or when the library has not been analysed yet.'
+                    : H._blurryView ? blurryHint
                         : 'Add a folder or run a rescan to build your library.';
+        const cta = (H._blurryView && blurryCta)
+            ? `<button class="ps-text-btn ps-empty-cta" data-testid="ps-blurry-analyse-btn" data-action="_psStartAnalysis">Analyse photos</button>`
+            : '';
         grid.innerHTML = `<div class="ps-empty" data-testid="ps-empty">
             <span class="ps-empty-ic">${_svg(H._favView ? 'star' : H._privateView ? 'lock' : H._blurryView ? 'blur' : 'image')}</span>
             <b>${title}</b>
-            <span>${hint}</span></div>`;
+            <span>${hint}</span>${cta}</div>`;
     }
     H._selected.clear(); H._lastSelIdx = -1;
     H._renderFacets();

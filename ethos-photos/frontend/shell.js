@@ -55,6 +55,7 @@ function _renderShell() {
                             <button class="${H._psViewMode === 'grid' ? 'on' : ''}" data-testid="ps-view-grid" data-action="_psSetViewMode" data-args="[&quot;grid&quot;]" title="Grid view">${_svg('grid')}</button>
                             <button class="${H._psViewMode === 'timeline' ? 'on' : ''}" data-testid="ps-view-timeline" data-action="_psSetViewMode" data-args="[&quot;timeline&quot;]" title="Timeline — grouped by month">${_svg('timeline')}</button>
                         </div>
+                        <button class="ps-text-btn" data-testid="ps-analyse-btn" id="ps-analyse-btn" data-action="_psStartAnalysis" title="Analyse the library with the Photos ML engine — detects faces and scores sharpness (nothing runs before you click)">${_svg('sparkles')}<span>Analyse</span></button>
                         <button class="ps-text-btn${H._blurryView ? ' on' : ''}" data-testid="ps-blurry-btn" id="ps-blurry-btn" data-action="_psToggleBlurry" title="Show only blurry (unclear) photos — scored by the Photos ML sharpness analysis">${_svg('blur')}<span>Blurry</span></button>
                         ${H._isSharedAlbum() ? '' : `<button class="ps-text-btn${H._selectMode ? ' on' : ''}" data-testid="ps-select-btn" id="ps-select-btn" data-action="_psToggleSelectMode" title="Click tiles to select multiple items (Ctrl/⌘+click works too)">
                             ${_svg('checkSquare')}<span>${H._selectMode ? 'Selecting' : 'Select'}</span>
@@ -64,6 +65,7 @@ function _renderShell() {
                         <span class="ps-pill ps-status-pill" data-testid="ps-status" id="ps-status"></span>
                     </div>
                 </header>
+                <div id="ps-ml-progress" class="ps-ml-progress" data-testid="ps-ml-progress" style="display:none;"></div>
                 <div id="ps-settings-pop" class="ps-pop" style="display:none;">
                     <div class="ps-pop-row">
                         ${_svg('video')} <span>Include videos</span>
@@ -108,6 +110,9 @@ function _renderShell() {
     H._renderSidebar();
     H._setupObserver();
     H._startStatusPolling();
+    // Re-apply a running/failed analysis banner + button state after the repaint
+    // (#148) — the toolbar markup above is fresh, so the progress host is empty.
+    if (typeof H._psMlResync === 'function') H._psMlResync();
     if (H._momentsView) {
         const ctl = document.querySelector('[data-testid="ps-toolbar-controls"]');
         if (ctl) ctl.style.display = 'none';

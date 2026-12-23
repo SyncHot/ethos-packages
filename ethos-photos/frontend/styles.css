@@ -176,6 +176,19 @@
 .ps-error b{color:var(--ps-text);font-size:15px;font-weight:700;}
 .ps-retry{margin-top:10px;height:34px;padding:0 18px;border-radius:10px;border:1px solid var(--ps-border);background:var(--ps-accent);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;transition:background .14s;}
 .ps-retry:hover{background:var(--ps-accent-hover);}
+.ps-empty-cta{margin-top:10px;}
+
+/* ── Photos ML analysis progress banner (#148) ───────────────────── */
+.ps-ml-progress{display:flex;flex-direction:column;gap:0;padding:0 18px;border-bottom:1px solid var(--ps-border);background:var(--ps-panel);}
+.ps-ml-card{display:flex;flex-direction:column;gap:8px;padding:10px 0 12px;max-width:560px;}
+.ps-ml-head{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ps-text);}
+.ps-ml-spin{width:14px;height:14px;border-width:2px;}
+.ps-ml-row{display:flex;align-items:center;gap:10px;}
+.ps-ml-label{flex:0 0 110px;font-size:11.5px;color:var(--ps-text-2);font-variant-numeric:tabular-nums;}
+.ps-ml-track{flex:1;height:6px;border-radius:99px;background:var(--ps-surface);overflow:hidden;}
+.ps-ml-fill{display:block;height:100%;border-radius:99px;background:var(--ps-accent);transition:width .3s ease;}
+.ps-ml-error{display:flex;align-items:center;gap:12px;padding:10px 0 12px;font-size:12.5px;color:var(--ps-text-2);}
+.ps-ml-error span{flex:1;}
 
 /* ── Floating selection action bar ───────────────────────────────── */
 .ps-actionbar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:3px;padding:7px;border-radius:16px;background:color-mix(in srgb,var(--ps-panel) 94%,transparent);backdrop-filter:blur(20px) saturate(1.6);border:1px solid var(--ps-border);box-shadow:0 18px 48px -12px rgba(0,0,0,.65);animation:psBarIn .18s ease both;}

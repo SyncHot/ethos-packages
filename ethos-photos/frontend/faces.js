@@ -52,7 +52,7 @@ async function _loadFaces() {
         const d = await r.json();
         H._facesEngineOn = !!((d.engine || {}).available);
         H._facesClusters = Array.isArray(d.clusters) ? d.clusters : [];
-        _renderFacesPanel();
+        await _renderFacesPanel();
     } catch (e) {
         if (_active() && H._facesView) {
             host.replaceChildren(_facesStateNode('ps-faces-error', 'Could not load faces', String((e && e.message) || e)));
@@ -61,7 +61,9 @@ async function _loadFaces() {
 }
 
 // Empty/error state for the faces panel (same shape as the map states).
-function _facesStateNode(testid, title, body) {
+// `withAnalyse` adds the user-initiated Analyse button (#148) — CSP-safe via
+// data-action delegation, never an inline handler.
+function _facesStateNode(testid, title, body, withAnalyse) {
     const div = document.createElement('div');
     div.className = 'ps-empty';
     div.setAttribute('data-testid', testid);
@@ -73,10 +75,26 @@ function _facesStateNode(testid, title, body) {
     const sp = document.createElement('span');
     sp.textContent = body;
     div.append(ic, b, sp);
+    if (withAnalyse) {
+        const btn = document.createElement('button');
+        btn.className = 'ps-text-btn ps-empty-cta';
+        btn.setAttribute('data-testid', 'ps-faces-analyse-btn');
+        btn.setAttribute('data-action', '_psStartAnalysis');
+        btn.textContent = 'Analyse photos';
+        div.appendChild(btn);
+    }
     return div;
 }
 
-function _renderFacesPanel() {
+// One-shot status for the empty-state distinction (#148); null when the core
+// is older than the endpoint or unreachable — the caller then shows the
+// not-analysed variant, which is the safe default (offers Analyse).
+async function _psMlStatusForFaces() {
+    if (typeof H._psMlEnsureStatus !== 'function') return null;
+    try { return await H._psMlEnsureStatus(); } catch (e) { return null; }
+}
+
+async function _renderFacesPanel() {
     const host = document.getElementById('ps-faces-host');
     if (!host || !H._facesView) return;
     if (!H._facesEngineOn) {
@@ -85,8 +103,21 @@ function _renderFacesPanel() {
         return;
     }
     if (!H._facesClusters.length) {
-        host.replaceChildren(_facesStateNode('ps-faces-empty', 'No faces yet',
-            'Photos with detected faces will appear here after the next library scan.'));
+        // Distinguish *not analysed yet* from *analysed, no faces found* (#148):
+        // the one-shot /ml/status read is a pure counter snapshot — it triggers
+        // no scan (AC1). The not-analysed state offers the Analyse button.
+        const st = await _psMlStatusForFaces();
+        const an = (st && st.analysis) || {};
+        const analysed = !!st && an.needs_analysis === false
+            && (Number(an.unscored) || 0) === 0;
+        if (!analysed) {
+            host.replaceChildren(_facesStateNode('ps-faces-unanalysed', 'Library not analysed yet',
+                'Run the analysis to detect faces and score sharpness — clusters will appear here afterwards.',
+                true));
+        } else {
+            host.replaceChildren(_facesStateNode('ps-faces-empty', 'No faces found',
+                'Every photo has been analysed, but no faces were detected in your library.'));
+        }
         return;
     }
     const totalFaces = H._facesClusters.reduce((n, c) => n + (Number(c.faces) || 0), 0);

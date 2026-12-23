@@ -132,6 +132,13 @@ function _initSubmodules() {
             Object.defineProperty(_host, '_mapThemeObs', { get: () => _mapThemeObs, set: (v) => { _mapThemeObs = v; }, configurable: true });
             Object.defineProperty(_host, '_mapResizeFn', { get: () => _mapResizeFn, set: (v) => { _mapResizeFn = v; }, configurable: true });
             Object.defineProperty(_host, '_facesView', { get: () => _facesView, set: (v) => { _facesView = v; }, configurable: true });
+            // Photos ML analysis live state (#148) — analysis.js reads/writes these
+            // through the host; renderGallery() resets the locals directly.
+            Object.defineProperty(_host, '_mlRunning', { get: () => _mlRunning, set: (v) => { _mlRunning = v; }, configurable: true });
+            Object.defineProperty(_host, '_mlError', { get: () => _mlError, set: (v) => { _mlError = v; }, configurable: true });
+            Object.defineProperty(_host, '_mlStatus', { get: () => _mlStatus, set: (v) => { _mlStatus = v; }, configurable: true });
+            Object.defineProperty(_host, '_mlWorkSeen', { get: () => _mlWorkSeen, set: (v) => { _mlWorkSeen = v; }, configurable: true });
+            Object.defineProperty(_host, '_mlStopPoll', { get: () => _mlStopPoll, set: (v) => { _mlStopPoll = v; }, configurable: true });
             Object.defineProperty(_host, '_selectMode', { get: () => _selectMode, set: (v) => { _selectMode = v; }, configurable: true });
             Object.defineProperty(_host, '_lastSelIdx', { get: () => _lastSelIdx, set: (v) => { _lastSelIdx = v; }, configurable: true });
             // Data/sidebar/albums live state (#254) — the data/shell/sidebar/albums
@@ -147,7 +154,8 @@ function _initSubmodules() {
             Object.defineProperty(_host, '_blurryWarned', { get: () => _blurryWarned, set: (v) => { _blurryWarned = v; }, configurable: true });
             _host._invalidateCountCache = () => { _counts = {}; };
             const [dataMod, shellMod, sidebarMod, albumsMod,
-                   sharedMod, pickerMod, calMod, momentsMod, gridMod, gridActMod, lightboxMod, mapMod, facesMod] = await Promise.all([
+                   sharedMod, pickerMod, calMod, momentsMod, gridMod, gridActMod, lightboxMod, mapMod, facesMod,
+                   analysisMod] = await Promise.all([
                 _loadSubmodule('data.js'),
                 _loadSubmodule('shell.js'),
                 _loadSubmodule('sidebar.js'),
@@ -161,6 +169,7 @@ function _initSubmodules() {
                 _loadSubmodule('lightbox.js'),
                 _loadSubmodule('map.js'),
                 _loadSubmodule('faces.js'),
+                _loadSubmodule('analysis.js'),
             ]);
             // shared.js joins first: picker.js and lightbox.js destructure its
             // pure helpers from the host at factory-creation time.
@@ -289,6 +298,14 @@ function _initSubmodules() {
                 window[k] = _host[k];
                 _PS_ACTIONS[k] = _host[k];
             }
+            // The analysis submodule (#148) loads last — it resolves _loadFaces/
+            // _reloadView lazily through the host. _psStartAnalysis is the only
+            // action that POSTs /api/gallery/ml/scan (user-initiated, AC1).
+            Object.assign(_host, analysisMod.createAnalysisModule(_host));
+            for (const k of ['_psStartAnalysis']) {
+                window[k] = _host[k];
+                _PS_ACTIONS[k] = _host[k];
+            }
         })();
     }
     return _submodulesPromise;
@@ -364,6 +381,12 @@ let _mapResizeFn = null;    // window resize handler while the map is mounted
 let _facesView = false;     // Faces home (Photos ML clusters) instead of a folder grid
 let _facesClusters = [];    // [{id,name,named,size,representative,members,thumb}] from /api/gallery/faces
 let _facesEngineOn = false; // engine.available from the last /api/gallery/faces fetch
+// Photos ML analysis state (#148) — owned by frontend/analysis.js through the host.
+let _mlRunning = false;     // an explicit analysis (POST /ml/scan) is in flight
+let _mlError = null;        // engine-missing / start-failure message for the banner
+let _mlStatus = null;       // last GET /ml/status snapshot (empty-state cache)
+let _mlWorkSeen = false;    // a poll observed running work (completion race guard)
+let _mlStopPoll = null;     // stop() of the /ml/status poller while active
 let _tagView = null;        // active AI tag filter (core `tag` param on /items) | null
 let _blurryView = false;    // active "blurry only" filter (core `blurry=1` param on /items, EthOS ≥ 2.56.70)
 let _blurryWarned = false;  // one-shot notice when the core ignores ?blurry=1 (pre-2.56.70)
@@ -509,6 +532,9 @@ function renderGallery(winBody) {
     _calendarView = false; _calMonth = ''; _calDay = null; _calDays = []; _favView = false; _albumView = null; _albums = [];
     _mapView = false; _mapItems = []; _mapTotal = 0; _mapHoverIdx = -1;
     _facesView = false; _facesClusters = []; _facesEngineOn = false;
+    // Stop any in-flight analysis polling from a previous window instance (#148).
+    if (_mlStopPoll) { _mlStopPoll(); _mlStopPoll = null; }
+    _mlRunning = false; _mlError = null; _mlStatus = null; _mlWorkSeen = false;
     _tagView = null; _lbClearTagsCache();
     _blurryView = false; _blurryWarned = false;
     _sharedAlbums = [];
