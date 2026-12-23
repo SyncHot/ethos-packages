@@ -848,15 +848,29 @@ export function render(container, ctx) {
             formError.textContent = 'A name is required.';
             return;
         }
+        // A 40 GB qcow2 on a slow share runs for minutes: report through the
+        // shared progress panel when the core exposes ctx.progress (the
+        // docs/packages.md contract for long package actions); older cores
+        // keep the inline status line, same fallback pattern as notify().
+        const task = ctx.progress?.startTask
+            ? ctx.progress.startTask({
+                appId: 'pkg-vmm',
+                title: `Creating ${payload.name}`,
+                detail: 'Creating the disk…',
+                testIdPrefix: 'vmm-create',
+            })
+            : null;
         try {
-            say('Creating the disk…');
+            if (!task) say('Creating the disk…');
             const result = await api('api/vms', payload);
+            task?.finish('done', { detail: `${result.item.name} created` });
             notify(`${result.item.name} created`, 'success');
             prepareForm(null);
             formPanel.hidden = true;
             say('');
             await refresh(true);
         } catch (err) {
+            task?.finish('failed', { detail: failure(err) });
             logFailure('VM create failed', err);
             formError.textContent = failure(err);
         }

@@ -67,6 +67,16 @@ check("all named failure paths log", all(
         "logFailure('VM create failed'",
     )))
 
+print("Progress reporting (#93)")
+# A slow disk creation must reach the shared progress panel when the core
+# exposes ctx.progress, and finish on both success and failure; older cores
+# keep the inline status line untouched.
+check("create reports through ctx.progress", "ctx.progress.startTask" in source)
+check("create task carries appId pkg-vmm", "appId: 'pkg-vmm'" in source)
+check("create finishes the task on success", "task?.finish('done'" in source)
+check("create finishes the task on failure", "task?.finish('failed'" in source)
+check("status line only when ctx.progress is absent", "if (!task) say('Creating the disk…')" in source)
+
 print("Syntax")
 node = shutil.which("node")
 if node:
