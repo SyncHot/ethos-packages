@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-23T14:21:37+00:00",
+  "generated_at": "2026-12-23T14:54:11+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -395,7 +395,7 @@
     {
       "id": "ethos-monitor",
       "name": "Uptime Monitor",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "description": "Watch the things a NAS is supposed to keep alive: web apps, routers, printers, cameras and other servers. Uptime Kuma pings HTTP, TCP, DNS and ICMP endpoints on a schedule, keeps response-time history and notifies you by email, Telegram, Discord, ntfy or webhook when something goes down. The first visit creates the administrator account and locks the instance; the UI opens in its own EthOS window on port 3091.",
       "icon": "📈",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-monitor/icon.svg",
@@ -413,10 +413,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.2: Uptime Kuma is now resource-capped (768 MB memory, CPU and PID limits plus rotated json-file logs), and its healthcheck accepts the first-visit setup redirect (302) so a fresh install reports healthy. 1.0.1: the web UI listens on host port 3091 instead of 3001, which collides with common compose projects and dev servers (the container still serves on 3001). 1.0.0: first release — Uptime Kuma 2.5.12 pinned, SQLite in a package volume that survives updates, web UI on port 3001 (own login, created on the first visit) and a container healthcheck. Monitors HTTP, TCP, DNS and ICMP targets and delivers alerts through its own notification integrations.",
+      "changelog": "1.0.3: fix blank embedded window after first-visit setup — Uptime Kuma sends X-Frame-Options: SAMEORIGIN on every response once its main server is up, so the EthOS window (framed from the NAS origin) stayed blank after the wizard (#125); the container now sets UPTIME_KUMA_DISABLE_FRAME_SAMEORIGIN=1, Kuma's own official opt-out. 1.0.2: Uptime Kuma is now resource-capped (768 MB memory, CPU and PID limits plus rotated json-file logs), and its healthcheck accepts the first-visit setup redirect (302) so a fresh install reports healthy. 1.0.1: the web UI listens on host port 3091 instead of 3001, which collides with common compose projects and dev servers (the container still serves on 3001). 1.0.0: first release — Uptime Kuma 2.5.12 pinned, SQLite in a package volume that survives updates, web UI on port 3001 (own login, created on the first visit) and a container healthcheck. Monitors HTTP, TCP, DNS and ICMP targets and delivers alerts through its own notification integrations.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-monitor/manifest.json",
-      "manifest_sha256": "8f3600e2639695fe70038d5badbca098469f5f36bfa38580735fdd1be0fd4f1d",
-      "size_bytes": 1949
+      "manifest_sha256": "934b3ee225d5ca6183476b5da9fd29b8f1d24a8fc24e0fff4301a7a42a173b33",
+      "size_bytes": 2325
     },
     {
       "id": "ethos-music",

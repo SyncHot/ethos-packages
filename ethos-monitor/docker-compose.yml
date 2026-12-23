@@ -5,6 +5,12 @@ services:
     container_name: ethos-monitor
     ports:
       - "3091:3001"  # Web UI (own login, created on the first visit)
+    environment:
+      # Uptime Kuma sends X-Frame-Options: SAMEORIGIN once its main server is
+      # up (only the throwaway first-visit setup wizard skips it), so the EthOS
+      # window — framed from the NAS origin — would show a blank pane after
+      # setup (#125). This is Kuma's own official opt-out for embedding.
+      UPTIME_KUMA_DISABLE_FRAME_SAMEORIGIN: "1"
     volumes:
       # Monitors, history and notification settings survive updates.
       - uptime-data:/app/data
