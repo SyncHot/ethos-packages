@@ -956,8 +956,10 @@ function wireMaskEditor(view) {
             await apiJson(`${API}/cameras/${_maskDraft.camera_id}`, {
                 method: 'PUT', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
+                    // Zones only — never send `sensitivity` here: the backend merges
+                    // motion dicts, so a hardcoded value would clobber the camera's
+                    // own sensitivity (ethos-packages#104).
                     motion: {
-                        sensitivity: 0.3,
                         zones: { cols: 16, rows: 9, mask: _maskDraft.mask.map((v) => (v ? 1 : 0)) },
                     },
                 }),

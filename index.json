@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-23T05:57:53+00:00",
+  "generated_at": "2026-12-23T06:06:28+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -591,7 +591,7 @@
     {
       "id": "ethos-surveillance",
       "name": "Cameras",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "description": "Surveillance Station for EthOS: live HLS wall, continuous or scheduled recording with retention, timeline playback and MP4 export, masked motion zones with Notification Center alerts, per-camera viewer access. The recording engine stays in EthOS so it keeps running headless.",
       "icon": "📹",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-surveillance/icon.svg",
@@ -609,8 +609,8 @@
       ],
       "changelog": "2.0.2: fix live wall restarting every HLS stream on each telemetry tick — status frames now update tiles inline unless a camera goes online/offline (#105). 2.0.1: shorter release notes in Package Center (no behaviour change). 2.0.0: Surveillance Station rewrite — HLS live wall (MJPEG fallback), recording with retention and quota, playback with export, motion zones, per-camera access (requires EthOS 2.25.0). 1.0.2: renamed to Cameras as part of the EthOS 2.0 product naming (ids and APIs unchanged). 1.0.1: requires EthOS 2.0. 1.0.0: first release.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-surveillance/manifest.json",
-      "manifest_sha256": "aebbc37090cbe98fdea008df4ad8fe95ffe5f02116446011207f99caeb9bfc3e",
-      "size_bytes": 64066
+      "manifest_sha256": "a790a8743ab74b6b916f4b78bfab8cd108f5669c7a585e609278be07b724037d",
+      "size_bytes": 64258
     },
     {
       "id": "ethos-sync",
@@ -918,8 +918,8 @@
       "screenshots": [],
       "changelog": "1.0.2: fresh installs reach healthy without manual docker exec — a one-shot mail-init service provisions the first account before Dovecot starts (MAIL_ADMIN_EMAIL/MAIL_ADMIN_PASSWORD from .env, or generated credentials shown once in the window); the mailbox scan now matches the v17 address|{hash} account format; 1.0.1: webmail host port is configurable via MAIL_WEBMAIL_PORT (default 8096) — the API and window report the remapped port; 1.0.0: first release — docker-mailserver (SMTP 25/465/587, IMAPS 993) + Roundcube webmail on :8096, a read-only mailbox directory API and a native EthOS window (shared package shell, light + dark).",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/manifest.json",
-      "manifest_sha256": "0af17626af9cab25743e7fc861b5c4d2436789acc444fc37212f3ca569db5d7c",
-      "size_bytes": 37683
+      "manifest_sha256": "a2bb8edfdb9e749d56bd5294e71b2fa3ebb003a95982ff690cafaec169f7e6c7",
+      "size_bytes": 37739
     },
     {
       "id": "plex",
