@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-23T16:38:54+00:00",
+  "generated_at": "2026-12-23T16:44:53+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -325,7 +325,7 @@
     {
       "id": "ethos-git-diff",
       "name": "Git Diff",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "description": "Side-by-side diff with partial (hunk and line) staging, commit box, pull/push and recent history for any Git repository on your shares. Opening a diff from the Code Editor's Source Control panel focuses this app. Repository access stays in EthOS, behind its path scope.",
       "icon": "⎇",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-git-diff/icon.svg",
@@ -341,10 +341,10 @@
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-git-diff/screenshots/ethos-git-diff.png"
       ],
-      "changelog": "1.0.5: feature — loading a repository now shows an occupation state (Load/Refresh disabled, “Loading…”) so a double click cannot start two parallel loads, and load failures render as an error card with a Retry button that repeats the same path (ethos-packages#133). 1.0.4: fix — the reopen handoff now survives the fresh module instance: the request travels via window.__gitDiffRequest, so the reopened window loads the repo and file (ethos-packages#132). 1.0.3: fix — reopening a diff after closing the window works again: openGitDiffFor() now detects an unmounted window and relaunches the app instead of writing into a detached DOM (the Code Editor Source Control handoff no longer fails silently) (ethos-packages#132). 1.0.2: task — internal refactor, no behavior change: the diff UI moved to its own --gd-* palette tokens (light + dark) per the package-ui theme vocabulary (ethos-packages#63). 1.0.1: requires EthOS 2.0. 1.0.0: first release. The Git Diff desktop app moves out of the core install; the git endpoints stay in EthOS's editor API, so the Code Editor keeps handing diffs to it.",
+      "changelog": "1.0.6: task — internal refactor, no behavior change: the remaining hard-coded colors in the diff UI (file hover/active, status letters M/A/D/U/R, diff add/del/gap backgrounds, selection highlight, hunk separator, error card, primary-button text) now come from --gd-* theme tokens (light + dark); rendering is 1:1 identical (ethos-packages#131). 1.0.5: feature — loading a repository now shows an occupation state (Load/Refresh disabled, “Loading…”) so a double click cannot start two parallel loads, and load failures render as an error card with a Retry button that repeats the same path (ethos-packages#133). 1.0.4: fix — the reopen handoff now survives the fresh module instance: the request travels via window.__gitDiffRequest, so the reopened window loads the repo and file (ethos-packages#132). 1.0.3: fix — reopening a diff after closing the window works again: openGitDiffFor() now detects an unmounted window and relaunches the app instead of writing into a detached DOM (the Code Editor Source Control handoff no longer fails silently) (ethos-packages#132). 1.0.2: task — internal refactor, no behavior change: the diff UI moved to its own --gd-* palette tokens (light + dark) per the package-ui theme vocabulary (ethos-packages#63). 1.0.1: requires EthOS 2.0. 1.0.0: first release. The Git Diff desktop app moves out of the core install; the git endpoints stay in EthOS's editor API, so the Code Editor keeps handing diffs to it.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-git-diff/manifest.json",
-      "manifest_sha256": "84b2534ba31ce3e4a352c3671293880f862b2500a4420a34ef7db1537d2da9ba",
-      "size_bytes": 36042
+      "manifest_sha256": "31c3499289dbe8196248538da9ceea7bd3e9071190dab9771033aa22a1b39dda",
+      "size_bytes": 38053
     },
     {
       "id": "ethos-kanban",

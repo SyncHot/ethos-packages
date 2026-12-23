@@ -78,7 +78,26 @@ function injectStyles() {
                  --gd-text-2: #4b5563;
                  --gd-text-3: #5b6472;
                  --gd-border: #e3e5e8;
-                 --gd-accent: #2563eb; }
+                 --gd-accent: #2563eb;
+                 /* Functional accents (audit #17 F-03 / #131): theme-independent
+                    overlays and status colors, values mapped 1:1 from the previous
+                    literals so light and dark render exactly as before. */
+                 --gd-on-accent: #fff;
+                 --gd-hover: rgba(127,127,127,.12);
+                 --gd-active: rgba(88,101,242,.22);
+                 --gd-letter-m: #eab308;
+                 --gd-letter-a: #22c55e;
+                 --gd-letter-d: #ef4444;
+                 --gd-letter-u: #38bdf8;
+                 --gd-letter-r: #a78bfa;
+                 --gd-diff-del: rgba(239,68,68,.16);
+                 --gd-diff-add: rgba(34,197,94,.14);
+                 --gd-diff-gap: rgba(127,127,127,.06);
+                 --gd-sel-text: rgba(88,101,242,.32);
+                 --gd-sel-line: rgba(88,101,242,.18);
+                 --gd-hunk-border: rgba(127,127,127,.35);
+                 --gd-error-border: rgba(239,68,68,.45);
+                 --gd-error-bg: rgba(239,68,68,.08); }
         :root.dark #gdApp { color-scheme: dark;
                  --gd-bg: #0a0f1e;
                  --gd-surface-1: #1a2332;
@@ -87,7 +106,25 @@ function injectStyles() {
                  --gd-text-2: #a5b3c4;
                  --gd-text-3: #8b98a9;
                  --gd-border: rgba(255,255,255,0.08);
-                 --gd-accent: #2563eb; }
+                 --gd-accent: #2563eb;
+                 /* Dark override: identical values — the overlays were already
+                    theme-independent (1:1 with the pre-token literals). */
+                 --gd-on-accent: #fff;
+                 --gd-hover: rgba(127,127,127,.12);
+                 --gd-active: rgba(88,101,242,.22);
+                 --gd-letter-m: #eab308;
+                 --gd-letter-a: #22c55e;
+                 --gd-letter-d: #ef4444;
+                 --gd-letter-u: #38bdf8;
+                 --gd-letter-r: #a78bfa;
+                 --gd-diff-del: rgba(239,68,68,.16);
+                 --gd-diff-add: rgba(34,197,94,.14);
+                 --gd-diff-gap: rgba(127,127,127,.06);
+                 --gd-sel-text: rgba(88,101,242,.32);
+                 --gd-sel-line: rgba(88,101,242,.18);
+                 --gd-hunk-border: rgba(127,127,127,.35);
+                 --gd-error-border: rgba(239,68,68,.45);
+                 --gd-error-bg: rgba(239,68,68,.08); }
         #gdApp { display: flex; flex-direction: column; height: 100%; background: var(--gd-bg);
                  font-family: system-ui, sans-serif; color: var(--gd-text-1); }
         .gd-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px;
@@ -100,7 +137,7 @@ function injectStyles() {
                  background: var(--gd-surface-2); color: var(--gd-text-1); cursor: pointer; white-space: nowrap; }
         .gd-btn:hover:not(:disabled) { filter: brightness(1.15); }
         .gd-btn:disabled { opacity: .45; cursor: default; }
-        .gd-btn-primary { background: var(--gd-accent); border-color: var(--gd-accent); color: #fff; }
+        .gd-btn-primary { background: var(--gd-accent); border-color: var(--gd-accent); color: var(--gd-on-accent); }
         .gd-branch { font-size: 11px; color: var(--gd-text-3); font-family: ui-monospace, monospace; }
         .gd-main { display: flex; flex: 1; min-height: 0; }
         .gd-files { width: 264px; min-width: 200px; border-right: 1px solid var(--gd-border);
@@ -109,12 +146,12 @@ function injectStyles() {
                     text-transform: uppercase; color: var(--gd-text-3); display: flex; gap: 6px; align-items: center; }
         .gd-file { display: flex; align-items: center; gap: 7px; padding: 4px 10px; font-size: 12px;
                    cursor: pointer; font-family: ui-monospace, monospace; }
-        .gd-file:hover { background: rgba(127,127,127,.12); }
-        .gd-file.active { background: rgba(88,101,242,.22); }
+        .gd-file:hover { background: var(--gd-hover); }
+        .gd-file.active { background: var(--gd-active); }
         .gd-file .gd-letter { width: 14px; text-align: center; font-weight: 700; font-size: 11px; }
-        .gd-file .gd-letter.M { color: #eab308; } .gd-file .gd-letter.A { color: #22c55e; }
-        .gd-file .gd-letter.D { color: #ef4444; } .gd-file .gd-letter.U { color: #38bdf8; }
-        .gd-file .gd-letter.R { color: #a78bfa; }
+        .gd-file .gd-letter.M { color: var(--gd-letter-m); } .gd-file .gd-letter.A { color: var(--gd-letter-a); }
+        .gd-file .gd-letter.D { color: var(--gd-letter-d); } .gd-file .gd-letter.U { color: var(--gd-letter-u); }
+        .gd-file .gd-letter.R { color: var(--gd-letter-r); }
         .gd-file .gd-dir { color: var(--gd-text-3); }
         .gd-file .gd-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .gd-empty { padding: 18px 12px; font-size: 12px; color: var(--gd-text-3); text-align: center; }
@@ -130,12 +167,12 @@ function injectStyles() {
         .gd-ln { width: 46px; min-width: 46px; text-align: right; padding-right: 8px; color: var(--gd-text-3);
                  user-select: none; border-right: 1px solid var(--gd-border); opacity: .7; }
         .gd-tx { white-space: pre; padding-left: 8px; flex: 1; }
-        .gd-line.gd-del .gd-tx, .gd-line.gd-both .gd-tx { background: rgba(239, 68, 68, .16); }
-        .gd-line.gd-add .gd-tx, .gd-line.gd-both .gd-tx { background: rgba(34, 197, 94, .14); }
-        .gd-line.gd-gap .gd-tx { background: rgba(127,127,127,.06); }
-        .gd-line.gd-sel .gd-tx { background: rgba(88, 101, 242, .32); }
-        .gd-line.gd-sel .gd-ln { background: rgba(88, 101, 242, .18); opacity: 1; }
-        .gd-line.gd-hunk-start { border-top: 1px dashed rgba(127,127,127,.35); }
+        .gd-line.gd-del .gd-tx, .gd-line.gd-both .gd-tx { background: var(--gd-diff-del); }
+        .gd-line.gd-add .gd-tx, .gd-line.gd-both .gd-tx { background: var(--gd-diff-add); }
+        .gd-line.gd-gap .gd-tx { background: var(--gd-diff-gap); }
+        .gd-line.gd-sel .gd-tx { background: var(--gd-sel-text); }
+        .gd-line.gd-sel .gd-ln { background: var(--gd-sel-line); opacity: 1; }
+        .gd-line.gd-hunk-start { border-top: 1px dashed var(--gd-hunk-border); }
         .gd-line[data-hunk] { cursor: pointer; }
         .gd-statusbar { display: flex; align-items: center; gap: 8px; padding: 7px 12px;
                         border-top: 1px solid var(--gd-border); background: var(--gd-surface-1); flex-wrap: wrap; }
@@ -144,8 +181,8 @@ function injectStyles() {
         .gd-statusbar .gd-info { font-size: 11px; color: var(--gd-text-3); white-space: nowrap; }
         .gd-statusbar .gd-spacer { flex: 1; }
         /* Error card with Retry — load failures get an action, not bare text (#133). */
-        .gd-error-card { margin: 14px 12px; padding: 12px; border: 1px solid rgba(239,68,68,.45);
-                         border-radius: 10px; background: rgba(239,68,68,.08);
+        .gd-error-card { margin: 14px 12px; padding: 12px; border: 1px solid var(--gd-error-border);
+                         border-radius: 10px; background: var(--gd-error-bg);
                          display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
         .gd-error-msg { font-size: 12px; color: var(--gd-text-1); word-break: break-word; }
     `;
