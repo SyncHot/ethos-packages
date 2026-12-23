@@ -124,7 +124,7 @@ const STYLE = `
 .sv-event-body span { font-size:10px; color:var(--sv-muted); }
 .sv-mask { display:grid; gap:2px; padding:8px; border:1px solid var(--sv-border); border-radius:10px;
     background:var(--sv-video); max-width:520px; }
-.sv-mask button { border:0; padding:0; aspect-ratio:16/9; background:#1e293b; cursor:pointer; }
+.sv-mask button { border:0; padding:0; aspect-ratio:16/9; background:var(--sv-video); cursor:pointer; }
 .sv-mask button.on { background:var(--sv-green-soft); box-shadow: inset 0 0 0 1px var(--sv-green-border); }
 .sv-bar { height:6px; border-radius:999px; background:var(--sv-surface); overflow:hidden; }
 .sv-bar span { display:block; height:100%; background:var(--sv-accent); }
@@ -226,6 +226,12 @@ function loadHls() {
             script.onload = () => (window.Hls ? resolve(window.Hls) : reject(new Error('hls.js unavailable')));
             script.onerror = () => reject(new Error('hls.js failed to load'));
             document.head.appendChild(script);
+        }).catch((error) => {
+            // #108: never cache a rejected promise — a transient fetch failure of
+            // hls.min.js must not disable HLS for the whole session; the next
+            // attach retries the download.
+            _hlsPromise = null;
+            throw error;
         });
     }
     return _hlsPromise;
@@ -562,7 +568,7 @@ function renderPlayback(view) {
                 <div class="sv-playhead" id="sv-playhead"></div>
             </div>
             <p class="sv-muted" id="sv-pb-info" style="margin-top:8px;">Click the timeline to jump to that moment.</p>
-            <video id="sv-pb-video" controls playsinline style="width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;margin-top:10px;"></video>
+            <video id="sv-pb-video" controls playsinline style="width:100%;aspect-ratio:16/9;background:var(--sv-video);border-radius:10px;margin-top:10px;"></video>
         </div>`;
 
     view.querySelector('#sv-pb-load').addEventListener('click', async () => {
@@ -700,7 +706,7 @@ function renderEvents(view) {
         ${_events.length ? `<div class="sv-events" data-testid="sv-events">
             ${_events.slice(0, 120).map((event) => `
                 <button class="sv-event" data-event="${escAttr(event.id)}" data-testid="sv-event-${escAttr(event.id)}">
-                    ${event.image ? `<img src="${API}/events/${event.id}/image?token=${encodeURIComponent(token())}" alt="">` : '<div style="aspect-ratio:16/9;background:#111;"></div>'}
+                    ${event.image ? `<img src="${API}/events/${event.id}/image?token=${encodeURIComponent(token())}" alt="">` : '<div style="aspect-ratio:16/9;background:var(--sv-video);"></div>'}
                     <div class="sv-event-body">
                         <b>${esc(event.camera_name || camName(event.camera_id))}</b>
                         <span>${esc(relTime(event.at))}${event.reviewed ? ' · reviewed' : ''}</span>
