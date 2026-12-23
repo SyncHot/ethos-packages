@@ -13,6 +13,7 @@ validation that keeps a bad payload away from the tunnel.
 import calendar
 import importlib.util
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -231,6 +232,50 @@ check(
     "timestamps parse as a recent instant",
     abs(time.time() - calendar.timegm(time.strptime(state["peers"][0]["created_at"], "%Y-%m-%dT%H:%M:%SZ"))) < 120,
 )
+
+print("Watcher loop (ethos-packages#98)")
+
+# The watcher is bash; exercise the real script against stubbed wg/ip so a
+# fresh install (empty peers.conf) cannot spam apply.log with refusals.
+stub_dir = Path(tempfile.mkdtemp(prefix="vpn-watcher-stub-"))
+(stub_dir / "wg").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+(stub_dir / "ip").write_text("#!/bin/sh\necho '10.8.0.0/24 dev wg0'\n", encoding="utf-8")
+for _stub in ("wg", "ip"):
+    (stub_dir / _stub).chmod(0o755)
+
+watch_dir = Path(tempfile.mkdtemp(prefix="vpn-watcher-data-"))
+watch_env = dict(os.environ, PATH=f"{stub_dir}:{os.environ['PATH']}", ETHOS_VPN_DIR=str(watch_dir))
+proc = subprocess.Popen(
+    ["bash", str(SERVER / "apply-peers")],
+    env=watch_env,
+    stdout=subprocess.DEVNULL,
+    stderr=subprocess.DEVNULL,
+)
+try:
+    time.sleep(8)  # two watcher cycles at ~5 s each
+    apply_log = watch_dir / "apply.log"
+    log_text = apply_log.read_text(encoding="utf-8") if apply_log.exists() else ""
+    check("the watcher starts and logs once", "watcher started" in log_text)
+    check(
+        "an empty peers.conf is not refused every cycle",
+        "refusing to apply" not in log_text,
+        log_text,
+    )
+
+    (watch_dir / "peers.conf").write_text(
+        "[Interface]\nPrivateKey = srv\nListenPort = 51820\n\n[Peer]\nPublicKey = cli\n",
+        encoding="utf-8",
+    )
+    time.sleep(7)  # one more cycle picks the save up
+    log_text = apply_log.read_text(encoding="utf-8")
+    check("the first peer applies normally", "applied 1 peer(s)" in log_text, log_text)
+    check("a valid file is never refused", "refusing to apply" not in log_text, log_text)
+finally:
+    proc.terminate()
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
 
 print()
 if FAILED:

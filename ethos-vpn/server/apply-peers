@@ -95,7 +95,14 @@ while true; do
     if [ -n "${stamp}" ] && [ "${stamp}" != "${last_stamp}" ]; then
         # A save can land just after the mtime changed; give it a moment.
         sleep 1
-        if apply_peers; then
+        size="${stamp##*:}"
+        if [ "${size}" = "0" ]; then
+            # Fresh install with zero peers: the file is empty until the first
+            # peer is saved. That is not an error — record the stamp so the
+            # log is not spammed with "refusing to apply" every cycle
+            # (ethos-packages#98, audit #31 F1).
+            last_stamp="${stamp}"
+        elif apply_peers; then
             last_stamp="${stamp}"
         fi
         trim_log
