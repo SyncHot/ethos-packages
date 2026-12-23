@@ -156,7 +156,7 @@ export async function renderKanbanPage(body) {
                         data-kanban-act="switch-board"
                         style="padding:6px 10px;font-size:13px;border-radius:8px;border:1px solid var(--kb-border);background:var(--kb-surface-2);color:var(--kb-text-1);cursor:pointer;max-width:240px;"></select>
                 <button class="btn-ghost" data-testid="kanban-new-board-btn" data-kanban-act="new-board" title="Create a new board"
-                        style="padding:6px 12px;font-size:12px;border-radius:8px;background:#2563eb;color:white;border:none;cursor:pointer;">+ New Board</button>
+                        style="padding:6px 12px;font-size:12px;border-radius:8px;background:var(--kb-accent);color:white;border:none;cursor:pointer;">+ New Board</button>
                 <button class="btn-ghost" data-testid="kanban-delete-board-btn" data-kanban-act="delete-board" title="Delete current board"
                         style="padding:6px 10px;font-size:12px;border-radius:8px;background:none;color:var(--kb-text-3);border:1px solid var(--kb-border);cursor:pointer;">🗑</button>
                 <div style="flex:1;"></div>
@@ -188,7 +188,7 @@ async function window_kanbanLoad() {
         }
         window._kanbanRender();
     } catch (e) {
-        area.innerHTML = `<div style="text-align:center;padding:48px;color:#ef4444;font-size:13px;">❌ ${escapeHtml(e.message)}</div>`;
+        area.innerHTML = `<div style="text-align:center;padding:48px;color:var(--kb-danger);font-size:13px;">❌ ${escapeHtml(e.message)}</div>`;
     }
 }
 
@@ -210,7 +210,7 @@ function window_kanbanRender() {
                 <div style="font-size:52px;">🗂️</div>
                 <div style="font-size:15px;font-weight:600;color:var(--kb-text-2);">No boards yet</div>
                 <button class="btn-ghost" data-testid="kanban-empty-new-board" data-kanban-act="new-board"
-                        style="padding:8px 18px;font-size:13px;border-radius:8px;background:#2563eb;color:white;border:none;cursor:pointer;">+ Create your first board</button>
+                        style="padding:8px 18px;font-size:13px;border-radius:8px;background:var(--kb-accent);color:white;border:none;cursor:pointer;">+ Create your first board</button>
             </div>`;
         return;
     }
@@ -234,7 +234,7 @@ function _columnHtml(board, col, index) {
     const atLimit = !!(limit && col.cards.length >= limit);
     const countText = limit ? `${col.cards.length}/${limit}` : `${col.cards.length}`;
     const countStyle = atLimit
-        ? 'font-size:11px;font-weight:700;color:white;background:#ef4444;padding:1px 8px;border-radius:999px;'
+        ? 'font-size:11px;font-weight:700;color:white;background:var(--kb-danger);padding:1px 8px;border-radius:999px;'
         : `font-size:11px;font-weight:600;color:${limit ? 'var(--kb-text-1)' : 'var(--kb-text-3)'};background:var(--kb-surface-2);padding:1px 8px;border-radius:999px;`;
     const wipTitle = limit ? `WIP limit: ${limit} card(s) — click to change` : 'No WIP limit — click to set one';
     return `
@@ -272,7 +272,7 @@ function _cardHtml(board, colId, card) {
     return `
     <div class="kanban-card" data-testid="kanban-card-${escapeAttr(card.id)}" data-card-id="${escapeAttr(card.id)}" draggable="true"
          data-kanban-act="card-click" data-kanban-arg="${escapeAttr(card.id)}"
-         style="background:var(--kb-surface-0);border:1px solid var(--kb-border);border-radius:9px;padding:10px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15);transition:border-color .12s, transform .12s;">
+         style="background:var(--kb-surface-0);border:1px solid var(--kb-border);border-radius:9px;padding:10px;cursor:pointer;box-shadow:var(--kb-card-shadow);transition:border-color .12s, transform .12s;">
         <div data-testid="kanban-card-title-${escapeAttr(card.id)}" style="font-size:13px;font-weight:600;line-height:1.4;color:var(--kb-text-1);word-break:break-word;">${escapeHtml(card.title)}</div>
         ${(labels || due) ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;align-items:center;">${labels}${due}</div>` : ''}
         ${card.description ? '<div style="margin-top:7px;font-size:11px;color:var(--kb-text-3);">💬 has description</div>' : ''}
@@ -285,7 +285,7 @@ function _dueBadge(dueDate) {
     const due = new Date(dueDate + 'T00:00:00');
     const overdue = due < today;
     const label = due.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    return `<span data-testid="kanban-card-due" style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;${overdue ? 'background:#b91c1c;color:#ffffff;' : 'background:var(--kb-surface-2);color:var(--kb-text-2);'}">${overdue ? '⚠' : '📅'} ${escapeHtml(label)}</span>`;
+    return `<span data-testid="kanban-card-due" style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;${overdue ? 'background:var(--kb-danger-strong);color:white;' : 'background:var(--kb-surface-2);color:var(--kb-text-2);'}">${overdue ? '⚠' : '📅'} ${escapeHtml(label)}</span>`;
 }
 
 // ── Drag & drop (HTML5 DnD with insertion indicator) ─────────────────────────
@@ -331,7 +331,7 @@ function _bindDragAndDrop() {
     // Highlight the column being hovered over.
     document.querySelectorAll('#kanbanColumns .kanban-col').forEach(colEl => {
         colEl.addEventListener('dragover', e => {
-            if (_dragCardId) colEl.style.borderColor = '#3b82f6';
+            if (_dragCardId) colEl.style.borderColor = 'var(--kb-accent-drag)';
         });
         colEl.addEventListener('dragleave', e => {
             if (!colEl.contains(e.relatedTarget)) colEl.style.borderColor = '';
@@ -352,12 +352,12 @@ function _showDropIndicator(zone, clientY) {
     // Highlight the hovered column.
     document.querySelectorAll('#kanbanColumns .kanban-col').forEach(c => c.style.borderColor = '');
     const colEl = zone.closest('.kanban-col');
-    if (colEl) colEl.style.borderColor = '#3b82f6';
+    if (colEl) colEl.style.borderColor = 'var(--kb-accent-drag)';
 
     if (!_dropIndicator) {
         _dropIndicator = document.createElement('div');
         _dropIndicator.className = 'kanban-drop-indicator';
-        Object.assign(_dropIndicator.style, { height: '3px', borderRadius: '2px', background: '#3b82f6', margin: '1px 4px' });
+        Object.assign(_dropIndicator.style, { height: '3px', borderRadius: '2px', background: 'var(--kb-accent-drag)', margin: '1px 4px' });
     }
     const cards = Array.from(zone.querySelectorAll('.kanban-card:not(.kanban-dragging)'));
     let inserted = false;
@@ -498,7 +498,7 @@ function window_kanbanShowComposer(colId) {
                   style="width:100%;box-sizing:border-box;padding:8px;font-size:13px;border-radius:8px;border:1px solid var(--kb-border);background:var(--kb-surface-0);color:var(--kb-text-1);resize:none;"></textarea>
         <div style="display:flex;gap:6px;margin-top:6px;">
             <button class="btn-ghost" data-testid="kanban-composer-save-${escapeAttr(colId)}" data-kanban-act="composer-save" data-kanban-arg="${escapeAttr(colId)}"
-                    style="padding:5px 12px;font-size:12px;border-radius:7px;background:#2563eb;color:white;border:none;cursor:pointer;">Add card</button>
+                    style="padding:5px 12px;font-size:12px;border-radius:7px;background:var(--kb-accent);color:white;border:none;cursor:pointer;">Add card</button>
             <button class="btn-ghost" data-testid="kanban-composer-cancel-${escapeAttr(colId)}" data-kanban-act="show-composer" data-kanban-arg="${escapeAttr(colId)}"
                     style="padding:5px 12px;font-size:12px;border-radius:7px;background:none;color:var(--kb-text-3);border:1px solid var(--kb-border);cursor:pointer;">Cancel</button>
         </div>`;
@@ -589,7 +589,7 @@ function _openCardModal(card) {
                 </div>
                 <div>
                     <button type="button" data-testid="kanban-modal-delete" class="btn-ghost"
-                            style="padding:7px 14px;font-size:12px;border-radius:8px;background:none;color:#ef4444;border:1px solid rgba(239,68,68,.4);cursor:pointer;">🗑 Delete</button>
+                            style="padding:7px 14px;font-size:12px;border-radius:8px;background:none;color:var(--kb-danger);border:1px solid var(--kb-danger-border);cursor:pointer;">🗑 Delete</button>
                 </div>
             </div>`,
         validate: (values) => (String(values.title || '').trim() ? '' : 'Card title is required'),

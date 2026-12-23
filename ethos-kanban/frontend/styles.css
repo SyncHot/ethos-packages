@@ -16,6 +16,16 @@
     --kb-text-2: #4b5563;      /* host --text-2 */
     --kb-text-3: #5b6472;      /* host --text-3 */
     --kb-border: #e3e5e8;      /* host --border */
+    /* Functional accents — theme-independent on purpose (ethos-packages#130):
+     * identical values in light and dark; the dark block below does not
+     * override them, they are inherited. LABEL_COLORS / COLUMN_DOTS stay as
+     * data palettes in app.js (documented exception). */
+    --kb-accent: #2563eb;                /* primary buttons */
+    --kb-accent-drag: #3b82f6;           /* drag highlight + insertion indicator */
+    --kb-danger: #ef4444;                /* error text, WIP-limit badge, Delete button */
+    --kb-danger-strong: #b91c1c;         /* overdue due-date badge */
+    --kb-danger-border: rgba(239, 68, 68, 0.4); /* Delete button border */
+    --kb-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 }
 
 :root.dark .kb-root,
@@ -29,4 +39,7 @@
     --kb-text-2: #a5b3c4;
     --kb-text-3: #8b98a9;
     --kb-border: rgba(255, 255, 255, 0.08);
+    /* --kb-accent* / --kb-danger* / --kb-card-shadow are intentionally not
+     * overridden here — the functional accents above are theme-independent
+     * and inherited from the light block (ethos-packages#130). */
 }
