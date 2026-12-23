@@ -6,7 +6,7 @@ Per-account notes and checklist tasks for EthOS NAS, with three surfaces that sh
 - a collapsible **right-edge desktop ribbon** for quick capture;
 - an installable mobile PWA at **`/notes`** (quick capture, offline queue, Web Push).
 
-- **Package id:** `ethos-sticky-notes` · **Version:** 2.0.0 · **Requires EthOS:** 2.14.1+
+- **Package id:** `ethos-sticky-notes` · **Version:** 2.0.3 · **Requires EthOS:** 2.14.1+
 - **Runtime:** `venv` · **Service:** `server/main.py` on `127.0.0.1:8099`
 - **UI:** native (`frontend/app.js`) + ribbon (`frontend/ribbon.js`)
 - **Proxy:** `/api/packages/ethos-sticky-notes/proxy/…`; `user_access: true`, so every signed-in
@@ -139,3 +139,14 @@ The package service is stdlib-only; `push.py` imports `pywebpush`/`cryptography`
 `push: false` in `/health` if the wheelhouse was not installed. Bump `version`, prepend
 `changelog`, then rebuild/sign. The mobile PWA lives in EthOS core (`/notes`,
 `docs/notes-pwa.md`).
+
+## Changelog
+
+- **2.0.3** — removing a note now requires confirmation via the shared EthOS modal (the × button no
+  longer destroys content on one stray click) (#113).
+- **2.0.2** — `/health` and the Server header now report the installed manifest version instead of a
+  stale hardcoded literal (#110).
+- **2.0.1** — ribbon tab clicks during settings load are no longer dropped — the open intent is
+  queued and replayed once settings resolve.
+- **2.0.0** — checklist tasks, search, pin, archive, due dates and reminders with Web Push; a
+  per-account right-edge desktop ribbon with quick capture; requires EthOS 2.14.1.
