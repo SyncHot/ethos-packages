@@ -191,6 +191,17 @@ def _labels(payload: dict) -> list[str]:
     return [str(item).strip() for item in raw if item and str(item).strip()][:20]
 
 
+def _position(payload: dict):
+    """Strict position validation — a non-numeric value is a 400, not a 500 (#128)."""
+    value = payload.get("position")
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        raise ApiError("position must be a number", 400) from None
+
+
 def _wip(payload: dict):
     value = payload.get("wip_limit")
     if value is None:
@@ -272,10 +283,10 @@ def update_column(board_id: str, column_id: str, payload: dict) -> dict:
         column = _column(board, column_id)
         if payload.get("title") is not None:
             column["title"] = _text(payload, "title", minimum=1, maximum=60, required=True)
-        position = payload.get("position")
+        position = _position(payload)
         if position is not None:
             columns = board["columns"]
-            if columns.index(column) != int(position):
+            if columns.index(column) != position:
                 columns.remove(column)
                 columns.insert(_clamp(position, len(columns)), column)
         if "wip_limit" in payload:
