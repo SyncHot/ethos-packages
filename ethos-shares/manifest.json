@@ -28,7 +28,7 @@
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-shares/frontend/app-shell.js",
-      "sha256": "8071a15a761ce03a3e21601bd819e3811e4476e7ef091292d796950aee69de91",
+      "sha256": "7b39a4ba686f23bdab068a0e8b4c478f49346f85ba345c5917b0ae556ea9e498",
       "path": "frontend/app-shell.js",
       "mode": 420
     },

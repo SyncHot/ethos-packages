@@ -365,9 +365,26 @@ export async function render(container, ctx) {
     }
 
     // Add/edit form for an NFS export (#146). Clients are comma-separated and
-    // may carry per-client options, e.g. "192.168.1.0/24(ro,sync)".
+    // may carry per-client options, e.g. "192.168.1.0/24(ro,sync)" — the split
+    // is paren-aware so option lists keep their commas (same rule as the core).
     async function nfsForm(existing) {
-        const splitClients = (raw) => String(raw || '').split(',').map((item) => item.trim()).filter(Boolean);
+        const splitClients = (raw) => {
+            const out = [];
+            let depth = 0;
+            let current = '';
+            for (const char of String(raw || '')) {
+                if (char === '(') depth++;
+                if (char === ')') depth = Math.max(0, depth - 1);
+                if (char === ',' && depth === 0) {
+                    out.push(current.trim());
+                    current = '';
+                } else {
+                    current += char;
+                }
+            }
+            out.push(current.trim());
+            return out.filter(Boolean);
+        };
         const bodyHtml = `<p class="sh-muted" style="margin-top:0;">The path must be an existing directory on this host. Clients are hostnames, IPs or CIDR blocks, optionally with <code>(options)</code> — e.g. <code>192.168.1.0/24(ro,sync)</code>.</p>
             <label for="sh-nfs-path">Directory path</label><input class="ethos-modal-input" id="sh-nfs-path" name="path" maxlength="512" value="${attr(ctx, existing?.path || '')}" placeholder="/mnt/data" data-testid="nfs-form-path">
             <label for="sh-nfs-clients" style="display:block;margin-top:10px;">Clients (comma-separated)</label><input class="ethos-modal-input" id="sh-nfs-clients" name="clients" maxlength="2048" value="${attr(ctx, (existing?.clients || []).join(', '))}" placeholder="192.168.1.0/24(ro,sync), 10.0.0.5" data-testid="nfs-form-clients">`;
@@ -377,7 +394,13 @@ export async function render(container, ctx) {
             confirmLabel: existing ? 'Save changes' : 'Add export',
             validate: (values) => {
                 if (!String(values.path || '').trim().startsWith('/')) return 'Path must be an absolute directory path';
-                if (!splitClients(values.clients).length) return 'At least one client is required';
+                const clients = splitClients(values.clients);
+                if (!clients.length) return 'At least one client is required';
+                for (const client of clients) {
+                    if (!/^@?[A-Za-z0-9*?.:_/-]{1,255}(\([A-Za-z0-9_,=\-]{1,255}\))?$/.test(client)) {
+                        return `Invalid client spec: ${client}`;
+                    }
+                }
                 return null;
             },
             onSubmit: async (values, { setError }) => {
