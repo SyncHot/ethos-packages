@@ -121,6 +121,7 @@ function ensureStyles() {
     --em-chip-active-fg: #ffffff;
     --em-play-bg: #121212;
     --em-play-fg: #ffffff;
+    --em-error: #d92d20;
     --em-shadow: 0 14px 44px rgba(15, 23, 42, 0.18);
 }
 :root.dark .em-root, :root.dark .em-menu {
@@ -140,9 +141,12 @@ function ensureStyles() {
     --em-chip-active-fg: #121212;
     --em-play-bg: #ffffff;
     --em-play-fg: #000000;
+    --em-error: #f97066;
     --em-shadow: 0 14px 44px rgba(0, 0, 0, 0.55);
 }
 .em-root{position:relative;display:flex;flex-direction:column;height:100%;background:var(--em-bg);color:var(--em-text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;overflow:hidden;user-select:none;color-scheme:light;}
+.em-playerror{margin-top:10px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb, var(--em-error) 14%, transparent);color:var(--em-error);font-size:12.5px;font-weight:600;line-height:1.4}
+.em-mini-sub.em-mini-error{color:var(--em-error);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :root.dark .em-root{color-scheme:dark;}
 .em-content{flex:1;overflow-y:auto;padding:24px 28px 16px;scrollbar-width:thin;scrollbar-color:var(--em-thumb) transparent;}
 .em-content::-webkit-scrollbar{width:9px}
@@ -414,6 +418,7 @@ class Engine {
         this.shuffle = false;
         this.repeat = 'off'; // off | all | one
         this._retried = false;
+        this.playError = null;   // { key, message } — set when playback fails for good (#123)
         this._subs = {};
         this.rate = 1;
         this._effectiveRate = 1;
@@ -457,7 +462,7 @@ class Engine {
                 this._savePosition();
             }
         });
-        this.audio.addEventListener('play', () => { this._emit('playing'); this._updateMediaSession(); this.saveSession(); });
+        this.audio.addEventListener('play', () => { this.playError = null; this._emit('playing'); this._updateMediaSession(); this.saveSession(); });
         this.audio.addEventListener('pause', () => {
             this._emit('playing');
             this._updateMediaSession();
@@ -605,6 +610,7 @@ class Engine {
         const t = this.current;
         if (!t) return;
         this._retried = false;
+        this.playError = null;   // a new track clears the last failure (#123)
         this._restoredPending = false;
         this.audio.src = streamUrl(t);
         this.effectiveRate = this.rateFor(t);
@@ -793,14 +799,45 @@ class Engine {
     }
 
     _onError() {
+        if (!this.current) return;
         // Stream URLs expire — retry once with a fresh load.
-        if (this._retried || !this.current) return;
-        const wasPlaying = !this.audio.paused;
-        this._retried = true;
-        setTimeout(() => {
-            try { this.audio.load(); } catch (e) { /* noop */ }
-            if (wasPlaying) this.audio.play().catch(() => {});
-        }, 600);
+        if (!this._retried) {
+            const wasPlaying = !this.audio.paused;
+            this._retried = true;
+            setTimeout(() => {
+                try { this.audio.load(); } catch (e) { /* noop */ }
+                if (wasPlaying) this.audio.play().catch(() => {});
+            }, 600);
+            return;
+        }
+        // Second failure: never end in silence (#123, parity with ethos-nas#378).
+        this._reportFailure();
+    }
+
+    /**
+     * Playback failed after the retry — surface it instead of pretending to
+     * play. The stream goes through the NAS proxy: probe it once so a missing
+     * Music Engine (503 ENGINE_MISSING) shows its install instruction rather
+     * than a generic "check your connection" (#123).
+     */
+    async _reportFailure() {
+        const t = this.current;
+        if (!t) return;
+        const key = t.id || t.file_url || '';
+        if (this.playError && this.playError.key === key) return; // already reported
+        let message = `Could not play “${t.title || 'the track'}” — check the connection and try again.`;
+        if (t.id && !t.file_url) {
+            try {
+                const probe = await fetch(streamUrl(t), { method: 'HEAD' });
+                if (probe.status === 503) {
+                    const body = await probe.json().catch(() => null);
+                    if (body && typeof body.detail === 'string' && body.detail) message = body.detail;
+                }
+            } catch (_) { /* probe unavailable — keep the generic message */ }
+        }
+        if (this.current !== t) return; // the user moved on while probing
+        this.playError = { key, message };
+        this._emit('error', { track: t, message });
     }
 
     next() { if (!this.queue.length) return; this.index = this._pickNext(); this._playCurrent(); }
@@ -3822,7 +3859,9 @@ export function renderMusicPage(body) {
         const thumb = t.thumb ? el('img', { class: 'em-mini-thumb', src: t.thumb, alt: '' }) : defaultRowThumb();
         miniBar.append(thumb, el('div', { class: 'em-mini-main' },
             el('div', { class: 'em-mini-title' }, t.title),
-            el('div', { class: 'em-mini-sub' }, t.artist || '\u00a0')));
+            engine.playError
+                ? el('div', { class: 'em-mini-sub em-mini-error', 'data-testid': 'em-mini-error' }, engine.playError.message)
+                : el('div', { class: 'em-mini-sub' }, t.artist || '\u00a0')));
         const prevB = el('button', { class: 'em-iconbtn', title: 'Previous', 'data-testid': 'em-mini-prev' }, icon('prev', 22));
         prevB.addEventListener('click', (e) => { e.stopPropagation(); engine.prev(); });
         const playB = el('button', { class: 'em-iconbtn', title: 'Play / pause', 'data-testid': 'em-mini-play' }, icon(engine.isPlaying ? 'pause' : 'play', 24));
@@ -4032,6 +4071,14 @@ export function renderMusicPage(body) {
         likeBtn.addEventListener('click', async () => { await store.toggleLike(t, toast); buildFullPlayer(); });
         tline.appendChild(likeBtn);
         inner.appendChild(tline);
+
+        // Playback error banner (#123) — the engine's message (e.g. the Music
+        // Engine install instruction) instead of a silent "Now playing".
+        if (engine.playError) {
+            inner.appendChild(el('div', {
+                class: 'em-playerror', role: 'alert', 'data-testid': 'em-playback-error',
+            }, engine.playError.message));
+        }
 
         // slider + times (live radio has no seek bar — like the Android player)
         const srow = el('div', { class: 'em-sliderrow' });
@@ -4365,6 +4412,14 @@ export function renderMusicPage(body) {
             if (t) announce(`Playing: ${t.title || ''}${t.artist ? ` — ${t.artist}` : ''}`);
         }, 'ui:track');
         engine.on('playing', () => { announce(engine.isPlaying ? 'Resumed' : 'Paused'); }, 'ui:announce');
+        // Playback failed for good (#123): toast with the backend's instruction
+        // (e.g. the Music Engine install hint) + a visible error state — the
+        // window must not keep looking like it is playing.
+        engine.on('error', ({ message } = {}) => {
+            toast(message || 'Playback failed', 'error');
+            renderMiniBar();
+            if (fullEl) buildFullPlayer();
+        }, 'ui:error');
         // Persistent mini-bar updates (progress line + play/pause icon).
         engine.on('time', ({ pos, dur }) => {
             const prog = miniBar.querySelector('.em-mini-progress');
