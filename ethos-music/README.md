@@ -17,20 +17,20 @@ the shared progress panel — there is no package-local toast or progress UI.
 
 Wide windows (≥ 900 px) show the navigation as a 218 px text rail with the icons and labels on
 one line; narrower windows keep the phone bottom bar — the same responsive split as the `/music`
-PWA. The start page opens with three clickable tiles (Polubione / Playlisty / Na NAS) and a single
+PWA. The start page opens with three clickable tiles (Likes / Playlists / On the NAS) and a single
 scrollable row of recently played tracks.
 
 ## Library
 
-The **Biblioteka** tab holds the liked collection, your playlists, the playlists shared with you and
-`Pobrane na NAS` — the tracks downloaded to the NAS (`GET /api/music/library`), with play-all,
-per-track delete and a refresh button. Playlist detail also carries **Zmień nazwę**
+The **Library** tab holds the liked collection, your playlists, the playlists shared with you and
+`Downloaded on the NAS` — the tracks downloaded to the NAS (`GET /api/music/library`), with play-all,
+per-track delete and a refresh button. Playlist detail also carries **Rename**
 (`PATCH /api/music/playlists/{id}`), so a name no longer has to be fixed on the phone.
 
 ## Ordering and shortcuts
 
-The NAS list sorts by **Najnowsze** (modified), **Tytuł** or **Wykonawca** (remembered in
-`ethos.music.nasSort`); in artist mode every performer gets a header with a `▶ Wszystko` chip that
+The NAS list sorts by **Newest** (modified), **Title** or **Artist** (remembered in
+`ethos.music.nasSort`); in artist mode every performer gets a header with a `▶ All` chip that
 plays just that artist. The filter still applies on top of the ordering.
 
 Window-wide keys: **/** jumps to search and focuses the field, **L** likes/unlikes the current
@@ -39,10 +39,10 @@ the player keys (Escape, Space/K, ←/→) stay with the full player.
 
 ## Continue listening
 
-The start page opens with a **Kontynuuj słuchanie** shelf built from `ethos.music.positions`
-(ten newest, finished items filtered out): each card shows the cover and `pozostało mm:ss`, and a
+The start page opens with a **Continue listening** shelf built from `ethos.music.positions`
+(ten newest, finished items filtered out): each card shows the cover and `mm:ss left`, and a
 click resumes exactly at the stored spot. The podcast detail filters episodes with
-**Wszystkie / Nieprzesłuchane / Przesłuchane**, shows `pozostało …` on an in-progress episode and
+**All / Unplayed / Played**, shows `… left` on an in-progress episode and
 resets the filter when the podcast is reopened.
 
 ## Instant boot
@@ -51,7 +51,7 @@ The last successful `/api/music/state` is kept in `ethos.music.stateCache` (`{v,
 painted immediately, then replaced by the network answer — a stale-while-revalidate cache. It is
 skipped for libraries whose payload exceeds 1,5 MB (quota safety), dropped after seven days or on a
 schema change, and never used to fake an empty library. When the refresh fails but a copy exists the
-window keeps working and says “Pokazuję ostatnią kopię biblioteki”; the retry card only appears when
+window keeps working and says “Showing the last library copy — no connection to the NAS”; the retry card only appears when
 there is neither a cache nor a connection.
 
 ## Resume and badges
@@ -59,10 +59,10 @@ there is neither a cache nor a connection.
 Playback positions live in `ethos.music.positions` (`id|title` → seconds, 300 newest kept). A
 position is written every five seconds and on pause / tab hide, and dropped when the track plays
 to the end; a track restarts only after 15 s at either end. Starting an episode with a stored spot
-seeks there and says so (“Wznawiam … od 12:34”), the row menu offers **Zacznij od początku**, and
-finished episodes carry a **przesłuchane** badge in the podcast detail (the finished flag lives in `ethos.music.finished`, capped at 500, because the save path drops the position of a played-through track).
+seeks there and says so (“Resuming … from 12:34”), the row menu offers **Start over**, and
+finished episodes carry a **played** badge in the podcast detail (the finished flag lives in `ethos.music.finished`, capped at 500, because the save path drops the position of a played-through track).
 
-Toggling a radio favourite patches that button and the “Ulubione” list in place — the
+Toggling a radio favourite patches that button and the “Favorites” list in place — the
 station list node is never rebuilt.
 
 ## Safety and volume
@@ -88,7 +88,7 @@ instead of opening the player. History only records a track once it has played f
 ## Editing
 
 The queue panel (full player → queue icon) edits the playing list: each row moves up or
-down and can be removed, and **Wyczyść** keeps the track that is playing. Playlist detail
+down and can be removed, and **Clear queue** keeps the track that is playing. Playlist detail
 reorders with the same ↑/↓ buttons; the new order is written with a debounced
 `PATCH /api/music/playlists/{id}/order` and rolled back if the NAS refuses it. The same
 page imports an M3U file (`POST …/import-m3u`, counts in the toast) and exports the
@@ -100,14 +100,14 @@ Playlist tracks and queue rows carry a `⠿` drag handle (visible on hover/focus
 the row follows the pointer, the drop position comes from the midpoints of the other rows, and the
 new order is committed once (playlist → the debounced `PATCH …/order`, queue →
 `Engine.reorderQueue`). Near the top/bottom edge of the scroller the list auto-scrolls (6–18 px per
-frame), a green line marks the drop position, and a playlist reorder leaves a **Cofnij kolejność**
+frame), a green line marks the drop position, and a playlist reorder leaves an **Undo order**
 chip for ten seconds. On touch, pressing the row body for 300 ms starts the same drag — the handle
 is only needed with a mouse. **Alt+↑ / Alt+↓** on a focused row does the same from the keyboard and
 **Escape** cancels an active drag. The ↑/↓ buttons stay as the discoverable fallback.
 
 ## Library size
 
-Settings carries **Zmniejsz bibliotekę NAS**: pick a threshold (>4 / >8 / >20 MB) and a
+Settings carries **Shrink the NAS library**: pick a threshold (>4 / >8 / >20 MB) and a
 bitrate (96 / 64 kbps), and the NAS re-encodes every heavier file in place — the original is
 replaced only after ffmpeg succeeded *and* the result is smaller, and the `meta.json` sidecar
 keeps the title/artist with `optimized_bitrate` recorded. Progress comes from
@@ -121,14 +121,14 @@ like in place — `aria-pressed`, colour and the mini player stay in sync, and i
 `/api/music/liked` path with the ⋮ menu and the `L` key.
 
 A single `store.on('likes')` event repaints every mounted heart (row, card, mini bar) and the
-home **Polubione** tile from the store, so two views of the same track can never disagree — a like
+home **Likes** tile from the store, so two views of the same track can never disagree — a like
 from the mini player instantly colours the matching row. Track cards (resume, history) carry their
 own heart.
 
-Search has a **♥ Tylko polubione** chip that narrows the track and library sections to the liked set
+Search has a **♥ Liked only** chip that narrows the track and library sections to the liked set
 client-side; the NAS list (`em-nas-liked`) and the podcast episode list (`em-ep-liked`) have the
-same chip. The liked collection sorts by **Ostatnio dodane / Tytuł / Wykonawca**
-(`ethos.music.likedSort`) and the playlist grid by **Nazwa / Najnowsze**
+same chip. The liked collection sorts by **Recently added / Title / Artist**
+(`ethos.music.likedSort`) and the playlist grid by **Name / Newest**
 (`ethos.music.playlistSort`); both remember the choice and only re-paint the affected list.
 
 ## Gestures
@@ -141,8 +141,8 @@ Beyond the row swipes described below:
 - **player** — swipe the artwork sideways to skip (the art follows, 60 px commit) and swipe it down
   to close the sheet;
 - **mini bar** — swipe sideways to skip, up to open the player;
-- **cards** — a resume/history card swipes right to like, left for `Polub / Do kolejki`; a playlist
-  card swipes left for `Otwórz / Na NAS`.
+- **cards** — a resume/history card swipes right to like, left for `Like / Add to queue`; a playlist
+  card swipes left for `Open / Download to NAS`.
 
 
 
@@ -150,8 +150,8 @@ Every list row sits in a swipe shell (`.em-swipe`, `touch-action: pan-y`):
 
 - **swipe right** (≥ 56 px) likes/unlikes the row — it never counts as a tap, so a swipe cannot
   start playback (the following click is swallowed for 300 ms);
-- **swipe left** reveals up to three actions (Polub / Do kolejki / Usuń z playlisty, z NAS,
-  z kolejki, Przesłuchane — the third depends on the list) at 56 px each; a long left swipe
+- **swipe left** reveals up to three actions (Like / Add to queue / Remove from playlist, Delete
+  from NAS, Remove from queue, Played/Unplayed — the third depends on the list) at 56 px each; a long left swipe
   (≥ 150 px) fires the first one directly;
 - **long press** (500 ms, touch/pen only) opens the row's ⋮ menu;
 - **swipe up** on the mini player (≥ 40 px) opens the player, **swipe down** (≥ 60 px) closes it,
@@ -165,7 +165,7 @@ Every list row sits in a swipe shell (`.em-swipe`, `touch-action: pan-y`):
 The full player is a real `role="dialog"` (`aria-modal`, `aria-label="Odtwarzacz"`): opening it moves
 focus to the collapse button, Tab wraps inside it, and closing returns focus to the mini bar. The
 queue panel is a second dialog and **Escape closes it before the player**. A visually hidden
-`aria-live="polite"` region announces `Odtwarzam: <tytuł> — <wykonawca>` on every track change and
+`aria-live="polite"` region announces `Playing: <title> — <artist>` on every track change and
 the play/pause state (throttled to 500 ms). `M` mutes from anywhere in the window.
 
 ## Keyboard and dialogs
@@ -177,7 +177,7 @@ backdrop click) and hands focus back to the button that opened it; `role="dialog
 
 Settings uses the shared EthOS folder picker (`ctx.pickFolder`) for the download
 directory when the core provides it, with the typed path as the fallback. If the
-library cannot be loaded the start page says so and offers **Spróbuj ponownie**
+library cannot be loaded the start page says so and offers **Try again**
 instead of showing an empty collection.
 
 ## Performance

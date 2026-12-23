@@ -2220,7 +2220,7 @@ export function renderMusicPage(body) {
         });
         row.appendChild(likeB);
 
-        const more = el('button', { class: 'em-iconbtn hidden-idx', title: 'Opcje' }, icon('more', 20));
+        const more = el('button', { class: 'em-iconbtn hidden-idx', title: 'Options' }, icon('more', 20));
         row.appendChild(more);
         row.addEventListener('mouseenter', () => idxEl.style.visibility = 'hidden');
         row.addEventListener('mouseleave', () => idxEl.style.visibility = '');
@@ -2779,7 +2779,7 @@ export function renderMusicPage(body) {
     function viewPodcasts(parent) {
         const subs = store.podcasts.subscribed;
         if (subs.length) {
-            parent.appendChild(el('div', { class: 'em-section-title' }, 'Twoje podcasty'));
+            parent.appendChild(el('div', { class: 'em-section-title' }, 'Your podcasts'));
             const grid = el('div', { class: 'em-grid' });
             subs.forEach(p => {
                 const card = el('div', { class: 'em-card' }, coverImg(p.cover, p.title), el('div', { class: 'em-card-label' }, p.title));
@@ -2789,7 +2789,7 @@ export function renderMusicPage(body) {
             parent.appendChild(grid);
         }
 
-        parent.appendChild(el('div', { class: 'em-section-title' }, 'Odkrywaj'));
+        parent.appendChild(el('div', { class: 'em-section-title' }, 'Discover'));
         const field = el('input', {
             class: 'em-searchfield', type: 'text',
             placeholder: 'Search Polish podcasts…', value: podcastQuery,
