@@ -6,7 +6,16 @@ turned into a 100 MB file. Audio is converted to m4a at **128 kbps** (was 192), 
 that still lands above **60 MB** is re-encoded to 96 kbps in place, so a long podcast stays a
 few dozen MB instead of a hundred.
 
+## Dependency
+
+- `yt-dlp==2026.12.12` from a hash-pinned offline wheelhouse. Both
+  `ethos-music-engine` and `ethos-download-engine` must pin the same version and
+  wheel hash — guard: `tests/test_ytdlp_version_sync.py`, runbook:
+  `AGENTS.md` → “yt-dlp pin”.
+
 ## Development
 
 Bump `version` together with the `yt-dlp` pin and wheel hashes, prepend `changelog`, then
-rebuild/sign with `ethos-pack`.
+rebuild/sign with `ethos-pack`. When YouTube starts answering
+“Sign in to confirm you’re not a bot”, follow the yt-dlp update runbook in
+`AGENTS.md` — there is no auto-updater in the core.

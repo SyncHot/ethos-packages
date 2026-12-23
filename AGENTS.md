@@ -46,6 +46,10 @@ repo.pub            publisher public key (private key never committed)
   tables, tags, status pill). A one-off layout is a review blocker. Only the documented legacy
   exceptions (`ethos-welcome`, `tic-tac-toe`) and the two media apps (`ethos-video`, `ethos-music`)
   may differ; do not extend the exception.
+- **Both yt-dlp engines share one pin.** `ethos-music-engine` and `ethos-download-engine` must pin
+  the same `yt-dlp==X` and identical wheel URL/sha256 in `manifest.json` `python.requirements` +
+  `python.wheels[]`. Never bump just one; there is no core auto-updater. Guard:
+  `tests/test_ytdlp_version_sync.py`; update runbook below (“yt-dlp pin”).
 - **Bump `version` and prepend `changelog`** for anything users can receive. Without a bump,
   Package Center never offers the update and installed rows keep the old manifest (including the
   old icon).
@@ -283,6 +287,36 @@ same rule on its own apps (`tests/test_notification_ui.py`).
   `text/plain` and the `<img>` will stay blank. Verify with `curl -sI`.
 - Desktop icons and the App Drawer read `/api/packages/desktop-icons`, which exposes `icon_url`
   (absolute HTTPS only) and the emoji `icon` as fallback, so the same artwork appears everywhere.
+
+## yt-dlp pin (Music Engine + Download Engine)
+
+`ethos-music-engine` (port 8096) and `ethos-download-engine` (port 8103) both wrap yt-dlp in a
+private venv. Their manifests pin it in `python.requirements` (`yt-dlp==X.Y.Z`) **and**
+`python.wheels[]` (PyPI wheel URL + sha256 + filename, `arch: "any"`):
+
+- **Both packages must pin the same yt-dlp version and the same wheel hash** (guard:
+  `python3 -m unittest tests.test_ytdlp_version_sync -v`). One engine lagging behind reproduces the
+  same YouTube breakage in a different app.
+- yt-dlp is never installed by the core (`requirements.txt` stays without it) and there is no
+  auto-updater, Settings toggle or UI update button. An update ships only as a new package release.
+- Symptom of a stale pin: Music PWA/app searched YouTube tracks fail with
+  `Sign in to confirm you're not a bot` / `ERROR: [youtube] …`; core logs show
+  `music stream resolve failed`; `GET :8096/health` or `:8103/health` reports the old version.
+
+Update runbook:
+
+1. Take the latest yt-dlp release wheel from PyPI (`yt_dlp-<ver>-py3-none-any.whl`) and its sha256.
+2. Smoke-test the new wheel in a throwaway venv against a previously failing video ID and the
+   engine’s audio-only format selector; confirm `/health` reports the new version.
+3. Bump `version` + prepend `changelog` in **both** `ethos-music-engine/manifest.json` and
+   `ethos-download-engine/manifest.json`; update `python.requirements` and replace the yt-dlp entry
+   in `python.wheels[]` (url, filename, sha256, `arch: "any"`). Do not hand-edit other manifest
+   fields — `ethos-pack build` normalizes them.
+4. Run `ethos-pack build`, `readme`, `lint`, `sign`, `verify`; run
+   `python3 -m unittest discover -s tests` and the engine tests; commit and push to both remotes.
+5. The operator updates both packages in **Package Center** on the NAS (production is update-only
+   for agents). Verify `GET http://127.0.0.1:8096/health` and `http://127.0.0.1:8103/health` report
+   the new version.
 
 ## Workflow
 

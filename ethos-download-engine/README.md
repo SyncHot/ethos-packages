@@ -8,7 +8,8 @@ the package owns a private virtualenv, the EthOS core talks to it over
 loopback via `package_client`.
 
 - **Runtime:** `venv` (Python 3.14), entry `server/engine.py`, port **8103**
-- **Dependency:** `yt-dlp==2026.10.26` from a hash-pinned offline wheelhouse
+- **Dependency:** `yt-dlp==2026.12.12` from a hash-pinned offline wheelhouse (shared pin with
+  `ethos-music-engine`; guard `tests/test_ytdlp_version_sync.py`, runbook `AGENTS.md` → “yt-dlp pin”)
 - **ffmpeg:** optional host binary — used for stream merging when present,
   reported by `/health`; without it the engine selects single-file formats
 - **Loopback only:** binds `127.0.0.1`, runs as the `ethos-nas` service user;
@@ -24,7 +25,7 @@ unknown ids) answer **400/404**; engine failures answer **500** with
 ### `GET /health`
 
 ```json
-{"ok": true, "version": "1.0.0", "yt_dlp": "2026.10.26", "ffmpeg": true, "active": 0}
+{"ok": true, "version": "1.0.1", "yt_dlp": "2026.12.12", "ffmpeg": true, "active": 0}
 ```
 
 `ffmpeg: false` means merges/post-processing are unavailable — degrade
@@ -112,4 +113,7 @@ python3 -m unittest discover -s ethos-download-engine/tests -v
 ```
 
 Release ritual: bump `version` + prepend `changelog`, then
-`ethos-pack build|readme|lint|sign|verify` (see the repo `AGENTS.md`).
+`ethos-pack build|readme|lint|sign|verify` (see the repo `AGENTS.md`). When YouTube
+answers “Sign in to confirm you’re not a bot” / extraction fails, bump `yt-dlp` in
+**both** engines following the runbook in `AGENTS.md` → “yt-dlp pin” — there is no
+auto-updater in the core.
