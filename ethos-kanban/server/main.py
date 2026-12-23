@@ -34,7 +34,35 @@ import uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-TOOL_VERSION = "1.0.0"
+def _resolve_version() -> str:
+    """Package version from the installed manifest copy, else the repo manifest.
+
+    The core writes the verified manifest into the package directory as
+    ``ethos-package.json`` at install time and exports ``ETHOS_PACKAGE_DIR``
+    (#127 — /health and the ``Server:`` header used to report a hardcoded
+    1.0.0 literal that drifted away from the manifest). In the source repo
+    the manifest sits next to ``server/``. The literal is only a last-resort
+    fallback when neither file can be read.
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = []
+    package_dir = os.environ.get("ETHOS_PACKAGE_DIR") or ""
+    if package_dir:
+        candidates.append(os.path.join(package_dir, "ethos-package.json"))
+        candidates.append(os.path.join(package_dir, "manifest.json"))
+    candidates.append(os.path.join(here, os.pardir, "manifest.json"))
+    for path in candidates:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                version = str(json.load(handle).get("version") or "").strip()
+        except (OSError, ValueError):
+            continue
+        if version:
+            return version
+    return "1.0.8"
+
+
+TOOL_VERSION = _resolve_version()
 PORT = int(os.environ.get("ETHOS_PACKAGE_PORT", "8098"))
 STATE_DIR = os.environ.get("ETHOS_PACKAGE_DATA_DIR") or os.getcwd()
 CORE_DATA_DIR = os.environ.get("ETHOS_CORE_DATA_DIR", "")
@@ -478,9 +506,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self) -> None:  # noqa: N802
         self._handle("DELETE")
 
-    def log_message(self, fmt: str, *args) -> None:
+    def log_message(self, format: str, *args) -> None:  # noqa: A002
         user = (self.headers.get("X-Ethos-User") or "-")[:32]
-        print(f"[{user}] {self.address_string()} {fmt % args}", file=sys.stderr, flush=True)
+        print(f"[{user}] {self.address_string()} {format % args}", file=sys.stderr, flush=True)
 
 
 def main() -> int:
