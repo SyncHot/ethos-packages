@@ -49,6 +49,7 @@ const state = {
     hunkCount: 0,
     selected: new Set(),   // selected hunk indices
     busy: false,
+    loading: false,        // a repo load is in flight — blocks Load/Refresh (#133)
 };
 
 let els = {};              // cached DOM refs
@@ -142,6 +143,11 @@ function injectStyles() {
                                  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34%; }
         .gd-statusbar .gd-info { font-size: 11px; color: var(--gd-text-3); white-space: nowrap; }
         .gd-statusbar .gd-spacer { flex: 1; }
+        /* Error card with Retry — load failures get an action, not bare text (#133). */
+        .gd-error-card { margin: 14px 12px; padding: 12px; border: 1px solid rgba(239,68,68,.45);
+                         border-radius: 10px; background: rgba(239,68,68,.08);
+                         display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+        .gd-error-msg { font-size: 12px; color: var(--gd-text-1); word-break: break-word; }
     `;
     document.head.appendChild(style);
 }
@@ -246,6 +252,11 @@ async function _loadRecents() {
 }
 
 async function _loadRepo(repo) {
+    // Double-click guard: a second click while a load is in flight must not
+    // start a parallel _loadRepo (last-write-wins race, audit #17 F-04 / #133).
+    if (state.loading) return;
+    state.loading = true;
+    _setLoading(true);
     state.repo = repo;
     try { localStorage.setItem(REPO_STORAGE_KEY, repo); } catch {}
     els.repoInput.value = repo;
@@ -256,6 +267,9 @@ async function _loadRepo(repo) {
         _renderFilesError(e.message);
         _setPanesEmpty(`Could not load repo: ${e.message}`);
         return;
+    } finally {
+        state.loading = false;
+        _setLoading(false);
     }
     if (!state.status.is_repo) {
         _renderFilesError(`${repo} is not a git repository`);
@@ -269,6 +283,15 @@ async function _loadRepo(repo) {
     state.file = null;
     state.data = null;
     _updateStatusBar();
+}
+
+// Loading state for the toolbar: Load/Refresh are disabled and the Load button
+// shows "Loading…" while a repo load is in flight (audit #17 F-04 / #133).
+function _setLoading(on) {
+    els.loadBtn.disabled = on;
+    els.refreshBtn.disabled = on;
+    els.loadBtn.textContent = on ? '⏳ Loading…' : 'Load';
+    if (on) els.files.replaceChildren(_el('div', 'gd-empty', 'Loading repository…'));
 }
 
 async function _refresh() {
@@ -346,7 +369,16 @@ function _renderFileRow(f, side) {
 }
 
 function _renderFilesError(msg) {
-    els.files.replaceChildren(_el('div', 'gd-empty', msg));
+    // Error card with a Retry action — the user should not have to hunt for
+    // the Load button after a failed load (audit #17 F-04 / #133).
+    const card = _el('div', 'gd-error-card');
+    card.appendChild(_el('div', 'gd-error-msg', msg));
+    const retry = _el('button', 'gd-btn gd-btn-primary', 'Retry');
+    retry.dataset.testid = 'gd-retry';
+    retry.title = 'Retry loading the same repository path';
+    retry.onclick = () => { if (!state.loading) _loadRepo(state.repo); };
+    card.appendChild(retry);
+    els.files.replaceChildren(card);
     els.branch.textContent = '';
 }
 
