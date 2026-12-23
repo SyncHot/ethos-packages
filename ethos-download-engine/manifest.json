@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-download-engine",
   "name": "Download Engine",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Streaming and direct downloads for the EthOS Download Manager: a private yt-dlp engine on loopback that resolves page/stream URLs (YouTube, HLS/DASH, generic media) to direct URLs or delegates the download with live progress. Files land in directories the core validated; ffmpeg is used when present. The heavy extractor stays out of the core.",
   "icon": "📥",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/icon.svg",
@@ -18,7 +18,7 @@
     "port": 8103,
     "path": "/health"
   },
-  "changelog": "1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
+  "changelog": "1.0.1: yt-dlp 2026.10.26 -> 2026.12.12 — keeps the download engine on the same extractor as Music Engine (#135). 1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
   "compose": null,
   "files": [
     {
@@ -38,15 +38,15 @@
     "entry": "server/engine.py",
     "port": 8103,
     "requirements": [
-      "yt-dlp==2026.10.26"
+      "yt-dlp==2026.12.12"
     ],
     "requires_python": "3.14",
     "wheels": [
       {
-        "url": "https://files.pythonhosted.org/packages/7f/3d/16ea7d5638cf585991f2c5705e8083688dde633d32d0871f2404e0f4d827/yt_dlp-2026.10.26-py3-none-any.whl",
-        "sha256": "a05c5b5d8562f7e8a62f5334348b406af4930d56d3a65f8021d14af0e22339ae",
+        "url": "https://files.pythonhosted.org/packages/c8/b0/648ddb4e9c0a03af66f85e363f8034def1ca281c48e73118238e00676299/yt_dlp-2026.12.12-py3-none-any.whl",
+        "sha256": "76b13e5485f34841bf10807be1103bb9d8e0551c0aef9aedbfd0e8eb69d9d974",
         "arch": "any",
-        "filename": "yt_dlp-2026.10.26-py3-none-any.whl"
+        "filename": "yt_dlp-2026.12.12-py3-none-any.whl"
       }
     ]
   }
