@@ -1,7 +1,7 @@
 const STYLE = `
 .sh-root{color-scheme:light;--sh-bg:#eef2f7;--sh-side-bg:rgba(255,255,255,.88);--sh-panel:#fff;--sh-surface:#f4f5f7;--sh-input:#fff;--sh-border:#e3e5e8;--sh-text:#1f2430;--sh-muted:#5b6472;--sh-accent:#2563eb;--sh-accent-soft:rgba(37,99,235,.10);--sh-accent-border:rgba(37,99,235,.45);--sh-green:#15803d;--sh-green-soft:rgba(21,128,61,.12);--sh-green-border:rgba(21,128,61,.35);--sh-red:#b91c1c;--sh-red-soft:rgba(185,28,28,.08);--sh-red-border:rgba(185,28,28,.32);--sh-amber:#b45309;--sh-amber-soft:rgba(180,83,9,.10);--sh-amber-border:rgba(180,83,9,.30);--sh-hover:rgba(15,23,42,.06);--sh-glow-1:rgba(37,99,235,.08);--sh-glow-2:rgba(21,128,61,.06);display:flex;height:100%;overflow:hidden;background:radial-gradient(circle at 8% 4%,var(--sh-glow-1),transparent 40%),radial-gradient(circle at 92% 96%,var(--sh-glow-2),transparent 40%),var(--sh-bg);color:var(--sh-text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 :root.dark .sh-root{color-scheme:dark;--sh-bg:#08111d;--sh-side-bg:rgba(2,6,23,.45);--sh-panel:rgba(148,163,184,.07);--sh-surface:rgba(15,23,42,.45);--sh-input:rgba(2,6,23,.55);--sh-border:rgba(148,163,184,.22);--sh-text:#e2e8f0;--sh-muted:#94a3b8;--sh-accent:#38bdf8;--sh-accent-soft:rgba(56,189,248,.14);--sh-accent-border:rgba(56,189,248,.55);--sh-green:#4ade80;--sh-green-soft:rgba(74,222,128,.14);--sh-green-border:rgba(74,222,128,.45);--sh-red:#f87171;--sh-red-soft:rgba(248,113,113,.12);--sh-red-border:rgba(248,113,113,.45);--sh-amber:#fbbf24;--sh-amber-soft:rgba(251,191,36,.10);--sh-amber-border:rgba(251,191,36,.45);--sh-hover:rgba(148,163,184,.09);--sh-glow-1:rgba(56,189,248,.16);--sh-glow-2:rgba(74,222,128,.10)}
-.sh-root,.sh-root *{box-sizing:border-box}.sh-root button,.sh-root input,.sh-root select{font:inherit}.sh-side{flex:none;width:218px;display:flex;flex-direction:column;gap:16px;padding:20px 14px;border-right:1px solid var(--sh-border);background:var(--sh-side-bg);overflow-y:auto}.sh-brand{display:flex;align-items:center;gap:10px;padding:0 8px}.sh-brand-icon{font-size:26px;line-height:1}.sh-brand strong{display:block;font-size:14px}.sh-brand small{display:block;color:var(--sh-muted);font-size:10px}.sh-nav{display:flex;flex-direction:column;gap:2px}.sh-nav-item{display:block;width:100%;padding:9px 11px;border:0;border-radius:9px;background:transparent;color:var(--sh-muted);font-size:12px;font-weight:600;text-align:left;cursor:pointer}.sh-nav-item:hover,.sh-nav-item.is-active{background:var(--sh-accent-soft);color:var(--sh-text)}.sh-nav-item:focus-visible,.sh-btn:focus-visible,.sh-input:focus-visible{outline:2px solid var(--sh-accent);outline-offset:2px}.sh-side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:0 8px}.sh-side-note{color:var(--sh-muted);font-size:10px;line-height:1.6}.sh-pill{align-self:flex-start;padding:5px 10px;border:1px solid var(--sh-border);border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap}.sh-pill.ready{color:var(--sh-green);border-color:var(--sh-green-border);background:var(--sh-green-soft)}.sh-pill.starting{color:var(--sh-amber);border-color:var(--sh-amber-border);background:var(--sh-amber-soft)}.sh-pill.offline{color:var(--sh-red);border-color:var(--sh-red-border);background:var(--sh-red-soft)}.sh-main{flex:1;min-width:0;overflow-y:auto;padding:24px 28px 32px}.sh-main h1{margin:0;font-size:clamp(22px,3.4vw,30px)}.sh-sub{margin:4px 0 0;color:var(--sh-muted);font-size:12px;line-height:1.5}.sh-status{min-height:18px;margin:12px 0 0;color:var(--sh-accent);font-size:12px;font-weight:600}.sh-status.error{color:var(--sh-red)}.sh-status.warn{color:var(--sh-amber)}.sh-view{display:flex;flex-direction:column;gap:14px;margin-top:16px}.sh-panel{padding:17px 18px;border:1px solid var(--sh-border);border-radius:15px;background:var(--sh-panel)}.sh-panel h2{margin:0 0 4px;font-size:13px}.sh-muted{margin:0;color:var(--sh-muted);font-size:11px;line-height:1.55}.sh-startup{padding:9px 11px;border:1px solid var(--sh-amber-border);border-radius:9px;background:var(--sh-amber-soft);color:var(--sh-muted);font-size:11px;line-height:1.55}.sh-toolbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.sh-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sh-btn{padding:8px 13px;border:1px solid var(--sh-border);border-radius:9px;background:var(--sh-surface);color:var(--sh-text);font-size:11px;font-weight:600;cursor:pointer}.sh-btn:hover:not(:disabled){border-color:var(--sh-accent)}.sh-btn:disabled{opacity:.5;cursor:not-allowed}.sh-btn.primary{border-color:var(--sh-accent-border);background:var(--sh-accent-soft)}.sh-btn.danger{border-color:var(--sh-red-border);color:var(--sh-red)}.sh-btn.small{padding:4px 9px;font-size:10px}.sh-label{display:block;margin-bottom:7px;color:var(--sh-muted);font-size:10px;text-transform:uppercase}.sh-input{width:100%;min-width:0;padding:9px 11px;border:1px solid var(--sh-border);border-radius:9px;background:var(--sh-input);color:var(--sh-text);font:12px ui-monospace,SFMono-Regular,Menlo,monospace}.sh-fields{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.sh-field{display:flex;flex-direction:column;gap:6px;margin-top:14px}.sh-field.full{grid-column:1/-1}.sh-checkline{display:flex;align-items:center;gap:8px;color:var(--sh-text);font-size:12px}.sh-checkline input{accent-color:var(--sh-accent)}.sh-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--sh-border)}.sh-table{width:100%;border-collapse:collapse;font-size:11px}.sh-table th,.sh-table td{padding:8px 9px;border-bottom:1px solid var(--sh-border);text-align:left;vertical-align:top}.sh-table th{color:var(--sh-muted);font-size:9px;text-transform:uppercase;white-space:nowrap}.sh-table tbody tr:last-child td{border-bottom:0}.sh-table td.path{font:12px ui-monospace,monospace;word-break:break-all}.sh-table td.actions{text-align:right;white-space:nowrap}.sh-scroll{overflow-x:auto;margin-top:12px}.sh-tag{display:inline-flex;padding:3px 8px;border:1px solid var(--sh-accent-border);border-radius:999px;background:var(--sh-accent-soft);color:var(--sh-accent);font:10px ui-monospace,monospace;white-space:nowrap}.sh-tag.ok{border-color:var(--sh-green-border);background:var(--sh-green-soft);color:var(--sh-green)}.sh-tag.warn{border-color:var(--sh-amber-border);background:var(--sh-amber-soft);color:var(--sh-amber)}.sh-tag.bad{border-color:var(--sh-red-border);background:var(--sh-red-soft);color:var(--sh-red)}.sh-empty{padding:24px;border:1px dashed var(--sh-border);border-radius:11px;color:var(--sh-muted);font-size:11px;text-align:center}.sh-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.sh-summary>div{padding:11px;border:1px solid var(--sh-border);border-radius:10px;background:var(--sh-surface)}.sh-summary span{display:block;margin-bottom:4px;color:var(--sh-muted);font-size:9px;text-transform:uppercase}.sh-summary strong{font-size:20px;font-variant-numeric:tabular-nums}.sh-error{min-height:16px;color:var(--sh-red);font-size:11px}.sh-select{min-height:120px}.sh-pathrow{display:flex;gap:8px}.sh-pathrow .sh-input{flex:1}
+.sh-root,.sh-root *{box-sizing:border-box}.sh-root button,.sh-root input,.sh-root select{font:inherit}.sh-side{flex:none;width:218px;display:flex;flex-direction:column;gap:16px;padding:20px 14px;border-right:1px solid var(--sh-border);background:var(--sh-side-bg);overflow-y:auto}.sh-brand{display:flex;align-items:center;gap:10px;padding:0 8px}.sh-brand-icon{font-size:26px;line-height:1}.sh-brand strong{display:block;font-size:14px}.sh-brand small{display:block;color:var(--sh-muted);font-size:10px}.sh-nav{display:flex;flex-direction:column;gap:2px}.sh-nav-item{display:block;width:100%;padding:9px 11px;border:0;border-radius:9px;background:transparent;color:var(--sh-muted);font-size:12px;font-weight:600;text-align:left;cursor:pointer}.sh-nav-item:hover,.sh-nav-item.is-active{background:var(--sh-accent-soft);color:var(--sh-text)}.sh-nav-item:focus-visible,.sh-btn:focus-visible,.sh-input:focus-visible{outline:2px solid var(--sh-accent);outline-offset:2px}.sh-side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:0 8px}.sh-side-note{color:var(--sh-muted);font-size:10px;line-height:1.6}.sh-pill{align-self:flex-start;padding:5px 10px;border:1px solid var(--sh-border);border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap}.sh-pill.ready{color:var(--sh-green);border-color:var(--sh-green-border);background:var(--sh-green-soft)}.sh-pill.starting{color:var(--sh-amber);border-color:var(--sh-amber-border);background:var(--sh-amber-soft)}.sh-pill.offline{color:var(--sh-red);border-color:var(--sh-red-border);background:var(--sh-red-soft)}.sh-main{flex:1;min-width:0;overflow-y:auto;padding:24px 28px 32px}.sh-main h1{margin:0;font-size:clamp(22px,3.4vw,30px)}.sh-sub{margin:4px 0 0;color:var(--sh-muted);font-size:12px;line-height:1.5}.sh-status{min-height:18px;margin:12px 0 0;color:var(--sh-accent);font-size:12px;font-weight:600}.sh-status.error{color:var(--sh-red)}.sh-status.warn{color:var(--sh-amber)}.sh-view{display:flex;flex-direction:column;gap:14px;margin-top:16px}.sh-panel{padding:17px 18px;border:1px solid var(--sh-border);border-radius:15px;background:var(--sh-panel)}.sh-panel h2{margin:0 0 4px;font-size:13px}.sh-muted{margin:0;color:var(--sh-muted);font-size:11px;line-height:1.55}.sh-startup{padding:9px 11px;border:1px solid var(--sh-amber-border);border-radius:9px;background:var(--sh-amber-soft);color:var(--sh-muted);font-size:11px;line-height:1.55}.sh-toolbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.sh-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sh-btn{padding:8px 13px;border:1px solid var(--sh-border);border-radius:9px;background:var(--sh-surface);color:var(--sh-text);font-size:11px;font-weight:600;cursor:pointer}.sh-btn:hover:not(:disabled){border-color:var(--sh-accent)}.sh-btn:disabled{opacity:.5;cursor:not-allowed}.sh-btn.primary{border-color:var(--sh-accent-border);background:var(--sh-accent-soft)}.sh-btn.danger{border-color:var(--sh-red-border);color:var(--sh-red)}.sh-btn.small{padding:4px 9px;font-size:10px}.sh-label{display:block;margin-bottom:7px;color:var(--sh-muted);font-size:10px;text-transform:uppercase}.sh-input{width:100%;min-width:0;padding:9px 11px;border:1px solid var(--sh-border);border-radius:9px;background:var(--sh-input);color:var(--sh-text);font:12px ui-monospace,SFMono-Regular,Menlo,monospace}.sh-fields{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.sh-field{display:flex;flex-direction:column;gap:6px;margin-top:14px}.sh-field.full{grid-column:1/-1}.sh-checkline{display:flex;align-items:center;gap:8px;color:var(--sh-text);font-size:12px}.sh-checkline input{accent-color:var(--sh-accent)}.sh-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--sh-border)}.sh-table{width:100%;border-collapse:collapse;font-size:11px}.sh-table th,.sh-table td{padding:8px 9px;border-bottom:1px solid var(--sh-border);text-align:left;vertical-align:top}.sh-table th{color:var(--sh-muted);font-size:9px;text-transform:uppercase;white-space:nowrap}.sh-table tbody tr:last-child td{border-bottom:0}.sh-table td.path{font:12px ui-monospace,monospace;word-break:break-all}.sh-table td.actions{text-align:right;white-space:nowrap}.sh-scroll{overflow-x:auto;margin-top:12px}.sh-tag{display:inline-flex;padding:3px 8px;border:1px solid var(--sh-accent-border);border-radius:999px;background:var(--sh-accent-soft);color:var(--sh-accent);font:10px ui-monospace,monospace;white-space:nowrap}.sh-tag.ok{border-color:var(--sh-green-border);background:var(--sh-green-soft);color:var(--sh-green)}.sh-tag.warn{border-color:var(--sh-amber-border);background:var(--sh-amber-soft);color:var(--sh-amber)}.sh-tag.bad{border-color:var(--sh-red-border);background:var(--sh-red-soft);color:var(--sh-red)}.sh-empty{padding:24px;border:1px dashed var(--sh-border);border-radius:11px;color:var(--sh-muted);font-size:11px;text-align:center}.sh-error-card{border-color:var(--sh-red-border)}.sh-retry{margin-top:12px}.sh-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.sh-summary>div{padding:11px;border:1px solid var(--sh-border);border-radius:10px;background:var(--sh-surface)}.sh-summary span{display:block;margin-bottom:4px;color:var(--sh-muted);font-size:9px;text-transform:uppercase}.sh-summary strong{font-size:20px;font-variant-numeric:tabular-nums}.sh-error{min-height:16px;color:var(--sh-red);font-size:11px}.sh-select{min-height:120px}.sh-pathrow{display:flex;gap:8px}.sh-pathrow .sh-input{flex:1}
 @media(max-width:780px){.sh-root{flex-direction:column}.sh-side{width:auto;flex-direction:row;align-items:center;gap:10px;padding:10px 12px;border-right:0;border-bottom:1px solid var(--sh-border);overflow-x:auto}.sh-brand{padding:0}.sh-brand small,.sh-side-note{display:none}.sh-nav{flex-direction:row}.sh-nav-item{white-space:nowrap}.sh-side-foot{margin:0 0 0 auto;padding:0}.sh-main{padding:16px}.sh-fields,.sh-summary{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.sh-root *{transition:none!important;animation:none!important}}
 `;
@@ -33,6 +33,10 @@ export async function render(container, ctx) {
     const state = {
         view: 'shares', shares: [], accounts: { users: [], groups: [] },
         status: null, editing: null, busy: false,
+        // Load-state machine (#114): the shares view must never show the empty
+        // state or a "Connecting" pill while data is loading or failed.
+        load: 'loading', loaded: false, loadError: '',
+        accountsState: 'idle', accountsLoaded: false, accountsError: '',
     };
     const root = document.createElement('div');
     root.className = 'sh-root';
@@ -66,7 +70,13 @@ export async function render(container, ctx) {
 
     function servicePill() {
         const pill = $('[data-testid="shares-service-pill"]');
-        if (!state.status) return;
+        if (!state.status) {
+            // Never stay on "Connecting" after a failed load (#114).
+            if (state.load === 'error') {
+                pill.className = 'sh-pill offline'; pill.textContent = 'Status unavailable';
+            }
+            return;
+        }
         if (state.status.samba_installed === false) {
             pill.className = 'sh-pill offline'; pill.textContent = 'Samba missing';
         } else if (state.status.active) {
@@ -120,9 +130,24 @@ export async function render(container, ctx) {
         </section>`;
     }
 
+    function loadingCard(testId) {
+        return `<div class="sh-empty" data-testid="${testId}"><strong>Loading…</strong></div>`;
+    }
+
+    function errorCard(message, testId) {
+        return `<section class="sh-panel sh-error-card" data-testid="${testId}" role="alert"><h2>Could not load data</h2><p class="sh-muted">${esc(ctx, message || 'Unknown error')}</p><div class="sh-row sh-retry"><button class="sh-btn primary" type="button" data-action="refresh" data-testid="shares-retry">Retry</button></div></section>`;
+    }
+
     function renderShares() {
         header();
         if (state.editing) return renderShareForm(state.editing);
+        if (!state.loaded) {
+            // Loading or failed first load: no misleading empty state (#114).
+            viewRoot.innerHTML = state.load === 'error'
+                ? errorCard(state.loadError, 'shares-error-card')
+                : loadingCard('shares-loading');
+            return;
+        }
         const total = state.shares.length;
         const writable = state.shares.filter((share) => !share.read_only).length;
         const guests = state.shares.filter((share) => share.guest_ok).length;
@@ -142,6 +167,17 @@ export async function render(container, ctx) {
             viewRoot.innerHTML = `${dependencyBanner()}<div class="sh-empty">Samba account tools are unavailable until the dependency is installed.</div>`;
             return;
         }
+        if (!state.accountsLoaded) {
+            // Loading or failed accounts fetch: retryable card, no stale flash (#114).
+            if (state.accountsState === 'error') {
+                viewRoot.innerHTML = errorCard(state.accountsError, 'accounts-error-card');
+                return;
+            }
+            if (state.accountsState === 'loading') {
+                viewRoot.innerHTML = loadingCard('accounts-loading');
+                return;
+            }
+        }
         const users = state.accounts.users;
         const enabled = users.filter((user) => user.samba_enabled).length;
         viewRoot.innerHTML = `${dependencyBanner()}<section class="sh-summary"><div><span>Linux users</span><strong>${users.length}</strong></div><div><span>Samba enabled</span><strong>${enabled}</strong></div><div><span>Available groups</span><strong>${state.accounts.groups.length}</strong></div><div><span>Account scope</span><strong>Existing</strong></div></section>
@@ -159,21 +195,35 @@ export async function render(container, ctx) {
         const [data, status] = await Promise.all([api(ctx, '/api/shares'), api(ctx, '/api/shares/status')]);
         state.shares = Array.isArray(data.shares) ? data.shares : [];
         state.status = status;
+        state.load = 'ready'; state.loaded = true; state.loadError = '';
     }
 
+    // Never throws: a transient accounts failure must not dead-click the
+    // add/edit forms or the view switch (#114). Callers read state.accountsState.
     async function loadAccounts() {
-        state.accounts = await api(ctx, '/api/shares/accounts');
+        state.accountsState = 'loading';
+        try {
+            state.accounts = await api(ctx, '/api/shares/accounts');
+            state.accountsState = 'ready'; state.accountsLoaded = true; state.accountsError = '';
+        } catch (error) {
+            state.accountsState = 'error'; state.accountsError = error.message;
+        }
     }
 
     async function refresh() {
         if (state.busy) return;
         state.busy = true;
+        state.load = 'loading';
         notice('Refreshing…');
         try {
             await loadShares();
-            if (state.view === 'accounts') await loadAccounts();
+            if (state.view === 'accounts') {
+                await loadAccounts();
+                if (state.accountsState === 'error') throw new Error(state.accountsError);
+            }
             notice('Ready.');
         } catch (error) {
+            state.load = 'error'; state.loadError = error.message;
             notice(error.message, 'error'); notify(error.message, 'error');
         } finally {
             state.busy = false;
@@ -243,15 +293,23 @@ export async function render(container, ctx) {
         const { action, view, name } = button.dataset;
         try {
             if (action === 'view') {
-                state.view = view; state.editing = null; notice(''); renderView();
-                if (view === 'accounts') { await loadAccounts(); renderView(); }
+                state.view = view; state.editing = null; notice('');
+                if (view === 'accounts' && !state.accountsLoaded) {
+                    // Show the loading card while fetching instead of flashing
+                    // stale/empty content (#114).
+                    state.accountsState = 'loading'; renderView();
+                    await loadAccounts();
+                }
+                renderView();
             } else if (action === 'refresh') await refresh();
             else if (action === 'add-share') {
-                if (!state.accounts.users.length) await loadAccounts();
+                if (!state.accountsLoaded) await loadAccounts();
+                if (state.accountsState === 'error') notify('Could not load Samba accounts — the form opens without the account list.', 'error');
                 state.editing = { name: '', path: '', comment: '', read_only: false, browsable: true, guest_ok: false };
                 renderView();
             } else if (action === 'edit-share') {
-                if (!state.accounts.users.length) await loadAccounts();
+                if (!state.accountsLoaded) await loadAccounts();
+                if (state.accountsState === 'error') notify('Could not load Samba accounts — the form opens without the account list.', 'error');
                 state.editing = state.shares.find((share) => share.name === name) || null;
                 if (!state.editing) throw new Error('Share not found');
                 renderView();
