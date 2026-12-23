@@ -451,12 +451,15 @@ async function _renderEnginePanel(body, engine) {
         }
     }
 
+    // Even while the daemon is down the user must be able to re-check it —
+    // otherwise a transient failure or a recovered daemon leaves the tabs
+    // disabled until the window is reopened (audit #14 F-01).
     _setChrome(body, {
         title: 'Docker Engine',
         sub: 'The host service every container needs.',
         panelTitle: 'Engine status',
         panelSub: 'Host software, not part of this package.',
-        actions: '',
+        actions: `<button class="dk-btn small" data-action="refresh" data-testid="docker-engine-refresh-btn">Refresh</button>`,
     });
     _setStatus(body, restartNeeded ? 'Engine installed — restart required.' : 'Engine unavailable.',
         restartNeeded ? 'warn' : 'error');

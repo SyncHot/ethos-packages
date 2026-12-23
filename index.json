@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-23T20:39:52+00:00",
+  "generated_at": "2026-12-23T20:43:30+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -215,7 +215,7 @@
     {
       "id": "ethos-docker",
       "name": "Docker Manager",
-      "version": "1.0.9",
+      "version": "1.0.10",
       "description": "Engine status, containers, images, volumes and Compose projects in one place: start, stop, restart, inspect logs, prune and install Docker Engine on the NAS. The engine helper and the /api/docker endpoints stay in EthOS because the package runtime depends on them; this package is the desktop app.",
       "icon": "🐳",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-docker/icon.svg",
@@ -231,10 +231,10 @@
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-docker/screenshots/ethos-docker.png"
       ],
-      "changelog": "1.0.9: container action toasts now use correct past-tense verbs — stopping a container reports \"stopped\" instead of the misspelled \"stoped\". 1.0.8: 'Update latest' and the per-image Update button now reconcile compose services — containers on an older image are recreated even if the pull happened earlier; the summary reports which projects were recreated. 1.0.7: updating an image now updates the service too — after re-pulling a :latest image, Docker Manager runs docker compose up -d for every compose project whose image actually changed, so running containers pick up the new version (the confirmation lists which projects will be recreated). Standalone containers are reported but never auto-recreated, and locally built images that no registry knows about are skipped instead of counted as failures. 1.0.6: images get an Update button that re-pulls them from their registry, and a new 'Update latest' action refreshes every local image tagged :latest with per-image progress — stale latest tags no longer pile up. Requires EthOS 2.56.8. 1.0.5: fix Up/Down/Destroy and the other confirmation prompts — they called the callback-based ctx.modal.confirm as if it returned a Promise, so clicking the button threw and no request was sent. 1.0.4: show authorization errors clearly and report pull/prune progress while requests run. 1.0.3: scope actions and data lookups to each Docker Manager window; remove global inline handlers. 1.0.2: window redesigned with the shared AntiVirus/Domains shell — 218 px rail with text-only nav, summary tiles, one simple table per section and an engine panel that states the next step; dialogs use the shared modal. 1.0.1: Package Center icon redrawn on the 256 px grid; requires EthOS 2.0. 1.0.0: first release. The Docker Manager desktop app moves out of the core install; the Docker Engine helper, the compose runtime and the /api/docker endpoints stay in EthOS because every container package depends on them.",
+      "changelog": "1.0.10: the engine panel gets a Refresh button — when the Docker daemon is down (or was briefly unreachable) the panel no longer traps the user; clicking Refresh re-checks the engine and restores the Containers/Images/Volumes tabs as soon as the daemon answers again (audit #14 F-01). 1.0.9: container action toasts now use correct past-tense verbs — stopping a container reports \"stopped\" instead of the misspelled \"stoped\". 1.0.8: 'Update latest' and the per-image Update button now reconcile compose services — containers on an older image are recreated even if the pull happened earlier; the summary reports which projects were recreated. 1.0.7: updating an image now updates the service too — after re-pulling a :latest image, Docker Manager runs docker compose up -d for every compose project whose image actually changed, so running containers pick up the new version (the confirmation lists which projects will be recreated). Standalone containers are reported but never auto-recreated, and locally built images that no registry knows about are skipped instead of counted as failures. 1.0.6: images get an Update button that re-pulls them from their registry, and a new 'Update latest' action refreshes every local image tagged :latest with per-image progress — stale latest tags no longer pile up. Requires EthOS 2.56.8. 1.0.5: fix Up/Down/Destroy and the other confirmation prompts — they called the callback-based ctx.modal.confirm as if it returned a Promise, so clicking the button threw and no request was sent. 1.0.4: show authorization errors clearly and report pull/prune progress while requests run. 1.0.3: scope actions and data lookups to each Docker Manager window; remove global inline handlers. 1.0.2: window redesigned with the shared AntiVirus/Domains shell — 218 px rail with text-only nav, summary tiles, one simple table per section and an engine panel that states the next step; dialogs use the shared modal. 1.0.1: Package Center icon redrawn on the 256 px grid; requires EthOS 2.0. 1.0.0: first release. The Docker Manager desktop app moves out of the core install; the Docker Engine helper, the compose runtime and the /api/docker endpoints stay in EthOS because every container package depends on them.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-docker/manifest.json",
-      "manifest_sha256": "dce159b5bdd0fec252164dc82e7787715784fb734d41c511906e94c1b2b1c515",
-      "size_bytes": 83492
+      "manifest_sha256": "67c83c6e1b6e2c66726f0748ab7c8057041a3fbfac78d4735bdb8b7c97b1ef04",
+      "size_bytes": 83815
     },
     {
       "id": "ethos-download-engine",
