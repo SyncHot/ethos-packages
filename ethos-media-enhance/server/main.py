@@ -18,7 +18,7 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 TOOL_VERSION = "1.0.0"
-PORT = int(os.environ.get("ETHOS_PACKAGE_PORT", "8106"))
+PORT = int(os.environ.get("ETHOS_PACKAGE_PORT", "8108"))
 MAX_BODY = 16 * 1024 * 1024
 # Detection runs on a downscaled copy: same constant the core used in-process.
 SCALE_TARGET = 480.0

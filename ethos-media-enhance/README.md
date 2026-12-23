@@ -4,7 +4,7 @@ Engine package (no window): face-aware video thumbnails for File Station. Picks 
 largest face and crops around it instead of using a random shot.
 
 - **Package id:** `ethos-media-enhance` · **Runtime:** venv · **UI:** none (engine)
-- **Service:** `server/main.py` on `127.0.0.1:8106` (+ `/health`), with OpenCV installed from the
+- **Service:** `server/main.py` on `127.0.0.1:8108` (+ `/health`), with OpenCV installed from the
   pinned offline wheelhouse into the package's private venv.
 - **Fallback:** without this package File Station still produces thumbnails from the first valid
   frame, so install/remove is lossless.

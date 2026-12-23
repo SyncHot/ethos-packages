@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-media-enhance",
   "name": "Media Enhancements",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Face-aware video thumbnails for Files: picks the frame with the largest face and crops around it instead of using a random shot. OpenCV runs in a private environment that only this package installs. Without this package thumbnails still work — EthOS falls back to the first valid frame.",
   "icon": "🎯",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-media-enhance/icon.svg",
@@ -15,15 +15,15 @@
   "runtime": "venv",
   "healthcheck": {
     "scheme": "http",
-    "port": 8106,
+    "port": 8108,
     "path": "/health"
   },
-  "changelog": "1.0.3: service port moved from 8097 to 8106 — 8097 belongs to mail-server, so both packages can be installed side by side (QA rule S06). 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. Face detection for movie thumbnails moves out of the EthOS core into this package (OpenCV ~130 MB stays out of the core venv). File Station calls it locally and falls back to the first valid frame when it is not installed.",
+  "changelog": "1.0.4: service port moved from 8106 to 8108 — 8106 can be taken by an auto-remapped ethos-vpn (8105 -> 8106) and venv packages cannot remap their port yet; 8108 is free in the catalog and on ethOS hosts (#119). 1.0.3: service port moved from 8097 to 8106 — 8097 belongs to mail-server, so both packages can be installed side by side (QA rule S06). 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. Face detection for movie thumbnails moves out of the EthOS core into this package (OpenCV ~130 MB stays out of the core venv). File Station calls it locally and falls back to the first valid frame when it is not installed.",
   "compose": null,
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-media-enhance/server/main.py",
-      "sha256": "49ea76f668e1bea8554a49f75ccbbb0d353ac9f8a94de4d23e8c72eed9cf46f0",
+      "sha256": "7dfb760d7b3d5a75be76eccde75f529a0216b8ada19df1442958e14f5f8b44c2",
       "path": "server/main.py",
       "mode": 420
     },
@@ -36,7 +36,7 @@
   ],
   "python": {
     "entry": "server/main.py",
-    "port": 8106,
+    "port": 8108,
     "requirements": [
       "opencv-python-headless==4.14.0.94"
     ],
