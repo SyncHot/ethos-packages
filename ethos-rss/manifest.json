@@ -2,8 +2,8 @@
   "schema": 2,
   "id": "ethos-rss",
   "name": "FreshRSS",
-  "version": "1.0.3",
-  "description": "A news reader that lives on the NAS and keeps your feeds, read state and stars in one place instead of in a phone app's silo. FreshRSS fetches RSS/Atom feeds on its own schedule and gives every device the same unread list. The first visit runs the installer and creates the administrator account; the UI opens in its own EthOS window on port 8085, and feeds and articles are stored in a package volume.",
+  "version": "1.0.4",
+  "description": "A news reader that lives on the NAS and keeps your feeds, read state and stars in one place instead of in a phone app's silo. FreshRSS fetches RSS/Atom feeds on its own schedule and gives every device the same unread list. The first visit runs the installer and creates the administrator account; feeds and articles are stored in a package volume. Note: FreshRSS refuses to be framed, so the EthOS window shows an “Open this UI in a browser tab” card — opening it in a browser tab is by design. FreshRSS also has its own display theme that does not follow the EthOS light/dark toggle; set it under FreshRSS Settings → Display.",
   "icon": "📰",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-rss/icon.svg",
   "category": "productivity",
@@ -29,7 +29,7 @@
   "system_requires": [
     "docker"
   ],
-  "changelog": "1.0.3: FreshRSS is now resource-capped (512 MB memory, CPU and PID limits plus rotated json-file logs). 1.0.2: the RSS window no longer shows an empty pane — FreshRSS sends Content-Security-Policy: frame-ancestors 'none' and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card instead of a blank iframe. 1.0.1: the web UI listens on host port 8085 instead of 8080, which is claimed by many dev servers (the container still serves on 80). 1.0.0: first release — FreshRSS 1.30.4 pinned, SQLite database and feed cache in a package volume that survives updates, web UI on port 8080 (own login, created by the first-visit installer) and a container healthcheck. Needs outbound internet access to fetch feeds.",
+  "changelog": "1.0.4: documentation only — the description now states that the UI opens in a browser tab by design (FreshRSS sends frame-ancestors 'none' and refuses framing) and that FreshRSS keeps its own display theme which does not follow the EthOS light/dark toggle (set it under FreshRSS Settings → Display). 1.0.3: FreshRSS is now resource-capped (512 MB memory, CPU and PID limits plus rotated json-file logs). 1.0.2: the RSS window no longer shows an empty pane — FreshRSS sends Content-Security-Policy: frame-ancestors 'none' and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card instead of a blank iframe. 1.0.1: the web UI listens on host port 8085 instead of 8080, which is claimed by many dev servers (the container still serves on 80). 1.0.0: first release — FreshRSS 1.30.4 pinned, SQLite database and feed cache in a package volume that survives updates, web UI on port 8080 (own login, created by the first-visit installer) and a container healthcheck. Needs outbound internet access to fetch feeds.",
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-rss/docker-compose.yml",
     "sha256": "9571f78f2bd9deb7c4b11c45d40a731a67e225eb2294716c44a2cccea6b10e5a"
