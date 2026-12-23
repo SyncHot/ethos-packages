@@ -362,6 +362,27 @@ export async function render(container, ctx) {
         try { ctx.notifications.toast(String(message), kind); } catch { /* window closing */ }
     }
 
+    /**
+     * Confirmation for anything that throws data away (#113). The core's modal
+     * is the canonical dialog (packages must not build their own); older cores
+     * fall back to window.confirm so a delete is never silent. Same pattern as
+     * ethos-music — ethos-nas package-windows.js serves both call styles.
+     */
+    function confirmAction({ title, message, okText = 'Remove' }) {
+        if (ctx.modal && typeof ctx.modal.confirm === 'function') {
+            return new Promise((resolve) => {
+                try {
+                    ctx.modal.confirm({
+                        title, message, okText, danger: true,
+                        onConfirm: () => resolve(true),
+                        onCancel: () => resolve(false),
+                    });
+                } catch (error) { resolve(window.confirm(`${title}\n\n${message}`)); }
+            });
+        }
+        return Promise.resolve(window.confirm(`${title}\n\n${message}`));
+    }
+
     // ── cross-window sync ──────────────────────────────────────────────────
     let channel = null;
     try { channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL_NAME) : null; } catch { channel = null; }
@@ -830,6 +851,18 @@ export async function render(container, ctx) {
     }
 
     async function deleteNote(id) {
+        // #113: removing a note is irreversible — require an explicit confirm
+        // (the × button sits next to pin/archive/move, one stray click used to
+        // destroy the content). Cancel leaves the note untouched.
+        const note = noteById(id);
+        const preview = String(note?.text || '').slice(0, 80);
+        const ok = await confirmAction({
+            title: 'Remove note',
+            message: preview
+                ? `“${preview}” will be permanently removed. This cannot be undone.`
+                : 'This note will be permanently removed. This cannot be undone.',
+        });
+        if (!ok) return;
         try {
             await flushAll();
             const data = await api(`/${encodeURIComponent(id)}`, { method: 'DELETE' });
