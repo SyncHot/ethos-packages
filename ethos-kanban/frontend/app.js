@@ -43,10 +43,13 @@ function showConfirm(options) {
     return _ctx.modal.confirm(options);
 }
 
-function showPrompt(title, message, defaultValue, callback) {
-    // The shared form modal is the only dialog implementation a package may use.
+// One prompt path for the whole package: the shared form modal via ctx, with
+// optional validation. The shell's global showPrompt has no validation, so the
+// package never routes name prompts through it (ethos-packages#129).
+function showPrompt(title, message, defaultValue, callback, options = {}) {
     const inputStyle = 'width:100%;box-sizing:border-box;padding:8px 10px;font-size:13px;border-radius:8px;'
         + 'border:1px solid var(--kb-border);background:var(--kb-surface-0);color:var(--kb-text-1);';
+    const required = options.required !== false;
     return _ctx.modal.form({
         title,
         confirmLabel: 'OK',
@@ -56,7 +59,10 @@ function showPrompt(title, message, defaultValue, callback) {
                 <input name="value" type="text" data-testid="kanban-prompt-input"
                        value="${escapeAttr(defaultValue || '')}" style="${inputStyle}">
             </div>`,
-        validate: (values) => (String(values.value || '').trim() ? '' : 'Enter a value'),
+        validate: (values) => {
+            if (!required) return '';
+            return String(values.value || '').trim() ? '' : 'Enter a value';
+        },
         onSubmit: async (values) => {
             const value = String(values.value || '').trim();
             if (typeof callback === 'function') await callback(value);
@@ -375,8 +381,7 @@ async function window_kanbanSwitchBoard(boardId) {
 }
 
 function window_kanbanNewBoard() {
-    if (!window.showPrompt) return;
-    window.showPrompt('Kanban', 'Name for the new board:', '', async (name) => {
+    showPrompt('Kanban', 'Name for the new board:', '', async (name) => {
         if (!name || !String(name).trim()) return;
         try {
             const board = await _api('/api/kanban', _jsonOpts('POST', { name: String(name).trim() }));
@@ -410,8 +415,8 @@ async function window_kanbanDeleteBoard() {
 
 function window_kanbanAddColumn() {
     const board = currentBoard();
-    if (!board || !window.showPrompt) return;
-    window.showPrompt('Kanban', 'Title for the new column:', '', async (title) => {
+    if (!board) return;
+    showPrompt('Kanban', 'Title for the new column:', '', async (title) => {
         if (!title || !String(title).trim()) return;
         try {
             await _api(`/api/kanban/${board.id}/columns`, _jsonOpts('POST', { title: String(title).trim() }));
@@ -424,10 +429,11 @@ function window_kanbanAddColumn() {
 
 function window_kanbanSetWipLimit(colId) {
     const board = currentBoard();
-    if (!board || !window.showPrompt) return;
+    if (!board) return;
     const col = board.columns.find(c => c.id === colId);
     if (!col) return;
-    window.showPrompt('Kanban', `WIP limit for “${col.title}” (max cards in this column; leave empty for unlimited):`, col.wip_limit ? String(col.wip_limit) : '', async (val) => {
+    // Empty is a valid value here: it clears the limit (back to unlimited).
+    showPrompt('Kanban', `WIP limit for “${col.title}” (max cards in this column; leave empty for unlimited):`, col.wip_limit ? String(col.wip_limit) : '', async (val) => {
         if (val === null || val === undefined) return;
         const raw = String(val).trim();
         let limit = null;
@@ -444,15 +450,15 @@ function window_kanbanSetWipLimit(colId) {
         } catch (e) {
             if (window.showToast) window.showToast(e.message, 'error');
         }
-    });
+    }, { required: false });
 }
 
 function window_kanbanRenameColumn(colId) {
     const board = currentBoard();
-    if (!board || !window.showPrompt) return;
+    if (!board) return;
     const col = board.columns.find(c => c.id === colId);
     if (!col) return;
-    window.showPrompt('Kanban', 'New column title:', col.title, async (title) => {
+    showPrompt('Kanban', 'New column title:', col.title, async (title) => {
         if (!title || !String(title).trim() || String(title).trim() === col.title) return;
         try {
             await _api(`/api/kanban/${board.id}/columns/${colId}`, _jsonOpts('PUT', { title: String(title).trim() }));
@@ -634,10 +640,11 @@ window._kanbanCardClick = window_kanbanCardClick;
 window._kanbanOpenCard = window_kanbanOpenCard;
 
 // The shell exposes these globally; keep a ctx-based fallback so the module also
-// works if a future shell stops publishing them.
+// works if a future shell stops publishing them. showPrompt is intentionally
+// NOT published: every prompt goes through the validated ctx.modal.form path
+// above (ethos-packages#129).
 if (typeof window.showToast !== 'function') window.showToast = showToast;
 if (typeof window.showConfirm !== 'function') window.showConfirm = showConfirm;
-if (typeof window.showPrompt !== 'function') window.showPrompt = showPrompt;
 
 // ── Package entry point ───────────────────────────────────────────────────────
 
