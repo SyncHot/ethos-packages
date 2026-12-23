@@ -88,6 +88,11 @@ check("create finishes the task on success", "task?.finish('done'" in source)
 check("create finishes the task on failure", "task?.finish('failed'" in source)
 check("status line only when ctx.progress is absent", "if (!task) say('Creating the disk…')" in source)
 
+print("Form error a11y (#91)")
+# The create/edit form error is populated dynamically; without an alert role
+# screen readers never announce "A name is required." or server failures.
+check("form error element carries role=alert", 'data-form-error role="alert"' in source)
+
 print("Console expiry guidance (#92)")
 # The signed console ticket lives two minutes; once it expires the iframe can
 # no longer (re)connect and dies with a black frame. The window cannot see

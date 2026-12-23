@@ -297,7 +297,7 @@ export function render(container, ctx) {
                                        placeholder="9000" spellcheck="false" inputmode="numeric">
                                 <small data-forwards-hint>Comma separated. The guest sits behind its own NAT, so this is how you reach its web UI: port 9000 of an EthOS OS image becomes <code>http://this-nas:18190</code>.</small>
                             </div>
-                            <p class="vmm-status" data-form-error></p>
+                            <p class="vmm-status" data-form-error role="alert"></p>
                             <div class="vmm-actions">
                                 <button class="vmm-btn" type="button" data-action="toggle-form">Cancel</button>
                                 <button class="vmm-btn primary" type="submit" data-form-submit>Create machine</button>
