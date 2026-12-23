@@ -37,7 +37,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `ethos-video` 🎬 | 2.3.3 | native | Browse and watch the videos on your NAS: a cinema library with poster shelves, Continue Watching, Movies/Series, search and My List; HLS playback for… |
 | `ethos-vpn` 🛡️ | 1.0.1 | native | A WireGuard VPN endpoint on your NAS: add a peer, download its configuration and import it into the WireGuard app on your phone, and every byte trave… |
 | `ethos-welcome` 🌅 | 1.0.5 | window 8090 | A tiny static welcome page for your NAS, served by nginx on port 8090. |
-| `grafana` 📈 | 1.3.1 | window 3010 | Dashboards for the metrics that already live on the NAS: point Grafana at InfluxDB (or Prometheus, SQL and other sources) and build graphs, alerts an… |
+| `grafana` 📈 | 1.3.2 | window 3010 | Dashboards for the metrics that already live on the NAS: point Grafana at InfluxDB (or Prometheus, SQL and other sources) and build graphs, alerts an… |
 | `homeassistant` 🏠 | 1.0.6 | window 8123 | Open-source home automation hub: lights, switches, sensors, scenes and automations in one dashboard. Runs the official Home Assistant container (imag… |
 | `influxdb` 📊 | 1.0.2 | window 8086 | Store metrics, sensor readings and events from your NAS, Home Assistant and other devices in a time-series database that lives on the NAS. InfluxDB 2… |
 | `jellyfin` 🎬 | 1.0.3 | window 8094 | Free media server for your NAS: movies, series, music and photos with posters, subtitles and Chromecast. Hardware transcoding uses the NAS's Intel/AM… |
