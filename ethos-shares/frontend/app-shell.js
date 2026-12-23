@@ -206,6 +206,7 @@ export async function render(container, ctx) {
             state.accounts = await api(ctx, '/api/shares/accounts');
             state.accountsState = 'ready'; state.accountsLoaded = true; state.accountsError = '';
         } catch (error) {
+            ctx.log('error', 'Could not load Samba accounts', String(error?.message || error));
             state.accountsState = 'error'; state.accountsError = error.message;
         }
     }
@@ -223,6 +224,7 @@ export async function render(container, ctx) {
             }
             notice('Ready.');
         } catch (error) {
+            ctx.log('error', 'Share refresh failed', String(error?.message || error));
             state.load = 'error'; state.loadError = error.message;
             notice(error.message, 'error'); notify(error.message, 'error');
         } finally {
@@ -261,6 +263,7 @@ export async function render(container, ctx) {
             notify(editing ? 'Share updated' : 'Share created', 'success');
             renderView();
         } catch (error) {
+            ctx.log('error', editing ? `Could not update share ${form.dataset.name}` : 'Could not create share', String(error?.message || error));
             errorEl.textContent = error.message;
             notice(error.message, 'error');
         } finally {
@@ -281,7 +284,11 @@ export async function render(container, ctx) {
                     await loadAccounts();
                     notice(`Samba password updated for ${username}.`);
                     notify(`Samba password updated for ${username}`, 'success');
-                } catch (error) { setError(error.message); return false; }
+                } catch (error) {
+                    // Never log the password itself — only the account and the failure reason.
+                    ctx.log('error', `Could not set Samba password for ${username}`, String(error?.message || error));
+                    setError(error.message); return false;
+                }
             },
         });
         if (result) renderView();
@@ -329,7 +336,10 @@ export async function render(container, ctx) {
                 await api(ctx, `/api/shares/accounts/${encodeURIComponent(name)}`, { method: 'DELETE' });
                 await loadAccounts(); notice(`Samba access removed for ${name}.`); notify(`Samba access removed for ${name}`, 'success'); renderView();
             }
-        } catch (error) { notice(error.message, 'error'); notify(error.message, 'error'); }
+        } catch (error) {
+            ctx.log('error', `Samba Shares action failed: ${action}${name ? ` (${name})` : ''}`, String(error?.message || error));
+            notice(error.message, 'error'); notify(error.message, 'error');
+        }
     });
 
     root.addEventListener('change', (event) => {
