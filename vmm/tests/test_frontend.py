@@ -67,6 +67,17 @@ check("all named failure paths log", all(
         "logFailure('VM create failed'",
     )))
 
+print("Force stop confirmation (#90)")
+# Force stop cuts power to a running guest, so it must go through the same
+# danger dialog as Delete; start/shutdown stay one-click.
+check("force stop goes through confirmAction", "async function forceStop" in source)
+check("force stop warns about corruption", "filesystem can be corrupted" in source)
+check("stop button wired to forceStop", "forceStop(vmId, vm ? vm.name : vmId)" in source)
+handler = source.split("action === 'start'", 1)[1].split("} else if", 2)
+check("start/shutdown stay unconfirmed", handler and "act(vmId, action);" in handler[0])
+check("act('stop') only reachable via forceStop", source.count("act(vmId, 'stop')") == 1
+      and "forceStop(vmId, vm ? vm.name : vmId)" in source)
+
 print("Progress reporting (#93)")
 # A slow disk creation must reach the shared progress panel when the core
 # exposes ctx.progress, and finish on both success and failure; older cores

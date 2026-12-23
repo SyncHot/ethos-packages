@@ -663,6 +663,20 @@ export function render(container, ctx) {
         }
     }
 
+    /**
+     * Force stop cuts the power to a running guest — the classic way to
+     * corrupt its filesystem — so it goes through the same danger dialog as
+     * Delete (#90). Cancel leaves the VM running.
+     */
+    async function forceStop(vmId, name) {
+        const ok = await confirmAction(
+            `Force stop ${name}?`,
+            'This cuts the power to the running virtual machine. Unsaved data in the guest will be lost and its filesystem can be corrupted.',
+            'Force stop');
+        if (!ok) return;
+        await act(vmId, 'stop');
+    }
+
     async function removeVm(vmId, name) {
         const ok = await confirmAction(
             `Delete ${name}?`,
@@ -910,8 +924,10 @@ export function render(container, ctx) {
         } else if (action === 'refresh') {
             refresh();
             if (state.tab === 'storage') loadStorage(state.storagePath);
-        } else if (action === 'start' || action === 'stop' || action === 'shutdown') {
+        } else if (action === 'start' || action === 'shutdown') {
             act(vmId, action);
+        } else if (action === 'stop') {
+            forceStop(vmId, vm ? vm.name : vmId);
         } else if (action === 'console') {
             openConsole(vmId, vm ? vm.name : 'VM');
         } else if (action === 'close-console') {
