@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-23T14:54:11+00:00",
+  "generated_at": "2026-12-23T15:22:38+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -373,7 +373,7 @@
     {
       "id": "ethos-media-enhance",
       "name": "Media Enhancements",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "description": "Face-aware video thumbnails for Files: picks the frame with the largest face and crops around it instead of using a random shot. OpenCV runs in a private environment that only this package installs. Without this package thumbnails still work — EthOS falls back to the first valid frame.",
       "icon": "🎯",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-media-enhance/icon.svg",
@@ -387,10 +387,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.0.4: service port moved from 8106 to 8108 — 8106 can be taken by an auto-remapped ethos-vpn (8105 -> 8106) and venv packages cannot remap their port yet; 8108 is free in the catalog and on ethOS hosts (#119). 1.0.3: service port moved from 8097 to 8106 — 8097 belongs to mail-server, so both packages can be installed side by side (QA rule S06). 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. Face detection for movie thumbnails moves out of the EthOS core into this package (OpenCV ~130 MB stays out of the core venv). File Station calls it locally and falls back to the first valid frame when it is not installed.",
+      "changelog": "1.0.5: the Server header (EthosMediaEnhance/<ver>) now reports the package version — TOOL_VERSION was stale at 1.0.0 since the first release; a regression test locks it to the manifest version (#126). 1.0.4: service port moved from 8106 to 8108 — 8106 can be taken by an auto-remapped ethos-vpn (8105 -> 8106) and venv packages cannot remap their port yet; 8108 is free in the catalog and on ethOS hosts (#119). 1.0.3: service port moved from 8097 to 8106 — 8097 belongs to mail-server, so both packages can be installed side by side (QA rule S06). 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. Face detection for movie thumbnails moves out of the EthOS core into this package (OpenCV ~130 MB stays out of the core venv). File Station calls it locally and falls back to the first valid frame when it is not installed.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-media-enhance/manifest.json",
-      "manifest_sha256": "b0de2eacedff300177100c2b8608dc23446f8d5ddf3f5cecddb815402210e4e5",
-      "size_bytes": 5240
+      "manifest_sha256": "a2c49a72b991462f7a0a3bf292ced4406aaa9181c5a3ba2eeea8a933cea54f19",
+      "size_bytes": 5407
     },
     {
       "id": "ethos-monitor",

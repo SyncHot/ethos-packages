@@ -17,7 +17,9 @@ import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-TOOL_VERSION = "1.0.0"
+# Keep in sync with manifest.json `version` — the Server header reports it and
+# diagnostics read it; tests/test_media_enhance_version_sync.py locks the two (#126).
+TOOL_VERSION = "1.0.5"
 PORT = int(os.environ.get("ETHOS_PACKAGE_PORT", "8108"))
 MAX_BODY = 16 * 1024 * 1024
 # Detection runs on a downscaled copy: same constant the core used in-process.

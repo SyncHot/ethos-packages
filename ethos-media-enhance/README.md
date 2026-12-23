@@ -13,3 +13,8 @@ largest face and crops around it instead of using a random shot.
 
 Nothing in the EthOS core imports OpenCV. Bump `version` and the wheel hashes together, prepend
 `changelog`, then rebuild/sign with `ethos-pack`.
+
+**Version sync (#126):** when bumping `manifest.json` `version`, also bump `TOOL_VERSION` in
+`server/main.py` — it feeds the HTTP `Server: EthosMediaEnhance/<ver>` header that diagnostics read.
+The installed package ships only `files[]` (no manifest), so the constant cannot read the manifest
+at runtime; `tests/test_media_enhance_version_sync.py` fails the build if the two drift apart.
