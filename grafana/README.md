@@ -30,6 +30,24 @@ automatically:
 - Changing the folder later recreates the container on the new path with an empty data set; move
   the files first (Files app), then switch.
 
+## Ownership, backups and leftover data
+
+The data folder is owned by Grafana's container user (uid 472, gid 0); EthOS grants its service
+user a POSIX ACL on the top-level folder so Files, backups and cleanup can read it. Subfolders
+that Grafana creates **at runtime with mode `0700`** — for example `png/`, `csv/` and `pdf/`,
+used by report rendering — do not keep that ACL: the kernel masks inherited ACL entries whenever
+a directory is created `0700`. Consequences:
+
+- **Backups** running as the EthOS service user cannot read inside those folders and will skip
+  or fail on them. If you never use report rendering (PNG/CSV/PDF export), the folders are never
+  created and backups are complete. If you do, either copy the outputs from inside the container
+  (`docker exec ethos-grafana tar -C /var/lib/grafana -cf - png csv pdf`) or fix the permissions
+  once from the NAS shell with root: `sudo chmod -R a+rX <data folder>`.
+- **Uninstalling without deleting the data** leaves the folder under *Left behind by uninstalled
+  packages* in Package Center. Its **Delete** button (EthOS 2.58.1+) removes everything it can and
+  lists what stayed — a `0700` folder owned by uid 472 cannot be entered by the service user.
+  Remove such leftovers from the NAS shell with root: `sudo rm -rf <data folder>`.
+
 ## Administrator account
 
 The login and password are chosen in the Package Center **install dialog** and can be changed
