@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-23T17:23:16+00:00",
+  "generated_at": "2026-12-23T18:09:31+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -261,7 +261,7 @@
     {
       "id": "ethos-editor",
       "name": "Code Editor",
-      "version": "1.8.10",
+      "version": "1.8.11",
       "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
       "icon": "⌨️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -278,6 +278,7 @@
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/screenshots/ethos-editor.png"
       ],
       "changelog": [
+        "1.8.11: Fix — package-theme contract (#140): the injected stylesheet moves to an --ed-* token block (light base + :root.dark overrides, color-scheme in both palettes) scoped to the shell and the body-mounted overlay roots; every literal hex/rgba in component rules becomes var(--ed-*); chat error/delete colours go through --ed-error; the xterm palette already follows the runtime theme toggle via a MutationObserver (verified).",
         "1.8.10: Fix — the confirm dialogs behind SCM branch delete, remote remove, stash drop/clear, merge/rebase aborts, discard changes and tree delete now render the real EthOS unified-confirm dialog (#225).",
         "1.8.9: Fix — the project workbench renders again: the #224 extraction exported `renderEditor`/`openEditorForPath` without the underscore host names app.js destructures (`_renderEditor is not a function` broke every editor window); they are exported as `_renderEditor`/`_openEditorForPath` now, with a guard test (#225).",
         "1.8.8: UX — the last native confirm()/prompt() dialogs are replaced with EthOS modal flows (#225): tree delete, discard changes and the SCM actions (branch create/rename/delete, remote URL/remove/upstream, stash save with an include-untracked checkbox, stash drop/clear, merge, rebase and their aborts) now render accessible modals instead of browser dialogs.",
@@ -293,8 +294,8 @@
         "1.6.0: SCM auto-refresh (#56) — with the Source Control view open, git status now polls every ~15 s so changes made outside the panel (git in the integrated terminal, another client) appear automatically; polling stops when the view is hidden/collapsed or the window closes and is skipped while the tab is in the background."
       ],
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/manifest.json",
-      "manifest_sha256": "c9a0d519c85c544b9ea4dff4d1568c4d1ce1f91111d175703eb39484eb144171",
-      "size_bytes": 417717
+      "manifest_sha256": "ac8dd9625fa8c59d158603028a9609c7eafd44a1a4e6373aac4a06f45819b30e",
+      "size_bytes": 420176
     },
     {
       "id": "ethos-git",

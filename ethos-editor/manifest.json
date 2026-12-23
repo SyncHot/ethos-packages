@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.8.10",
+  "version": "1.8.11",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -21,6 +21,7 @@
     "port": 8107
   },
   "changelog": [
+    "1.8.11: Fix — package-theme contract (#140): the injected stylesheet moves to an --ed-* token block (light base + :root.dark overrides, color-scheme in both palettes) scoped to the shell and the body-mounted overlay roots; every literal hex/rgba in component rules becomes var(--ed-*); chat error/delete colours go through --ed-error; the xterm palette already follows the runtime theme toggle via a MutationObserver (verified).",
     "1.8.10: Fix — the confirm dialogs behind SCM branch delete, remote remove, stash drop/clear, merge/rebase aborts, discard changes and tree delete now render the real EthOS unified-confirm dialog (#225).",
     "1.8.9: Fix — the project workbench renders again: the #224 extraction exported `renderEditor`/`openEditorForPath` without the underscore host names app.js destructures (`_renderEditor is not a function` broke every editor window); they are exported as `_renderEditor`/`_openEditorForPath` now, with a guard test (#225).",
     "1.8.8: UX — the last native confirm()/prompt() dialogs are replaced with EthOS modal flows (#225): tree delete, discard changes and the SCM actions (branch create/rename/delete, remote URL/remove/upstream, stash save with an include-untracked checkbox, stash drop/clear, merge, rebase and their aborts) now render accessible modals instead of browser dialogs.",
@@ -51,7 +52,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/app.js",
-      "sha256": "74765daf26976bcd6a8137ac331ebd5fda882b55624246e06ed81005445537ec",
+      "sha256": "b4b4325cae6e8d484a8b0862ec93475fd51af1ff46b609c76b07ed3c24480c06",
       "path": "frontend/app.js",
       "mode": 420
     },
@@ -87,13 +88,13 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/chat.js",
-      "sha256": "f7736518ad1680c1f789cc53ff10a876a06c793b2b26e2232cb2de698b804240",
+      "sha256": "346fd76c3045b551a34b1914d42f732a53bdffd26513682853615b78d3295c38",
       "path": "frontend/chat.js",
       "mode": 420
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/chat-settings.js",
-      "sha256": "7795e8eb94ece332bd65bf7a5566a18d68d160e8c2e1cd2bca2964f3d21fee2f",
+      "sha256": "741cc70b997a0c77686e47fb702d0af15c1e77d2d2b437382336d1b24210b985",
       "path": "frontend/chat-settings.js",
       "mode": 420
     },

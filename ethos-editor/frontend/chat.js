@@ -84,7 +84,9 @@ export function createChatModule(H) {
         const el = proj.querySelector('[data-chat-hint]');
         if (!el) return;
         el.textContent = text || '';
-        el.style.color = kind === 'error' ? '#F48771' : '';
+        // Error colour comes from the --ed-error token via .ed-chat-hint.error
+        // (package-theme contract — no literal colours in JS, ethos-packages#140).
+        el.classList.toggle('error', kind === 'error');
     }
 
     function _initChat(proj) {

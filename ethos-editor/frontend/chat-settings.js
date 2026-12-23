@@ -147,7 +147,7 @@ export function createChatSettingsModule(H) {
         const del = document.createElement('button');
         del.className = 'ed-tb-btn';
         del.textContent = 'Delete';
-        del.style.color = '#F48771';
+        del.classList.add('danger'); // --ed-error via .ed-tb-btn.danger (#140)
         const add = document.createElement('button');
         add.className = 'ed-tb-btn';
         add.textContent = '＋ provider';
