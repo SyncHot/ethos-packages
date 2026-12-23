@@ -249,6 +249,26 @@ class ServiceTest(unittest.TestCase):
             self.mod._dispatch(method, route, "alice", {})
         return caught.exception.status
 
+    # ── version reporting (#110) ─────────────────────────────────────
+
+    def test_version_matches_manifest(self) -> None:
+        #110 — /health and the Server header must report the package manifest
+        #version, not a stale hardcoded literal (audit #26 F1). TOOL_VERSION is
+        #resolved from the manifest at import; the installed copy
+        #(ETHOS_PACKAGE_DIR/ethos-package.json) takes precedence.
+        with open(ROOT / "manifest.json", encoding="utf-8") as handle:
+            manifest_version = json.load(handle)["version"]
+        self.assertEqual(manifest_version, self.mod.TOOL_VERSION)
+        self.assertTrue(self.mod.Handler.server_version.endswith(
+            f"/{manifest_version}"), self.mod.Handler.server_version)
+
+        with tempfile.TemporaryDirectory(prefix="sn-pkg-") as tmp:
+            with open(os.path.join(tmp, "ethos-package.json"), "w",
+                      encoding="utf-8") as handle:
+                json.dump({"version": "9.9.9"}, handle)
+            with patch.dict(os.environ, {"ETHOS_PACKAGE_DIR": tmp}):
+                self.assertEqual("9.9.9", self.mod._resolve_version())
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

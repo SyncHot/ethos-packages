@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-sticky-notes",
   "name": "Sticky Notes",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Per-account notes and checklist tasks: search, pin, archive, due dates, reminders with browser push, and a collapsible right-edge desktop ribbon.",
   "icon": "🗒️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/icon.svg",
@@ -31,12 +31,12 @@
     "port": 8099,
     "path": "/health"
   },
-  "changelog": "2.0.1: ribbon tab clicks during settings load are no longer dropped — the open intent is queued and replayed once settings resolve. 2.0.0: checklist tasks, search, pin, archive, due dates and reminders with Web Push; a per-account right-edge desktop ribbon with quick capture; requires EthOS 2.14.1.",
+  "changelog": "2.0.2: /health and the Server header now report the installed manifest version instead of a stale hardcoded literal (#110). 2.0.1: ribbon tab clicks during settings load are no longer dropped — the open intent is queued and replayed once settings resolve. 2.0.0: checklist tasks, search, pin, archive, due dates and reminders with Web Push; a per-account right-edge desktop ribbon with quick capture; requires EthOS 2.14.1.",
   "compose": null,
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/server/main.py",
-      "sha256": "e680f6b5dd007d46053fa3a35ab67bf4d7ae87957dd07e8d4b1ab9d44e9d75fd",
+      "sha256": "616de8f54d82cd1206e046f07c921dedb66d0d2780ec2b7456d9209ea5b5ee71",
       "path": "server/main.py",
       "mode": 420
     },
