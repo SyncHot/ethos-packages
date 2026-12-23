@@ -7,6 +7,9 @@
 
 export function createDataModule(H) {
     const { apiFetch, poll, _active, PAGE_SIZE, _svg, _escHtml } = H;
+    // Notification Center delivery path (audit #23 F-03, ethos-packages#122):
+    // albums.js joins _host after this factory runs, so resolve _psToast lazily.
+    const _psToast = (msg, kind) => { if (H._psToast) H._psToast(msg, kind); };
 
 async function _loadConfig() {
     try {
@@ -155,7 +158,7 @@ async function _doFetchPage(reset, gen, params) {
             // A core older than 2.56.70 ignores ?blurry=1 and serves unscored
             // items — say so once instead of silently showing the whole library.
             H._blurryWarned = true;
-            if (window.addNotification) window.addNotification('The blurry filter needs EthOS 2.56.70 or newer — this core does not score photos yet', 'error');
+            _psToast('The blurry filter needs EthOS 2.56.70 or newer — this core does not score photos yet', 'error');
         }
         if (reset) { H._items = []; H._offset = 0; }
         H._total = d.total || 0;
@@ -166,7 +169,7 @@ async function _doFetchPage(reset, gen, params) {
         console.error('PhotoStation load failed:', e);
         if (gen === H._gen) {
             _lastLoadError = e;
-            if (window.addNotification) window.addNotification('Failed to load photos: ' + e.message, 'error');
+            _psToast('Failed to load photos: ' + e.message, 'error');
         }
     } finally {
         H._loadingPage = false;

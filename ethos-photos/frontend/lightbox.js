@@ -15,7 +15,7 @@ export function createLightboxModule(H) {
             _triggerDownload, _downloadUrlFor, _psPrivateRequest,
             _psEnsureSession, _bumpPrivacyCounts, _updateActionBar,
             _reloadView, _loadMoments, _appendTiles, _updateTileSelection,
-            _renderSidebar } = H;
+            _renderSidebar, _psToast } = H;
 
     // Viewer-local state — only this module reads or writes these.
     let _lightboxIndex = -1;                 // -1 → lightbox closed
@@ -560,8 +560,8 @@ export function createLightboxModule(H) {
     function _lbShareCurrent() {
         const it = _lbItems()[_lightboxIndex];
         if (!it) return;
-        if (it.private && window.addNotification) {
-            window.addNotification('This photo is private/encrypted — make it public first to share.', 'warning');
+        if (it.private) {
+            _psToast('This photo is private/encrypted — make it public first to share.', 'warning');
             return;
         }
         window.__fmShareCtx = { path: it.path, name: it.name };
@@ -590,11 +590,11 @@ export function createLightboxModule(H) {
             if (!r.ok) throw new Error(`HTTP ${r.status}`);
             const d = await r.json();
             if (d.failed && d.failed.length) {
-                if (window.addNotification) window.addNotification('Failed to update privacy: ' + d.failed[0].error, 'error');
+                _psToast('Failed to update privacy: ' + d.failed[0].error, 'error');
                 return;
             }
         } catch (e) {
-            if (window.addNotification) window.addNotification('Failed to update privacy: ' + e.message, 'error');
+            _psToast('Failed to update privacy: ' + e.message, 'error');
             return;
         }
         it.private = makePrivate;
@@ -624,7 +624,7 @@ export function createLightboxModule(H) {
             if (grid) { grid.innerHTML = ''; _appendTiles(0); _updateTileSelection(); }
         }
         _renderSidebar();
-        if (window.addNotification) window.addNotification(makePrivate ? `"${it.name}" moved to Private` : `"${it.name}" made public`, 'success');
+        _psToast(makePrivate ? `"${it.name}" moved to Private` : `"${it.name}" made public`, 'success');
     }
     // Core delete path (no confirmation) — shared by the 🗑 button and swipe-down.
     async function _lbTrashCurrent() {
@@ -640,11 +640,11 @@ export function createLightboxModule(H) {
             if (!r.ok) throw new Error(`HTTP ${r.status}`);
             const d = await r.json();
             if (d.failed && d.failed.length) {
-                if (window.addNotification) window.addNotification('Delete failed: ' + d.failed[0].error, 'error');
+                _psToast('Delete failed: ' + d.failed[0].error, 'error');
                 return;
             }
         } catch (e) {
-            if (window.addNotification) window.addNotification('Delete failed: ' + e.message, 'error');
+            _psToast('Delete failed: ' + e.message, 'error');
             return;
         }
         const idx = _lightboxIndex;
@@ -670,7 +670,7 @@ export function createLightboxModule(H) {
             if (grid) { grid.innerHTML = ''; _appendTiles(0); _updateTileSelection(); }
         }
         _renderSidebar();
-        if (window.addNotification) window.addNotification(`Moved "${it.name}" to trash`, 'success');
+        _psToast(`Moved "${it.name}" to trash`, 'success');
     }
     // renderGallery() reset hooks (#249): drop per-view viewer state without
     // touching the DOM — the caller removes the overlay and the window watcher

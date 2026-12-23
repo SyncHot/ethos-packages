@@ -5,6 +5,9 @@
 
 export function createShellModule(H) {
     const { apiFetch, _cellPx, _gridCols, SORTS, _svg } = H;
+    // Notification Center delivery path (audit #23 F-03, ethos-packages#122):
+    // albums.js joins _host after this factory runs, so resolve _psToast lazily.
+    const _psToast = (msg, kind) => { if (H._psToast) H._psToast(msg, kind); };
 
 function _renderShell() {
     if (!H._body) return;
@@ -236,9 +239,7 @@ async function _psTogglePinSettings() {
     if (pop) pop.style.display = 'none';
     const set = await _psPinStatus();
     const ok = await _psPinModal(set ? 'change' : 'create');
-    if (ok && window.addNotification) {
-        window.addNotification(set ? 'Private PIN changed — files re-encrypted' : 'Private PIN created', 'success');
-    }
+    if (ok) _psToast(set ? 'Private PIN changed — files re-encrypted' : 'Private PIN created', 'success');
 }
 
     return { _renderShell, _psPinStatus, _psPinModal, _psEnsureSession, _psPrivateRequest, _psTogglePinSettings };

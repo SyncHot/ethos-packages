@@ -15,7 +15,7 @@ export function createGridModule(H) {
             _dateKeyOf, _dayHeaderHtml, _fetchPage, _active,
             _loadCalendar, _reloadView, _renderShell, _loadMoments,
             _renderSidebar, _saveConfigPatch, _rescanBaseline,
-            _watchRescan, _countFor } = H;
+            _watchRescan, _countFor, _psToast } = H;
 
 function _tileHtml(it, i) {
     const video = _isVideo(it);
@@ -363,10 +363,10 @@ async function _psRescanNow() {
     try {
         const before = await _rescanBaseline();
         await apiFetch('/api/gallery/rescan', { method: 'POST' });
-        if (window.addNotification) window.addNotification('Library rescan started', 'success');
+        _psToast('Library rescan started', 'success');
         _watchRescan(before);
     } catch (e) {
-        if (window.addNotification) window.addNotification('Rescan failed: ' + e.message, 'error');
+        _psToast('Rescan failed: ' + e.message, 'error');
     }
     _updateStatus();
 }

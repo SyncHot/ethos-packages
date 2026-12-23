@@ -5,7 +5,7 @@
 // host getters at call time. Picker-local state stays module-local here.
 
 export function createPickerModule(H) {
-    const { apiFetch, _svg, _jsArg, _escHtml, _parentPath, _saveConfigPatch, _renderShell } = H;
+    const { apiFetch, _svg, _jsArg, _escHtml, _parentPath, _saveConfigPatch, _renderShell, _psToast } = H;
 
     // Picker-local state — only this module reads or writes these.
     let _pickerPath = '/home';
@@ -173,12 +173,12 @@ async function _psAddFolders(paths) {
     if (!add.length) { _psHidePicker(); return; }
     const ok = await _saveConfigPatch({ folders: [...H._cfg.folders, ...add] });
     if (!ok) {
-        if (window.addNotification) window.addNotification('Failed to save library folders', 'error');
+        _psToast('Failed to save library folders', 'error');
         return;
     }
     _psHidePicker();
     H._invalidateCountCache();
-    if (window.addNotification) window.addNotification('Folder added — scanning…', 'success');
+    _psToast('Folder added — scanning…', 'success');
     _renderShell();
 }
 

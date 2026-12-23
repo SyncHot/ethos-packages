@@ -11,7 +11,7 @@
 export function createGridActionsModule(H) {
     const { apiFetch, _svg, _isSharedAlbum, _psPrivateRequest,
             _psEnsureSession, _reloadView, _renderSidebar,
-            _triggerDownload, _downloadUrlFor } = H;
+            _triggerDownload, _downloadUrlFor, _psToast } = H;
 
 // ── Multi-select + bulk delete ───────────────────────────────────────────────
 
@@ -43,7 +43,7 @@ function _toggleSelectItem(i, e) {
 
 function _psToggleSelectMode() {
     if (_isSharedAlbum()) {
-        if (window.addNotification) window.addNotification('Shared albums are read-only', 'info');
+        _psToast('Shared albums are read-only', 'info');
         return;
     }
     H._selectMode = !H._selectMode;
@@ -149,11 +149,9 @@ async function _psDeleteSelected() {
     }
     await _reloadView();   // re-fetch the grid so it matches disk
     _renderSidebar();      // counts/albums changed
-    if (window.addNotification) {
-        if (removedCount && !failedCount) window.addNotification(`Moved ${removedCount} item${removedCount === 1 ? '' : 's'} to trash`, 'success');
-        else if (removedCount) window.addNotification(`Moved ${removedCount}, failed ${failedCount}: ${firstErr}`, 'error');
-        else window.addNotification('Delete failed: ' + firstErr, 'error');
-    }
+    if (removedCount && !failedCount) _psToast(`Moved ${removedCount} item${removedCount === 1 ? '' : 's'} to trash`, 'success');
+    else if (removedCount) _psToast(`Moved ${removedCount}, failed ${failedCount}: ${firstErr}`, 'error');
+    else _psToast('Delete failed: ' + firstErr, 'error');
 }
 
 // Keep sidebar counts accurate after a privacy toggle without re-fetching:
@@ -200,12 +198,10 @@ async function _psTogglePrivateSelected() {
     await _reloadView();   // items move between the normal and private scopes
     _bumpPrivacyCounts(makePrivate ? updatedCount : -updatedCount);
     _renderSidebar();      // folder counts change as well
-    if (window.addNotification) {
-        const verb = makePrivate ? 'moved to Private' : 'made public';
-        if (updatedCount && !failedCount) window.addNotification(`${updatedCount} item${updatedCount === 1 ? '' : 's'} ${verb}`, 'success');
-        else if (updatedCount) window.addNotification(`${updatedCount} ${verb}, failed ${failedCount}: ${firstErr}`, 'error');
-        else window.addNotification('Failed to update privacy: ' + firstErr, 'error');
-    }
+    const verb = makePrivate ? 'moved to Private' : 'made public';
+    if (updatedCount && !failedCount) _psToast(`${updatedCount} item${updatedCount === 1 ? '' : 's'} ${verb}`, 'success');
+    else if (updatedCount) _psToast(`${updatedCount} ${verb}, failed ${failedCount}: ${firstErr}`, 'error');
+    else _psToast('Failed to update privacy: ' + firstErr, 'error');
 }
 
 // Favorites (P0.7): star toggle on tiles, lightbox and the action bar.
@@ -321,11 +317,9 @@ async function _psShareSelected() {
     const byPath = new Map(H._items.map(it => [it.path, it]));
     const items = paths.map(p => byPath.get(p)).filter(Boolean);
     const privCount = items.filter(it => it.private).length;
-    if (privCount && window.addNotification) {
-        window.addNotification(
-            `${privCount} private photo${privCount === 1 ? '' : 's'} skipped — they're encrypted at rest. Make them public first to share.`,
-            'warning');
-    }
+    if (privCount) _psToast(
+        `${privCount} private photo${privCount === 1 ? '' : 's'} skipped — they're encrypted at rest. Make them public first to share.`,
+        'warning');
     const shareable = items.filter(it => !it.private);
     if (!shareable.length) return;
 
@@ -354,11 +348,9 @@ async function _psShareSelected() {
             throw new Error(detail);
         }
         const expLabel = opts.expires_in_days ? `expires in ${opts.expires_in_days} day${opts.expires_in_days === 1 ? '' : 's'}` : 'no expiry';
-        if (window.addNotification) {
-            window.addNotification(`Share link created for ${shareable.length} photos (${expLabel})`, 'success');
-        }
+        _psToast(`Share link created for ${shareable.length} photos (${expLabel})`, 'success');
     } catch (e) {
-        if (window.addNotification) window.addNotification(e.message, 'error');
+        _psToast(e.message, 'error');
         return;
     }
     window.openApp('shared-links');
