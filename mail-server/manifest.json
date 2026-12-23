@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "mail-server",
   "name": "EthOS Mail Server",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Self-hosted mail for the NAS: docker-mailserver (Postfix/Dovecot SMTP + IMAPS) with Roundcube webmail, a native EthOS window that lists mailboxes and ports, and pinned, resource-capped containers.",
   "icon": "✉️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/icon.svg",
@@ -23,13 +23,13 @@
     "port": 8097,
     "path": "/api/health"
   },
-  "changelog": "1.0.2: fresh installs reach healthy without manual docker exec — a one-shot mail-init service provisions the first account before Dovecot starts (MAIL_ADMIN_EMAIL/MAIL_ADMIN_PASSWORD from .env, or generated credentials shown once in the window); the mailbox scan now matches the v17 address|{hash} account format; 1.0.1: webmail host port is configurable via MAIL_WEBMAIL_PORT (default 8096) — the API and window report the remapped port; 1.0.0: first release — docker-mailserver (SMTP 25/465/587, IMAPS 993) + Roundcube webmail on :8096, a read-only mailbox directory API and a native EthOS window (shared package shell, light + dark).",
+  "changelog": "1.0.3: webmail default host port moved 8096 -> 8110 — 8096 is ethos-music-engine's catalog port, so a fresh install with Music Engine running failed to bind (\"address already in use\", ethos-packages#142); MAIL_WEBMAIL_PORT override still works and the API/window report the remapped port; 1.0.2: fresh installs reach healthy without manual docker exec — a one-shot mail-init service provisions the first account before Dovecot starts (MAIL_ADMIN_EMAIL/MAIL_ADMIN_PASSWORD from .env, or generated credentials shown once in the window); the mailbox scan now matches the v17 address|{hash} account format; 1.0.1: webmail host port is configurable via MAIL_WEBMAIL_PORT (default 8096) — the API and window report the remapped port; 1.0.0: first release — docker-mailserver (SMTP 25/465/587, IMAPS 993) + Roundcube webmail on :8096, a read-only mailbox directory API and a native EthOS window (shared package shell, light + dark).",
   "system_requires": [
     "docker"
   ],
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/docker-compose.yml",
-    "sha256": "140cbbda31d1e33e861a991fb2eca7ade9b6ae475be821eabb2b59d190c96d3d"
+    "sha256": "2e7f39aa372c57555ad219143a85bab86e974768402f1b82d3262286d5224cf5"
   },
   "files": [
     {
@@ -40,19 +40,19 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/server/api.py",
-      "sha256": "d48203c5caae4c46b1678d4e2768e02f176b6fa7043def0fc90adfbd5a31cc0e",
+      "sha256": "5bf418f9f70a28b268e44e836b54fbab913689455a11de16c8d6a397c768b9ca",
       "path": "server/api.py",
       "mode": 420
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/frontend/app.js",
-      "sha256": "56a981c9704e9183f2b6ecfae26bbd8e4d49a32dee0bffd9eabab2ac11f5acaa",
+      "sha256": "569ef08a05ae7e6cc33a9921856182d643122652824e620825d3a65ae1f38e22",
       "path": "frontend/app.js",
       "mode": 420
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/files/config.env.example",
-      "sha256": "e7dd44825d0e5fc6c210127e003537b7b2b934616cf572b5144cca31f92a9d56",
+      "sha256": "d4a52f54ac033d6bc67ed9e5c63c8eed2a2017a29104819c00e8585a7cc2fd68",
       "path": "files/config.env.example",
       "mode": 420
     },

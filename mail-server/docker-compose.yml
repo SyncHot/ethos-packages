@@ -98,8 +98,11 @@ services:
     restart: unless-stopped
     ports:
       # Configurable host port (ethos-packages#86): set MAIL_WEBMAIL_PORT in
-      # the package .env when 8096 is taken; the API/window report the value.
-      - "${MAIL_WEBMAIL_PORT:-8096}:80"  # Roundcube UI (own login = the mailbox credentials)
+      # the package .env when the default is taken; the API/window report the
+      # value. Default 8110 (ethos-packages#142) — 8096 belongs to
+      # ethos-music-engine, so a fresh install with Music Engine running used
+      # to fail with "address already in use".
+      - "${MAIL_WEBMAIL_PORT:-8110}:80"  # Roundcube UI (own login = the mailbox credentials)
     environment:
       TZ: ${TZ:-Europe/Warsaw}
       ROUNDCUBEMAIL_DEFAULT_HOST: tls://mail:993
@@ -135,7 +138,7 @@ services:
       MAIL_DOMAIN: ${MAIL_DOMAIN:-ethos.lan}
       MAIL_API_PORT: "8097"
       # So /api/config can report the real webmail port when it is remapped.
-      MAIL_WEBMAIL_PORT: ${MAIL_WEBMAIL_PORT:-8096}
+      MAIL_WEBMAIL_PORT: ${MAIL_WEBMAIL_PORT:-8110}
     volumes:
       - ./server:/app:ro
       - mail-config:/mail-config:ro

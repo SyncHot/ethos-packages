@@ -344,7 +344,7 @@ export function render(container, ctx) {
                         <button class="ms-btn primary" type="button" data-testid="ms-open-webmail" data-action="open-webmail">Open webmail</button>
                     </div>
                 </div>
-                <p class="ms-muted">Roundcube runs on port ${esc(config.webmail_port ?? 8096)} of this NAS and signs in with a mailbox address and its password. The default certificate is self-signed until you point the server at your own domain — accept the browser warning or install a real certificate first.</p>
+                <p class="ms-muted">Roundcube runs on port ${esc(config.webmail_port ?? 8110)} of this NAS and signs in with a mailbox address and its password. The default certificate is self-signed until you point the server at your own domain — accept the browser warning or install a real certificate first.</p>
             </section>`;
         const webmailBtn = viewEl.querySelector('[data-action="open-webmail"]');
         if (webmailBtn) {
@@ -352,7 +352,7 @@ export function render(container, ctx) {
                 // Port comes from the package's own read-only API; validate it
                 // anyway so a tampered response can never steer the browser.
                 const port = Number(config.webmail_port);
-                const target = Number.isInteger(port) && port > 0 && port < 65536 ? port : 8096;
+                const target = Number.isInteger(port) && port > 0 && port < 65536 ? port : 8110;
                 window.open(`http://${location.hostname}:${target}/`, '_blank', 'noopener');
             });
         }
