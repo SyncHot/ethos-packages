@@ -195,7 +195,7 @@ const STYLE = `
 .av-def-grid span { display: block; margin-bottom: 4px; font-size: 9px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--av-muted); }
 .av-def-grid strong { font-size: 12px; font-weight: 600; word-break: break-word; }
 .av-warn { color: var(--av-amber); }
-@media (max-width: 780px) {
+@container av-window (max-width: 780px) {
     .av-root { flex-direction: column; }
     .av-side { width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--av-border); overflow-x: auto; }
     .av-brand { padding: 0; }
@@ -244,6 +244,14 @@ function scheduleLabel(schedule) {
 }
 
 export function render(container, ctx) {
+    // #173 — window-width responsiveness: the package renders as a blob module
+    // inside a resizable ethos-nas window (MIN_WIN_W = 400 px), so the compact
+    // shell must key on the WINDOW width, not the browser viewport. Declare the
+    // mount element as a named inline-size container (`av-window`); the width
+    // breakpoint below is a @container query. Pattern: backup-manager #170
+    // (`bm-window`), skill package-ui "Window-width responsiveness".
+    container.style.containerType = 'inline-size';
+    container.style.containerName = 'av-window';
     container.replaceChildren();
     const style = document.createElement('style');
     style.textContent = STYLE;
