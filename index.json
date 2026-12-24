@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-24T18:41:00+00:00",
+  "generated_at": "2026-12-24T18:47:11+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -957,7 +957,7 @@
     {
       "id": "task-scheduler",
       "name": "Task Scheduler",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Browse and manage EthOS scheduled cron jobs: schedule with human description, next run, last result, run-now, and per-job execution history with output. Files-only UI over the core /api/cron admin API — no container, the privilege stays in EthOS.",
       "icon": "⏰",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/task-scheduler/icon.svg",
@@ -971,10 +971,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.0.1: window-width responsiveness (#174) — the compact shell layout now keys on the window width via a container query (@container ts-window, declared on the mount element in render()) instead of the browser viewport; narrowing the package window on a wide desktop switches the 218 px rail to the horizontal strip; the short-viewport (landscape phone) @media rule shares one ruleset. 1.0.0: first release — job list with schedule description, next run and last result; create/edit/enable/disable via modal form; run-now; per-job execution history with exit code and output.",
+      "changelog": "1.0.2: sortable tables — the jobs and run-history tables get sortable column headers (click Job/Schedule/Next run/State or Time/Trigger/Status/Exit/Duration to sort, click again to reverse) per the package-ui table sorting standard (#204, #193), with aria-sort and a keyboard focus ring; jobs open sorted by name, runs newest first. 1.0.1: window-width responsiveness (#174) — the compact shell layout now keys on the window width via a container query (@container ts-window, declared on the mount element in render()) instead of the browser viewport; narrowing the package window on a wide desktop switches the 218 px rail to the horizontal strip; the short-viewport (landscape phone) @media rule shares one ruleset. 1.0.0: first release — job list with schedule description, next run and last result; create/edit/enable/disable via modal form; run-now; per-job execution history with exit code and output.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/task-scheduler/manifest.json",
-      "manifest_sha256": "07287b01284cf5fde2d0b9cb2a06e1e507112d951a8f041f1590dc094f50de87",
-      "size_bytes": 29152
+      "manifest_sha256": "4969d608984d45a7d886e85e8184abd75237bf543d183d197d8762a6feded3f8",
+      "size_bytes": 32864
     },
     {
       "id": "tic-tac-toe",

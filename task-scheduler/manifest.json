@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "task-scheduler",
   "name": "Task Scheduler",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Browse and manage EthOS scheduled cron jobs: schedule with human description, next run, last result, run-now, and per-job execution history with output. Files-only UI over the core /api/cron admin API — no container, the privilege stays in EthOS.",
   "icon": "⏰",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/task-scheduler/icon.svg",
@@ -16,12 +16,12 @@
     "mode": "native",
     "entry": "frontend/app.js"
   },
-  "changelog": "1.0.1: window-width responsiveness (#174) — the compact shell layout now keys on the window width via a container query (@container ts-window, declared on the mount element in render()) instead of the browser viewport; narrowing the package window on a wide desktop switches the 218 px rail to the horizontal strip; the short-viewport (landscape phone) @media rule shares one ruleset. 1.0.0: first release — job list with schedule description, next run and last result; create/edit/enable/disable via modal form; run-now; per-job execution history with exit code and output.",
+  "changelog": "1.0.2: sortable tables — the jobs and run-history tables get sortable column headers (click Job/Schedule/Next run/State or Time/Trigger/Status/Exit/Duration to sort, click again to reverse) per the package-ui table sorting standard (#204, #193), with aria-sort and a keyboard focus ring; jobs open sorted by name, runs newest first. 1.0.1: window-width responsiveness (#174) — the compact shell layout now keys on the window width via a container query (@container ts-window, declared on the mount element in render()) instead of the browser viewport; narrowing the package window on a wide desktop switches the 218 px rail to the horizontal strip; the short-viewport (landscape phone) @media rule shares one ruleset. 1.0.0: first release — job list with schedule description, next run and last result; create/edit/enable/disable via modal form; run-now; per-job execution history with exit code and output.",
   "compose": null,
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/task-scheduler/frontend/app.js",
-      "sha256": "38ffc17833363c24e16cc223d1f633ac820d315fa7ad923c30f11a8715bfa618",
+      "sha256": "b44e9f254e2cdde949ff71a96aa93316d203b7000524f56b5c0686167eeb29a1",
       "path": "frontend/app.js",
       "mode": 420
     },

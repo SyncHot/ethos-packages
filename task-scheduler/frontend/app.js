@@ -11,7 +11,7 @@ const COMPACT_RULES = `.ts-root{flex-direction:column}.ts-side{width:auto;flex-d
 const STYLE = `
 .ts-root{color-scheme:light;--ts-bg:#eef2f7;--ts-side-bg:rgba(255,255,255,.88);--ts-panel:#fff;--ts-surface:#f4f5f7;--ts-input:#fff;--ts-border:#e3e5e8;--ts-text:#1f2430;--ts-muted:#5b6472;--ts-accent:#2563eb;--ts-accent-soft:rgba(37,99,235,.10);--ts-accent-border:rgba(37,99,235,.45);--ts-green:#15803d;--ts-green-soft:rgba(21,128,61,.12);--ts-green-border:rgba(21,128,61,.35);--ts-red:#b91c1c;--ts-red-soft:rgba(185,28,28,.08);--ts-red-border:rgba(185,28,28,.32);--ts-amber:#b45309;--ts-amber-soft:rgba(180,83,9,.10);--ts-amber-border:rgba(180,83,9,.30);--ts-hover:rgba(15,23,42,.06);--ts-glow-1:rgba(37,99,235,.08);--ts-glow-2:rgba(21,128,61,.06);display:flex;height:100%;overflow:hidden;background:radial-gradient(circle at 8% 4%,var(--ts-glow-1),transparent 40%),radial-gradient(circle at 92% 96%,var(--ts-glow-2),transparent 40%),var(--ts-bg);color:var(--ts-text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 :root.dark .ts-root{color-scheme:dark;--ts-bg:#08111d;--ts-side-bg:rgba(2,6,23,.45);--ts-panel:rgba(148,163,184,.07);--ts-surface:rgba(15,23,42,.45);--ts-input:rgba(2,6,23,.55);--ts-border:rgba(148,163,184,.22);--ts-text:#e2e8f0;--ts-muted:#94a3b8;--ts-accent:#38bdf8;--ts-accent-soft:rgba(56,189,248,.14);--ts-accent-border:rgba(56,189,248,.55);--ts-green:#4ade80;--ts-green-soft:rgba(74,222,128,.14);--ts-green-border:rgba(74,222,128,.45);--ts-red:#f87171;--ts-red-soft:rgba(248,113,113,.12);--ts-red-border:rgba(248,113,113,.45);--ts-amber:#fbbf24;--ts-amber-soft:rgba(251,191,36,.10);--ts-amber-border:rgba(251,191,36,.45);--ts-hover:rgba(148,163,184,.09);--ts-glow-1:rgba(56,189,248,.16);--ts-glow-2:rgba(74,222,128,.10)}
-.ts-root,.ts-root *{box-sizing:border-box}.ts-root button,.ts-root input,.ts-root select,.ts-root textarea{font:inherit}.ts-side{flex:none;width:218px;display:flex;flex-direction:column;gap:16px;padding:20px 14px;border-right:1px solid var(--ts-border);background:var(--ts-side-bg);overflow-y:auto}.ts-brand{display:flex;align-items:center;gap:10px;padding:0 8px}.ts-brand-icon{font-size:26px;line-height:1}.ts-brand strong{display:block;font-size:14px}.ts-brand small{display:block;color:var(--ts-muted);font-size:10px}.ts-nav{display:flex;flex-direction:column;gap:2px}.ts-nav-item{display:block;width:100%;padding:9px 11px;border:0;border-radius:9px;background:transparent;color:var(--ts-muted);font-size:12px;font-weight:600;text-align:left;cursor:pointer}.ts-nav-item:hover,.ts-nav-item.is-active{background:var(--ts-accent-soft);color:var(--ts-text)}.ts-nav-item:focus-visible,.ts-btn:focus-visible,.ts-input:focus-visible,.ts-select:focus-visible{outline:2px solid var(--ts-accent);outline-offset:2px}.ts-side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:0 8px}.ts-side-note{color:var(--ts-muted);font-size:10px;line-height:1.6}.ts-pill{align-self:flex-start;padding:5px 10px;border:1px solid var(--ts-border);border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap}.ts-pill.ready{color:var(--ts-green);border-color:var(--ts-green-border);background:var(--ts-green-soft)}.ts-pill.starting{color:var(--ts-amber);border-color:var(--ts-amber-border);background:var(--ts-amber-soft)}.ts-pill.offline{color:var(--ts-red);border-color:var(--ts-red-border);background:var(--ts-red-soft)}.ts-main{flex:1;min-width:0;overflow-y:auto;padding:24px 28px 32px}.ts-main h1{margin:0;font-size:clamp(22px,3.4vw,30px)}.ts-sub{margin:4px 0 0;color:var(--ts-muted);font-size:12px;line-height:1.5}.ts-status{min-height:18px;margin:12px 0 0;color:var(--ts-accent);font-size:12px;font-weight:600}.ts-status.error{color:var(--ts-red)}.ts-status.warn{color:var(--ts-amber)}.ts-view{display:flex;flex-direction:column;gap:14px;margin-top:16px}.ts-panel{padding:17px 18px;border:1px solid var(--ts-border);border-radius:15px;background:var(--ts-panel)}.ts-panel h2{margin:0 0 4px;font-size:13px}.ts-muted{margin:0;color:var(--ts-muted);font-size:11px;line-height:1.55}.ts-toolbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.ts-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ts-btn{padding:8px 13px;border:1px solid var(--ts-border);border-radius:9px;background:var(--ts-surface);color:var(--ts-text);font-size:11px;font-weight:600;cursor:pointer}.ts-btn:hover:not(:disabled){border-color:var(--ts-accent)}.ts-btn:disabled{opacity:.5;cursor:not-allowed}.ts-btn.primary{border-color:var(--ts-accent-border);background:var(--ts-accent-soft)}.ts-btn.danger{border-color:var(--ts-red-border);color:var(--ts-red)}.ts-btn.small{padding:4px 9px;font-size:10px}.ts-label{display:block;margin-bottom:7px;color:var(--ts-muted);font-size:10px;text-transform:uppercase}.ts-input{width:100%;min-width:0;padding:9px 11px;border:1px solid var(--ts-border);border-radius:9px;background:var(--ts-input);color:var(--ts-text);font:12px ui-monospace,SFMono-Regular,Menlo,monospace}.ts-fields{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.ts-field{display:flex;flex-direction:column;gap:6px;margin-top:14px}.ts-field.full{grid-column:1/-1}.ts-checkline{display:flex;align-items:center;gap:8px;color:var(--ts-text);font-size:12px}.ts-checkline input{accent-color:var(--ts-accent)}.ts-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--ts-border)}.ts-table{width:100%;border-collapse:collapse;font-size:11px}.ts-table th,.ts-table td{padding:8px 9px;border-bottom:1px solid var(--ts-border);text-align:left;vertical-align:top}.ts-table th{color:var(--ts-muted);font-size:9px;text-transform:uppercase;white-space:nowrap}.ts-table tbody tr:last-child td{border-bottom:0}.ts-table td.path{font:12px ui-monospace,monospace;word-break:break-all}.ts-table td.actions{text-align:right;white-space:nowrap}.ts-scroll{overflow-x:auto;margin-top:12px}.ts-tag{display:inline-flex;padding:3px 8px;border:1px solid var(--ts-accent-border);border-radius:999px;background:var(--ts-accent-soft);color:var(--ts-accent);font:10px ui-monospace,monospace;white-space:nowrap}.ts-tag.ok{border-color:var(--ts-green-border);background:var(--ts-green-soft);color:var(--ts-green)}.ts-tag.warn{border-color:var(--ts-amber-border);background:var(--ts-amber-soft);color:var(--ts-amber)}.ts-tag.bad{border-color:var(--ts-red-border);background:var(--ts-red-soft);color:var(--ts-red)}.ts-empty{padding:24px;border:1px dashed var(--ts-border);border-radius:11px;color:var(--ts-muted);font-size:11px;text-align:center}.ts-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.ts-summary>div{padding:11px;border:1px solid var(--ts-border);border-radius:10px;background:var(--ts-surface)}.ts-summary span{display:block;margin-bottom:4px;color:var(--ts-muted);font-size:9px;text-transform:uppercase}.ts-summary strong{font-size:20px;font-variant-numeric:tabular-nums}.ts-error{min-height:16px;color:var(--ts-red);font-size:11px}.ts-select{width:100%;padding:9px 11px;border:1px solid var(--ts-border);border-radius:9px;background:var(--ts-input);color:var(--ts-text);font-size:12px}.ts-out{max-width:340px;font:10px ui-monospace,monospace;color:var(--ts-muted);white-space:pre-wrap;word-break:break-word;max-height:54px;overflow:hidden}.ts-startup{padding:9px 11px;border:1px solid var(--ts-amber-border);border-radius:9px;background:var(--ts-amber-soft);color:var(--ts-muted);font-size:11px;line-height:1.55}
+.ts-root,.ts-root *{box-sizing:border-box}.ts-root button,.ts-root input,.ts-root select,.ts-root textarea{font:inherit}.ts-side{flex:none;width:218px;display:flex;flex-direction:column;gap:16px;padding:20px 14px;border-right:1px solid var(--ts-border);background:var(--ts-side-bg);overflow-y:auto}.ts-brand{display:flex;align-items:center;gap:10px;padding:0 8px}.ts-brand-icon{font-size:26px;line-height:1}.ts-brand strong{display:block;font-size:14px}.ts-brand small{display:block;color:var(--ts-muted);font-size:10px}.ts-nav{display:flex;flex-direction:column;gap:2px}.ts-nav-item{display:block;width:100%;padding:9px 11px;border:0;border-radius:9px;background:transparent;color:var(--ts-muted);font-size:12px;font-weight:600;text-align:left;cursor:pointer}.ts-nav-item:hover,.ts-nav-item.is-active{background:var(--ts-accent-soft);color:var(--ts-text)}.ts-nav-item:focus-visible,.ts-btn:focus-visible,.ts-input:focus-visible,.ts-select:focus-visible{outline:2px solid var(--ts-accent);outline-offset:2px}.ts-side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:0 8px}.ts-side-note{color:var(--ts-muted);font-size:10px;line-height:1.6}.ts-pill{align-self:flex-start;padding:5px 10px;border:1px solid var(--ts-border);border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap}.ts-pill.ready{color:var(--ts-green);border-color:var(--ts-green-border);background:var(--ts-green-soft)}.ts-pill.starting{color:var(--ts-amber);border-color:var(--ts-amber-border);background:var(--ts-amber-soft)}.ts-pill.offline{color:var(--ts-red);border-color:var(--ts-red-border);background:var(--ts-red-soft)}.ts-main{flex:1;min-width:0;overflow-y:auto;padding:24px 28px 32px}.ts-main h1{margin:0;font-size:clamp(22px,3.4vw,30px)}.ts-sub{margin:4px 0 0;color:var(--ts-muted);font-size:12px;line-height:1.5}.ts-status{min-height:18px;margin:12px 0 0;color:var(--ts-accent);font-size:12px;font-weight:600}.ts-status.error{color:var(--ts-red)}.ts-status.warn{color:var(--ts-amber)}.ts-view{display:flex;flex-direction:column;gap:14px;margin-top:16px}.ts-panel{padding:17px 18px;border:1px solid var(--ts-border);border-radius:15px;background:var(--ts-panel)}.ts-panel h2{margin:0 0 4px;font-size:13px}.ts-muted{margin:0;color:var(--ts-muted);font-size:11px;line-height:1.55}.ts-toolbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.ts-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ts-btn{padding:8px 13px;border:1px solid var(--ts-border);border-radius:9px;background:var(--ts-surface);color:var(--ts-text);font-size:11px;font-weight:600;cursor:pointer}.ts-btn:hover:not(:disabled){border-color:var(--ts-accent)}.ts-btn:disabled{opacity:.5;cursor:not-allowed}.ts-btn.primary{border-color:var(--ts-accent-border);background:var(--ts-accent-soft)}.ts-btn.danger{border-color:var(--ts-red-border);color:var(--ts-red)}.ts-btn.small{padding:4px 9px;font-size:10px}.ts-label{display:block;margin-bottom:7px;color:var(--ts-muted);font-size:10px;text-transform:uppercase}.ts-input{width:100%;min-width:0;padding:9px 11px;border:1px solid var(--ts-border);border-radius:9px;background:var(--ts-input);color:var(--ts-text);font:12px ui-monospace,SFMono-Regular,Menlo,monospace}.ts-fields{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.ts-field{display:flex;flex-direction:column;gap:6px;margin-top:14px}.ts-field.full{grid-column:1/-1}.ts-checkline{display:flex;align-items:center;gap:8px;color:var(--ts-text);font-size:12px}.ts-checkline input{accent-color:var(--ts-accent)}.ts-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--ts-border)}.ts-table{width:100%;border-collapse:collapse;font-size:11px}.ts-table th,.ts-table td{padding:8px 9px;border-bottom:1px solid var(--ts-border);text-align:left;vertical-align:top}.ts-table th{color:var(--ts-muted);font-size:9px;text-transform:uppercase;white-space:nowrap}.ts-table th .ts-sort{border:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;padding:0}.ts-table th .ts-sort:focus-visible{outline:2px solid var(--ts-accent);outline-offset:2px}.ts-table th[aria-sort="ascending"] .ts-sort::after{content:' ↑'}.ts-table th[aria-sort="descending"] .ts-sort::after{content:' ↓'}.ts-table tbody tr:last-child td{border-bottom:0}.ts-table td.path{font:12px ui-monospace,monospace;word-break:break-all}.ts-table td.actions{text-align:right;white-space:nowrap}.ts-scroll{overflow-x:auto;margin-top:12px}.ts-tag{display:inline-flex;padding:3px 8px;border:1px solid var(--ts-accent-border);border-radius:999px;background:var(--ts-accent-soft);color:var(--ts-accent);font:10px ui-monospace,monospace;white-space:nowrap}.ts-tag.ok{border-color:var(--ts-green-border);background:var(--ts-green-soft);color:var(--ts-green)}.ts-tag.warn{border-color:var(--ts-amber-border);background:var(--ts-amber-soft);color:var(--ts-amber)}.ts-tag.bad{border-color:var(--ts-red-border);background:var(--ts-red-soft);color:var(--ts-red)}.ts-empty{padding:24px;border:1px dashed var(--ts-border);border-radius:11px;color:var(--ts-muted);font-size:11px;text-align:center}.ts-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.ts-summary>div{padding:11px;border:1px solid var(--ts-border);border-radius:10px;background:var(--ts-surface)}.ts-summary span{display:block;margin-bottom:4px;color:var(--ts-muted);font-size:9px;text-transform:uppercase}.ts-summary strong{font-size:20px;font-variant-numeric:tabular-nums}.ts-error{min-height:16px;color:var(--ts-red);font-size:11px}.ts-select{width:100%;padding:9px 11px;border:1px solid var(--ts-border);border-radius:9px;background:var(--ts-input);color:var(--ts-text);font-size:12px}.ts-out{max-width:340px;font:10px ui-monospace,monospace;color:var(--ts-muted);white-space:pre-wrap;word-break:break-word;max-height:54px;overflow:hidden}.ts-startup{padding:9px 11px;border:1px solid var(--ts-amber-border);border-radius:9px;background:var(--ts-amber-soft);color:var(--ts-muted);font-size:11px;line-height:1.55}
 /* #174: narrow WINDOW (not viewport) → horizontal strip; short viewport
    (landscape phone, fullscreen) → same compact layout via @media. */
 @container ts-window (max-width: 780px) {${COMPACT_RULES}}
@@ -43,6 +43,45 @@ const shortOutput = (text, limit = 160) => {
     if (!clean) return '';
     return clean.length > limit ? `${clean.slice(0, limit)}…` : clean;
 };
+// Client-side sorting over the loaded rows (package-ui table sorting
+// standard, ethos-packages#193/#204): sortable headers with aria-sort;
+// .ts-sort copies the ethos-cleaner .dc-sort style. Pure comparators so the
+// guard test can drive them through a Node hook without touching the DOM.
+const jobName = (job) => (job.comment || '').trim() || shortOutput(job.command, 60) || '(no comment)';
+function sortJobs(jobs, sort) {
+    const list = [...(jobs || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'name') cmp = jobName(a).localeCompare(jobName(b));
+        else if (sort.key === 'schedule') cmp = String(a.schedule || '').localeCompare(String(b.schedule || ''));
+        else if (sort.key === 'next_run') cmp = String(a.next_run || '').localeCompare(String(b.next_run || ''));
+        else if (sort.key === 'state') cmp = Number(a.enabled !== false) - Number(b.enabled !== false);
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
+}
+function sortRuns(runs, sort) {
+    const list = [...(runs || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'time') cmp = String(a.timestamp || '').localeCompare(String(b.timestamp || ''));
+        else if (sort.key === 'trigger') cmp = String(a.trigger || '').localeCompare(String(b.trigger || ''));
+        else if (sort.key === 'status') cmp = String(a.status || '').localeCompare(String(b.status || ''));
+        else if (sort.key === 'exit') cmp = Number(a.exit_code ?? 0) - Number(b.exit_code ?? 0);
+        else if (sort.key === 'duration') cmp = Number(a.duration_s ?? 0) - Number(b.duration_s ?? 0);
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
+}
+function sortTh(table, key, label, activeKey, dir) {
+    const active = activeKey === key;
+    const aria = active ? (dir === 1 ? 'ascending' : 'descending') : 'none';
+    return `<th aria-sort="${aria}"><button class="ts-sort" type="button"
+        data-action="table-sort" data-table="${table}" data-sort="${key}"
+        data-testid="scheduler-${table}-sort-${key}">${label}</button></th>`;
+}
 export async function render(container, ctx) {
     // #174: declare the mount element as the sizing context — a named
     // inline-size container the shell's @container rules key on (window
@@ -55,7 +94,10 @@ export async function render(container, ctx) {
         style.textContent = STYLE;
         document.head.appendChild(style);
     }
-    const state = { view: 'jobs', jobs: [], runs: [], selectedJob: '', loaded: false, busy: false };
+    const state = {
+        view: 'jobs', jobs: [], runs: [], selectedJob: '', loaded: false, busy: false,
+        jobsSort: { key: 'name', dir: 1 }, runsSort: { key: 'time', dir: -1 },
+    };
     const root = document.createElement('div');
     root.className = 'ts-root';
     root.innerHTML = `<aside class="ts-side">
@@ -130,9 +172,9 @@ export async function render(container, ctx) {
             viewRoot.innerHTML = `${toolbar}<div class="ts-empty" data-testid="scheduler-empty">No scheduled jobs yet. Create one with “New job” — e.g. schedule <code>* * * * *</code> and command <code>echo test</code>.</div>`;
             return;
         }
-        const rows = jobs.map((job) => {
+        const rows = sortJobs(jobs, state.jobsSort).map((job) => {
             const enabled = job.enabled !== false;
-            const name = (job.comment || '').trim() || shortOutput(job.command, 60) || '(no comment)';
+            const name = jobName(job);
             return `<tr data-testid="scheduler-job-row" data-job-id="${attr(ctx, job.id)}">
                 <td><strong>${esc(ctx, name)}</strong><div class="ts-out" title="${attr(ctx, job.command)}">${esc(ctx, shortOutput(job.command, 80))}</div></td>
                 <td><span class="ts-tag">${esc(ctx, job.schedule)}</span><div class="ts-muted">${esc(ctx, job.description || '')}</div></td>
@@ -148,7 +190,7 @@ export async function render(container, ctx) {
                 </td>
             </tr>`;
         }).join('');
-        viewRoot.innerHTML = `${toolbar}${summaryTiles()}<section class="ts-panel"><div class="ts-scroll"><table class="ts-table" data-testid="scheduler-job-table"><thead><tr><th>Job</th><th>Schedule</th><th>Next run</th><th>Last result</th><th>State</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+        viewRoot.innerHTML = `${toolbar}${summaryTiles()}<section class="ts-panel"><div class="ts-scroll"><table class="ts-table" data-testid="scheduler-job-table"><thead><tr>${sortTh('jobs', 'name', 'Job', state.jobsSort.key, state.jobsSort.dir)}${sortTh('jobs', 'schedule', 'Schedule', state.jobsSort.key, state.jobsSort.dir)}${sortTh('jobs', 'next_run', 'Next run', state.jobsSort.key, state.jobsSort.dir)}<th>Last result</th>${sortTh('jobs', 'state', 'State', state.jobsSort.key, state.jobsSort.dir)}<th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
     }
     function renderRuns() {
         const jobs = state.jobs;
@@ -166,7 +208,7 @@ export async function render(container, ctx) {
         if (!state.runs.length) {
             body = `<div class="ts-empty" data-testid="scheduler-runs-none">No runs recorded for this job yet. Use “Run now” on the jobs list, or wait for the schedule to fire.</div>`;
         } else {
-            const rows = state.runs.map((run) => {
+            const rows = sortRuns(state.runs, state.runsSort).map((run) => {
                 const ok = run.status === 'success';
                 const output = shortOutput(run.stdout || run.stderr || '', 200);
                 return `<tr data-testid="scheduler-run-row">
@@ -178,7 +220,7 @@ export async function render(container, ctx) {
                     <td><div class="ts-out" title="${attr(ctx, (run.stdout || '') + (run.stderr ? `\n${run.stderr}` : ''))}">${esc(ctx, output)}</div></td>
                 </tr>`;
             }).join('');
-            body = `<section class="ts-panel"><div class="ts-scroll"><table class="ts-table" data-testid="scheduler-runs-table"><thead><tr><th>Time</th><th>Trigger</th><th>Status</th><th>Exit</th><th>Duration</th><th>Output</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+            body = `<section class="ts-panel"><div class="ts-scroll"><table class="ts-table" data-testid="scheduler-runs-table"><thead><tr>${sortTh('runs', 'time', 'Time', state.runsSort.key, state.runsSort.dir)}${sortTh('runs', 'trigger', 'Trigger', state.runsSort.key, state.runsSort.dir)}${sortTh('runs', 'status', 'Status', state.runsSort.key, state.runsSort.dir)}${sortTh('runs', 'exit', 'Exit', state.runsSort.key, state.runsSort.dir)}${sortTh('runs', 'duration', 'Duration', state.runsSort.key, state.runsSort.dir)}<th>Output</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
         }
         viewRoot.innerHTML = toolbar + body;
     }
@@ -255,6 +297,19 @@ export async function render(container, ctx) {
         const { action, view, id } = button.dataset;
         const job = state.jobs.find((item) => item.id === id);
         try {
+            if (action === 'table-sort') {
+                // package-ui table sorting standard (#193/#204): same key
+                // toggles direction, a new key starts ascending.
+                const sortState = button.dataset.table === 'jobs' ? state.jobsSort : state.runsSort;
+                const key = button.dataset.sort;
+                if (sortState.key === key) sortState.dir *= -1;
+                else {
+                    sortState.key = key;
+                    sortState.dir = 1;
+                }
+                renderView();
+                return;
+            }
             if (action === 'view') {
                 state.view = view; notice(''); renderView();
                 if (view === 'runs' && state.loaded && state.selectedJob) { await loadRuns(state.selectedJob); renderView(); }
