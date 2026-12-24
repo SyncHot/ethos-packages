@@ -108,6 +108,13 @@ const STYLE = `
 .sv-table { width:100%; border-collapse:collapse; font-size:11px; }
 .sv-table th { padding:8px 9px; text-align:left; font-size:9px; letter-spacing:.09em;
     text-transform:uppercase; color:var(--sv-muted); border-bottom:1px solid var(--sv-border); }
+/* package-ui table sorting standard (#193/#201): .sv-sort copies the
+   ethos-cleaner .dc-sort reference — inherit header typography, typed
+   :focus-visible ring on the package accent token. */
+.sv-table th .sv-sort { border:0; background:transparent; color:inherit; font:inherit; letter-spacing:inherit; text-transform:inherit; cursor:pointer; padding:0; }
+.sv-table th .sv-sort:focus-visible { outline:2px solid var(--sv-accent); outline-offset:2px; }
+.sv-table th[aria-sort="ascending"] .sv-sort::after { content:' ↑'; }
+.sv-table th[aria-sort="descending"] .sv-sort::after { content:' ↓'; }
 .sv-table td { padding:9px; border-bottom:1px solid var(--sv-border); vertical-align:middle; }
 .sv-tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:9px; font-weight:700;
     border:1px solid var(--sv-border); background:var(--sv-surface); color:var(--sv-muted); }
@@ -231,6 +238,67 @@ function camName(id) {
 
 function isOnline(cam) {
     return Boolean(cam.status && cam.status.online);
+}
+
+// ── Table sorting (package-ui standard, ethos-packages#193/#201) ────────────
+// Sortable headers with aria-sort; .sv-sort copies the ethos-cleaner .dc-sort
+// style. Pure comparators so the guard test can drive them through a Node hook
+// without touching the DOM. The cameras and per-camera storage tables are
+// user-generated data, so they never take the escape hatch. The discovery
+// results table is transient scan output replaced on every run — documented
+// escape hatch, no sort UI there.
+let _cameraSort = { key: 'name', dir: 1 };
+let _storageSort = { key: 'camera', dir: 1 };
+
+function cameraStatusRank(cam) {
+    if (isOnline(cam)) return 0;
+    return cam.status && cam.status.last_error ? 2 : 1; // warn < bad
+}
+
+function sortCameras(rows, sort) {
+    const list = [...(rows || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'name') cmp = String(a.name || '').localeCompare(String(b.name || ''));
+        else if (sort.key === 'stream') cmp = String(((a.streams || {}).main) || '').localeCompare(String(((b.streams || {}).main) || ''));
+        else if (sort.key === 'record') cmp = String((a.record || {}).mode || 'off').localeCompare(String((b.record || {}).mode || 'off'));
+        else if (sort.key === 'motion') cmp = ((a.motion && a.motion.enabled) ? 1 : 0) - ((b.motion && b.motion.enabled) ? 1 : 0);
+        else if (sort.key === 'status') cmp = cameraStatusRank(a) - cameraStatusRank(b);
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
+}
+
+function sortStorageRows(rows, sort) {
+    const list = [...(rows || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'camera') cmp = camName(a.camera_id).localeCompare(camName(b.camera_id));
+        else if (sort.key === 'recorded') cmp = (Number(a.size_bytes) || 0) - (Number(b.size_bytes) || 0);
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
+}
+
+// Header cell for a sortable column: aria-sort mirrors the live sort state so
+// a full re-render keeps the ↑/↓ marker and screen-reader semantics in sync.
+function sortHeaderHtml(label, key, sort, testidPrefix) {
+    const active = sort.key === key;
+    const aria = active ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none';
+    return `<th aria-sort="${aria}" data-testid="${testidPrefix}th-${key}">`
+        + `<button class="sv-sort" type="button" data-sort="${key}" data-testid="${testidPrefix}sort-${key}">${label}</button></th>`;
+}
+
+// Click-to-sort wiring: same key toggles direction, a new key starts ascending.
+function wireSortButtons(rootEl, sortState, rerender) {
+    rootEl.querySelectorAll('.sv-table th .sv-sort[data-sort]').forEach((btn) => btn.addEventListener('click', () => {
+        const key = btn.dataset.sort;
+        if (sortState.key === key) sortState.dir *= -1;
+        else { sortState.key = key; sortState.dir = 1; }
+        rerender();
+    }));
 }
 
 // ── HLS ─────────────────────────────────────────────────────────────────────
@@ -763,6 +831,7 @@ function renderEvents(view) {
 
 function renderCameras(view) {
     const editing = _editing === 'new' ? 'new' : (_editing ? _cameras.find((c) => c.id === _editing) : null);
+    const cams = sortCameras(_cameras, _cameraSort);
     view.innerHTML = `
         <div class="sv-panel" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
             <span class="sv-muted">${_cameras.length} camera(s) · management is admin-only, viewing follows each camera's viewer list</span>
@@ -776,9 +845,9 @@ function renderCameras(view) {
         ${_maskDraft ? maskEditorHtml() : ''}
         <div class="sv-panel">
             ${_cameras.length ? `<table class="sv-table" data-testid="sv-camera-table">
-                <thead><tr><th>Camera</th><th>Main stream</th><th>Record</th><th>Motion</th><th>Status</th><th></th></tr></thead>
+                <thead><tr>${sortHeaderHtml('Camera', 'name', _cameraSort, 'sv-camera-')}${sortHeaderHtml('Main stream', 'stream', _cameraSort, 'sv-camera-')}${sortHeaderHtml('Record', 'record', _cameraSort, 'sv-camera-')}${sortHeaderHtml('Motion', 'motion', _cameraSort, 'sv-camera-')}${sortHeaderHtml('Status', 'status', _cameraSort, 'sv-camera-')}<th></th></tr></thead>
                 <tbody>
-                ${_cameras.map((cam) => `
+                ${cams.map((cam) => `
                     <tr data-testid="sv-camera-${escAttr(cam.id)}">
                         <td><b>${esc(cam.name)}</b><br><span class="sv-muted">${esc((cam.viewers || []).length ? cam.viewers.join(', ') : 'admins only')}</span></td>
                         <td style="font-family:ui-monospace,monospace;font-size:10px;">${esc(cam.streams.main)}</td>
@@ -794,6 +863,8 @@ function renderCameras(view) {
                     </tr>`).join('')}
                 </tbody></table>` : '<div class="sv-empty">No cameras configured.</div>'}
         </div>`;
+
+    wireSortButtons(view, _cameraSort, renderSection);
 
     const add = view.querySelector('#sv-add-camera');
     if (add) add.addEventListener('click', () => {
@@ -1034,6 +1105,8 @@ async function runDiscovery() {
         const results = data.results || [];
         box.innerHTML = `<div class="sv-panel">
             <p class="sv-muted">${results.length} device(s)${data.scanned && data.scanned.network ? ` on ${esc(data.scanned.network)}` : ''}</p>
+            <!-- Escape hatch (package-ui sorting standard, #193/#201): discovery
+                 results are transient scan output replaced on every run — no sort UI. -->
             ${results.length ? `<table class="sv-table"><thead><tr><th>IP</th><th>Type</th><th>Ports</th><th>Suggested URL</th><th></th></tr></thead>
                 <tbody>${results.map((row) => `<tr>
                     <td style="font-family:monospace;">${esc(row.ip)}</td>
@@ -1088,10 +1161,12 @@ function renderStorage(view) {
         </div>
         <div class="sv-panel">
             <h2>Per camera</h2>
-            ${_storage.cameras && _storage.cameras.length ? `<table class="sv-table"><thead><tr><th>Camera</th><th>Recorded</th></tr></thead>
-                <tbody>${_storage.cameras.map((row) => `<tr><td>${esc(camName(row.camera_id))}</td><td>${fmtBytes(row.size_bytes)}</td></tr>`).join('')}</tbody></table>`
+            ${_storage.cameras && _storage.cameras.length ? `<table class="sv-table" data-testid="sv-storage-table"><thead><tr>${sortHeaderHtml('Camera', 'camera', _storageSort, 'sv-storage-')}${sortHeaderHtml('Recorded', 'recorded', _storageSort, 'sv-storage-')}</tr></thead>
+                <tbody>${sortStorageRows(_storage.cameras, _storageSort).map((row) => `<tr><td>${esc(camName(row.camera_id))}</td><td>${fmtBytes(row.size_bytes)}</td></tr>`).join('')}</tbody></table>`
                 : '<p class="sv-muted">Nothing recorded yet.</p>'}
         </div>`;
+
+    wireSortButtons(view, _storageSort, renderSection);
 
     view.querySelector('#sv-storage-pick').addEventListener('click', async () => {
         if (typeof _ctx.pickFolder !== 'function') {
