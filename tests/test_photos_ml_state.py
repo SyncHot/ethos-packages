@@ -17,6 +17,7 @@ touches real image decoding).
 
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import json
 import os
@@ -28,6 +29,7 @@ import unittest
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
@@ -36,26 +38,24 @@ ENGINE = HERE.parent / "ethos-photos-ml" / "server" / "main.py"
 
 def _install_import_stubs() -> None:
     try:
-        import cv2  # noqa: F401
-        import numpy  # noqa: F401
+        importlib.import_module("cv2")
+        importlib.import_module("numpy")
         return
     except ImportError:
         pass
 
-    cv2 = types.ModuleType("cv2")
-    cv2.__version__ = "stub"
-    cv2.error = Exception  # type: ignore[attr-defined]
-
     class _CvError(Exception):
         pass
 
-    cv2.error = _CvError  # type: ignore[attr-defined]
+    cv2 = types.ModuleType("cv2")
+    setattr(cv2, "__version__", "stub")
+    setattr(cv2, "error", _CvError)
     numpy = types.ModuleType("numpy")
-    numpy.ndarray = object  # type: ignore[attr-defined]
-    numpy.float32 = float  # type: ignore[attr-defined]
-    numpy.float64 = float  # type: ignore[attr-defined]
-    numpy.uint8 = int  # type: ignore[attr-defined]
-    numpy.stack = lambda values: list(values)  # type: ignore[attr-defined]
+    setattr(numpy, "ndarray", object)
+    setattr(numpy, "float32", float)
+    setattr(numpy, "float64", float)
+    setattr(numpy, "uint8", int)
+    setattr(numpy, "stack", lambda values: list(values))
     sys.modules.setdefault("cv2", cv2)
     sys.modules.setdefault("numpy", numpy)
 
@@ -68,14 +68,14 @@ class PhotosMlStateTests(unittest.TestCase):
         os.environ["ETHOS_PACKAGE_DATA_DIR"] = self.tmp.name
         spec = importlib.util.spec_from_file_location("photos_ml_main_test", ENGINE)
         assert spec and spec.loader
-        self.main = importlib.util.module_from_spec(spec)
+        self.main: Any = importlib.util.module_from_spec(spec)
         sys.modules["photos_ml_main_test"] = self.main
         spec.loader.exec_module(self.main)
-        self.main.DATA_DIR = self.tmp.name
-        self.main.STATE_PATH = os.path.join(self.tmp.name, "state.json")
-        self.main._state = {"version": 3, "images": {}, "tags": {}, "sharpness": {}}
-        self.main._state_dirty = 0
-        self.main._last_state_save = self.main.time.monotonic()
+        setattr(self.main, "DATA_DIR", self.tmp.name)
+        setattr(self.main, "STATE_PATH", os.path.join(self.tmp.name, "state.json"))
+        setattr(self.main, "_state", {"version": 3, "images": {}, "tags": {}, "sharpness": {}})
+        setattr(self.main, "_state_dirty", 0)
+        setattr(self.main, "_last_state_save", self.main.time.monotonic())
         self.main._job.update({"state": "idle", "processed": 0, "total": 0,
                                "last_run_at": None, "last_error": None})
         self.main._tag_job.update({"state": "idle", "processed": 0, "total": 0,
