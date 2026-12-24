@@ -214,7 +214,7 @@ const STYLE = `
 .dk-warn { display: block; margin-top: 2px; font-size: 10.5px; }
 .dk-warn.error { color: var(--dk-red); }
 .dk-warn.warn { color: var(--dk-amber); }
-@media (max-width: 780px) {
+@container dk-window (max-width: 780px) {
     .dk-root { flex-direction: column; }
     .dk-side { width: auto; flex: none; flex-direction: row; align-items: center; gap: 10px;
         padding: 10px 12px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--dk-border); }
@@ -1646,6 +1646,14 @@ async function _pruneVolumes(button) {
 // ── Package entry point ──────────────────────────────────────────────────────
 export async function render(container, ctx) {
     _ctx = ctx;
+    // #176 — window-width responsiveness: the package renders as a blob module
+    // inside a resizable ethos-nas window (MIN_WIN_W = 400 px), so the compact
+    // shell must key on the WINDOW width, not the browser viewport. Declare the
+    // mount element as a named inline-size container (`dk-window`); the width
+    // breakpoint in STYLE is a @container query. Pattern: backup-manager #170
+    // (`bm-window`), skill package-ui "Window-width responsiveness".
+    container.style.containerType = 'inline-size';
+    container.style.containerName = 'dk-window';
     ctx.log('info', 'Docker Manager opened');
     await renderDockerApp(container);
 }
