@@ -4,11 +4,77 @@ const STYLE = `
 .sh-root,.sh-root *{box-sizing:border-box}.sh-root button,.sh-root input,.sh-root select{font:inherit}.sh-side{flex:none;width:218px;display:flex;flex-direction:column;gap:16px;padding:20px 14px;border-right:1px solid var(--sh-border);background:var(--sh-side-bg);overflow-y:auto}.sh-brand{display:flex;align-items:center;gap:10px;padding:0 8px}.sh-brand-icon{font-size:26px;line-height:1}.sh-brand strong{display:block;font-size:14px}.sh-brand small{display:block;color:var(--sh-muted);font-size:10px}.sh-nav{display:flex;flex-direction:column;gap:2px}.sh-nav-item{display:block;width:100%;padding:9px 11px;border:0;border-radius:9px;background:transparent;color:var(--sh-muted);font-size:12px;font-weight:600;text-align:left;cursor:pointer}.sh-nav-item:hover,.sh-nav-item.is-active{background:var(--sh-accent-soft);color:var(--sh-text)}.sh-nav-item:focus-visible,.sh-btn:focus-visible,.sh-input:focus-visible{outline:2px solid var(--sh-accent);outline-offset:2px}.sh-side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:0 8px}.sh-side-note{color:var(--sh-muted);font-size:10px;line-height:1.6}.sh-pill{align-self:flex-start;padding:5px 10px;border:1px solid var(--sh-border);border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap}.sh-pill.ready{color:var(--sh-green);border-color:var(--sh-green-border);background:var(--sh-green-soft)}.sh-pill.starting{color:var(--sh-amber);border-color:var(--sh-amber-border);background:var(--sh-amber-soft)}.sh-pill.offline{color:var(--sh-red);border-color:var(--sh-red-border);background:var(--sh-red-soft)}.sh-main{flex:1;min-width:0;overflow-y:auto;padding:24px 28px 32px}.sh-main h1{margin:0;font-size:clamp(22px,3.4vw,30px)}.sh-sub{margin:4px 0 0;color:var(--sh-muted);font-size:12px;line-height:1.5}.sh-status{min-height:18px;margin:12px 0 0;color:var(--sh-accent);font-size:12px;font-weight:600}.sh-status.error{color:var(--sh-red)}.sh-status.warn{color:var(--sh-amber)}.sh-view{display:flex;flex-direction:column;gap:14px;margin-top:16px}.sh-panel{padding:17px 18px;border:1px solid var(--sh-border);border-radius:15px;background:var(--sh-panel)}.sh-panel h2{margin:0 0 4px;font-size:13px}.sh-muted{margin:0;color:var(--sh-muted);font-size:11px;line-height:1.55}.sh-startup{padding:9px 11px;border:1px solid var(--sh-amber-border);border-radius:9px;background:var(--sh-amber-soft);color:var(--sh-muted);font-size:11px;line-height:1.55}.sh-toolbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.sh-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sh-btn{padding:8px 13px;border:1px solid var(--sh-border);border-radius:9px;background:var(--sh-surface);color:var(--sh-text);font-size:11px;font-weight:600;cursor:pointer}.sh-btn:hover:not(:disabled){border-color:var(--sh-accent)}.sh-btn:disabled{opacity:.5;cursor:not-allowed}.sh-btn.primary{border-color:var(--sh-accent-border);background:var(--sh-accent-soft)}.sh-btn.danger{border-color:var(--sh-red-border);color:var(--sh-red)}.sh-btn.small{padding:4px 9px;font-size:10px}.sh-label{display:block;margin-bottom:7px;color:var(--sh-muted);font-size:10px;text-transform:uppercase}.sh-input{width:100%;min-width:0;padding:9px 11px;border:1px solid var(--sh-border);border-radius:9px;background:var(--sh-input);color:var(--sh-text);font:12px ui-monospace,SFMono-Regular,Menlo,monospace}.sh-fields{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.sh-field{display:flex;flex-direction:column;gap:6px;margin-top:14px}.sh-field.full{grid-column:1/-1}.sh-checkline{display:flex;align-items:center;gap:8px;color:var(--sh-text);font-size:12px}.sh-checkline input{accent-color:var(--sh-accent)}.sh-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--sh-border)}.sh-table{width:100%;border-collapse:collapse;font-size:11px}.sh-table th,.sh-table td{padding:8px 9px;border-bottom:1px solid var(--sh-border);text-align:left;vertical-align:top}.sh-table th{color:var(--sh-muted);font-size:9px;text-transform:uppercase;white-space:nowrap}.sh-table tbody tr:last-child td{border-bottom:0}.sh-table td.path{font:12px ui-monospace,monospace;word-break:break-all}.sh-table td.actions{text-align:right;white-space:nowrap}.sh-scroll{overflow-x:auto;margin-top:12px}.sh-tag{display:inline-flex;padding:3px 8px;border:1px solid var(--sh-accent-border);border-radius:999px;background:var(--sh-accent-soft);color:var(--sh-accent);font:10px ui-monospace,monospace;white-space:nowrap}.sh-tag.ok{border-color:var(--sh-green-border);background:var(--sh-green-soft);color:var(--sh-green)}.sh-tag.warn{border-color:var(--sh-amber-border);background:var(--sh-amber-soft);color:var(--sh-amber)}.sh-tag.bad{border-color:var(--sh-red-border);background:var(--sh-red-soft);color:var(--sh-red)}.sh-empty{padding:24px;border:1px dashed var(--sh-border);border-radius:11px;color:var(--sh-muted);font-size:11px;text-align:center}.sh-error-card{border-color:var(--sh-red-border)}.sh-retry{margin-top:12px}.sh-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.sh-summary>div{padding:11px;border:1px solid var(--sh-border);border-radius:10px;background:var(--sh-surface)}.sh-summary span{display:block;margin-bottom:4px;color:var(--sh-muted);font-size:9px;text-transform:uppercase}.sh-summary strong{font-size:20px;font-variant-numeric:tabular-nums}.sh-error{min-height:16px;color:var(--sh-red);font-size:11px}.sh-select{min-height:120px}.sh-pathrow{display:flex;gap:8px}.sh-pathrow .sh-input{flex:1}
 @media(max-width:780px){.sh-root{flex-direction:column}.sh-side{width:auto;flex-direction:row;align-items:center;gap:10px;padding:10px 12px;border-right:0;border-bottom:1px solid var(--sh-border);overflow-x:auto}.sh-brand{padding:0}.sh-brand small,.sh-side-note{display:none}.sh-nav{flex-direction:row}.sh-nav-item{white-space:nowrap}.sh-side-foot{margin:0 0 0 auto;padding:0}.sh-main{padding:16px}.sh-fields,.sh-summary{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.sh-root *{transition:none!important;animation:none!important}}
+/* package-ui table sorting standard (#193/#200): .sh-sort copies the
+   ethos-cleaner .dc-sort reference — inherit header typography, typed
+   :focus-visible ring on the package accent token. */
+.sh-table th .sh-sort{border:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;padding:0}
+.sh-table th .sh-sort:focus-visible{outline:2px solid var(--sh-accent);outline-offset:2px}
+.sh-table th[aria-sort="ascending"] .sh-sort::after{content:' ↑'}
+.sh-table th[aria-sort="descending"] .sh-sort::after{content:' ↓'}
 `;
 
 const VIEWS = { shares: 'Shares', accounts: 'Samba users', nfs: 'NFS exports' };
 const esc = (ctx, value) => ctx.escape.html(String(value ?? ''));
 const attr = (ctx, value) => ctx.escape.attr(String(value ?? ''));
+
+// ---------------------------------------------------------------------------
+// Client-side sorting over the loaded rows (package-ui table sorting
+// standard, ethos-packages#193/#200): sortable headers with aria-sort;
+// .sh-sort copies the ethos-cleaner .dc-sort style. Pure comparators so the
+// guard test can drive them through a Node hook without touching the DOM.
+// Escape hatch (fixed small system lists, per the SKILL): the "Available
+// groups" panel is a tag cloud, not a table — it stays unsorted on purpose.
+// ---------------------------------------------------------------------------
+function shareMode(share) {
+    return share.read_only ? 'Read-only' : share.guest_ok ? 'Guest' : 'User access';
+}
+function shareRules(share) {
+    const aclCount = (share.read_users || []).length + (share.write_users || []).length;
+    return aclCount ? `${aclCount} ACLs` : share.valid_users || 'Default';
+}
+function sortShares(shares, sort) {
+    const list = [...(shares || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'name') cmp = String(a.name || '').localeCompare(String(b.name || ''));
+        else if (sort.key === 'path') cmp = String(a.path || '').localeCompare(String(b.path || ''));
+        else if (sort.key === 'access') cmp = shareMode(a).localeCompare(shareMode(b));
+        else if (sort.key === 'rules') cmp = shareRules(a).localeCompare(shareRules(b));
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
+}
+function sortUsers(users, sort) {
+    const list = [...(users || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'username') cmp = String(a.username || '').localeCompare(String(b.username || ''));
+        else if (sort.key === 'samba') cmp = a.samba_enabled === b.samba_enabled ? 0 : (a.samba_enabled ? -1 : 1);
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
+}
+function sortExports(exports, sort) {
+    const list = [...(exports || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'path') cmp = String(a.path || '').localeCompare(String(b.path || ''));
+        else if (sort.key === 'clients') cmp = String((a.clients || []).join(', ')).localeCompare(String((b.clients || []).join(', ')));
+        else if (sort.key === 'status') { const onA = a.enabled !== false; const onB = b.enabled !== false; cmp = onA === onB ? 0 : (onA ? -1 : 1); }
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
+}
+function sortTh(table, key, label, activeKey, dir) {
+    const active = activeKey === key;
+    const aria = active ? (dir === 1 ? 'ascending' : 'descending') : 'none';
+    return `<th aria-sort="${aria}"><button class="sh-sort" type="button"
+        data-action="table-sort" data-table="${table}" data-sort="${key}"
+        data-testid="sh-${table}-sort-${key}">${label}</button></th>`;
+}
 
 async function api(ctx, path, options = {}) {
     const response = await ctx.apiFetch(path, options);
@@ -39,6 +105,8 @@ export async function render(container, ctx) {
         accountsState: 'idle', accountsLoaded: false, accountsError: '',
         // NFS exports view (#146): the same load-state discipline as shares/accounts.
         nfs: { exports: [], status: null }, nfsState: 'idle', nfsLoaded: false, nfsError: '',
+        // Table sorting state (#200): same key toggles direction, new key ascends.
+        sharesSort: { key: 'name', dir: 1 }, accountsSort: { key: 'username', dir: 1 }, nfsSort: { key: 'path', dir: 1 },
     };
     const root = document.createElement('div');
     root.className = 'sh-root';
@@ -184,10 +252,9 @@ export async function render(container, ctx) {
         const guests = state.shares.filter((share) => share.guest_ok).length;
         viewRoot.innerHTML = `${dependencyBanner()}<section class="sh-summary"><div><span>Shares</span><strong>${total}</strong></div><div><span>Writable</span><strong>${writable}</strong></div><div><span>Guest access</span><strong>${guests}</strong></div><div><span>Service</span><strong>${state.status?.active ? 'Active' : 'Inactive'}</strong></div></section>
             <section class="sh-panel"><div class="sh-toolbar"><div><h2>Configured shares</h2><p class="sh-muted">Changes are validated before Samba applies them.</p></div><div class="sh-row"><button class="sh-btn" type="button" data-action="refresh" data-testid="shares-refresh">Refresh</button><button class="sh-btn primary" type="button" data-action="add-share" data-testid="shares-add" ${state.status?.samba_installed === false ? 'disabled' : ''}>Add share</button></div></div>
-            ${total ? `<div class="sh-scroll"><table class="sh-table"><thead><tr><th>Name</th><th>Path</th><th>Access</th><th>Rules</th><th>Actions</th></tr></thead><tbody>${state.shares.map((share) => {
-                const mode = share.read_only ? 'Read-only' : share.guest_ok ? 'Guest' : 'User access';
-                const aclCount = (share.read_users || []).length + (share.write_users || []).length;
-                const rules = aclCount ? `${aclCount} ACLs` : share.valid_users || 'Default';
+            ${total ? `<div class="sh-scroll"><table class="sh-table"><thead><tr>${sortTh('shares', 'name', 'Name', state.sharesSort.key, state.sharesSort.dir)}${sortTh('shares', 'path', 'Path', state.sharesSort.key, state.sharesSort.dir)}${sortTh('shares', 'access', 'Access', state.sharesSort.key, state.sharesSort.dir)}${sortTh('shares', 'rules', 'Rules', state.sharesSort.key, state.sharesSort.dir)}<th>Actions</th></tr></thead><tbody>${sortShares(state.shares, state.sharesSort).map((share) => {
+                const mode = shareMode(share);
+                const rules = shareRules(share);
                 return `<tr data-testid="shares-row-${attr(ctx, share.name)}"><td><strong>${esc(ctx, share.name)}</strong><div class="sh-muted">${esc(ctx, share.comment || '')}</div></td><td class="path">${esc(ctx, share.path)}</td><td><span class="sh-tag ${share.read_only ? 'warn' : share.guest_ok ? 'bad' : 'ok'}">${mode}</span></td><td>${esc(ctx, rules)}</td><td class="actions"><button class="sh-btn small" type="button" data-action="edit-share" data-name="${attr(ctx, share.name)}" data-testid="shares-edit-${attr(ctx, share.name)}">Edit</button> <button class="sh-btn small danger" type="button" data-action="delete-share" data-name="${attr(ctx, share.name)}" data-testid="shares-delete-${attr(ctx, share.name)}">Delete</button></td></tr>`;
             }).join('')}</tbody></table></div>` : '<div class="sh-empty" data-testid="shares-empty"><strong>No shares configured</strong>Create a share to make a NAS folder available over SMB.</div>'}</section>`;
     }
@@ -213,7 +280,7 @@ export async function render(container, ctx) {
         const enabled = users.filter((user) => user.samba_enabled).length;
         viewRoot.innerHTML = `${dependencyBanner()}<section class="sh-summary"><div><span>Linux users</span><strong>${users.length}</strong></div><div><span>Samba enabled</span><strong>${enabled}</strong></div><div><span>Available groups</span><strong>${state.accounts.groups.length}</strong></div><div><span>Account scope</span><strong>Existing</strong></div></section>
             <section class="sh-panel"><div class="sh-toolbar"><div><h2>Existing Linux accounts</h2><p class="sh-muted">Manage Samba credentials without changing Linux accounts.</p></div><button class="sh-btn" type="button" data-action="refresh" data-testid="accounts-refresh">Refresh</button></div>
-            ${users.length ? `<div class="sh-scroll"><table class="sh-table"><thead><tr><th>User</th><th>Samba</th><th>Actions</th></tr></thead><tbody>${users.map((user) => `<tr data-testid="samba-user-${attr(ctx, user.username)}"><td><strong>${esc(ctx, user.username)}</strong></td><td><span class="sh-tag ${user.samba_enabled ? 'ok' : 'warn'}">${user.samba_enabled ? 'Enabled' : 'Not enabled'}</span></td><td class="actions"><button class="sh-btn small" type="button" data-action="set-password" data-name="${attr(ctx, user.username)}" data-testid="samba-password-${attr(ctx, user.username)}">${user.samba_enabled ? 'Reset password' : 'Enable SMB'}</button>${user.samba_enabled ? ` <button class="sh-btn small danger" type="button" data-action="remove-account" data-name="${attr(ctx, user.username)}" data-testid="samba-remove-${attr(ctx, user.username)}">Remove SMB</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="sh-empty">No eligible Linux accounts were found.</div>'}</section>
+            ${users.length ? `<div class="sh-scroll"><table class="sh-table"><thead><tr>${sortTh('accounts', 'username', 'User', state.accountsSort.key, state.accountsSort.dir)}${sortTh('accounts', 'samba', 'Samba', state.accountsSort.key, state.accountsSort.dir)}<th>Actions</th></tr></thead><tbody>${sortUsers(users, state.accountsSort).map((user) => `<tr data-testid="samba-user-${attr(ctx, user.username)}"><td><strong>${esc(ctx, user.username)}</strong></td><td><span class="sh-tag ${user.samba_enabled ? 'ok' : 'warn'}">${user.samba_enabled ? 'Enabled' : 'Not enabled'}</span></td><td class="actions"><button class="sh-btn small" type="button" data-action="set-password" data-name="${attr(ctx, user.username)}" data-testid="samba-password-${attr(ctx, user.username)}">${user.samba_enabled ? 'Reset password' : 'Enable SMB'}</button>${user.samba_enabled ? ` <button class="sh-btn small danger" type="button" data-action="remove-account" data-name="${attr(ctx, user.username)}" data-testid="samba-remove-${attr(ctx, user.username)}">Remove SMB</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="sh-empty">No eligible Linux accounts were found.</div>'}</section>
             <section class="sh-panel"><h2>Available groups</h2><p class="sh-muted">Use <code>@group</code> entries in the share access rules.</p><div class="sh-row sh-groups">${state.accounts.groups.map((group) => `<span class="sh-tag">@${esc(ctx, group.name)}</span>`).join('') || '<span class="sh-muted">No eligible groups found.</span>'}</div></section>`;
     }
 
@@ -232,7 +299,7 @@ export async function render(container, ctx) {
         const serverLabel = status.nfs_installed === false ? 'Missing' : status.active ? 'Active' : 'Inactive';
         viewRoot.innerHTML = `${nfsDependencyBanner()}<section class="sh-summary"><div><span>Exports</span><strong>${exports.length}</strong></div><div><span>Enabled</span><strong>${enabled}</strong></div><div><span>Server</span><strong>${serverLabel}</strong></div><div><span>Kernel</span><strong>${status.kernel_ready ? 'Ready' : 'Not ready'}</strong></div></section>
             <section class="sh-panel"><div class="sh-toolbar"><div><h2>NFS exports</h2><p class="sh-muted">Changes are validated and applied with exportfs; the exported directories themselves are never touched.</p></div><div class="sh-row"><button class="sh-btn" type="button" data-action="refresh" data-testid="nfs-refresh">Refresh</button><button class="sh-btn primary" type="button" data-action="add-nfs" data-testid="nfs-add" ${status.nfs_installed === false ? 'disabled' : ''}>Add export</button></div></div>
-            ${exports.length ? `<div class="sh-scroll"><table class="sh-table"><thead><tr><th>Path</th><th>Clients</th><th>Status</th><th>Actions</th></tr></thead><tbody>${exports.map((item) => {
+            ${exports.length ? `<div class="sh-scroll"><table class="sh-table"><thead><tr>${sortTh('nfs', 'path', 'Path', state.nfsSort.key, state.nfsSort.dir)}${sortTh('nfs', 'clients', 'Clients', state.nfsSort.key, state.nfsSort.dir)}${sortTh('nfs', 'status', 'Status', state.nfsSort.key, state.nfsSort.dir)}<th>Actions</th></tr></thead><tbody>${sortExports(exports, state.nfsSort).map((item) => {
                 const on = item.enabled !== false;
                 return `<tr data-testid="nfs-row-${attr(ctx, item.id)}"><td class="path">${esc(ctx, item.path)}</td><td>${(item.clients || []).map((client) => `<span class="sh-tag">${esc(ctx, client)}</span>`).join(' ')}</td><td><span class="sh-tag ${on ? 'ok' : 'warn'}">${on ? 'Enabled' : 'Disabled'}</span></td><td class="actions"><button class="sh-btn small" type="button" data-action="toggle-nfs" data-id="${attr(ctx, item.id)}" data-enabled="${on ? '0' : '1'}" data-testid="nfs-toggle-${attr(ctx, item.id)}">${on ? 'Disable' : 'Enable'}</button> <button class="sh-btn small" type="button" data-action="edit-nfs" data-id="${attr(ctx, item.id)}" data-testid="nfs-edit-${attr(ctx, item.id)}">Edit</button> <button class="sh-btn small danger" type="button" data-action="delete-nfs" data-id="${attr(ctx, item.id)}" data-path="${attr(ctx, item.path)}" data-testid="nfs-delete-${attr(ctx, item.id)}">Delete</button></td></tr>`;
             }).join('')}</tbody></table></div>` : '<div class="sh-empty" data-testid="nfs-empty"><strong>No NFS exports</strong>Add an export to share a NAS folder with specific clients over NFS.</div>'}</section>`;
@@ -447,6 +514,16 @@ export async function render(container, ctx) {
                     await loadNfs();
                 }
                 renderView();
+            } else if (action === 'table-sort') {
+                // package-ui table sorting standard (#193/#200): same key toggles
+                // direction, a new key starts ascending.
+                const sortState = state[`${button.dataset.table}Sort`];
+                if (sortState) {
+                    const key = button.dataset.sort;
+                    if (sortState.key === key) sortState.dir *= -1;
+                    else { sortState.key = key; sortState.dir = 1; }
+                    renderView();
+                }
             } else if (action === 'refresh') await refresh();
             else if (action === 'add-share') {
                 if (!state.accountsLoaded) await loadAccounts();
