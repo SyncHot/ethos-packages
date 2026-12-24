@@ -210,6 +210,36 @@ const STYLE = `
 .ms-def { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--ms-border); background: var(--ms-surface); }
 .ms-def-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--ms-muted); font-weight: 700; }
 .ms-def-value { margin-top: 4px; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.ms-wizard-steps { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 16px; }
+.ms-wizard-step { display: flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 999px; border: 1px solid var(--ms-border); background: var(--ms-surface); color: var(--ms-muted); font-size: 10px; font-weight: 700; }
+.ms-wizard-step.is-current { color: var(--ms-accent); border-color: var(--ms-accent-border); background: var(--ms-accent-soft); }
+.ms-wizard-step.is-done { color: var(--ms-green); border-color: var(--ms-green-border); background: var(--ms-green-soft); }
+.ms-wizard-dot { width: 17px; height: 17px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; border: 1px solid currentColor; }
+.ms-field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 10px; }
+.ms-field { display: flex; flex-direction: column; gap: 5px; }
+.ms-field label { font-size: 11px; font-weight: 700; color: var(--ms-text); }
+.ms-input, .ms-select { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--ms-border); background: var(--ms-input-bg); color: var(--ms-text); font: inherit; font-size: 12px; }
+.ms-input:focus, .ms-select:focus { outline: 2px solid var(--ms-accent-border); outline-offset: 1px; }
+.ms-input:disabled, .ms-select:disabled { opacity: 0.6; cursor: not-allowed; }
+.ms-help { margin: 8px 0 0; color: var(--ms-muted); font-size: 11px; line-height: 1.55; }
+.ms-notice { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--ms-border); background: var(--ms-surface); font-size: 11px; line-height: 1.55; }
+.ms-notice.is-ok { color: var(--ms-green); background: var(--ms-green-soft); border-color: var(--ms-green-border); }
+.ms-notice.is-warn { color: var(--ms-amber); background: var(--ms-amber-soft); border-color: var(--ms-amber-border); }
+.ms-notice.is-error { color: var(--ms-red); background: var(--ms-red-soft); border-color: var(--ms-red-border); }
+.ms-guide { margin-top: 10px; padding: 13px 15px; border-radius: 12px; border: 1px solid var(--ms-border); background: var(--ms-surface); }
+.ms-guide h3 { margin: 0 0 4px; font-size: 12px; }
+.ms-guide p { margin: 0 0 8px; color: var(--ms-muted); font-size: 11px; line-height: 1.55; }
+.ms-guide ol { margin: 0; padding-left: 20px; color: var(--ms-text); font-size: 11px; line-height: 1.65; }
+.ms-guide li + li { margin-top: 4px; }
+.ms-records { margin-top: 10px; }
+.ms-records .ms-code { display: block; max-width: 320px; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; line-height: 1.45; }
+.ms-step-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--ms-border); }
+.ms-step-actions .ms-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.ms-step-actions .ms-btn.primary { min-width: 120px; }
+.ms-review { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-top: 10px; }
+.ms-review-item { padding: 9px 11px; border-radius: 9px; border: 1px solid var(--ms-border); background: var(--ms-surface); }
+.ms-review-item span { display: block; font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--ms-muted); font-weight: 700; }
+.ms-review-item strong { display: block; margin-top: 3px; font-size: 12px; overflow-wrap: anywhere; }
 @media (max-width: 780px) {
     .ms-root { flex-direction: column; }
     .ms-side { width: auto; flex-direction: row; align-items: center; border-right: none; border-bottom: 1px solid var(--ms-border); padding: 12px 14px; gap: 10px; }
@@ -232,13 +262,40 @@ function esc(value) {
 
 export function render(container, ctx) {
     const state = {
-        view: 'overview',
+        view: 'wizard',
         config: null,
         mailboxes: [],
         status: 'starting',
         note: 'Connecting to the mail directory service…',
         error: '',
+        wizardLoaded: false,
+        wizard: {
+            step: 1,
+            domain: '',
+            hostname: '',
+            provider: 'selfhosted',
+            relay_host: '',
+            relay_port: '587',
+            relay_user: '',
+            relay_password: '',
+            public_ip: '',
+            has_proxy: false,
+            providers: [],
+            dns: null,
+            dnsLoading: false,
+            settings: null,
+            values: {},
+            admin: true,
+            adminError: '',
+            saving: false,
+            saveMessage: '',
+            saveError: '',
+            validation: '',
+        },
     };
+    try {
+        state.wizard.has_proxy = localStorage.getItem('ms-has-proxy') === '1';
+    } catch { /* private mode / test env */ }
 
     const style = document.createElement('style');
     style.textContent = STYLE;
@@ -249,15 +306,16 @@ export function render(container, ctx) {
         <aside class="ms-side">
             <div class="ms-brand">
                 <span class="ms-brand-icon" aria-hidden="true">✉️</span>
-                <div><strong>EthOS Mail Server</strong><small>EthOS package · v1.0.0</small></div>
+                <div><strong>EthOS Mail Server</strong><small>EthOS package · v1.1.0</small></div>
             </div>
             <nav class="ms-nav" aria-label="Mail Server sections">
-                <button class="ms-nav-item is-active" type="button" data-view="overview" data-testid="ms-nav-overview">Overview</button>
+                <button class="ms-nav-item is-active" type="button" data-view="wizard" data-testid="ms-nav-wizard">Setup wizard</button>
+                <button class="ms-nav-item" type="button" data-view="overview" data-testid="ms-nav-overview">Overview</button>
                 <button class="ms-nav-item" type="button" data-view="mailboxes" data-testid="ms-nav-mailboxes">Mailboxes</button>
             </nav>
             <div class="ms-side-foot">
                 <span class="ms-pill starting" role="status" aria-live="polite" data-testid="ms-pill">Starting…</span>
-                <span class="ms-side-note" data-testid="ms-side-note">Read-only view of the docker-mailserver instance.</span>
+                <span class="ms-side-note" data-testid="ms-side-note">Read-only view + setup wizard for docker-mailserver.</span>
             </div>
         </aside>
         <main class="ms-main">
@@ -277,6 +335,12 @@ export function render(container, ctx) {
     const statusEl = $('[data-testid="ms-status"]');
     const titleEl = $('[data-testid="ms-title"]');
     const subtitleEl = $('[data-testid="ms-subtitle"]');
+
+    function setViewMarkup(html) {
+        // Wizard markup is built from esc()'d values; parse it in an inert range
+        // and mount the nodes instead of assigning innerHTML directly.
+        viewEl.replaceChildren(document.createRange().createContextualFragment(html));
+    }
 
     function setStatus(kind, text) {
         state.status = kind;
@@ -406,8 +470,424 @@ export function render(container, ctx) {
         if (refreshBtn) refreshBtn.addEventListener('click', () => load());
     }
 
+    function providerById(id) {
+        const providers = (state.wizard.providers || []);
+        return providers.find((item) => item.id === id) || providers[0] || {
+            id: 'selfhosted', label: 'Własny serwer (bez relay)', host: '', port: 587,
+            spf_include: '', imap: '',
+            note: 'Poczta wysyłana bezpośrednio z NAS. Wymaga publicznego IP, otwartego portu 25 i rekordu PTR.',
+        };
+    }
+
+    function onProviderChange(value) {
+        const w = state.wizard;
+        const previous = providerById(w.provider);
+        const next = providerById(value);
+        w.provider = next.id;
+        if (next.id === 'selfhosted') {
+            w.relay_host = '';
+            w.relay_user = '';
+            w.relay_password = '';
+            w.relay_port = '587';
+            return;
+        }
+        if (next.host) {
+            w.relay_host = next.host;
+        } else if (previous.host && w.relay_host === previous.host) {
+            w.relay_host = '';
+        }
+        w.relay_port = String(next.port || 587);
+    }
+
+    function applyWizardDefaults(payload) {
+        const w = state.wizard;
+        const cfg = (payload && payload.config) || {};
+        const relay = cfg.relay || {};
+        const values = w.values || {};
+        const pick = (key, fallback) => {
+            const value = values[key];
+            return value !== undefined && value !== null && String(value).trim() !== '' ? String(value) : fallback;
+        };
+        w.domain = pick('mail_domain', cfg.domain || 'ethos.lan');
+        w.hostname = pick('mail_hostname', cfg.hostname || `mail.${w.domain}`);
+        w.provider = pick('mail_relay_provider', relay.provider || 'selfhosted');
+        w.relay_host = pick('mail_relay_host', relay.host || '');
+        w.relay_port = pick('mail_relay_port', String(relay.port || 587));
+        w.relay_user = pick('mail_relay_user', relay.user || '');
+        w.relay_password = '';
+        w.public_ip = pick('mail_public_ip', cfg.public_ip || '');
+        if (Array.isArray(payload && payload.providers)) w.providers = payload.providers;
+        if (!w.providers.length) {
+            w.providers = [{ id: 'selfhosted', label: 'Własny serwer (bez relay)', host: '', port: 587, spf_include: '', imap: '', note: '' }];
+        }
+        if (!providerById(w.provider) || providerById(w.provider).id !== w.provider) w.provider = 'selfhosted';
+        w.dns = null;
+        w.validation = '';
+    }
+
+    async function loadCoreSettings() {
+        const w = state.wizard;
+        if (!ctx || typeof ctx.apiJsonFetch !== 'function') {
+            w.admin = false;
+            w.adminError = 'Brak połączenia z API ustawień EthOS — konfigurację można zapisać w Package Center → Settings.';
+            return;
+        }
+        try {
+            const pkgId = encodeURIComponent((ctx.pkg && ctx.pkg.id) || 'mail-server');
+            const info = await ctx.apiJsonFetch(`/api/packages/${pkgId}/settings`);
+            w.settings = (info && Array.isArray(info.settings)) ? info.settings : [];
+            w.values = (info && info.values && typeof info.values === 'object') ? info.values : {};
+            w.admin = true;
+            w.adminError = '';
+        } catch (error) {
+            w.admin = false;
+            w.settings = null;
+            w.values = {};
+            const message = String(error?.detail || error?.message || error || '');
+            const status = Number(error?.status);
+            w.adminError = (status === 403 || /403|forbidden|admin|uprawnie/i.test(message))
+                ? 'Tylko administrator może zapisać konfigurację. Możesz obejrzeć checklistę DNS i instrukcje poniżej.'
+                : `Nie udało się odczytać ustawień pakietu: ${message}`;
+        }
+    }
+
+    async function fetchWizardData() {
+        try {
+            return await api('api/wizard');
+        } catch (error) {
+            const config = await api('api/config');
+            return { config, providers: [], records: [], reverse_proxy: {}, dkim: [] };
+        }
+    }
+
+    async function loadDnsPreview() {
+        const w = state.wizard;
+        const key = [w.domain, w.hostname, w.provider, w.public_ip].join('|');
+        if (w.dns && w.dns.key === key) return;
+        w.dnsLoading = true;
+        try {
+            const params = new URLSearchParams({
+                domain: w.domain.trim().toLowerCase(),
+                hostname: w.hostname.trim().toLowerCase(),
+                provider: w.provider,
+                public_ip: w.public_ip.trim(),
+            });
+            const data = await api(`api/dns?${params.toString()}`);
+            w.dns = {
+                key,
+                records: Array.isArray(data?.records) ? data.records : [],
+                reverse_proxy: data?.reverse_proxy || {},
+            };
+        } catch (error) {
+            w.dns = { key, records: [], reverse_proxy: {}, error: String(error?.message || error || 'unknown error') };
+        } finally {
+            w.dnsLoading = false;
+        }
+        if (state.view === 'wizard' && (state.wizard.step === 3 || state.wizard.step === 4)) renderWizard();
+    }
+
+    function validateWizardStep(step) {
+        const w = state.wizard;
+        const domain = w.domain.trim().toLowerCase();
+        const hostname = w.hostname.trim().toLowerCase();
+        const fqdn = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+        if (step === 1) {
+            if (!domain || !fqdn.test(domain)) return 'Podaj poprawną domenę poczty, np. example.com.';
+            if (!hostname || !fqdn.test(hostname)) return 'Podaj poprawny FQDN serwera poczty, np. mail.example.com.';
+        }
+        if (step === 2 && w.provider !== 'selfhosted') {
+            if (!w.relay_host.trim()) return 'Podaj host SMTP relay wybranego providera.';
+            const port = Number(w.relay_port);
+            if (!Number.isInteger(port) || port < 1 || port > 65535) return 'Port relay musi być liczbą z zakresu 1–65535.';
+            if (!w.relay_user.trim()) return 'Podaj użytkownika SMTP relay (zwykle pełny adres e-mail).';
+        }
+        return '';
+    }
+
+    async function saveWizard() {
+        const w = state.wizard;
+        for (let step = 1; step <= 2; step += 1) {
+            const error = validateWizardStep(step);
+            if (error) {
+                w.step = step;
+                w.validation = error;
+                renderWizard();
+                return;
+            }
+        }
+        if (!w.admin) {
+            w.saveError = 'Tylko administrator może zapisać konfigurację pakietu.';
+            renderWizard();
+            return;
+        }
+        if (!ctx || typeof ctx.apiJsonFetch !== 'function') {
+            w.saveError = 'Brak połączenia z API ustawień EthOS — użyj Package Center → Settings.';
+            renderWizard();
+            return;
+        }
+        const values = {
+            mail_domain: w.domain.trim().toLowerCase(),
+            mail_hostname: w.hostname.trim().toLowerCase(),
+            mail_relay_provider: w.provider,
+            mail_relay_host: w.provider === 'selfhosted' ? '' : w.relay_host.trim(),
+            mail_relay_port: w.provider === 'selfhosted' ? '587' : String(w.relay_port).trim(),
+            mail_relay_user: w.provider === 'selfhosted' ? '' : w.relay_user.trim(),
+            mail_relay_password: w.provider !== 'selfhosted' ? w.relay_password.trim() : '',
+            mail_public_ip: w.public_ip.trim(),
+        };
+        if (!values.mail_relay_password) delete values.mail_relay_password;
+        w.saving = true;
+        w.saveError = '';
+        w.saveMessage = '';
+        w.validation = '';
+        renderWizard();
+        try {
+            const pkgId = encodeURIComponent((ctx.pkg && ctx.pkg.id) || 'mail-server');
+            const result = await ctx.apiJsonFetch(`/api/packages/${pkgId}/settings`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ values }),
+            });
+            w.saving = false;
+            w.relay_password = '';
+            w.dns = null;
+            w.saveMessage = (result && result.changed)
+                ? `Zapisano ustawienia${result.recreated ? ' — kontenery są odtwarzane' : ''}.`
+                : 'Ustawienia bez zmian.';
+            await load();
+            renderWizard();
+        } catch (error) {
+            w.saving = false;
+            w.saveError = String(error?.detail || error?.message || error || 'unknown error');
+            renderWizard();
+        }
+    }
+
+    function renderWizard() {
+        const w = state.wizard;
+        const step = Math.max(1, Math.min(4, Number(w.step) || 1));
+        w.step = step;
+        const providers = (w.providers && w.providers.length) ? w.providers : [providerById('selfhosted')];
+        const provider = providerById(w.provider);
+        const titles = ['Domena i hostname', 'Dostarczanie i relay', 'Checklista DNS', 'Reverse proxy'];
+        titleEl.textContent = 'Setup wizard';
+        subtitleEl.textContent = `Krok ${step} z 4 — ${titles[step - 1]}`;
+
+        const stepBar = [
+            { n: 1, label: 'Domena' },
+            { n: 2, label: 'Dostarczanie' },
+            { n: 3, label: 'DNS' },
+            { n: 4, label: 'Reverse proxy' },
+        ].map((item) => `
+            <span class="ms-wizard-step${step === item.n ? ' is-current' : ''}${step > item.n ? ' is-done' : ''}">
+                <span class="ms-wizard-dot">${step > item.n ? '✓' : item.n}</span>${esc(item.label)}
+            </span>`).join('');
+
+        let body = '';
+        if (step === 1) {
+            body = `
+                <div class="ms-field-grid">
+                    <div class="ms-field">
+                        <label for="ms-w-domain">Domena poczty</label>
+                        <input id="ms-w-domain" class="ms-input" data-w-field="mail_domain" data-testid="ms-w-domain" value="${esc(w.domain)}" placeholder="example.com" autocomplete="off">
+                    </div>
+                    <div class="ms-field">
+                        <label for="ms-w-hostname">FQDN serwera poczty</label>
+                        <input id="ms-w-hostname" class="ms-input" data-w-field="mail_hostname" data-testid="ms-w-hostname" value="${esc(w.hostname)}" placeholder="mail.example.com" autocomplete="off">
+                    </div>
+                    <div class="ms-field">
+                        <label for="ms-w-public-ip">Publiczny IP NAS (opcjonalnie)</label>
+                        <input id="ms-w-public-ip" class="ms-input" data-w-field="mail_public_ip" data-testid="ms-w-public-ip" value="${esc(w.public_ip)}" placeholder="203.0.113.10" autocomplete="off">
+                    </div>
+                </div>
+                <p class="ms-help">Pierwsza skrzynka instalacyjna: <code>admin@${esc(w.domain || 'twoja-domena')}</code>. Domena i hostname trafiają do Postfix/Dovecot po zapisie (recreate kontenerów).</p>`;
+        } else if (step === 2) {
+            body = `
+                <div class="ms-field-grid">
+                    <div class="ms-field">
+                        <label for="ms-w-provider">Tryb dostarczania</label>
+                        <select id="ms-w-provider" class="ms-select" data-w-field="mail_relay_provider" data-testid="ms-w-provider">
+                            ${providers.map((item) => `<option value="${esc(item.id)}"${item.id === w.provider ? ' selected' : ''}>${esc(item.label)}</option>`).join('')}
+                        </select>
+                    </div>
+                    ${w.provider !== 'selfhosted' ? `
+                    <div class="ms-field">
+                        <label for="ms-w-relay-host">Host SMTP relay</label>
+                        <input id="ms-w-relay-host" class="ms-input" data-w-field="mail_relay_host" data-testid="ms-w-relay-host" value="${esc(w.relay_host)}" placeholder="ssl0.ovh.net" autocomplete="off">
+                    </div>
+                    <div class="ms-field">
+                        <label for="ms-w-relay-port">Port SMTP relay</label>
+                        <input id="ms-w-relay-port" class="ms-input" data-w-field="mail_relay_port" data-testid="ms-w-relay-port" value="${esc(w.relay_port)}" placeholder="587" inputmode="numeric">
+                    </div>
+                    <div class="ms-field">
+                        <label for="ms-w-relay-user">Użytkownik SMTP relay</label>
+                        <input id="ms-w-relay-user" class="ms-input" data-w-field="mail_relay_user" data-testid="ms-w-relay-user" value="${esc(w.relay_user)}" placeholder="twoj@adres.tld" autocomplete="off">
+                    </div>
+                    <div class="ms-field">
+                        <label for="ms-w-relay-password">Hasło SMTP relay</label>
+                        <input id="ms-w-relay-password" type="password" class="ms-input" data-w-field="mail_relay_password" data-testid="ms-w-relay-password" value="" placeholder="zostaw puste, aby zachować" autocomplete="new-password">
+                    </div>` : ''}
+                </div>
+                <p class="ms-help" data-testid="ms-w-provider-note">${esc(provider.note || '')}</p>
+                ${w.provider !== 'selfhosted' ? `<p class="ms-help">Relay obsługuje tylko wysyłkę przez providera; odbiór nadal wymaga MX na NAS (albo MX u providera). Zalecany port 587 (STARTTLS).</p>` : '<p class="ms-help">Bez relay poczta wychodzi bezpośrednio z NAS — upewnij się, że masz publiczny IP, otwarty port 25 i PTR.</p>'}`;
+        } else if (step === 3) {
+            const dns = w.dns;
+            const records = (dns && Array.isArray(dns.records)) ? dns.records : [];
+            body = `
+                ${dns && dns.error ? `<div class="ms-notice is-warn" data-testid="ms-w-dns-error">Nie udało się pobrać checklisty DNS: ${esc(dns.error)}</div>` : ''}
+                ${w.dnsLoading ? `<div class="ms-empty" data-testid="ms-w-dns-loading">Ładowanie checklisty DNS…</div>` : ''}
+                ${records.length > 0 ? `
+                <div class="ms-records">
+                    <table class="ms-table" data-testid="ms-w-dns-table">
+                        <thead><tr><th>Typ</th><th>Nazwa</th><th>Wartość</th><th>Uwagi</th><th></th></tr></thead>
+                        <tbody>${records.map((record, index) => `
+                            <tr data-testid="ms-w-dns-row">
+                                <td><span class="ms-tag is-info">${esc(record.type)}</span></td>
+                                <td class="path">${esc(record.name)}</td>
+                                <td><span class="ms-code">${record.priority ? `${esc(record.priority)} ` : ''}${esc(record.value)}</span></td>
+                                <td>${esc(record.note || '')}</td>
+                                <td><button class="ms-btn small" type="button" data-w-action="copy" data-copy-index="${index}" data-testid="ms-w-copy-${index}">Kopiuj</button></td>
+                            </tr>`).join('')}</tbody>
+                    </table>
+                </div>` : (!w.dnsLoading && !dns ? '<div class="ms-empty">Checklista DNS pojawi się po sprawdzeniu domeny.</div>' : '')}
+                <p class="ms-help">Rekordy generowane dla domeny <code>${esc(w.domain)}</code> i trybu <code>${esc(w.provider)}</code>. DKIM wygenerujesz po pierwszym starcie: <code>docker exec ethos-mail setup config dkim domain ${esc(w.domain)}</code>.</p>`;
+        } else {
+            const guideSet = (w.dns && w.dns.reverse_proxy) || {};
+            const guide = w.has_proxy ? guideSet.with_proxy : guideSet.without_proxy;
+            const guideTitle = guide?.title || (w.has_proxy ? 'Mam reverse proxy' : 'Nie mam reverse proxy');
+            const guideSummary = guide?.summary || '';
+            const guideSteps = Array.isArray(guide?.steps) ? guide.steps : [];
+            body = `
+                <div class="ms-field">
+                    <label for="ms-w-proxy">Reverse proxy / HTTPS dla webmaila</label>
+                    <select id="ms-w-proxy" class="ms-select" data-w-field="has_proxy" data-testid="ms-w-proxy">
+                        <option value="no"${!w.has_proxy ? ' selected' : ''}>Nie mam reverse proxy — pokaż co zrobić</option>
+                        <option value="yes"${w.has_proxy ? ' selected' : ''}>Mam reverse proxy (Caddy / Domains)</option>
+                    </select>
+                </div>
+                <div class="ms-guide" data-testid="ms-w-proxy-guide">
+                    <h3>${esc(guideTitle)}</h3>
+                    ${guideSummary ? `<p>${esc(guideSummary)}</p>` : ''}
+                    ${guideSteps.length ? `<ol>${guideSteps.map((item) => `<li>${esc(item)}</li>`).join('')}</ol>` : '<p>Ładowanie instrukcji…</p>'}
+                </div>
+                <div class="ms-review" data-testid="ms-w-review">
+                    <div class="ms-review-item"><span>Domena</span><strong>${esc(w.domain)}</strong></div>
+                    <div class="ms-review-item"><span>Hostname</span><strong>${esc(w.hostname)}</strong></div>
+                    <div class="ms-review-item"><span>Dostarczanie</span><strong>${esc(provider.label || w.provider)}</strong></div>
+                    <div class="ms-review-item"><span>Publiczny IP</span><strong>${esc(w.public_ip || '—')}</strong></div>
+                </div>
+                ${w.provider !== 'selfhosted' ? `<p class="ms-help">Relay: <code>${esc(w.relay_host || '—')}:${esc(w.relay_port || '587')}</code> · użytkownik <code>${esc(w.relay_user || '—')}</code>. Hasło zostanie zaktualizowane tylko jeśli wpiszesz nowe.</p>` : ''}
+                <p class="ms-help">Zapis idzie przez EthOS Package settings i odtwarza kontenery, aby nowe wartości środowiska zadziałały.</p>`;
+        }
+
+        const disabledAttr = !w.admin || w.saving ? ' disabled' : '';
+        const adminNote = !w.admin && w.adminError
+            ? `<div class="ms-notice is-warn" data-testid="ms-w-admin-note">${esc(w.adminError)}</div>` : '';
+        setViewMarkup(`
+            <section class="ms-panel">
+                <div class="ms-wizard-steps" data-testid="ms-wizard-steps" aria-label="Kroki konfiguracji">${stepBar}</div>
+                ${adminNote}
+                ${body}
+                ${w.validation ? `<p class="ms-status error" data-testid="ms-w-validation">${esc(w.validation)}</p>` : ''}
+                ${w.saveMessage ? `<div class="ms-notice is-ok" data-testid="ms-w-saved">${esc(w.saveMessage)}</div>` : ''}
+                ${w.saveError ? `<div class="ms-notice is-error" data-testid="ms-w-save-error">${esc(w.saveError)}</div>` : ''}
+                <div class="ms-step-actions">
+                    ${step > 1 ? `<button class="ms-btn" type="button" data-w-action="back" data-testid="ms-w-back">Wstecz</button>` : ''}
+                    ${step < 4 ? `<button class="ms-btn primary" type="button" data-w-action="next" data-testid="ms-w-next">Dalej</button>` : `<button class="ms-btn primary" type="button" data-w-action="save" data-testid="ms-w-save"${disabledAttr}>${w.saving ? 'Zapisywanie…' : 'Zapisz i zastosuj'}</button>`}
+                </div>
+            </section>`);
+
+        viewEl.querySelectorAll('[data-w-field]').forEach((input) => {
+            const field = input.dataset.wField;
+            const eventName = input.tagName === 'SELECT' ? 'change' : 'input';
+            input.addEventListener(eventName, () => {
+                const value = input.value;
+                w.validation = '';
+                if (field === 'mail_domain') {
+                    const oldDefault = `mail.${w.domain}`;
+                    w.domain = value;
+                    if (!w.hostname || w.hostname === oldDefault) {
+                        w.hostname = `mail.${value.trim().toLowerCase()}`;
+                        const hostInput = viewEl.querySelector('[data-w-field="mail_hostname"]');
+                        if (hostInput) hostInput.value = w.hostname;
+                    }
+                    w.dns = null;
+                } else if (field === 'mail_hostname') {
+                    w.hostname = value;
+                    w.dns = null;
+                } else if (field === 'mail_public_ip') {
+                    w.public_ip = value;
+                    w.dns = null;
+                } else if (field === 'mail_relay_provider') {
+                    onProviderChange(value);
+                    w.dns = null;
+                    renderWizard();
+                    return;
+                } else if (field === 'mail_relay_host') {
+                    w.relay_host = value;
+                    w.dns = null;
+                } else if (field === 'mail_relay_port') {
+                    w.relay_port = value;
+                    w.dns = null;
+                } else if (field === 'mail_relay_user') {
+                    w.relay_user = value;
+                } else if (field === 'mail_relay_password') {
+                    w.relay_password = value;
+                } else if (field === 'has_proxy') {
+                    w.has_proxy = value === 'yes';
+                    try { localStorage.setItem('ms-has-proxy', w.has_proxy ? '1' : '0'); } catch { /* ignore */ }
+                    renderWizard();
+                }
+            });
+        });
+
+        viewEl.querySelectorAll('[data-w-action="copy"]').forEach((button) => {
+            button.addEventListener('click', async () => {
+                const records = (w.dns && Array.isArray(w.dns.records)) ? w.dns.records : [];
+                const record = records[Number(button.dataset.copyIndex)];
+                if (!record) return;
+                try {
+                    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                        await navigator.clipboard.writeText(String(record.value || ''));
+                    }
+                    button.textContent = 'Skopiowano';
+                    setTimeout(() => { button.textContent = 'Kopiuj'; }, 1200);
+                } catch (error) {
+                    button.textContent = 'Błąd kopiowania';
+                }
+            });
+        });
+
+        viewEl.querySelectorAll('[data-w-action]').forEach((button) => {
+            const action = button.dataset.wAction;
+            if (action === 'copy') return;
+            button.addEventListener('click', async () => {
+                if (action === 'back') {
+                    w.validation = '';
+                    w.step = Math.max(1, step - 1);
+                    renderWizard();
+                } else if (action === 'next') {
+                    const error = validateWizardStep(step);
+                    if (error) {
+                        w.validation = error;
+                        renderWizard();
+                        return;
+                    }
+                    w.validation = '';
+                    w.step = Math.min(4, step + 1);
+                    renderWizard();
+                } else if (action === 'save') {
+                    await saveWizard();
+                }
+            });
+        });
+
+        if ((step === 3 || step === 4) && !w.dns && !w.dnsLoading) loadDnsPreview();
+    }
+
     function renderView() {
-        if (state.view === 'mailboxes') renderMailboxes();
+        if (state.view === 'wizard') renderWizard();
+        else if (state.view === 'mailboxes') renderMailboxes();
         else renderOverview();
     }
 
@@ -421,9 +901,15 @@ export function render(container, ctx) {
 
     async function load() {
         try {
-            const [config, mailboxes] = await Promise.all([api('api/config'), api('api/mailboxes')]);
-            state.config = config || {};
-            state.mailboxes = (config && Array.isArray(mailboxes?.mailboxes)) ? mailboxes.mailboxes : (mailboxes?.mailboxes || []);
+            const [wizardData, mailboxes] = await Promise.all([fetchWizardData(), api('api/mailboxes')]);
+            state.config = (wizardData && wizardData.config) || {};
+            state.mailboxes = (mailboxes && Array.isArray(mailboxes.mailboxes)) ? mailboxes.mailboxes : [];
+            if (wizardData && Array.isArray(wizardData.providers)) state.wizard.providers = wizardData.providers;
+            await loadCoreSettings();
+            if (!state.wizardLoaded) {
+                applyWizardDefaults(wizardData || {});
+                state.wizardLoaded = true;
+            }
             state.error = '';
             setStatus('ready', 'Mail directory service is up.');
         } catch (error) {
