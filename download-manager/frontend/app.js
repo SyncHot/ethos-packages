@@ -177,7 +177,7 @@ const STYLE = `
 .dm-def-grid div { padding: 11px; border: 1px solid var(--dm-border); border-radius: 10px; background: var(--dm-surface); }
 .dm-def-grid span { display: block; margin-bottom: 4px; font-size: 9px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--dm-muted); }
 .dm-def-grid strong { font-size: 12px; font-weight: 600; word-break: break-word; }
-@media (max-width: 780px) {
+@container dlm-window (max-width: 780px) {
     .dm-root { flex-direction: column; }
     .dm-side { width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--dm-border); overflow-x: auto; }
     .dm-brand { padding: 0; }
@@ -214,6 +214,16 @@ const PACKAGE_LIMITS = [
 ];
 
 export async function render(container, ctx) {
+    // #173 — window-width responsiveness: the package renders as a blob module
+    // inside a resizable ethos-nas window (MIN_WIN_W = 400 px), so the compact
+    // shell must key on the WINDOW width, not the browser viewport. Declare the
+    // mount element as a named inline-size container (`dlm-window` — distinct
+    // from domains' `dm-window`; both shells share the dm- class prefix);
+    // the width breakpoint below is a @container query. Pattern:
+    // backup-manager #170 (`bm-window`), skill package-ui "Window-width
+    // responsiveness".
+    container.style.containerType = 'inline-size';
+    container.style.containerName = 'dlm-window';
     container.replaceChildren();
     const escHtml = ctx.escape?.html || ((v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
     const escAttr = ctx.escape?.attr || escHtml;
