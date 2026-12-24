@@ -174,6 +174,13 @@ const STYLE = `
     padding: 8px 9px;
     border-bottom: 1px solid var(--ms-border);
 }
+/* package-ui table sorting standard (#193/#203): .ms-sort copies the
+   ethos-cleaner .dc-sort reference — inherit header typography, typed
+   :focus-visible ring on the package accent token. */
+.ms-table th .ms-sort { border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; padding: 0; }
+.ms-table th .ms-sort:focus-visible { outline: 2px solid var(--ms-accent); outline-offset: 2px; }
+.ms-table th[aria-sort="ascending"] .ms-sort::after { content: ' ↑'; }
+.ms-table th[aria-sort="descending"] .ms-sort::after { content: ' ↓'; }
 .ms-table td { padding: 8px 9px; border-bottom: 1px solid var(--ms-border); vertical-align: top; }
 .ms-table tr:last-child td { border-bottom: none; }
 .ms-table .num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -273,6 +280,69 @@ function esc(value) {
         .replaceAll("'", '&#39;');
 }
 
+// ---------------------------------------------------------------------------
+// Client-side sorting over the loaded rows (package-ui table sorting
+// standard, ethos-packages#193/#203): sortable headers with aria-sort;
+// .ms-sort copies the ethos-cleaner .dc-sort style. Pure comparators so the
+// guard test can drive them through a Node hook without touching the DOM.
+// Escape hatches (fixed small system lists, per the SKILL): the Ports table
+// is the 5-row PORTS constant in server/api.py, and the wizard DNS checklist
+// is a system-generated template — both stay unsorted on purpose.
+// ---------------------------------------------------------------------------
+function sortMailboxes(mailboxes, sort) {
+    const list = [...(mailboxes || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'address') cmp = String(a.address || '').localeCompare(String(b.address || ''));
+        else if (sort.key === 'domain') cmp = String(a.domain || '').localeCompare(String(b.domain || ''));
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
+}
+function sortAccounts(accounts, sort) {
+    const list = [...(accounts || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'address') cmp = String(a.address || '').localeCompare(String(b.address || ''));
+        else if (sort.key === 'kind') cmp = String(a.kind || '').localeCompare(String(b.kind || ''));
+        else if (sort.key === 'nas_user') cmp = String(a.nas_user || '').localeCompare(String(b.nas_user || ''));
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
+}
+function sortAliases(aliases, sort) {
+    const list = [...(aliases || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'source') cmp = String(a.source || '').localeCompare(String(b.source || ''));
+        else if (sort.key === 'destinations') cmp = String((a.destinations || []).join(', ')).localeCompare(String((b.destinations || []).join(', ')));
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
+}
+function sortCatchallRows(domains, catchall, sort) {
+    const map = catchall || {};
+    const list = [...(domains || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'domain') cmp = String(a).localeCompare(String(b));
+        else if (sort.key === 'destination') cmp = String(map[a] || '').localeCompare(String(map[b] || ''));
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
+}
+function sortTh(table, key, label, activeKey, dir) {
+    const active = activeKey === key;
+    const aria = active ? (dir === 1 ? 'ascending' : 'descending') : 'none';
+    return `<th aria-sort="${aria}"><button class="ms-sort" type="button"
+        data-action="table-sort" data-table="${table}" data-sort="${key}"
+        data-testid="ms-${table}-sort-${key}">${label}</button></th>`;
+}
+
 export function render(container, ctx) {
     // #174: declare the mount element as the sizing context — a named
     // inline-size container the shell's @container rules key on (window
@@ -292,6 +362,12 @@ export function render(container, ctx) {
         pwFor: '',
         restarting: false,
         nasUsers: [],
+        // package-ui table sorting standard (#193/#203): client-side sort
+        // state per data table; same key toggles direction on re-click.
+        mailboxesSort: { key: 'address', dir: 1 },
+        accountsSort: { key: 'address', dir: 1 },
+        aliasesSort: { key: 'source', dir: 1 },
+        catchallSort: { key: 'domain', dir: 1 },
         status: 'starting',
         note: 'Connecting to the mail directory service…',
         error: '',
@@ -370,6 +446,20 @@ export function render(container, ctx) {
         viewEl.replaceChildren(document.createRange().createContextualFragment(html));
     }
 
+    function wireTableSort() {
+        // package-ui table sorting standard (#193/#203): same key toggles
+        // direction, a new key starts ascending.
+        viewEl.querySelectorAll('[data-action="table-sort"]').forEach((btn) =>
+            btn.addEventListener('click', () => {
+                const sortState = state[`${btn.dataset.table}Sort`];
+                if (!sortState) return;
+                const key = btn.dataset.sort;
+                if (sortState.key === key) sortState.dir *= -1;
+                else { sortState.key = key; sortState.dir = 1; }
+                renderView();
+            }));
+    }
+
     function setStatus(kind, text) {
         state.status = kind;
         pillEl.className = `ms-pill ${kind === 'ready' ? 'ready' : kind === 'offline' ? 'offline' : 'starting'}`;
@@ -417,6 +507,8 @@ export function render(container, ctx) {
             </section>
             <section class="ms-panel">
                 <div class="ms-toolbar"><h2>Ports</h2></div>
+                <!-- package-ui sorting escape hatch (#203): fixed 5-row PORTS
+                     constant from server/api.py — a system list, not user data. -->
                 <table class="ms-table" data-testid="ms-ports-table">
                     <thead><tr><th>Port</th><th>Service</th><th>Description</th></tr></thead>
                     <tbody>
@@ -457,7 +549,7 @@ export function render(container, ctx) {
         // while the credentials file exists in the mail config volume, so a
         // fresh install's login is discoverable here instead of container logs.
         const firstAccount = state.config?.first_account;
-        const rows = state.mailboxes.map((item) => `
+        const rows = sortMailboxes(state.mailboxes, state.mailboxesSort).map((item) => `
             <tr>
                 <td class="path" data-testid="ms-mailbox-address">${esc(item.address)}</td>
                 <td>${esc(item.domain)}</td>
@@ -477,7 +569,7 @@ export function render(container, ctx) {
                         <code>docker exec ethos-mail setup email add alice@example.com 'strong-password'</code>
                     </div>` : `
                     <table class="ms-table" data-testid="ms-mailboxes-table">
-                        <thead><tr><th>Address</th><th>Domain</th></tr></thead>
+                        <thead><tr>${sortTh('mailboxes', 'address', 'Address', state.mailboxesSort.key, state.mailboxesSort.dir)}${sortTh('mailboxes', 'domain', 'Domain', state.mailboxesSort.key, state.mailboxesSort.dir)}</tr></thead>
                         <tbody>${rows}</tbody>
                     </table>`}
             </section>
@@ -497,6 +589,7 @@ export function render(container, ctx) {
             </div>`;
         const refreshBtn = viewEl.querySelector('[data-action="refresh"]');
         if (refreshBtn) refreshBtn.addEventListener('click', () => load());
+        wireTableSort();
     }
 
     // -----------------------------------------------------------------------
@@ -598,7 +691,7 @@ export function render(container, ctx) {
             ? state.config.domains
             : [...new Set(accounts.map((item) => item.domain).filter(Boolean))];
 
-        const rows = accounts.map((item) => `
+        const rows = sortAccounts(accounts, state.accountsSort).map((item) => `
             <tr>
                 <td class="path" data-testid="ms-account-address">${esc(item.address)}${item.managed && item.has_password === false ? ' <span class="ms-tag is-warn" data-testid="ms-account-no-password">brak hasła poczty</span>' : ''}</td>
                 <td>${kindBadge(item.kind)}</td>
@@ -610,14 +703,14 @@ export function render(container, ctx) {
                 </td>
             </tr>`).join('');
 
-        const aliasRows = aliases.map((item) => `
+        const aliasRows = sortAliases(aliases, state.aliasesSort).map((item) => `
             <tr>
                 <td class="path" data-testid="ms-alias-source">${esc(item.source)}</td>
                 <td class="path">${(item.destinations || []).map(esc).join(', ')}</td>
                 <td class="num"><button class="ms-btn small" type="button" data-testid="ms-alias-delete" data-action="delete-alias" data-source="${esc(item.source)}">Usuń</button></td>
             </tr>`).join('');
 
-        const catchRows = domains.map((domain) => `
+        const catchRows = sortCatchallRows(domains, catchall, state.catchallSort).map((domain) => `
             <tr>
                 <td class="path" data-testid="ms-catchall-domain">${esc(domain)}</td>
                 <td class="path">${catchall[domain] ? esc(catchall[domain]) : '<span class="ms-muted">—</span>'}</td>
@@ -644,7 +737,7 @@ export function render(container, ctx) {
                 ${state.accounts === null ? '<div class="ms-empty" data-testid="ms-accounts-loading">Ładowanie kont…</div>'
                     : accounts.length === 0 ? '<div class="ms-empty" data-testid="ms-accounts-empty">Brak kont — dodaj pierwsze poniżej.</div>' : `
                 <table class="ms-table" data-testid="ms-accounts-table">
-                    <thead><tr><th>Adres</th><th>Typ</th><th>Konto NAS</th><th>Akcje</th></tr></thead>
+                    <thead><tr>${sortTh('accounts', 'address', 'Adres', state.accountsSort.key, state.accountsSort.dir)}${sortTh('accounts', 'kind', 'Typ', state.accountsSort.key, state.accountsSort.dir)}${sortTh('accounts', 'nas_user', 'Konto NAS', state.accountsSort.key, state.accountsSort.dir)}<th>Akcje</th></tr></thead>
                     <tbody>${rows}</tbody>
                 </table>`}
             </section>
@@ -697,7 +790,7 @@ export function render(container, ctx) {
                 <div class="ms-toolbar"><h2>Aliasy (${aliases.length})</h2></div>
                 ${aliases.length === 0 ? '<div class="ms-empty" data-testid="ms-aliases-empty">Brak aliasów.</div>' : `
                 <table class="ms-table" data-testid="ms-aliases-table">
-                    <thead><tr><th>Alias</th><th>Docelowe</th><th>Akcje</th></tr></thead>
+                    <thead><tr>${sortTh('aliases', 'source', 'Alias', state.aliasesSort.key, state.aliasesSort.dir)}${sortTh('aliases', 'destinations', 'Docelowe', state.aliasesSort.key, state.aliasesSort.dir)}<th>Akcje</th></tr></thead>
                     <tbody>${aliasRows}</tbody>
                 </table>`}
                 <form data-testid="ms-alias-add-form" autocomplete="off" style="margin-top:10px">
@@ -719,7 +812,7 @@ export function render(container, ctx) {
             <section class="ms-panel">
                 <div class="ms-toolbar"><h2>Catch-all na domenę</h2></div>
                 <table class="ms-table" data-testid="ms-catchall-table">
-                    <thead><tr><th>Domena</th><th>Przekierowanie do</th><th>Akcje</th></tr></thead>
+                    <thead><tr>${sortTh('catchall', 'domain', 'Domena', state.catchallSort.key, state.catchallSort.dir)}${sortTh('catchall', 'destination', 'Przekierowanie do', state.catchallSort.key, state.catchallSort.dir)}<th>Akcje</th></tr></thead>
                     <tbody>${catchRows || '<tr><td colspan="3" class="ms-muted">Brak skonfigurowanych domen.</td></tr>'}</tbody>
                 </table>
                 <form data-testid="ms-catchall-add-form" autocomplete="off" style="margin-top:10px">
@@ -824,6 +917,7 @@ export function render(container, ctx) {
             });
         });
 
+        wireTableSort();
         if (state.accounts === null) loadNasUsers();
     }
 
@@ -1095,6 +1189,9 @@ export function render(container, ctx) {
                 ${w.dnsLoading ? `<div class="ms-empty" data-testid="ms-w-dns-loading">Ładowanie checklisty DNS…</div>` : ''}
                 ${records.length > 0 ? `
                 <div class="ms-records">
+                    <!-- package-ui sorting escape hatch (#203): system-generated
+                         DNS checklist template (~8 rows, type order is meaningful)
+                         — not user data, stays unsorted on purpose. -->
                     <table class="ms-table" data-testid="ms-w-dns-table">
                         <thead><tr><th>Typ</th><th>Nazwa</th><th>Wartość</th><th>Uwagi</th><th></th></tr></thead>
                         <tbody>${records.map((record, index) => `
