@@ -157,6 +157,13 @@ const STYLE = `
     font-size: 9px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
     text-align: left; white-space: nowrap;
 }
+/* package-ui table sorting standard (#193/#202): .vp-sort copies the
+   ethos-cleaner .dc-sort reference — inherit header typography, typed
+   :focus-visible ring on the package accent token. */
+.vp-table th .vp-sort { border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; padding: 0; }
+.vp-table th .vp-sort:focus-visible { outline: 2px solid var(--pkg-accent); outline-offset: 2px; }
+.vp-table th[aria-sort="ascending"] .vp-sort::after { content: ' ↑'; }
+.vp-table th[aria-sort="descending"] .vp-sort::after { content: ' ↓'; }
 .vp-table td { padding: 8px 9px; border-bottom: 1px solid var(--pkg-border); vertical-align: middle; }
 .vp-table tr:last-child td { border-bottom: 0; }
 .vp-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -251,6 +258,38 @@ function ago(seconds) {
     if (n < 3600) return `${Math.round(n / 60)} min ago`;
     if (n < 86400) return `${Math.round(n / 3600)} h ago`;
     return `${Math.round(n / 86400)} d ago`;
+}
+
+// ---------------------------------------------------------------------------
+// Client-side sorting over the loaded peer rows (package-ui table sorting
+// standard, ethos-packages#193/#202): sortable headers with aria-sort;
+// .vp-sort copies the ethos-cleaner .dc-sort style. Pure comparator so the
+// guard test can drive it through a Node hook without touching the DOM.
+// The peers table is user-generated data, so it is never an escape hatch.
+// ---------------------------------------------------------------------------
+function peerStateRank(peer) {
+    const live = (peer && peer.live) || {};
+    if (live.online) return 0;
+    if (live.last_handshake) return 1;
+    return 2;
+}
+function peerTransferBytes(peer) {
+    const live = (peer && peer.live) || {};
+    return (Number(live.rx) || 0) + (Number(live.tx) || 0);
+}
+function sortPeers(rows, sort) {
+    const list = [...(rows || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'name') cmp = String(a.name || '').localeCompare(String(b.name || ''));
+        else if (sort.key === 'address') cmp = String(a.address || '').localeCompare(String(b.address || ''));
+        else if (sort.key === 'mode') cmp = String(a.mode || '').localeCompare(String(b.mode || ''));
+        else if (sort.key === 'state') cmp = peerStateRank(a) - peerStateRank(b);
+        else if (sort.key === 'transfer') cmp = peerTransferBytes(a) - peerTransferBytes(b);
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
 }
 
 export function render(container, ctx) {
@@ -402,10 +441,14 @@ export function render(container, ctx) {
                 </section>
                 <section class="vp-panel">
                     <table class="vp-table" data-testid="vp-peers-table">
-                        <thead>
+                        <thead data-peers-head>
                             <tr>
-                                <th>Name</th><th>Address</th><th>Mode</th><th>State</th>
-                                <th class="num">Transfer</th><th class="actions">Actions</th>
+                                <th aria-sort="ascending" data-testid="vp-peers-th-name"><button class="vp-sort" type="button" data-action="table-sort" data-sort="name" data-testid="vp-peers-sort-name">Name</button></th>
+                                <th aria-sort="none" data-testid="vp-peers-th-address"><button class="vp-sort" type="button" data-action="table-sort" data-sort="address" data-testid="vp-peers-sort-address">Address</button></th>
+                                <th aria-sort="none" data-testid="vp-peers-th-mode"><button class="vp-sort" type="button" data-action="table-sort" data-sort="mode" data-testid="vp-peers-sort-mode">Mode</button></th>
+                                <th aria-sort="none" data-testid="vp-peers-th-state"><button class="vp-sort" type="button" data-action="table-sort" data-sort="state" data-testid="vp-peers-sort-state">State</button></th>
+                                <th class="num" aria-sort="none" data-testid="vp-peers-th-transfer"><button class="vp-sort" type="button" data-action="table-sort" data-sort="transfer" data-testid="vp-peers-sort-transfer">Transfer</button></th>
+                                <th class="actions">Actions</th>
                             </tr>
                         </thead>
                         <tbody data-peers-body></tbody>
@@ -520,6 +563,7 @@ export function render(container, ctx) {
     const settingsError = $('[data-settings-error]');
     const peersBody = $('[data-peers-body]');
     const peersEmpty = $('[data-peers-empty]');
+    const peersHead = $('[data-peers-head]');
     const applyOut = $('[data-apply-out]');
     const dumpOut = $('[data-dump-out]');
     const callouts = $('[data-overview-callouts]');
@@ -532,6 +576,9 @@ export function render(container, ctx) {
         notice: null,
         config: null,
         logLimit: 120,
+        // package-ui table sorting standard (#193/#202): client-side sort
+        // state for the peers table; same key toggles direction on re-click.
+        peersSort: { key: 'name', dir: 1 },
     };
 
     // ── Plumbing ────────────────────────────────────────────────────────────
@@ -685,7 +732,15 @@ export function render(container, ctx) {
     }
 
     function renderPeers() {
-        const rows = peers();
+        const rows = sortPeers(peers(), state.peersSort);
+        // Keep aria-sort on the headers in sync with the sort state.
+        if (peersHead) {
+            peersHead.querySelectorAll('th[data-testid]').forEach((th) => {
+                const key = th.dataset.testid.replace(/^vp-peers-th-/, '');
+                const active = state.peersSort.key === key;
+                th.setAttribute('aria-sort', active ? (state.peersSort.dir === 1 ? 'ascending' : 'descending') : 'none');
+            });
+        }
         peersEmpty.hidden = rows.length > 0;
         peersBody.replaceChildren();
         for (const peer of rows) {
@@ -1016,6 +1071,15 @@ export function render(container, ctx) {
             case 'reload-logs':
                 loadLogs();
                 break;
+            case 'table-sort': {
+                // package-ui table sorting standard (#193/#202): same key
+                // toggles direction, a new key starts ascending.
+                const key = target.dataset.sort;
+                if (state.peersSort.key === key) state.peersSort.dir *= -1;
+                else { state.peersSort.key = key; state.peersSort.dir = 1; }
+                renderPeers();
+                break;
+            }
             default:
                 break;
         }
