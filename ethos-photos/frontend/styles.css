@@ -101,7 +101,7 @@
 .ps-search input::placeholder{color:var(--ps-muted);}
 .ps-search input::-webkit-search-cancel-button{display:none;}
 .ps-select{height:34px;padding:0 26px 0 10px;border-radius:10px;border:1px solid var(--ps-border);background-color:var(--ps-panel);color:var(--ps-text-2);font-size:12px;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;}
-.ps-select:focus{outline:none;border-color:var(--ps-accent);}
+.ps-select:focus{outline:none;border-color:var(--ps-accent);box-shadow:0 0 0 3px var(--ps-accent-soft);}
 .ps-seg{display:flex;gap:2px;padding:3px;border-radius:10px;background:var(--ps-panel);border:1px solid var(--ps-border);}
 .ps-seg button{width:28px;height:26px;display:grid;place-items:center;border:none;border-radius:7px;background:transparent;color:var(--ps-muted);cursor:pointer;transition:background .14s,color .14s;}
 .ps-seg button svg{width:14px;height:14px;}
@@ -310,6 +310,7 @@
 .ps-face-name.add:hover{color:var(--ps-accent);}
 .ps-face-count{font-size:10.5px;color:var(--ps-muted);}
 .ps-face-input{width:100%;box-sizing:border-box;background:var(--ps-surface);border:1px solid var(--ps-accent);border-radius:8px;color:var(--ps-text);font-size:12.5px;padding:4px 8px;outline:none;}
+.ps-face-input:focus-visible{box-shadow:0 0 0 3px var(--ps-accent-soft);}
 .ps-meta-tags{display:flex;flex-wrap:wrap;gap:6px;}
 .ps-meta-tags .ps-chip{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);color:rgba(255,255,255,.92);}
 .ps-meta-tags .ps-chip:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);}
