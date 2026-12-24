@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-antivirus",
   "name": "EthOS AntiVirus",
-  "version": "2.1.8",
+  "version": "2.1.9",
   "description": "ClamAV antivirus with a native EthOS window: full, custom and scheduled scans, quarantine copies, scan logs and configurable scan options. Read-only scans of /home, /mnt and /media; signatures update automatically.",
   "icon": "🛡️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-antivirus/icon.svg",
@@ -25,7 +25,7 @@
     "port": 8092,
     "path": "/api/health"
   },
-  "changelog": "2.1.8: window-width responsiveness (#173) — the compact shell layout now keys on the window width via a container query (@container av-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 2.1.7: ClamAV and the control plane are now resource-capped (memory, CPU and PID limits plus rotated logs), so a runaway scan is OOM-killed inside its own container instead of exhausting the NAS; details in the README. 2.1.6: the ClamAV image is pinned to 1.5.5 instead of the floating :stable tag, and the control-plane container reports a healthcheck. 2.1.5: scans report progress in the shared task panel instead of only the status line; requires EthOS 2.0. 2.1.4: Browse… in the scan target and schedule forms uses the EthOS folder picker, restricted to /home, /mnt and /media. 2.1.3: health/status report which shares are visible in the scanner container and the UI warns instead of failing scans silently. 2.1.2: fix scans failing with 'not visible in the scanner container' — the UI container now mounts /home, /mnt and /media read-only at /scan. 2.1.1: light and dark themes follow the EthOS appearance toggle. 2.1.0: Synology-style options — quarantine copies, whitelist/file-type/size filters, smart scan, scan log, scheduled scans, definition info and a persistent package data volume. 2.0.1: Package Center icon. 2.0.0: native EthOS window UI; package service bound to loopback and reached through an authenticated proxy. 1.0.1: clearer first-start status and longer scan timeout.",
+  "changelog": "2.1.9: sortable table headers (#196) — the Detected threats, Quarantine, Scan log and Scheduled scans tables now sort client-side from their column headers (aria-sort, focus ring), matching the package-ui sorting standard; same header toggles direction, a new key sorts ascending. 2.1.8: window-width responsiveness (#173) — the compact shell layout now keys on the window width via a container query (@container av-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 2.1.7: ClamAV and the control plane are now resource-capped (memory, CPU and PID limits plus rotated logs), so a runaway scan is OOM-killed inside its own container instead of exhausting the NAS; details in the README. 2.1.6: the ClamAV image is pinned to 1.5.5 instead of the floating :stable tag, and the control-plane container reports a healthcheck. 2.1.5: scans report progress in the shared task panel instead of only the status line; requires EthOS 2.0. 2.1.4: Browse… in the scan target and schedule forms uses the EthOS folder picker, restricted to /home, /mnt and /media. 2.1.3: health/status report which shares are visible in the scanner container and the UI warns instead of failing scans silently. 2.1.2: fix scans failing with 'not visible in the scanner container' — the UI container now mounts /home, /mnt and /media read-only at /scan. 2.1.1: light and dark themes follow the EthOS appearance toggle. 2.1.0: Synology-style options — quarantine copies, whitelist/file-type/size filters, smart scan, scan log, scheduled scans, definition info and a persistent package data volume. 2.0.1: Package Center icon. 2.0.0: native EthOS window UI; package service bound to loopback and reached through an authenticated proxy. 1.0.1: clearer first-start status and longer scan timeout.",
   "system_requires": [
     "docker"
   ],
@@ -36,7 +36,7 @@
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-antivirus/frontend/app.js",
-      "sha256": "3f3d082698c98549b40fe954efbaceeb34b1ec817a683e915e8a2ff2c44b6ce1",
+      "sha256": "8ee6d58e391ba038972cfd1192b1980138127b686af6eb54c721af225bfc23d2",
       "path": "frontend/app.js",
       "mode": 420
     },

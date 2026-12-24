@@ -170,6 +170,13 @@ const STYLE = `
 .av-table td.path { font-family: ui-monospace, monospace; word-break: break-all; }
 .av-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .av-table td.actions { text-align: right; white-space: nowrap; }
+/* package-ui table sorting standard (#193/#196): .av-sort copies the
+   ethos-cleaner .dc-sort reference — inherit header typography, typed
+   :focus-visible ring on the package accent token. */
+.av-table th .av-sort { border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; padding: 0; }
+.av-table th .av-sort:focus-visible { outline: 2px solid var(--av-accent); outline-offset: 2px; }
+.av-table th[aria-sort="ascending"] .av-sort::after { content: ' ↑'; }
+.av-table th[aria-sort="descending"] .av-sort::after { content: ' ↓'; }
 .av-scroll { overflow-x: auto; margin-top: 12px; }
 .av-empty { margin-top: 12px; padding: 24px; text-align: center; color: var(--av-muted); font-size: 11px; border: 1px dashed var(--av-border); border-radius: 11px; }
 .av-empty[hidden] { display: none; }
@@ -241,6 +248,77 @@ function scheduleLabel(schedule) {
         return `Weekly · ${WEEKDAYS[Number(schedule.weekday) || 0]} · ${schedule.time}`;
     }
     return `Daily · ${schedule.time}`;
+}
+
+// ---------------------------------------------------------------------------
+// Client-side sorting over the loaded rows (package-ui table sorting
+// standard, ethos-packages#193/#196): sortable headers with aria-sort;
+// .av-sort copies the ethos-cleaner .dc-sort style. Pure comparators so the
+// guard test can drive them through a Node hook without touching the DOM.
+// ---------------------------------------------------------------------------
+function sortThreats(items, sort) {
+    const list = [...(items || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'file') cmp = String(a.file || '').localeCompare(String(b.file || ''));
+        else if (sort.key === 'signature') cmp = String(a.signature || '').localeCompare(String(b.signature || ''));
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
+}
+
+function sortQuarantine(items, sort) {
+    const list = [...(items || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'file') cmp = String(a.file || '').localeCompare(String(b.file || ''));
+        else if (sort.key === 'signature') cmp = String(a.signature || '').localeCompare(String(b.signature || ''));
+        else if (sort.key === 'detected') cmp = (Date.parse(a.detected_at) || 0) - (Date.parse(b.detected_at) || 0);
+        else if (sort.key === 'size') cmp = (Number(a.size) || 0) - (Number(b.size) || 0);
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
+}
+
+function sortLogs(items, sort) {
+    const list = [...(items || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'started') cmp = (Date.parse(a.started_at) || 0) - (Date.parse(b.started_at) || 0);
+        else if (sort.key === 'trigger') cmp = String(a.trigger || '').localeCompare(String(b.trigger || ''));
+        else if (sort.key === 'target') cmp = String((a.paths || []).join(', ')).localeCompare(String((b.paths || []).join(', ')));
+        else if (sort.key === 'clean') cmp = (Number(a.clean) || 0) - (Number(b.clean) || 0);
+        else if (sort.key === 'threats') cmp = (Number(a.threats) || 0) - (Number(b.threats) || 0);
+        else if (sort.key === 'errors') cmp = (Number(a.errors) || 0) - (Number(b.errors) || 0);
+        else if (sort.key === 'duration') cmp = (Number(a.duration_s) || 0) - (Number(b.duration_s) || 0);
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
+}
+
+function sortSchedules(items, sort) {
+    const list = [...(items || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'target') cmp = String((a.paths || [a.path]).join(', ')).localeCompare(String((b.paths || [b.path]).join(', ')));
+        else if (sort.key === 'schedule') cmp = scheduleLabel(a).localeCompare(scheduleLabel(b));
+        else if (sort.key === 'next') {
+            const va = a.enabled ? Date.parse(a.next_run) : NaN;
+            const vb = b.enabled ? Date.parse(b.next_run) : NaN;
+            if (Number.isNaN(va) && Number.isNaN(vb)) cmp = 0;
+            else if (Number.isNaN(va)) cmp = 1; // disabled schedules sort last ascending
+            else if (Number.isNaN(vb)) cmp = -1;
+            else cmp = va - vb;
+        }
+        else if (sort.key === 'last') cmp = (Date.parse(a.last_run) || 0) - (Date.parse(b.last_run) || 0);
+        else if (sort.key === 'status') cmp = a.enabled === b.enabled ? 0 : (a.enabled ? -1 : 1);
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return list;
 }
 
 export function render(container, ctx) {
@@ -331,7 +409,7 @@ export function render(container, ctx) {
                         <h2>Detected threats</h2>
                         <div class="av-scroll">
                             <table class="av-table">
-                                <thead><tr><th>File</th><th>Signature</th></tr></thead>
+                                <thead><tr><th><button class="av-sort" type="button" data-action="table-sort" data-table="threats" data-sort="file" data-testid="av-threats-sort-file">File</button></th><th><button class="av-sort" type="button" data-action="table-sort" data-table="threats" data-sort="signature" data-testid="av-threats-sort-signature">Signature</button></th></tr></thead>
                                 <tbody data-threat-rows></tbody>
                             </table>
                         </div>
@@ -361,7 +439,7 @@ export function render(container, ctx) {
                     <div class="av-empty" data-quarantine-empty>Nothing in quarantine.</div>
                     <div class="av-scroll" data-quarantine-table-box hidden>
                         <table class="av-table">
-                            <thead><tr><th>File</th><th>Signature</th><th>Detected</th><th>Size</th><th></th></tr></thead>
+                            <thead><tr><th><button class="av-sort" type="button" data-action="table-sort" data-table="quarantine" data-sort="file" data-testid="av-quarantine-sort-file">File</button></th><th><button class="av-sort" type="button" data-action="table-sort" data-table="quarantine" data-sort="signature" data-testid="av-quarantine-sort-signature">Signature</button></th><th><button class="av-sort" type="button" data-action="table-sort" data-table="quarantine" data-sort="detected" data-testid="av-quarantine-sort-detected">Detected</button></th><th><button class="av-sort" type="button" data-action="table-sort" data-table="quarantine" data-sort="size" data-testid="av-quarantine-sort-size">Size</button></th><th></th></tr></thead>
                             <tbody data-quarantine-rows></tbody>
                         </table>
                     </div>
@@ -380,7 +458,7 @@ export function render(container, ctx) {
                     <div class="av-empty" data-logs-empty>No scans yet.</div>
                     <div class="av-scroll" data-logs-table-box hidden>
                         <table class="av-table">
-                            <thead><tr><th>Started</th><th>Trigger</th><th>Target</th><th>Clean</th><th>Threats</th><th>Errors</th><th>Duration</th></tr></thead>
+                            <thead><tr><th><button class="av-sort" type="button" data-action="table-sort" data-table="logs" data-sort="started" data-testid="av-logs-sort-started">Started</button></th><th><button class="av-sort" type="button" data-action="table-sort" data-table="logs" data-sort="trigger" data-testid="av-logs-sort-trigger">Trigger</button></th><th><button class="av-sort" type="button" data-action="table-sort" data-table="logs" data-sort="target" data-testid="av-logs-sort-target">Target</button></th><th><button class="av-sort" type="button" data-action="table-sort" data-table="logs" data-sort="clean" data-testid="av-logs-sort-clean">Clean</button></th><th><button class="av-sort" type="button" data-action="table-sort" data-table="logs" data-sort="threats" data-testid="av-logs-sort-threats">Threats</button></th><th><button class="av-sort" type="button" data-action="table-sort" data-table="logs" data-sort="errors" data-testid="av-logs-sort-errors">Errors</button></th><th><button class="av-sort" type="button" data-action="table-sort" data-table="logs" data-sort="duration" data-testid="av-logs-sort-duration">Duration</button></th></tr></thead>
                             <tbody data-log-rows></tbody>
                         </table>
                     </div>
@@ -486,7 +564,7 @@ export function render(container, ctx) {
                     <div class="av-empty" data-schedules-empty>No scheduled scans.</div>
                     <div class="av-scroll" data-schedules-table-box hidden>
                         <table class="av-table">
-                            <thead><tr><th>Target</th><th>Schedule</th><th>Next run</th><th>Last run</th><th>Status</th><th></th></tr></thead>
+                            <thead><tr><th><button class="av-sort" type="button" data-action="table-sort" data-table="schedules" data-sort="target" data-testid="av-schedules-sort-target">Target</button></th><th><button class="av-sort" type="button" data-action="table-sort" data-table="schedules" data-sort="schedule" data-testid="av-schedules-sort-schedule">Schedule</button></th><th><button class="av-sort" type="button" data-action="table-sort" data-table="schedules" data-sort="next" data-testid="av-schedules-sort-next">Next run</button></th><th><button class="av-sort" type="button" data-action="table-sort" data-table="schedules" data-sort="last" data-testid="av-schedules-sort-last">Last run</button></th><th><button class="av-sort" type="button" data-action="table-sort" data-table="schedules" data-sort="status" data-testid="av-schedules-sort-status">Status</button></th><th></th></tr></thead>
                             <tbody data-schedule-rows></tbody>
                         </table>
                     </div>
@@ -584,6 +662,12 @@ export function render(container, ctx) {
         quarantine: [],
         logs: [],
         schedules: [],
+        threats: [],
+        // Table sorting state (#196): same key toggles direction, new key ascends.
+        threatsSort: { key: 'file', dir: 1 },
+        quarantineSort: { key: 'file', dir: 1 },
+        logsSort: { key: 'started', dir: -1 },
+        schedulesSort: { key: 'target', dir: 1 },
     };
 
     function notify(message, type) {
@@ -697,17 +781,11 @@ export function render(container, ctx) {
         }
     }
 
-    function renderResults(data) {
-        const infected = data.infected || [];
-        const errors = data.errors || [];
-        const stored = (data.quarantined || []).filter((item) => item.stored).length;
-        cleanEl.textContent = String(data.clean || 0);
-        threatEl.textContent = String(infected.length);
-        skippedEl.textContent = String(data.skipped || 0);
-        errorEl.textContent = String(errors.length);
-        results.hidden = false;
+    function renderThreats() {
+        const infected = state.threats || [];
         threatBox.hidden = infected.length === 0;
-        threatRows.replaceChildren(...infected.map((item) => {
+        const items = sortThreats(infected, state.threatsSort);
+        threatRows.replaceChildren(...items.map((item) => {
             const row = document.createElement('tr');
             const file = document.createElement('td');
             file.className = 'path';
@@ -718,6 +796,19 @@ export function render(container, ctx) {
             row.append(file, signature);
             return row;
         }));
+    }
+
+    function renderResults(data) {
+        const infected = data.infected || [];
+        const errors = data.errors || [];
+        const stored = (data.quarantined || []).filter((item) => item.stored).length;
+        cleanEl.textContent = String(data.clean || 0);
+        threatEl.textContent = String(infected.length);
+        skippedEl.textContent = String(data.skipped || 0);
+        errorEl.textContent = String(errors.length);
+        results.hidden = false;
+        state.threats = infected;
+        renderThreats();
         quarantineNote.textContent = infected.length
             ? (stored ? `${stored} file(s) copied to quarantine.` : 'No copies stored (check the processing method or size limit).')
             : '';
@@ -832,11 +923,12 @@ export function render(container, ctx) {
     }
 
     function renderQuarantine() {
-        const items = state.quarantine;
-        quarantineCount.textContent = String(items.length);
-        quarantineEmpty.hidden = items.length > 0;
-        quarantineBox.hidden = items.length === 0;
-        quarantineClear.disabled = items.length === 0;
+        const all = state.quarantine;
+        quarantineCount.textContent = String(all.length);
+        quarantineEmpty.hidden = all.length > 0;
+        quarantineBox.hidden = all.length === 0;
+        quarantineClear.disabled = all.length === 0;
+        const items = sortQuarantine(all, state.quarantineSort);
         quarantineRows.replaceChildren(...items.map((item) => {
             const row = document.createElement('tr');
             const file = document.createElement('td');
@@ -882,10 +974,11 @@ export function render(container, ctx) {
     }
 
     function renderLogs() {
-        const items = state.logs;
-        logsEmpty.hidden = items.length > 0;
-        logsBox.hidden = items.length === 0;
-        logsClear.disabled = items.length === 0;
+        const all = state.logs;
+        logsEmpty.hidden = all.length > 0;
+        logsBox.hidden = all.length === 0;
+        logsClear.disabled = all.length === 0;
+        const items = sortLogs(all, state.logsSort);
         logRows.replaceChildren(...items.map((entry) => {
             const row = document.createElement('tr');
             const started = document.createElement('td');
@@ -1003,9 +1096,10 @@ export function render(container, ctx) {
     }
 
     function renderSchedules() {
-        const items = state.schedules;
-        schedulesEmpty.hidden = items.length > 0;
-        schedulesBox.hidden = items.length === 0;
+        const all = state.schedules;
+        schedulesEmpty.hidden = all.length > 0;
+        schedulesBox.hidden = all.length === 0;
+        const items = sortSchedules(all, state.schedulesSort);
         scheduleRows.replaceChildren(...items.map((schedule) => {
             const row = document.createElement('tr');
             const target = document.createElement('td');
@@ -1126,6 +1220,35 @@ export function render(container, ctx) {
     root.querySelectorAll('[data-tab]').forEach((button) => {
         button.addEventListener('click', () => showTab(button.dataset.tab));
     });
+
+    // package-ui table sorting standard (#193/#196): delegated header sort —
+    // same key toggles direction, a new key starts ascending; re-renders only
+    // the affected table from the loaded rows (no API round-trip).
+    function updateSortHeaders() {
+        root.querySelectorAll('[data-action="table-sort"]').forEach((button) => {
+            const sortState = state[`${button.dataset.table}Sort`];
+            const th = button.closest('th');
+            if (!th || !sortState) return;
+            const active = sortState.key === button.dataset.sort;
+            th.setAttribute('aria-sort', active ? (sortState.dir === 1 ? 'ascending' : 'descending') : 'none');
+        });
+    }
+    root.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-action="table-sort"]');
+        if (!button) return;
+        const sortState = state[`${button.dataset.table}Sort`];
+        if (!sortState) return;
+        const key = button.dataset.sort;
+        if (sortState.key === key) sortState.dir *= -1;
+        else { sortState.key = key; sortState.dir = 1; }
+        updateSortHeaders();
+        const table = button.dataset.table;
+        if (table === 'threats') renderThreats();
+        else if (table === 'quarantine') renderQuarantine();
+        else if (table === 'logs') renderLogs();
+        else if (table === 'schedules') renderSchedules();
+    });
+    updateSortHeaders();
 
     root.querySelectorAll('[data-scan]').forEach((button) => {
         button.addEventListener('click', () => {
