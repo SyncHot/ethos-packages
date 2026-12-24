@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-23T22:28:33+00:00",
+  "generated_at": "2026-12-24T05:19:02+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -569,7 +569,7 @@
     {
       "id": "ethos-sticky-notes",
       "name": "Sticky Notes",
-      "version": "2.0.3",
+      "version": "2.0.4",
       "description": "Per-account notes and checklist tasks: search, pin, archive, due dates, reminders with browser push, and a collapsible right-edge desktop ribbon.",
       "icon": "🗒️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/icon.svg",
@@ -585,10 +585,10 @@
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/screenshots/ethos-sticky-notes.png"
       ],
-      "changelog": "2.0.3: removing a note now requires confirmation via the shared EthOS modal (the × button no longer destroys content on one stray click) (#113). 2.0.2: /health and the Server header now report the installed manifest version instead of a stale hardcoded literal (#110). 2.0.1: ribbon tab clicks during settings load are no longer dropped — the open intent is queued and replayed once settings resolve. 2.0.0: checklist tasks, search, pin, archive, due dates and reminders with Web Push; a per-account right-edge desktop ribbon with quick capture; requires EthOS 2.14.1.",
+      "changelog": "2.0.4: theme token cleanup (UI audit #166 F-2) — hover/delete and the remaining component colours moved into the --sn-* token block with light/dark pairs; the delete-button hover is now readable in dark mode. 2.0.3: removing a note now requires confirmation via the shared EthOS modal (the × button no longer destroys content on one stray click) (#113). 2.0.2: /health and the Server header now report the installed manifest version instead of a stale hardcoded literal (#110). 2.0.1: ribbon tab clicks during settings load are no longer dropped — the open intent is queued and replayed once settings resolve. 2.0.0: checklist tasks, search, pin, archive, due dates and reminders with Web Push; a per-account right-edge desktop ribbon with quick capture; requires EthOS 2.14.1.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/manifest.json",
-      "manifest_sha256": "cdfb5614f580e8291a0cc8ed0b38b051c56fe70d13dd8d1c5313c93ab5a74a11",
-      "size_bytes": 135799
+      "manifest_sha256": "610e9f9ef7ec9a24fd8817bdf64f4833af29e609e6719cde3102f3b037bbaafc",
+      "size_bytes": 138260
     },
     {
       "id": "ethos-surveillance",
