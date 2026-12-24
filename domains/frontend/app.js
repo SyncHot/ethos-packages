@@ -197,7 +197,7 @@ const STYLE = `
 .dm-advanced > *:last-child { margin-bottom: 12px; }
 .dm-pre { margin: 10px 0 0; padding: 11px 12px; border: 1px solid var(--dm-border); border-radius: 10px; background: var(--dm-surface); color: var(--dm-text); font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
 .dm-select { padding: 8px 10px; border: 1px solid var(--dm-border); border-radius: 9px; background: var(--dm-input-bg); color: var(--dm-text); font-size: 11px; }
-@media (max-width: 780px) {
+@container dm-window (max-width: 780px) {
     .dm-root { flex-direction: column; }
     .dm-side { width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--dm-border); overflow-x: auto; }
     .dm-brand { padding: 0; }
@@ -243,6 +243,14 @@ function certTone(days) {
 }
 
 export function render(container, ctx) {
+    // #173 — window-width responsiveness: the package renders as a blob module
+    // inside a resizable ethos-nas window (MIN_WIN_W = 400 px), so the compact
+    // shell must key on the WINDOW width, not the browser viewport. Declare the
+    // mount element as a named inline-size container (`dm-window`); the width
+    // breakpoint below is a @container query. Pattern: backup-manager #170
+    // (`bm-window`), skill package-ui "Window-width responsiveness".
+    container.style.containerType = 'inline-size';
+    container.style.containerName = 'dm-window';
     container.replaceChildren();
 
     const style = document.createElement('style');
