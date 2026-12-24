@@ -119,11 +119,18 @@ services:
       - "${MAIL_WEBMAIL_PORT:-8200}:80"  # Roundcube UI (own login = the mailbox credentials)
     environment:
       TZ: ${TZ:-Europe/Warsaw}
-      ROUNDCUBEMAIL_DEFAULT_HOST: tls://mail:993
-      ROUNDCUBEMAIL_SMTP_SERVER: tls://mail:465
+      # Entrypoint appends DEFAULT_PORT/SMTP_PORT to the host strings, so the
+      # scheme must be ssl:// (implicit TLS on 993/465), not tls:// (STARTTLS) —
+      # tls://mail:993:143 hung on a plaintext handshake (#181). The custom
+      # config accepts the package's self-signed mail certificate.
+      ROUNDCUBEMAIL_DEFAULT_HOST: ssl://mail
+      ROUNDCUBEMAIL_DEFAULT_PORT: "993"
+      ROUNDCUBEMAIL_SMTP_SERVER: ssl://mail
+      ROUNDCUBEMAIL_SMTP_PORT: "465"
       ROUNDCUBEMAIL_DB_TYPE: sqlite
     volumes:
       - webmail-data:/var/roundcube/data
+      - ./files/roundcube-selfsigned.php:/var/roundcube/config/99-ethos-selfsigned.php:ro
     mem_limit: 256m
     cpus: 0.5
     pids_limit: 128

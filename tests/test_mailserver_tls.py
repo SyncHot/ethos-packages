@@ -32,6 +32,22 @@ class MailServerTlsWiringTest(unittest.TestCase):
         # mail-init must generate into the same shared mail-config volume.
         self.assertIn("mail-config:/tmp/docker-mailserver", compose)
 
+    def test_webmail_uses_ssl_scheme_and_trusts_self_signed_cert(self):
+        compose = (PKG / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn("ROUNDCUBEMAIL_DEFAULT_HOST: ssl://mail", compose)
+        self.assertIn('ROUNDCUBEMAIL_DEFAULT_PORT: "993"', compose)
+        self.assertIn("ROUNDCUBEMAIL_SMTP_SERVER: ssl://mail", compose)
+        self.assertIn('ROUNDCUBEMAIL_SMTP_PORT: "465"', compose)
+        self.assertNotIn("ROUNDCUBEMAIL_DEFAULT_HOST: tls://", compose)
+        self.assertNotIn("ROUNDCUBEMAIL_SMTP_SERVER: tls://", compose)
+        self.assertIn("./files/roundcube-selfsigned.php:/var/roundcube/config/99-ethos-selfsigned.php:ro", compose)
+        tls_config = (PKG / "files" / "roundcube-selfsigned.php").read_text(encoding="utf-8")
+        self.assertIn("imap_conn_options", tls_config)
+        self.assertIn("smtp_conn_options", tls_config)
+        self.assertIn("'allow_self_signed' => true", tls_config)
+        manifest = json.loads((PKG / "manifest.json").read_text(encoding="utf-8"))
+        self.assertIn("files/roundcube-selfsigned.php", {item["path"] for item in manifest["files"]})
+
     def test_mail_init_generates_cert_before_idempotency_exit(self):
         script = (PKG / "files" / "first-account.sh").read_text(encoding="utf-8")
         cert_pos = script.index("TLS_DIR=")

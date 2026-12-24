@@ -171,6 +171,10 @@ the window are written back into the same volume (see *Hybrid accounts*).
 
 ## Changelog
 
+- **1.3.2** — poprawka webmaila Roundcube po włączeniu TLS (ethos-packages#181): konfiguracja
+  używa `ssl://mail:993` i `ssl://mail:465` (implicit TLS) zamiast `tls://` (STARTTLS) na portach
+  TLS; mountowany plik `files/roundcube-selfsigned.php` akceptuje self-signed certyfikat kontenera
+  `mail` przy połączeniach IMAP/SMTP.
 - **1.3.1** — naprawa projekcji kont/aliasów/catch-all z API (ethos-packages#182): zarządzane konta
   są zapisywane bezpośrednio do `postfix-accounts.cf` (z zachowaniem kont zewnętrznych z
   `mail-init`/`setup email add` i migracją starego `ethos-accounts.cf`), a aliasy i catch-all do
