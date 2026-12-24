@@ -79,6 +79,8 @@ def _resolve_version() -> str:
 TOOL_VERSION = _resolve_version()
 DEFAULT_PORT = 8100
 MAX_BODY = 1024 * 1024
+# Bound on how much of an oversized body we discard before answering 413 (#190).
+DRAIN_CAP = 8 * MAX_BODY
 MAX_BATCH = 500
 
 _LOCK = threading.RLock()
@@ -161,6 +163,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc:
             raise ApiError(400, "Invalid Content-Length") from exc
         if length > MAX_BODY:
+            self._drain_body(length)
             raise ApiError(413, "Request body is too large")
         raw = self.rfile.read(length) if length > 0 else b"{}"
         try:
@@ -170,6 +173,28 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             raise ApiError(400, "The JSON body must be an object")
         return data
+
+    def _drain_body(self, length: int) -> None:
+        """Discard up to DRAIN_CAP bytes of an oversized request body (#190).
+
+        Closing the connection with unread data in the receive queue makes the
+        kernel send RST instead of FIN, so the client's in-flight ``send()``
+        gets EPIPE before it can read the 413 response — a race that flips on
+        loaded machines. Draining lets the client finish writing so the 413 is
+        delivered deterministically. Bodies larger than DRAIN_CAP are not fully
+        drained (DoS guard); such clients may still see EPIPE, which is
+        acceptable for abusive payloads. When we cannot drain everything we
+        also force ``Connection: close`` so no keep-alive request is ever
+        parsed from leftover body bytes.
+        """
+        remaining = min(length, DRAIN_CAP)
+        while remaining > 0:
+            chunk = self.rfile.read(min(remaining, 65536))
+            if not chunk:
+                break
+            remaining -= len(chunk)
+        if remaining > 0:
+            self.close_connection = True
 
     def _send_json(self, status: int, payload) -> None:
         self._send(status, payload, "application/json; charset=utf-8",

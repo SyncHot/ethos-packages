@@ -464,6 +464,17 @@ class VelvetServiceTests(unittest.TestCase):
         self.assertEqual(status, 404)
         self.assertIn("detail", data)
 
+    def test_oversized_body_413_is_deterministic(self):
+        # ethos-packages#190: the server must drain the oversized body before
+        # answering 413; otherwise closing with unread receive-queue data makes
+        # the kernel send RST and the client's send() gets EPIPE instead of the
+        # response (race flips on loaded machines). Loop to surface the race.
+        body = {"settings": {"quality": "auto"}, "padding": "x" * (1024 * 1024)}
+        for _ in range(8):
+            status, payload, _headers = self._request("PUT", "/settings", body)
+            self.assertEqual(status, 413)
+            self.assertIn("detail", json.loads(payload.decode("utf-8")))
+
     def test_pure_classification(self):
         info = scanner.classify(
             "BadoinkVR_Natasha Nice_Nicely_Done_Remastered_8K_180_180x180_3dh_1795331293.mp4",
