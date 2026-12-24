@@ -13,9 +13,9 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `download-manager` ⬇️ | 1.2.0 | native | HTTP, magnet and debrid downloads with a priority queue, categories, a daily schedule, bandwidth limits and RSS rules — in a native EthOS window. |
 | `ethos-antivirus` 🛡️ | 2.1.7 | native | ClamAV antivirus with a native EthOS window: full, custom and scheduled scans, quarantine copies, scan logs and configurable scan options. Read-only… |
 | `ethos-books` 📚 | 2.0.2 | native | Read EPUB and PDF books and listen to audiobooks that already live on your NAS. Folders are browsed through the EthOS file API, so nothing is copied… |
-| `ethos-cleaner` 🧹 | 2.0.0 | native | Find what is eating your disk — folder sizes, biggest files, junk cleanup, EthOS caches and Docker leftovers — with recoverable deletes. |
+| `ethos-cleaner` 🧹 | 2.0.1 | native | Find what is eating your disk — folder sizes, biggest files, junk cleanup, EthOS caches and Docker leftovers — with recoverable deletes. |
 | `ethos-dlna` 📺 | 1.1.0 | window 49494 | DLNA/UPnP media server for your LAN — streams the NAS media library to TVs, receivers and phone apps that only speak DLNA. Runs Gerbera (pinned 3.3.0… |
-| `ethos-docker` 🐳 | 1.0.10 | native | Engine status, containers, images, volumes and Compose projects in one place: start, stop, restart, inspect logs, prune and install Docker Engine on… |
+| `ethos-docker` 🐳 | 1.0.11 | native | Engine status, containers, images, volumes and Compose projects in one place: start, stop, restart, inspect logs, prune and install Docker Engine on… |
 | `ethos-download-engine` 📥 | 1.0.2 | engine | Streaming and direct downloads for the EthOS Download Manager: a private yt-dlp engine on loopback that resolves page/stream URLs (YouTube, HLS/DASH,… |
 | `ethos-editor` ⌨️ | 1.8.12 | native | A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split… |
 | `ethos-git` 🦊 | 1.0.4 | window 3005 | Self-hosted Git for your NAS: repositories, issues, pull requests, releases and a web editor, reachable on your LAN or through the Domains package. G… |
@@ -29,11 +29,11 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `ethos-photos-ml` 👥 | 1.3.1 | engine | Face clustering and AI tag suggestions for the Photos app: groups photos of the same person so Photos can offer people albums, and proposes searchabl… |
 | `ethos-rss` 📰 | 1.0.4 | window 8085 | A news reader that lives on the NAS and keeps your feeds, read state and stars in one place instead of in a phone app's silo. FreshRSS fetches RSS/At… |
 | `ethos-shares` 📁 | 1.4.0 | native | Manage SMB shares, per-user and group access rules, Samba credentials for existing Linux accounts, and NFS exports. Includes permission masks, servic… |
-| `ethos-sticky-notes` 🗒️ | 2.0.4 | native | Per-account notes and checklist tasks: search, pin, archive, due dates, reminders with browser push, and a collapsible right-edge desktop ribbon. |
+| `ethos-sticky-notes` 🗒️ | 2.0.5 | native | Per-account notes and checklist tasks: search, pin, archive, due dates, reminders with browser push, and a collapsible right-edge desktop ribbon. |
 | `ethos-surveillance` 📹 | 2.0.5 | native | Surveillance Station for EthOS: live HLS wall, continuous or scheduled recording with retention, timeline playback and MP4 export, masked motion zone… |
 | `ethos-sync` 🔁 | 1.0.4 | window 8384 | Keep folders in sync between this NAS, laptops, phones and other servers. Syncthing transfers directly between devices — no cloud account in the midd… |
 | `ethos-torrent-engine` 🧲 | 1.0.0 | engine | Local torrent downloads for EthOS (no debrid): a private aria2c engine supervised over JSON-RPC on loopback. The EthOS core adds magnets/.torrent fil… |
-| `ethos-velvet` 🍑 | 1.0.7 | native | A private library for your personal 18+ video collection. Pick folders on the NAS and get single-eye thumbnails for VR/180° side-by-side files, a fra… |
+| `ethos-velvet` 🍑 | 1.0.8 | native | A private library for your personal 18+ video collection. Pick folders on the NAS and get single-eye thumbnails for VR/180° side-by-side files, a fra… |
 | `ethos-video` 🎬 | 2.3.3 | native | Browse and watch the videos on your NAS: a cinema library with poster shelves, Continue Watching, Movies/Series, search and My List; HLS playback for… |
 | `ethos-vpn` 🛡️ | 1.0.3 | native | A WireGuard VPN endpoint on your NAS: add a peer, download its configuration and import it into the WireGuard app on your phone, and every byte trave… |
 | `ethos-welcome` 🌅 | 1.0.5 | window 8090 | A tiny static welcome page for your NAS, served by nginx on port 8090. |

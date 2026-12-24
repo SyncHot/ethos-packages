@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-24T06:35:05+00:00",
+  "generated_at": "2026-12-24T06:53:23+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -165,7 +165,7 @@
     {
       "id": "ethos-cleaner",
       "name": "Disk Cleaner",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "description": "Find what is eating your disk — folder sizes, biggest files, junk cleanup, EthOS caches and Docker leftovers — with recoverable deletes.",
       "icon": "🧹",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-cleaner/icon.svg",
@@ -181,10 +181,10 @@
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-cleaner/screenshots/ethos-cleaner.png"
       ],
-      "changelog": "2.0.0: rebuilt on the shared EthOS shell with progress+cancel scans, a space map, trash-safe deletes, cache/Docker/journal cleanup and reclaim history. 1.0.1: light theme was white-on-white and is fixed; Browse… uses the EthOS folder picker; scans, deletes and journal vacuum report progress in the shared task panel; the Biggest files view parses again. 1.0.0: first release. The Disk Cleaner desktop app moves out of the core install; every delete still goes through EthOS's scoped file service.",
+      "changelog": "2.0.1: window-width responsiveness (#176) — the compact shell layout now keys on the window width via a container query (@container dc-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 2.0.0: rebuilt on the shared EthOS shell with progress+cancel scans, a space map, trash-safe deletes, cache/Docker/journal cleanup and reclaim history. 1.0.1: light theme was white-on-white and is fixed; Browse… uses the EthOS folder picker; scans, deletes and journal vacuum report progress in the shared task panel; the Biggest files view parses again. 1.0.0: first release. The Disk Cleaner desktop app moves out of the core install; every delete still goes through EthOS's scoped file service.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-cleaner/manifest.json",
-      "manifest_sha256": "79329c50d71fd6806a547f54bdd109e44f1b4c6cf5116bd0b0702b9508966740",
-      "size_bytes": 90153
+      "manifest_sha256": "cf461e120ed2c76f16f38f2886bdba29093c9bfa34cbcadf3a11dfa0d4e153a8",
+      "size_bytes": 90735
     },
     {
       "id": "ethos-dlna",
@@ -215,7 +215,7 @@
     {
       "id": "ethos-docker",
       "name": "Docker Manager",
-      "version": "1.0.10",
+      "version": "1.0.11",
       "description": "Engine status, containers, images, volumes and Compose projects in one place: start, stop, restart, inspect logs, prune and install Docker Engine on the NAS. The engine helper and the /api/docker endpoints stay in EthOS because the package runtime depends on them; this package is the desktop app.",
       "icon": "🐳",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-docker/icon.svg",
@@ -231,10 +231,10 @@
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-docker/screenshots/ethos-docker.png"
       ],
-      "changelog": "1.0.10: the engine panel gets a Refresh button — when the Docker daemon is down (or was briefly unreachable) the panel no longer traps the user; clicking Refresh re-checks the engine and restores the Containers/Images/Volumes tabs as soon as the daemon answers again (audit #14 F-01). 1.0.9: container action toasts now use correct past-tense verbs — stopping a container reports \"stopped\" instead of the misspelled \"stoped\". 1.0.8: 'Update latest' and the per-image Update button now reconcile compose services — containers on an older image are recreated even if the pull happened earlier; the summary reports which projects were recreated. 1.0.7: updating an image now updates the service too — after re-pulling a :latest image, Docker Manager runs docker compose up -d for every compose project whose image actually changed, so running containers pick up the new version (the confirmation lists which projects will be recreated). Standalone containers are reported but never auto-recreated, and locally built images that no registry knows about are skipped instead of counted as failures. 1.0.6: images get an Update button that re-pulls them from their registry, and a new 'Update latest' action refreshes every local image tagged :latest with per-image progress — stale latest tags no longer pile up. Requires EthOS 2.56.8. 1.0.5: fix Up/Down/Destroy and the other confirmation prompts — they called the callback-based ctx.modal.confirm as if it returned a Promise, so clicking the button threw and no request was sent. 1.0.4: show authorization errors clearly and report pull/prune progress while requests run. 1.0.3: scope actions and data lookups to each Docker Manager window; remove global inline handlers. 1.0.2: window redesigned with the shared AntiVirus/Domains shell — 218 px rail with text-only nav, summary tiles, one simple table per section and an engine panel that states the next step; dialogs use the shared modal. 1.0.1: Package Center icon redrawn on the 256 px grid; requires EthOS 2.0. 1.0.0: first release. The Docker Manager desktop app moves out of the core install; the Docker Engine helper, the compose runtime and the /api/docker endpoints stay in EthOS because every container package depends on them.",
+      "changelog": "1.0.11: window-width responsiveness (#176) — the compact shell layout now keys on the window width via a container query (@container dk-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 1.0.10: the engine panel gets a Refresh button — when the Docker daemon is down (or was briefly unreachable) the panel no longer traps the user; clicking Refresh re-checks the engine and restores the Containers/Images/Volumes tabs as soon as the daemon answers again (audit #14 F-01). 1.0.9: container action toasts now use correct past-tense verbs — stopping a container reports \"stopped\" instead of the misspelled \"stoped\". 1.0.8: 'Update latest' and the per-image Update button now reconcile compose services — containers on an older image are recreated even if the pull happened earlier; the summary reports which projects were recreated. 1.0.7: updating an image now updates the service too — after re-pulling a :latest image, Docker Manager runs docker compose up -d for every compose project whose image actually changed, so running containers pick up the new version (the confirmation lists which projects will be recreated). Standalone containers are reported but never auto-recreated, and locally built images that no registry knows about are skipped instead of counted as failures. 1.0.6: images get an Update button that re-pulls them from their registry, and a new 'Update latest' action refreshes every local image tagged :latest with per-image progress — stale latest tags no longer pile up. Requires EthOS 2.56.8. 1.0.5: fix Up/Down/Destroy and the other confirmation prompts — they called the callback-based ctx.modal.confirm as if it returned a Promise, so clicking the button threw and no request was sent. 1.0.4: show authorization errors clearly and report pull/prune progress while requests run. 1.0.3: scope actions and data lookups to each Docker Manager window; remove global inline handlers. 1.0.2: window redesigned with the shared AntiVirus/Domains shell — 218 px rail with text-only nav, summary tiles, one simple table per section and an engine panel that states the next step; dialogs use the shared modal. 1.0.1: Package Center icon redrawn on the 256 px grid; requires EthOS 2.0. 1.0.0: first release. The Docker Manager desktop app moves out of the core install; the Docker Engine helper, the compose runtime and the /api/docker endpoints stay in EthOS because every container package depends on them.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-docker/manifest.json",
-      "manifest_sha256": "67c83c6e1b6e2c66726f0748ab7c8057041a3fbfac78d4735bdb8b7c97b1ef04",
-      "size_bytes": 83815
+      "manifest_sha256": "4b68c4a8f0a80695609c8cbc14e6e7a03c607e722605ecabe635eb8c418d6aa4",
+      "size_bytes": 84400
     },
     {
       "id": "ethos-download-engine",
@@ -570,7 +570,7 @@
     {
       "id": "ethos-sticky-notes",
       "name": "Sticky Notes",
-      "version": "2.0.4",
+      "version": "2.0.5",
       "description": "Per-account notes and checklist tasks: search, pin, archive, due dates, reminders with browser push, and a collapsible right-edge desktop ribbon.",
       "icon": "🗒️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/icon.svg",
@@ -586,10 +586,10 @@
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/screenshots/ethos-sticky-notes.png"
       ],
-      "changelog": "2.0.4: theme token cleanup (UI audit #166 F-2) — hover/delete and the remaining component colours moved into the --sn-* token block with light/dark pairs; the delete-button hover is now readable in dark mode. 2.0.3: removing a note now requires confirmation via the shared EthOS modal (the × button no longer destroys content on one stray click) (#113). 2.0.2: /health and the Server header now report the installed manifest version instead of a stale hardcoded literal (#110). 2.0.1: ribbon tab clicks during settings load are no longer dropped — the open intent is queued and replayed once settings resolve. 2.0.0: checklist tasks, search, pin, archive, due dates and reminders with Web Push; a per-account right-edge desktop ribbon with quick capture; requires EthOS 2.14.1.",
+      "changelog": "2.0.5: window-width responsiveness (#176) — the compact shell layout now keys on the window width via a container query (@container sn-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 2.0.4: theme token cleanup (UI audit #166 F-2) — hover/delete and the remaining component colours moved into the --sn-* token block with light/dark pairs; the delete-button hover is now readable in dark mode. 2.0.3: removing a note now requires confirmation via the shared EthOS modal (the × button no longer destroys content on one stray click) (#113). 2.0.2: /health and the Server header now report the installed manifest version instead of a stale hardcoded literal (#110). 2.0.1: ribbon tab clicks during settings load are no longer dropped — the open intent is queued and replayed once settings resolve. 2.0.0: checklist tasks, search, pin, archive, due dates and reminders with Web Push; a per-account right-edge desktop ribbon with quick capture; requires EthOS 2.14.1.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/manifest.json",
-      "manifest_sha256": "610e9f9ef7ec9a24fd8817bdf64f4833af29e609e6719cde3102f3b037bbaafc",
-      "size_bytes": 138260
+      "manifest_sha256": "09b71c3622b9b5542604ef988f17b73b591ca251f5378dee6d3d361eb319fbe2",
+      "size_bytes": 138845
     },
     {
       "id": "ethos-surveillance",
@@ -666,7 +666,7 @@
     {
       "id": "ethos-velvet",
       "name": "Velvet",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "description": "A private library for your personal 18+ video collection. Pick folders on the NAS and get single-eye thumbnails for VR/180° side-by-side files, a frame strip to see what a scene contains, freeform tags with ratings, duplicate detection for re-downloads, and playback with a Left/Right/SBS eye switch. Files are indexed in place — nothing is copied and no content leaves the device.",
       "icon": "🍑",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-velvet/icon.svg",
@@ -682,10 +682,10 @@
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-velvet/screenshots/ethos-velvet.png"
       ],
-      "changelog": "1.0.7: the delete-confirmation and rename-tag dialogs now follow the light/dark theme — their inputs use the shared input tokens instead of hardcoded dark colors (#101). 1.0.6: /health and /state now report the version from the package manifest instead of a hardcoded 1.0.0, so diagnostics match what Package Center shows (#102). 1.0.5: previews are ready before you ask — the detail poster reuses the grid's cached still and preview frames generate on hover, so opening a file no longer waits for ffmpeg; pending frames refresh every second. 1.0.4: deletes feel instant — the card disappears from the grid as soon as you confirm (it only comes back if the core reports a failure), the delete operation is checked after 150 ms instead of 700 ms, and the library is no longer reloaded after every delete; on a busy disk (thumbnail extraction, a running copy) a single-file delete could take several seconds before the grid updated. 1.0.3: opening Velvet now runs a quick incremental rescan by default — unchanged files skip ffprobe and per-row rewrites, so deletions or renames made while the window was closed are reflected immediately; restored files are un-marked without a probe, and Settings says “Quick rescan when Velvet opens”. 1.0.2: live File Manager sync — files deleted, trashed or renamed outside Velvet disappear from the library immediately through the core file-events WebSocket; their rows become Missing and cached stills are purged. Uploads and copies trigger a targeted rescan of the affected folder, a move one incremental scan. Velvet's own deletes are ignored by the bridge. 1.0.1: playback fixes — the player trusts the core's playback_mode, so multi-audio MP4s play directly instead of asking for an HLS session the core rejects; HLS sessions resume at the saved position with the correct absolute time; thumbnails retry while the service restarts and show a placeholder instead of a broken image. 1.0.0: first release — a private library for your own 18+ collection. Add folders with the EthOS picker, scan in place, and browse a thumbnail grid where VR side-by-side files show the left eye instead of a doubled frame. A detail view pairs six preview frames with ffprobe facts (per-eye dimensions, codec, bitrate, duration, size), freeform tags, a 1–5 rating and keep/reject marks. Duplicates are grouped by cleaned title and comparable runtime so re-downloads can be removed in bulk. Playback reuses the core Video Station pipeline (direct streaming or HLS for HEVC/MKV) with Left / Right / SBS eye switching, quality, audio tracks, speed and resume. Every account has its own index, tags and thumbnails; permanent deletion goes through the core file API behind a typed confirmation.",
+      "changelog": "1.0.8: window-width responsiveness (#176) — both width breakpoints (980 px detail grid, 780 px compact shell) now key on the window width via container queries (@container vl-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 1.0.7: the delete-confirmation and rename-tag dialogs now follow the light/dark theme — their inputs use the shared input tokens instead of hardcoded dark colors (#101). 1.0.6: /health and /state now report the version from the package manifest instead of a hardcoded 1.0.0, so diagnostics match what Package Center shows (#102). 1.0.5: previews are ready before you ask — the detail poster reuses the grid's cached still and preview frames generate on hover, so opening a file no longer waits for ffmpeg; pending frames refresh every second. 1.0.4: deletes feel instant — the card disappears from the grid as soon as you confirm (it only comes back if the core reports a failure), the delete operation is checked after 150 ms instead of 700 ms, and the library is no longer reloaded after every delete; on a busy disk (thumbnail extraction, a running copy) a single-file delete could take several seconds before the grid updated. 1.0.3: opening Velvet now runs a quick incremental rescan by default — unchanged files skip ffprobe and per-row rewrites, so deletions or renames made while the window was closed are reflected immediately; restored files are un-marked without a probe, and Settings says “Quick rescan when Velvet opens”. 1.0.2: live File Manager sync — files deleted, trashed or renamed outside Velvet disappear from the library immediately through the core file-events WebSocket; their rows become Missing and cached stills are purged. Uploads and copies trigger a targeted rescan of the affected folder, a move one incremental scan. Velvet's own deletes are ignored by the bridge. 1.0.1: playback fixes — the player trusts the core's playback_mode, so multi-audio MP4s play directly instead of asking for an HLS session the core rejects; HLS sessions resume at the saved position with the correct absolute time; thumbnails retry while the service restarts and show a placeholder instead of a broken image. 1.0.0: first release — a private library for your own 18+ collection. Add folders with the EthOS picker, scan in place, and browse a thumbnail grid where VR side-by-side files show the left eye instead of a doubled frame. A detail view pairs six preview frames with ffprobe facts (per-eye dimensions, codec, bitrate, duration, size), freeform tags, a 1–5 rating and keep/reject marks. Duplicates are grouped by cleaned title and comparable runtime so re-downloads can be removed in bulk. Playback reuses the core Video Station pipeline (direct streaming or HLS for HEVC/MKV) with Left / Right / SBS eye switching, quality, audio tracks, speed and resume. Every account has its own index, tags and thumbnails; permanent deletion goes through the core file API behind a typed confirmation.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-velvet/manifest.json",
-      "manifest_sha256": "c2c56bb4d064cc0d6abbd416eba858ea9ee523db3770d633004048e74a3ecc10",
-      "size_bytes": 803991
+      "manifest_sha256": "69bd46c46262722fa17fe50332d1182801c5e6e25932394144faf379736fa075",
+      "size_bytes": 804639
     },
     {
       "id": "ethos-video",

@@ -1,0 +1,134 @@
+[
+ {
+  "name": "dc-400px-window-vw1280",
+  "package": "ethos-cleaner",
+  "viewport": "1280x800",
+  "window": 400,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 400,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "dc-900px-window-vw1280",
+  "package": "ethos-cleaner",
+  "viewport": "1280x800",
+  "window": 900,
+  "rootDir": "row",
+  "sideDir": "column",
+  "sideWidth": 218,
+  "expect": "desktop-rail",
+  "pass": true
+ },
+ {
+  "name": "dc-mobile-360",
+  "package": "ethos-cleaner",
+  "viewport": "360x740",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 360,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "dk-400px-window-vw1280",
+  "package": "ethos-docker",
+  "viewport": "1280x800",
+  "window": 400,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 400,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "dk-900px-window-vw1280",
+  "package": "ethos-docker",
+  "viewport": "1280x800",
+  "window": 900,
+  "rootDir": "row",
+  "sideDir": "column",
+  "sideWidth": 218,
+  "expect": "desktop-rail",
+  "pass": true
+ },
+ {
+  "name": "dk-mobile-360",
+  "package": "ethos-docker",
+  "viewport": "360x740",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 360,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "sn-400px-window-vw1280",
+  "package": "ethos-sticky-notes",
+  "viewport": "1280x800",
+  "window": 400,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 400,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "sn-900px-window-vw1280",
+  "package": "ethos-sticky-notes",
+  "viewport": "1280x800",
+  "window": 900,
+  "rootDir": "row",
+  "sideDir": "column",
+  "sideWidth": 218,
+  "expect": "desktop-rail",
+  "pass": true
+ },
+ {
+  "name": "sn-mobile-360",
+  "package": "ethos-sticky-notes",
+  "viewport": "360x740",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 360,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "vl-400px-window-vw1280",
+  "package": "ethos-velvet",
+  "viewport": "1280x800",
+  "window": 400,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 400,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "vl-900px-window-vw1280",
+  "package": "ethos-velvet",
+  "viewport": "1280x800",
+  "window": 900,
+  "rootDir": "row",
+  "sideDir": "column",
+  "sideWidth": 247,
+  "expect": "desktop-rail",
+  "pass": true
+ },
+ {
+  "name": "vl-mobile-360",
+  "package": "ethos-velvet",
+  "viewport": "360x740",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 360,
+  "expect": "compact",
+  "pass": true
+ }
+]
