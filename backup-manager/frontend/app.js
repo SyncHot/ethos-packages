@@ -5,6 +5,26 @@
 // Visual contract: same shell as EthOS AntiVirus / Domains / VMM — 218 px rail,
 // tokens from the package-theme skill, panels, summary tiles, tables, tags.
 
+/* #170 — window-width responsiveness: the package renders as a blob module
+   inside a resizable ethos-nas window (MIN_WIN_W = 400 px), so the compact
+   layout must key on the WINDOW width, not the browser viewport. render()
+   declares the mount element as a named inline-size container (`bm-window`);
+   the width breakpoint is a @container query. The height breakpoint stays
+   @media — landscape phones (812×375) are fullscreen, where viewport ≈ window.
+   One ruleset feeds both at-rules (no duplication). Pattern: ethos-editor
+   #169 (`ed-window`), documented in skill package-ui. */
+const COMPACT_RULES = `
+    .bm-root { flex-direction: column; }
+    .bm-side { width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--bm-border); overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+    .bm-brand { padding: 0; }
+    .bm-brand small, .bm-side-note { display: none; }
+    .bm-nav { flex-direction: row; }
+    .bm-nav-item { white-space: nowrap; }
+    .bm-side-foot { margin: 0 0 0 auto; padding: 0; }
+    .bm-main { padding: 16px; }
+    .bm-summary, .bm-fields { grid-template-columns: 1fr; }
+`;
+
 const STYLE = `
 .bm-root {
     color-scheme: light;
@@ -188,19 +208,10 @@ const STYLE = `
     .bm-btn, .bm-btn.small { min-height: 44px; }
     .bm-nav-item { min-height: 44px; display: flex; align-items: center; }
 }
-/* Landscape phones (e.g. 812×375) are wider than 780 px but far too short for the
-   desktop rail — the compact horizontal-strip layout keys on height as well. */
-@media (max-width: 780px), (max-height: 500px) {
-    .bm-root { flex-direction: column; }
-    .bm-side { width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--bm-border); overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
-    .bm-brand { padding: 0; }
-    .bm-brand small, .bm-side-note { display: none; }
-    .bm-nav { flex-direction: row; }
-    .bm-nav-item { white-space: nowrap; }
-    .bm-side-foot { margin: 0 0 0 auto; padding: 0; }
-    .bm-main { padding: 16px; }
-    .bm-summary, .bm-fields { grid-template-columns: 1fr; }
-}
+/* #170: narrow WINDOW (not viewport) → horizontal strip; short viewport
+   (landscape phone, fullscreen) → same compact layout via @media. */
+@container bm-window (max-width: 780px) {${COMPACT_RULES}}
+@media (max-height: 500px) {${COMPACT_RULES}}
 @media (prefers-reduced-motion: reduce) { .bm-root * { transition: none !important; animation: none !important; } }
 `;
 
@@ -226,6 +237,11 @@ const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 
 export async function render(container, ctx) {
     container.replaceChildren();
+    // #170: declare the mount element as the sizing context — a named
+    // inline-size container the shell's @container rules key on (window
+    // width), because @media answers to the browser viewport instead.
+    container.style.containerType = 'inline-size';
+    container.style.containerName = 'bm-window';
     const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => (
         { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const $ = (selector) => root.querySelector(selector);

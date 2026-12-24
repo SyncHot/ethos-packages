@@ -1,0 +1,42 @@
+[
+ {
+  "name": "bm-before-400px-window-vw1280",
+  "viewport": "1280x800",
+  "window": 400,
+  "sideDir": "column",
+  "rootDir": "row",
+  "sideWidth": 218
+ },
+ {
+  "name": "bm-after-400px-window-vw1280",
+  "viewport": "1280x800",
+  "window": 400,
+  "sideDir": "row",
+  "rootDir": "column",
+  "sideWidth": 400
+ },
+ {
+  "name": "bm-after-600px-window-vw1280",
+  "viewport": "1280x800",
+  "window": 600,
+  "sideDir": "row",
+  "rootDir": "column",
+  "sideWidth": 600
+ },
+ {
+  "name": "bm-after-mobile-360",
+  "viewport": "360x740",
+  "window": "full",
+  "sideDir": "row",
+  "rootDir": "column",
+  "sideWidth": 360
+ },
+ {
+  "name": "bm-after-landscape-812x375",
+  "viewport": "812x375",
+  "window": "full",
+  "sideDir": "row",
+  "rootDir": "column",
+  "sideWidth": 812
+ }
+]

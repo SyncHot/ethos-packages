@@ -11,8 +11,11 @@ UI audit #163 found three small desktop-first gaps in the native package shells:
 2. Touch targets: ``.bm-btn.small`` measured ~20 px tall. Interactive controls
    keep a 32 px desktop minimum and 44 px under ``@media (hover: none)``.
 3. Landscape phones (812×375) are wider than the 780 px breakpoint but far too
-   short for the desktop rail — the compact layout must also key on height
-   (``@media (max-width: 780px), (max-height: 500px)``).
+   short for the desktop rail — the compact layout must also key on height.
+   Since #170 the *width* breakpoint is a container query on the window (the
+   package renders inside a resizable window, not the viewport):
+   ``@container bm-window (max-width: 780px)`` + ``@media (max-height: 500px)``,
+   both fed from the single ``COMPACT_RULES`` string.
 
 These tests pin the rules as plain source assertions; they fail when a future
 edit drops one of them.
@@ -46,12 +49,22 @@ class BackupManagerShellTests(unittest.TestCase):
         self.assertIn(".bm-btn, .bm-btn.small { min-height: 44px; }", block)
         self.assertIn(".bm-nav-item { min-height: 44px;", block)
 
-    def test_compact_layout_keys_on_height_too(self):
-        self.assertIn("@media (max-width: 780px), (max-height: 500px) {", BM_APP)
+    def test_compact_layout_keys_on_window_width_and_height(self):
+        # #170: width keys on the window (container query), height stays @media
+        # (landscape phones are fullscreen, viewport ≈ window).
+        self.assertIn("@container bm-window (max-width: 780px) {${COMPACT_RULES}}", BM_APP)
+        self.assertIn("@media (max-height: 500px) {${COMPACT_RULES}}", BM_APP)
+        self.assertNotIn("@media (max-width: 780px)", BM_APP)
+
+    def test_mount_element_is_declared_as_the_container(self):
+        # render() must declare the mount element as a named inline-size
+        # container, otherwise @container bm-window never matches.
+        self.assertIn("container.style.containerType = 'inline-size';", BM_APP)
+        self.assertIn("container.style.containerName = 'bm-window';", BM_APP)
 
     def test_horizontal_nav_strip_is_scrollable_and_indicated(self):
-        idx = BM_APP.index("@media (max-width: 780px), (max-height: 500px) {")
-        block = BM_APP[idx : idx + 1200]
+        idx = BM_APP.index("const COMPACT_RULES = `")
+        block = BM_APP[idx : idx + 1400]
         self.assertIn("overflow-x: auto", block)
         self.assertIn("scrollbar-width: thin", block)
 

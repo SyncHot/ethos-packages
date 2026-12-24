@@ -193,6 +193,30 @@ reference implementations, the pattern is for **all** shells:
    `scrollbar-width: thin; -webkit-overflow-scrolling: touch` so off-screen positions are
    discoverable.
 
+## Window-width responsiveness — container queries (ethos-packages#170)
+
+A native package renders as a blob module **inside** a resizable ethos-nas window
+(`.window-body`, `MIN_WIN_W = 400`), not in an iframe and not at viewport scale.
+`@media (max-width: …)` therefore answers to the **browser viewport**, so narrowing
+the window on a wide desktop never triggers the compact layout — the 218 px rail
+stays and gets clipped. Key width breakpoints on the **window** instead:
+
+1. **Declare the mount element as a named container** in `render(container, ctx)`:
+   `container.style.containerType = 'inline-size';`
+   `container.style.containerName = '<pkg>-window';` (e.g. `bm-window`, `ed-window`).
+   Declare it on the *mount element*, not on your root: a container cannot query
+   itself, and shell rules usually restyle the root too (`flex-direction`).
+2. **Width breakpoint → `@container`:** `@container bm-window (max-width: 780px) { … }`.
+3. **Height breakpoint stays `@media`:** landscape phones (812×375) are fullscreen,
+   where viewport ≈ window — keep `@media (max-height: 500px)` for the compact layout.
+4. **No duplication:** keep the compact ruleset in one string (e.g.
+   `const COMPACT_RULES = \`…\`;`) and interpolate it into both at-rules
+   (`backup-manager` reference; `ethos-editor` #169 was the first adopter).
+
+Guards pin the pattern as source assertions (`tests/test_mobile_p3.py`,
+`ethos-editor/tests/test_editor_chat_responsive.py`). Rendered proof harness:
+`docs/audits/assets/ui-audit-170/` (400 px window @ 1280 px viewport, before/after).
+
 ## Definition of done
 
 - [ ] Native module renders with no iframe and no page errors.
@@ -200,7 +224,8 @@ reference implementations, the pattern is for **all** shells:
 - [ ] Content uses panels/summary/tables/tags; no custom cards with different radii or fonts.
 - [ ] Long actions use `ctx.progress`; confirms use `ctx.modal`.
 - [ ] Light **and** dark screenshots match AntiVirus/Backup Manager.
-- [ ] ≤780 px renders as a horizontal strip with one-column grids; `@media (max-height: 500px)`
+- [ ] ≤780 px renders as a horizontal strip with one-column grids; the width breakpoint is a
+      `@container` query on the mount element (#170), and `@media (max-height: 500px)`
       applies the same compact layout (landscape phones).
 - [ ] Safe-area insets respected on shell edges; touch controls ≥32 px (44 px under `hover:none`).
 - [ ] Every interactive element has a `data-testid` (or a stable action attribute) for tests.
