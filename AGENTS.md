@@ -92,7 +92,8 @@ repo.pub            publisher public key (private key never committed)
 - Lifecycle scripts (`preinst`, `postinst`, `prerm`, `postrm`) are rejected by EthOS; ship compose +
   declarative `files[]` instead.
 - Package ids: `^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$`; reserved ids (`packages`, `trash`,
-  `snapshots`, …) are rejected.
+  `snapshots`, …) are rejected. New EthOS-native packages must use the `ethos-*` prefix — see
+  “Package id naming policy” below.
 - **`compat/<epoch>/` is generated, immutable history.** Legacy archives for old EthOS cores come
   from `scripts/compat_gen.py`: downgraded manifests with URLs pinned to an immutable tag (e.g.
   `compat-2.0-r1` — the documented exception to the `main`-branch URL rule above), gated by a
@@ -103,6 +104,43 @@ repo.pub            publisher public key (private key never committed)
   global Notification Center, see “Notifications (mandatory)” below.
 - **Declare host software in `system_requires`** — never install it yourself. See
   “Host dependencies (mandatory)” below.
+
+## Package id naming policy
+
+The package id is a stable install identity: it keys installed clients (`pkg-<id>` window/app
+entries), data directories, port records and the `compat/` archives. Renaming an id after release
+orphans every installed client and needs a core-side alias/migration path that EthOS does not have
+today.
+
+- **New EthOS-native packages must be named `ethos-<name>`.** First-party apps, engines and tools
+  built for EthOS always carry the prefix (e.g. `ethos-antivirus`, `ethos-download-engine`). This is
+  a review rule — `ethos-pack lint` only enforces the id charset and reserved ids, not the prefix.
+- **External integrations keep their upstream project name.** A package that wraps a third-party
+  project or image (Grafana, Jellyfin, Plex, …) is named after that project; adding an `ethos-`
+  prefix would misrepresent ownership. These are explicit, permanent exceptions.
+- **Legacy unprefixed native ids are frozen exceptions.** The ids below predate the policy and stay
+  as documented exceptions; do not rename them in place. A rename is only allowed together with a
+  core-supported alias/migration (future work, separate ticket), never as a drive-by change.
+
+Inventory of manifests without the `ethos-` prefix (15, audited 2026-12-24 — issue #141):
+
+| Id | Kind | Decision |
+|---|---|---|
+| `aurral` | external integration | keep upstream name (permanent exception) |
+| `backup-manager` | EthOS native (legacy) | frozen exception — no rename without core alias support |
+| `domains` | EthOS native (legacy) | frozen exception — no rename without core alias support |
+| `download-manager` | EthOS native (legacy) | frozen exception — no rename without core alias support |
+| `grafana` | external integration | keep upstream name (permanent exception) |
+| `homeassistant` | external integration | keep upstream name (permanent exception) |
+| `influxdb` | external integration | keep upstream name (permanent exception) |
+| `jellyfin` | external integration | keep upstream name (permanent exception) |
+| `lidarr` | external integration | keep upstream name (permanent exception) |
+| `mail-server` | EthOS native (legacy) | frozen exception — EthOS-branded product over docker-mailserver |
+| `plex` | external integration | keep upstream name (permanent exception) |
+| `task-scheduler` | EthOS native (legacy) | frozen exception — no rename without core alias support |
+| `tic-tac-toe` | EthOS native (sample, legacy) | frozen exception — already a documented UI-shell exception |
+| `vmm` | EthOS native (legacy) | frozen exception — “EthOS VM Manager”, no rename without core alias support |
+| `webbrowser` | external image wrapper | keep generic name (permanent exception) |
 
 ## Ports, logins and the NAS account
 
