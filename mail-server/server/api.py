@@ -91,7 +91,9 @@ FIRST_ACCOUNT_FILE = "ethos-first-account.txt"
 # user link, aliases, catch-all) lives in MANAGED_META_FILE. Both are written
 # atomically (tmp + os.replace) with mode 0600 — the .cf file holds password
 # hashes and must never become world-readable.
-MANAGED_ACCOUNTS_FILE = "ethos-accounts.cf"
+MANAGED_ACCOUNTS_FILE = "postfix-accounts.cf"
+LEGACY_MANAGED_ACCOUNTS_FILE = "ethos-accounts.cf"
+VIRTUAL_FILE = "postfix-virtual.cf"
 MANAGED_META_FILE = "ethos-mail-meta.json"
 MIN_PASSWORD_LENGTH = 10
 MAX_PASSWORD_LENGTH = 128
@@ -473,13 +475,84 @@ def _save_meta(meta: dict) -> None:
     os.replace(tmp, path)
 
 
-def _save_accounts_cf(lines: list[str]) -> None:
-    """Rewrite the docker-mailserver-format projection atomically."""
-    path = _accounts_cf_path()
+def _atomic_write(path: Path, text: str) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+    tmp.write_text(text, encoding="utf-8")
     os.chmod(tmp, 0o600)
     os.replace(tmp, path)
+
+
+def _save_accounts_cf(meta: dict, drop: set[str] | None = None) -> None:
+    """Project managed accounts into docker-mailserver's postfix-accounts.cf.
+
+    DMS reads only ``postfix-accounts.cf``; managed lines are replaced while
+    lines created by ``setup email add`` / mail-init are preserved. A legacy
+    ``ethos-accounts.cf`` projection is migrated once and removed (#182).
+    """
+    dropped = {a.lower() for a in (drop or set())}
+    managed: dict[str, str] = {}
+    for line in _managed_lines(meta):
+        match = ACCOUNT_LINE.match(line.strip())
+        if match:
+            managed[match.group(1).lower()] = line
+    path = _accounts_cf_path()
+    existing = path.read_text(encoding="utf-8", errors="replace").splitlines() if path.is_file() else []
+    kept: list[str] = []
+    seen: set[str] = set()
+    for line in existing:
+        match = ACCOUNT_LINE.match(line.strip())
+        if match:
+            address = match.group(1).lower()
+            if address in managed or address in dropped or address in seen:
+                continue
+            seen.add(address)
+        kept.append(line)
+    legacy = CONFIG_ROOT / LEGACY_MANAGED_ACCOUNTS_FILE
+    if legacy.is_file() and legacy.resolve() != path.resolve():
+        for line in legacy.read_text(encoding="utf-8", errors="replace").splitlines():
+            match = ACCOUNT_LINE.match(line.strip())
+            if match:
+                address = match.group(1).lower()
+                if address in managed or address in dropped or address in seen:
+                    continue
+                seen.add(address)
+            kept.append(line)
+        legacy.unlink(missing_ok=True)
+    lines = kept + [managed[address] for address in sorted(managed)]
+    _atomic_write(path, "".join(f"{line}\n" for line in lines))
+
+
+def _save_virtual_cf(meta: dict, drop: set[str] | None = None) -> None:
+    """Project managed aliases and catch-all into postfix-virtual.cf.
+
+    DMS reads aliases/catch-all only from ``postfix-virtual.cf``. External
+    lines are preserved; managed source keys are replaced atomically (#182).
+    """
+    dropped = {key.lower() for key in (drop or set())}
+    managed: dict[str, str] = {}
+    for item in meta.get("aliases") or []:
+        if not isinstance(item, dict):
+            continue
+        source = str(item.get("source", "")).strip().lower()
+        destinations = [str(d).strip().lower() for d in item.get("destinations", []) if str(d).strip()]
+        if source and destinations:
+            managed[source] = f"{source} {','.join(destinations)}"
+    for domain, destination in sorted((meta.get("catchall") or {}).items()):
+        domain = str(domain).strip().lower()
+        destination = str(destination).strip().lower()
+        if domain and destination:
+            managed[f"@{domain}"] = f"@{domain} {destination}"
+    path = CONFIG_ROOT / VIRTUAL_FILE
+    existing = path.read_text(encoding="utf-8", errors="replace").splitlines() if path.is_file() else []
+    kept: list[str] = []
+    for line in existing:
+        stripped = line.strip()
+        first = stripped.split()[0].lower() if stripped and not stripped.startswith("#") else ""
+        if first and (first in managed or first in dropped):
+            continue
+        kept.append(line)
+    lines = kept + [managed[key] for key in sorted(managed)]
+    _atomic_write(path, "".join(f"{line}\n" for line in lines))
 
 
 def _managed_lines(meta: dict) -> list[str]:
@@ -497,8 +570,6 @@ def _find_account_file(address: str) -> Path | None:
     """Locate a non-managed account's ``*.cf`` file (created via setup email)."""
     address = address.lower()
     for path in sorted(CONFIG_ROOT.rglob("*.cf")):
-        if path.name == MANAGED_ACCOUNTS_FILE:
-            continue
         try:
             content = path.read_text(encoding="utf-8", errors="replace")
         except OSError as exc:
@@ -596,7 +667,7 @@ def create_account(payload: dict) -> dict:
             # authenticate on the NAS side and store no secret here.
             entry["hash"] = _hash_password(_validate_password(payload.get("password")))
         meta["accounts"][address] = entry
-        _save_accounts_cf(_managed_lines(meta))
+        _save_accounts_cf(meta)
         _save_meta(meta)
     print(f"mail account {address} created (kind={kind})", flush=True)
     return {"ok": True, "address": address, "kind": kind, "restart_required": True}
@@ -622,7 +693,7 @@ def change_password(payload: dict) -> dict:
                 "hasła w tym serwerze — zmień hasło na poziomie EthOS.",
                 )
         entry["hash"] = _hash_password(password)
-        _save_accounts_cf(_managed_lines(meta))
+        _save_accounts_cf(meta)
         _save_meta(meta)
     print(f"mail account {address} password changed", flush=True)
     return {"ok": True, "address": address, "restart_required": True}
@@ -651,20 +722,31 @@ def delete_account(payload: dict) -> dict:
         del meta["accounts"][address]
         # Drop aliases that pointed at the removed account so no dangling
         # delivery target survives a delete.
-        meta["aliases"] = [
-            item
-            for item in meta["aliases"]
-            if not (
-                isinstance(item, dict)
-                and (
-                    str(item.get("source", "")).lower() == address
-                    or any(
-                        str(d).lower() == address for d in item.get("destinations", [])
-                    )
-                )
-            )
-        ]
-        _save_accounts_cf(_managed_lines(meta))
+        removed_sources: set[str] = set()
+        kept_aliases = []
+        for item in meta["aliases"]:
+            if not isinstance(item, dict):
+                kept_aliases.append(item)
+                continue
+            source = str(item.get("source", "")).lower()
+            if source == address or any(str(d).lower() == address for d in item.get("destinations", [])):
+                if source:
+                    removed_sources.add(source)
+                continue
+            kept_aliases.append(item)
+        meta["aliases"] = kept_aliases
+        removed_catchall = {
+            domain for domain, target in meta["catchall"].items() if str(target).lower() == address
+        }
+        meta["catchall"] = {
+            domain: target
+            for domain, target in meta["catchall"].items()
+            if domain not in removed_catchall
+        }
+        _save_accounts_cf(meta, drop={address})
+        _save_virtual_cf(
+            meta, drop=removed_sources | {f"@{domain}" for domain in removed_catchall}
+        )
         _save_meta(meta)
     print(f"mail account {address} deleted", flush=True)
     return {"ok": True, "address": address, "restart_required": True}
@@ -698,6 +780,7 @@ def upsert_alias(payload: dict) -> dict:
         meta["aliases"].append({"source": source, "destinations": destinations})
         meta["aliases"].sort(key=lambda item: item["source"])
         _save_meta(meta)
+        _save_virtual_cf(meta)
     print(f"mail alias {source} -> {', '.join(destinations)}", flush=True)
     return {"ok": True, "source": source, "restart_required": True}
 
@@ -719,6 +802,7 @@ def delete_alias(payload: dict) -> dict:
         if len(meta["aliases"]) == before:
             raise MailApiError(404, f"Alias {source} nie istnieje.")
         _save_meta(meta)
+        _save_virtual_cf(meta, drop={source})
     print(f"mail alias {source} deleted", flush=True)
     return {"ok": True, "source": source, "restart_required": True}
 
@@ -744,6 +828,7 @@ def set_catchall(payload: dict) -> dict:
             meta["catchall"][domain] = destination
             action = "set"
         _save_meta(meta)
+        _save_virtual_cf(meta, drop={f"@{domain}"} if not destination else None)
     print(f"mail catch-all for {domain} {action}", flush=True)
     return {"ok": True, "domain": domain, "restart_required": True}
 

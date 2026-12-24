@@ -65,7 +65,7 @@ class MailServerAccountsTest(unittest.TestCase):
     # -- helpers ----------------------------------------------------------
 
     def _cf_path(self) -> Path:
-        return self.config_dir / "ethos-accounts.cf"
+        return self.config_dir / "postfix-accounts.cf"
 
     def _meta_path(self) -> Path:
         return self.config_dir / "ethos-mail-meta.json"
@@ -149,6 +149,22 @@ class MailServerAccountsTest(unittest.TestCase):
             self.api.create_account({"address": "dup@example.com", "password": "anotherlongpass1"})
         self.assertEqual(caught.exception.status, 409)
 
+    def test_projection_preserves_external_accounts_and_migrates_legacy(self) -> None:
+        external = "admin@example.com|{SHA512-CRYPT}$6$external$keep"
+        self._cf_path().write_text(external + "\n", encoding="utf-8")
+        legacy = self.config_dir / "ethos-accounts.cf"
+        legacy.write_text("old@example.com|{SHA512-CRYPT}$6$old$keep\n", encoding="utf-8")
+        self.api.create_account({"address": "new@example.com", "password": "longenoughpass1"})
+        content = self._cf_path().read_text(encoding="utf-8")
+        self.assertIn(external, content)
+        self.assertIn("old@example.com|", content)
+        self.assertIn("new@example.com|", content)
+        self.assertFalse(legacy.exists())
+        self.api.delete_account({"address": "new@example.com"})
+        after = self._cf_path().read_text(encoding="utf-8")
+        self.assertIn(external, after)
+        self.assertNotIn("new@example.com", after)
+
     def test_scanner_sees_managed_accounts(self) -> None:
         self.api.create_account({"address": "seen@example.com", "password": "longenoughpass1"})
         addresses = {item["address"] for item in self.api.scan_mailboxes()}
@@ -209,6 +225,8 @@ class MailServerAccountsTest(unittest.TestCase):
     # -- aliases and catch-all ----------------------------------------------
 
     def test_alias_upsert_accepts_string_and_list(self) -> None:
+        virtual = self.config_dir / "postfix-virtual.cf"
+        virtual.write_text("external@example.com admin@example.com\n", encoding="utf-8")
         result = self.api.upsert_alias({"source": "biuro@example.com", "destinations": "ala@example.com, eve@example.com"})
         self.assertTrue(result["ok"])
         meta = self._meta()
@@ -216,9 +234,22 @@ class MailServerAccountsTest(unittest.TestCase):
             meta["aliases"],
             [{"source": "biuro@example.com", "destinations": ["ala@example.com", "eve@example.com"]}],
         )
+        content = virtual.read_text(encoding="utf-8")
+        self.assertIn("biuro@example.com ala@example.com,eve@example.com", content)
+        self.assertIn("external@example.com admin@example.com", content)
         # Upsert replaces instead of duplicating.
         self.api.upsert_alias({"source": "biuro@example.com", "destinations": ["ala@example.com"]})
         self.assertEqual(len(self._meta()["aliases"]), 1)
+        lines = [line for line in virtual.read_text(encoding="utf-8").splitlines() if line.startswith("biuro@")]
+        self.assertEqual(lines, ["biuro@example.com ala@example.com"])
+        self.api.set_catchall({"domain": "example.com", "destination": "admin@example.com"})
+        self.assertIn("@example.com admin@example.com", virtual.read_text(encoding="utf-8"))
+        self.api.delete_alias({"source": "biuro@example.com"})
+        self.assertNotIn("biuro@example.com", virtual.read_text(encoding="utf-8"))
+        self.api.set_catchall({"domain": "example.com", "destination": ""})
+        remaining = virtual.read_text(encoding="utf-8").splitlines()
+        self.assertFalse([line for line in remaining if line.startswith("@example.com ")])
+        self.assertIn("external@example.com admin@example.com", remaining)
 
     def test_alias_validation(self) -> None:
         with self.assertRaises(self.api.MailApiError) as caught:

@@ -46,7 +46,7 @@ class MailServerTlsWiringTest(unittest.TestCase):
 
     def test_manifest_is_bumped_to_1_3_0(self):
         manifest = json.loads((PKG / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest["version"], "1.3.0")
+        self.assertGreaterEqual(tuple(int(x) for x in manifest["version"].split(".")), (1, 3, 0))
         self.assertIn("1.3.0:", manifest["changelog"])
         self.assertIn("TLS", manifest["changelog"])
 

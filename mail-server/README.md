@@ -171,6 +171,10 @@ the window are written back into the same volume (see *Hybrid accounts*).
 
 ## Changelog
 
+- **1.3.1** — naprawa projekcji kont/aliasów/catch-all z API (ethos-packages#182): zarządzane konta
+  są zapisywane bezpośrednio do `postfix-accounts.cf` (z zachowaniem kont zewnętrznych z
+  `mail-init`/`setup email add` i migracją starego `ethos-accounts.cf`), a aliasy i catch-all do
+  `postfix-virtual.cf` w formacie docker-mailserver.
 - **1.3.0** — TLS dla SMTP/IMAP (ethos-packages#181): `mail-init` generuje self-signed certyfikat
   (CN = `MAIL_HOSTNAME`, SAN z `MAIL_DOMAIN` i `mail.<MAIL_DOMAIN>`) w `mail-config/tls/` przed
   wczesnym wyjściem idempotencyjnym (upgrade też go dostaje); `ethos-mail` ma `SSL_TYPE=manual`,
