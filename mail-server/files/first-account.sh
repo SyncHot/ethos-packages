@@ -18,6 +18,7 @@ set -euo pipefail
 
 CONFIG_DIR="${MAIL_CONFIG_DIR:-/tmp/docker-mailserver}"
 DOMAIN="${MAIL_DOMAIN:-ethos.lan}"
+HOSTNAME="${MAIL_HOSTNAME:-mail.${DOMAIN}}"
 EMAIL="${MAIL_ADMIN_EMAIL:-}"
 PASS="${MAIL_ADMIN_PASSWORD:-}"
 GENERATED=0
@@ -32,6 +33,29 @@ if [ -z "$EMAIL" ] || [ -z "$PASS" ]; then
         PASS="***" || true
     fi
     GENERATED=1
+fi
+
+# TLS certificate for Postfix/Dovecot (SSL_TYPE=manual). Runs BEFORE the
+# idempotency early exit below so upgrades of an existing install also get a
+# cert; regenerated when MAIL_HOSTNAME/MAIL_DOMAIN changes (#181).
+TLS_DIR="${CONFIG_DIR}/tls"
+TLS_NAMES="${HOSTNAME} ${DOMAIN}"
+if [ ! -s "${TLS_DIR}/cert.pem" ] || [ ! -s "${TLS_DIR}/key.pem" ] \
+    || [ "$(cat "${TLS_DIR}/names" 2>/dev/null || true)" != "$TLS_NAMES" ]; then
+    if command -v openssl >/dev/null 2>&1; then
+        mkdir -p "$TLS_DIR"
+        SAN="DNS:${HOSTNAME},DNS:${DOMAIN},DNS:mail.${DOMAIN},DNS:localhost"
+        openssl req -x509 -nodes -newkey rsa:2048 -days 825 \
+            -keyout "${TLS_DIR}/key.pem" -out "${TLS_DIR}/cert.pem" \
+            -subj "/CN=${HOSTNAME}" \
+            -addext "subjectAltName=${SAN}" >/dev/null 2>&1
+        chmod 600 "${TLS_DIR}/key.pem"
+        chmod 644 "${TLS_DIR}/cert.pem"
+        printf '%s\n' "$TLS_NAMES" > "${TLS_DIR}/names"
+        echo "first-account: generated self-signed TLS certificate for ${HOSTNAME}"
+    else
+        echo "first-account: openssl missing — TLS certificate not generated" >&2
+    fi
 fi
 
 # Idempotency: v17 stores accounts as `address|{hash}` (older layouts used

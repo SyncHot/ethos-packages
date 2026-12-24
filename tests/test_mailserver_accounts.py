@@ -401,7 +401,7 @@ class MailServerAccountsWiringTest(unittest.TestCase):
 
     def test_manifest_version_bumped_for_accounts_feature(self) -> None:
         manifest = json.loads((PKG / "manifest.json").read_text(encoding="utf-8"))
-        self.assertTrue(manifest["version"].startswith("1.2."), manifest["version"])
+        self.assertGreaterEqual(tuple(int(x) for x in manifest["version"].split(".")), (1, 2, 0))
 
     def test_frontend_has_accounts_view_markers(self) -> None:
         app_js = (PKG / "frontend" / "app.js").read_text(encoding="utf-8")

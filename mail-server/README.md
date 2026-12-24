@@ -78,6 +78,21 @@ A reverse proxy is **not required** for mail to work:
 - Later you can install the **Domains** package (Caddy) and add `mail.<domain>` →
   `http://127.0.0.1:8200` for HTTPS webmail. Never proxy SMTP/IMAPS through an HTTP reverse proxy.
 
+## TLS / certyfikaty (1.3.0+)
+
+`mail-init` generuje przy każdym starcie (jeśli brakuje lub zmienił się `MAIL_HOSTNAME`/`MAIL_DOMAIN`)
+self-signed certyfikat RSA 2048 w wolumenie `mail-config` (`tls/cert.pem`, `tls/key.pem`, klucz 0600)
+z CN = `MAIL_HOSTNAME` i SAN dla `MAIL_HOSTNAME`, `MAIL_DOMAIN`, `mail.<MAIL_DOMAIN>` oraz `localhost`.
+Kontener `ethos-mail` używa `SSL_TYPE=manual` ze wskazaniem tych plików, więc:
+
+- 465 publikuje SMTPS (implicit TLS), 587 STARTTLS, 25 STARTTLS,
+- Dovecot otwiera IMAPS 993 i POP3S 995,
+- Roundcube łączy się przez `tls://mail:993` i `tls://mail:465`.
+
+Certyfikat jest self-signed — klienci poczty pokażą ostrzeżenie przy pierwszym połączeniu
+(zaakceptuj lub dodaj certyfikat do zaufanych). Wymiana na certyfikat z Let's Encrypt jest poza
+zakresem tego pakietu.
+
 ## Hybrid accounts (1.2.0+)
 
 The **Konta** view in the native window manages three kinds of addresses:
@@ -156,6 +171,10 @@ the window are written back into the same volume (see *Hybrid accounts*).
 
 ## Changelog
 
+- **1.3.0** — TLS dla SMTP/IMAP (ethos-packages#181): `mail-init` generuje self-signed certyfikat
+  (CN = `MAIL_HOSTNAME`, SAN z `MAIL_DOMAIN` i `mail.<MAIL_DOMAIN>`) w `mail-config/tls/` przed
+  wczesnym wyjściem idempotencyjnym (upgrade też go dostaje); `ethos-mail` ma `SSL_TYPE=manual`,
+  `SSL_CERT_PATH`, `SSL_KEY_PATH` — 465/587 z TLS, Dovecot 993/995, Roundcube `tls://mail:993|465`.
 - **1.2.0** — hybrid mail accounts (ethos-packages#179): NAS-linked and mail-only accounts, password
   changes, deletion, aliases and per-domain catch-all in the native **Konta** view; docker-mailserver
   v17 persistence (`ethos-accounts.cf` + `ethos-mail-meta.json`, SHA512-CRYPT hashes, mode 0600);

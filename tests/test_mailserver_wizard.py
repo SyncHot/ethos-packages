@@ -165,7 +165,7 @@ class MailServerWizardApiTest(unittest.TestCase):
 class MailServerWizardWiringTest(unittest.TestCase):
     def test_manifest_declares_settings_and_bump(self) -> None:
         manifest = json.loads((PKG / "manifest.json").read_text(encoding="utf-8"))
-        self.assertTrue(manifest["version"].startswith("1.2."), manifest["version"])
+        self.assertGreaterEqual(tuple(int(x) for x in manifest["version"].split(".")), (1, 2, 0))
         settings = manifest.get("settings") or []
         self.assertLessEqual(len(settings), 16)
         by_key = {item["key"]: item for item in settings}
