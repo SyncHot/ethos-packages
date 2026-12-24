@@ -1,0 +1,57 @@
+[
+ {
+  "name": "sv-400px-window-vw1280-after",
+  "package": "ethos-surveillance",
+  "viewport": "1280x800",
+  "window": 400,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 400,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "sv-600px-window-vw1280-after",
+  "package": "ethos-surveillance",
+  "viewport": "1280x800",
+  "window": 600,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 600,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "sv-900px-window-vw1280-after",
+  "package": "ethos-surveillance",
+  "viewport": "1280x800",
+  "window": 900,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 900,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "sv-1000px-window-vw1280-after",
+  "package": "ethos-surveillance",
+  "viewport": "1280x800",
+  "window": 1000,
+  "rootDir": "row",
+  "sideDir": "column",
+  "sideWidth": 218,
+  "expect": "desktop-rail",
+  "pass": true
+ },
+ {
+  "name": "sv-mobile-360-after",
+  "package": "ethos-surveillance",
+  "viewport": "360x740",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 360,
+  "expect": "compact",
+  "pass": true
+ }
+]
