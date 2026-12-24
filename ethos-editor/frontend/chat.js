@@ -67,6 +67,11 @@ export function createChatModule(H) {
         const dock = proj.querySelector('[data-testid="ed-chat"]');
         if (!dock || dock.style.width) return;
         try {
+            // #169: narrow windows render the dock as a CSS overlay drawer
+            // (@container ed-window max-width:780px in app.js). An inline width
+            // restored from localStorage would defeat the container query and
+            // could overflow the window, so stay on the CSS default there.
+            if (proj.getBoundingClientRect().width <= 780) return;
             const v = parseInt(localStorage.getItem(CHAT_WIDTH_KEY) || '', 10);
             if (v >= 260) dock.style.width = `${v}px`;
         } catch { /* storage disabled */ }
