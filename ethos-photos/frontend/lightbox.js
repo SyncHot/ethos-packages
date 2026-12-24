@@ -412,7 +412,7 @@ export function createLightboxModule(H) {
         if (meta.width && meta.height) add('Dimensions', `${meta.width} × ${meta.height}`);
         if (meta.lat != null && meta.lon != null) {
             const mapUrl = `https://www.openstreetmap.org/?mlat=${meta.lat}&mlon=${meta.lon}#map=17/${meta.lat}/${meta.lon}`;
-            rows.push(['Location', `<span style="font-family:ui-monospace,monospace;">${meta.lat.toFixed(4)}, ${meta.lon.toFixed(4)}</span><a href="${mapUrl}" target="_blank" rel="noopener" style="color:#60a5fa;text-decoration:none;margin-left:8px;white-space:nowrap;">🗺 map</a>`]);
+            rows.push(['Location', `<span style="font-family:ui-monospace,monospace;">${meta.lat.toFixed(4)}, ${meta.lon.toFixed(4)}</span><a href="${mapUrl}" target="_blank" rel="noopener" style="color:var(--ps-link);text-decoration:none;margin-left:8px;white-space:nowrap;">🗺 map</a>`]);
         }
         add('Software', meta.software);
         add('Size', it.size != null ? _fmtSize(it.size) : (meta.size != null ? _fmtSize(meta.size) : ''));

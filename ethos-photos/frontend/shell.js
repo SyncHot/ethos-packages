@@ -174,7 +174,7 @@ function _psPinModal(mode) {
                 <div style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--ps-text);margin-bottom:6px;">${_svg('lock', 'width:16px;height:16px;')} ${titles[mode]}</div>
                 <div id="ps-pin-hint" style="font-size:12.5px;line-height:1.45;color:var(--ps-muted);margin-bottom:14px;">${hints[mode]}</div>
                 ${inputHtml}
-                <div id="ps-pin-error" style="display:none;font-size:12.5px;color:#f87171;margin:-4px 0 10px;"></div>
+                <div id="ps-pin-error" style="display:none;font-size:12.5px;color:var(--ps-error);margin:-4px 0 10px;"></div>
                 <div style="display:flex;gap:8px;justify-content:flex-end;">
                     <button id="ps-pin-cancel" class="btn-ghost" style="font-size:13px;padding:8px 14px;border-radius:8px;">Cancel</button>
                     <button id="ps-pin-ok" style="background:var(--ps-accent);border:none;color:#fff;font-size:13px;font-weight:600;padding:8px 18px;border-radius:8px;cursor:pointer;">${mode === 'enter' ? 'Unlock' : 'Save PIN'}</button>

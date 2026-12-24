@@ -27,6 +27,13 @@
     --ps-scrim:rgba(15,23,42,.5);
     --ps-shadow:0 20px 60px rgba(15,23,42,.25);
     --ps-on-accent:#ffffff;
+    /* Status/link/error tokens (ethos-packages#187) — WCAG AA ≥4.5:1 in both themes. */
+    --ps-badge-moments-text:#6d28d9;
+    --ps-badge-moments-bg:rgba(167,139,250,.14);
+    --ps-badge-private-text:#b45309;
+    --ps-badge-private-bg:rgba(245,158,11,.13);
+    --ps-link:#1d4ed8;
+    --ps-error:#b91c1c;
 }
 :root.dark{
     --ps-bg:#111827;
@@ -42,6 +49,12 @@
     --ps-scrim:rgba(0,0,0,.65);
     --ps-shadow:0 20px 60px rgba(0,0,0,.55);
     --ps-on-accent:#ffffff;
+    --ps-badge-moments-text:#a78bfa;
+    --ps-badge-moments-bg:rgba(167,139,250,.14);
+    --ps-badge-private-text:#f59e0b;
+    --ps-badge-private-bg:rgba(245,158,11,.13);
+    --ps-link:#60a5fa;
+    --ps-error:#f87171;
 }
 .ps-app{color-scheme:light;}
 .ps-picker{color-scheme:light;}
@@ -118,8 +131,8 @@
 .ps-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--ps-panel);border:1px solid var(--ps-border);color:var(--ps-muted);font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums;}
 .ps-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.02em;white-space:nowrap;}
 .ps-badge svg{width:11px;height:11px;}
-.ps-badge.moments{color:#a78bfa;background:rgba(167,139,250,.14);border:1px solid rgba(167,139,250,.4);}
-.ps-badge.private{color:#f59e0b;background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.4);}
+.ps-badge.moments{color:var(--ps-badge-moments-text);background:var(--ps-badge-moments-bg);border:1px solid color-mix(in srgb,var(--ps-badge-moments-text) 40%,transparent);}
+.ps-badge.private{color:var(--ps-badge-private-text);background:var(--ps-badge-private-bg);border:1px solid color-mix(in srgb,var(--ps-badge-private-text) 40%,transparent);}
 .ps-menu-btn{display:none;width:34px;height:34px;place-items:center;border-radius:10px;border:1px solid var(--ps-border);background:var(--ps-panel);color:var(--ps-text-2);cursor:pointer;}
 
 /* ── Filter chips ────────────────────────────────────────────────── */

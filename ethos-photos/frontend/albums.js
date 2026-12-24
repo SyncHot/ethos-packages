@@ -105,7 +105,7 @@ function _psShareLinkModal(link) {
     copyBtn.dataset.testid = 'ps-link-copy';
     copyBtn.textContent = 'Copy link';
     copyBtn.addEventListener('click', () => _psLinkCopy(copyBtn));
-    copyBtn.style.cssText = 'flex:1;background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.5);color:#60a5fa;font-size:13px;padding:8px;border-radius:8px;cursor:pointer;';
+    copyBtn.style.cssText = 'flex:1;background:var(--ps-accent-soft);border:1px solid color-mix(in srgb,var(--ps-link) 50%,transparent);color:var(--ps-link);font-size:13px;padding:8px;border-radius:8px;cursor:pointer;';
     const openBtn = document.createElement('button');
     openBtn.textContent = 'Open';
     openBtn.addEventListener('click', _psLinkOpen);
@@ -189,7 +189,7 @@ function _psAddToAlbumModal() {
                 ${rows || '<div style="padding:8px;font-size:13px;color: var(--ps-muted);">No albums yet — create one below.</div>'}
             </div>
             <div style="display:flex;gap:8px;">
-                <button data-testid="ps-album-modal-new" data-action="_psAlbumCreateFromModal" style="flex:1;background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.5);color:#60a5fa;font-size:13px;padding:8px;border-radius:8px;cursor:pointer;">＋ New album</button>
+                <button data-testid="ps-album-modal-new" data-action="_psAlbumCreateFromModal" style="flex:1;background:var(--ps-accent-soft);border:1px solid color-mix(in srgb,var(--ps-link) 50%,transparent);color:var(--ps-link);font-size:13px;padding:8px;border-radius:8px;cursor:pointer;">＋ New album</button>
                 <button data-action="_psCloseAlbumModal" style="background:var(--ps-panel);border:1px solid var(--ps-border);color: var(--ps-text-2);font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;">Cancel</button>
             </div>
         </div>`;
