@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-sticky-notes",
   "name": "Sticky Notes",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "Per-account notes and checklist tasks: search, pin, archive, due dates, reminders with browser push, and a collapsible right-edge desktop ribbon.",
   "icon": "🗒️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/icon.svg",
@@ -31,7 +31,7 @@
     "port": 8099,
     "path": "/health"
   },
-  "changelog": "2.0.4: theme token cleanup (UI audit #166 F-2) — hover/delete and the remaining component colours moved into the --sn-* token block with light/dark pairs; the delete-button hover is now readable in dark mode. 2.0.3: removing a note now requires confirmation via the shared EthOS modal (the × button no longer destroys content on one stray click) (#113). 2.0.2: /health and the Server header now report the installed manifest version instead of a stale hardcoded literal (#110). 2.0.1: ribbon tab clicks during settings load are no longer dropped — the open intent is queued and replayed once settings resolve. 2.0.0: checklist tasks, search, pin, archive, due dates and reminders with Web Push; a per-account right-edge desktop ribbon with quick capture; requires EthOS 2.14.1.",
+  "changelog": "2.0.5: window-width responsiveness (#176) — the compact shell layout now keys on the window width via a container query (@container sn-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 2.0.4: theme token cleanup (UI audit #166 F-2) — hover/delete and the remaining component colours moved into the --sn-* token block with light/dark pairs; the delete-button hover is now readable in dark mode. 2.0.3: removing a note now requires confirmation via the shared EthOS modal (the × button no longer destroys content on one stray click) (#113). 2.0.2: /health and the Server header now report the installed manifest version instead of a stale hardcoded literal (#110). 2.0.1: ribbon tab clicks during settings load are no longer dropped — the open intent is queued and replayed once settings resolve. 2.0.0: checklist tasks, search, pin, archive, due dates and reminders with Web Push; a per-account right-edge desktop ribbon with quick capture; requires EthOS 2.14.1.",
   "compose": null,
   "files": [
     {
@@ -48,7 +48,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/frontend/app.js",
-      "sha256": "d79b3bccde6f4013b97feaa64c9bbc3673bfafcfedcad459a9a608e4fcd59a37",
+      "sha256": "98b3ddbae6cf50698fcd8c2e329e5e2f7518ac0f12b7fe18fcdde6d7b57bb1d5",
       "path": "frontend/app.js",
       "mode": 420
     },

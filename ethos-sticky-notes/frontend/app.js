@@ -290,7 +290,7 @@ const STYLE = `
 .sn-kv div { padding: 10px; border: 1px solid var(--sn-border); border-radius: 9px; background: var(--sn-surface); }
 .sn-kv span { display: block; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sn-muted); margin-bottom: 3px; }
 .sn-kv strong { font-size: 14px; }
-@media (max-width: 780px) {
+@container sn-window (max-width: 780px) {
     .sn-root { flex-direction: column; }
     .sn-side { width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--sn-border); overflow-x: auto; }
     .sn-brand { padding: 0; }
@@ -330,6 +330,14 @@ function urlBase64ToUint8Array(value) {
 
 export async function render(container, ctx) {
     container.replaceChildren();
+    // #176 — window-width responsiveness: the package renders as a blob module
+    // inside a resizable ethos-nas window (MIN_WIN_W = 400 px), so the compact
+    // shell must key on the WINDOW width, not the browser viewport. Declare the
+    // mount element as a named inline-size container (`sn-window`); the width
+    // breakpoint in STYLE is a @container query. Pattern: backup-manager #170
+    // (`bm-window`), skill package-ui "Window-width responsiveness".
+    container.style.containerType = 'inline-size';
+    container.style.containerName = 'sn-window';
     const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => (
         { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const $ = (selector) => root.querySelector(selector);
