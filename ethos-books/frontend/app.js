@@ -546,7 +546,7 @@ function injectStyles(container) {
     -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .bk-candidate-body small { font-size: 11px; color: var(--pkg-muted); }
 .bk-score { margin-top: auto; font-size: 10.5px; color: var(--pkg-muted); }
-@media (max-width: 760px) {
+@container bk-window (max-width: 760px) {
     .bk-detail { padding: 16px; }
     .bk-detail-grid { grid-template-columns: 1fr; }
     .bk-detail-cover { max-width: 220px; }
@@ -692,7 +692,7 @@ function injectStyles(container) {
 .bk-startup.error { background: var(--pkg-red-soft); border-color: var(--pkg-red-border); color: var(--pkg-red); }
 .bk-startup.info { background: var(--pkg-accent-soft); border-color: var(--pkg-accent-border); color: var(--pkg-accent); }
 .bk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-@media (max-width: 780px) {
+@container bk-window (max-width: 780px) {
     .bk-root { flex-direction: column; }
     .bk-side { width: 100%; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--pkg-border); }
     .bk-brand small, .bk-side-foot { display: none; }
@@ -3147,6 +3147,15 @@ function sharedCardMarkup(book) {
 }
 
 export async function render(container, ctx) {
+    // #173 — window-width responsiveness: the package renders as a blob module
+    // inside a resizable ethos-nas window (MIN_WIN_W = 400 px), so both width
+    // breakpoints (the 760 px detail grid and the 780 px compact shell) must
+    // key on the WINDOW width, not the browser viewport. Declare the mount
+    // element as a named inline-size container (`bk-window`); the width
+    // breakpoints below are @container queries. Pattern: backup-manager #170
+    // (`bm-window`), skill package-ui "Window-width responsiveness".
+    container.style.containerType = 'inline-size';
+    container.style.containerName = 'bk-window';
     _ctx = ctx;
     _pkgBase = `/api/packages/${encodeURIComponent(ctx.pkg.id)}/proxy`;
     _uiBase = `/api/packages/${encodeURIComponent(ctx.pkg.id)}/ui/`;
