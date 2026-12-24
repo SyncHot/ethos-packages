@@ -28,11 +28,11 @@ DOMAIN = os.environ.get("MAIL_DOMAIN", "")
 
 
 def _webmail_port() -> int:
-    """Host port Roundcube is published on (compose MAIL_WEBMAIL_PORT, default 8110)."""
+    """Host port Roundcube is published on (compose MAIL_WEBMAIL_PORT, default 8200)."""
     try:
-        return int(os.environ.get("MAIL_WEBMAIL_PORT", "8110"))
+        return int(os.environ.get("MAIL_WEBMAIL_PORT", "8200"))
     except (TypeError, ValueError):
-        return 8110
+        return 8200
 
 
 WEBMAIL_PORT = _webmail_port()

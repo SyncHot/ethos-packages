@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "mail-server",
   "name": "EthOS Mail Server",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Self-hosted mail for the NAS: docker-mailserver (Postfix/Dovecot SMTP + IMAPS) with Roundcube webmail, a native EthOS window that lists mailboxes and ports, and pinned, resource-capped containers.",
   "icon": "✉️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/icon.svg",
@@ -23,13 +23,13 @@
     "port": 8097,
     "path": "/api/health"
   },
-  "changelog": "1.0.3: webmail default host port moved 8096 -> 8110 — 8096 is ethos-music-engine's catalog port, so a fresh install with Music Engine running failed to bind (\"address already in use\", ethos-packages#142); MAIL_WEBMAIL_PORT override still works and the API/window report the remapped port; 1.0.2: fresh installs reach healthy without manual docker exec — a one-shot mail-init service provisions the first account before Dovecot starts (MAIL_ADMIN_EMAIL/MAIL_ADMIN_PASSWORD from .env, or generated credentials shown once in the window); the mailbox scan now matches the v17 address|{hash} account format; 1.0.1: webmail host port is configurable via MAIL_WEBMAIL_PORT (default 8096) — the API and window report the remapped port; 1.0.0: first release — docker-mailserver (SMTP 25/465/587, IMAPS 993) + Roundcube webmail on :8096, a read-only mailbox directory API and a native EthOS window (shared package shell, light + dark).",
+  "changelog": "1.0.4: webmail default host port moved 8110 -> 8200 — 8110 can be taken by the core's dynamic venv port remap (ethos-photos-ml was remapped 8104 -> 8110 on the reference NAS), which made mail-server install fail with 'Port 8110 is already used' (ethos-packages#177); 1.0.3: webmail default host port moved 8096 -> 8110 — 8096 is ethos-music-engine's catalog port, so a fresh install with Music Engine running failed to bind (\"address already in use\", ethos-packages#142); MAIL_WEBMAIL_PORT override still works and the API/window report the remapped port; 1.0.2: fresh installs reach healthy without manual docker exec — a one-shot mail-init service provisions the first account before Dovecot starts (MAIL_ADMIN_EMAIL/MAIL_ADMIN_PASSWORD from .env, or generated credentials shown once in the window); the mailbox scan now matches the v17 address|{hash} account format; 1.0.1: webmail host port is configurable via MAIL_WEBMAIL_PORT (default 8096) — the API and window report the remapped port; 1.0.0: first release — docker-mailserver (SMTP 25/465/587, IMAPS 993) + Roundcube webmail on :8096, a read-only mailbox directory API and a native EthOS window (shared package shell, light + dark).",
   "system_requires": [
     "docker"
   ],
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/docker-compose.yml",
-    "sha256": "2e7f39aa372c57555ad219143a85bab86e974768402f1b82d3262286d5224cf5"
+    "sha256": "3fabc9b180c5b81fb0effd4cb2f3bb733ab3fe753cbe04754337b8231178c44e"
   },
   "files": [
     {
@@ -40,19 +40,19 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/server/api.py",
-      "sha256": "5bf418f9f70a28b268e44e836b54fbab913689455a11de16c8d6a397c768b9ca",
+      "sha256": "170f68712783235949fd31aa09994ec2abcef25ee33a00bf83b52b945e713188",
       "path": "server/api.py",
       "mode": 420
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/frontend/app.js",
-      "sha256": "569ef08a05ae7e6cc33a9921856182d643122652824e620825d3a65ae1f38e22",
+      "sha256": "ad54382bffa89bc9e033b1ab955a5d6edffec5beb6398fc012e4da87e29c1321",
       "path": "frontend/app.js",
       "mode": 420
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/files/config.env.example",
-      "sha256": "d4a52f54ac033d6bc67ed9e5c63c8eed2a2017a29104819c00e8585a7cc2fd68",
+      "sha256": "c38456759e443d303b96ad599924b65591b2510635b95365088d4af35f7b66f8",
       "path": "files/config.env.example",
       "mode": 420
     },
