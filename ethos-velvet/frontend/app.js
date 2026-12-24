@@ -270,6 +270,15 @@ function scheduleFrameWarm(path) {
 
 export async function render(container, ctx) {
     _ctx = ctx;
+    // #176 — window-width responsiveness: the package renders as a blob module
+    // inside a resizable ethos-nas window (MIN_WIN_W = 400 px), so both width
+    // breakpoints (980 px detail grid, 780 px compact shell) must key on the
+    // WINDOW width, not the browser viewport. Declare the mount element as a
+    // named inline-size container (`vl-window`); the at-rules in STYLES are
+    // @container queries. Pattern: backup-manager #170 (`bm-window`), skill
+    // package-ui "Window-width responsiveness".
+    container.style.containerType = 'inline-size';
+    container.style.containerName = 'vl-window';
     state.autoScanned = false;
     container.innerHTML = STYLES + shellHtml();
     _root = container.querySelector('.vl-root');
@@ -2281,10 +2290,10 @@ const STYLES = `
 .vl-player-overlay .vl-select { background: var(--vl-player-panel); color: var(--vl-player-text); border-color: var(--vl-player-border); padding: 6px 8px; font-size: 10px; }
 .vl-modal-note { font-size: 12px; line-height: 1.55; margin-bottom: 12px; }
 .vl-root.selecting .vl-card { cursor: copy; }
-@media (max-width: 980px) {
+@container vl-window (max-width: 980px) {
   .vl-detail-grid { grid-template-columns: 1fr; }
 }
-@media (max-width: 780px) {
+@container vl-window (max-width: 780px) {
   .vl-root { flex-direction: column; }
   .vl-side { width: auto; border-right: 0; border-bottom: 1px solid var(--pkg-border); flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; overflow-x: auto; }
   .vl-brand { padding: 0; }
