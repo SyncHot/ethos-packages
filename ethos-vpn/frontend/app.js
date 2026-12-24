@@ -6,6 +6,30 @@
 // private and preshared keys exist in the package volume and in the .conf the
 // operator downloads, never in the state payload.
 
+/* #174 — window-width responsiveness: the package renders as a blob module
+   inside a resizable ethos-nas window (MIN_WIN_W = 400 px), so the compact
+   layout must key on the WINDOW width, not the browser viewport. render()
+   declares the mount element as a named inline-size container (`vp-window`);
+   the width breakpoint is a @container query. The height breakpoint stays
+   @media — landscape phones (812×375) are fullscreen, where viewport ≈ window.
+   One ruleset feeds both at-rules (no duplication). Pattern: backup-manager
+   #170 (`bm-window`), documented in skill package-ui. */
+const COMPACT_RULES = `
+    .vp-root { flex-direction: column; }
+    .vp-side {
+        width: 100%; flex-direction: row; align-items: center; gap: 10px;
+        padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--pkg-border);
+        overflow-x: auto;
+    }
+    .vp-brand small { display: none; }
+    .vp-nav { flex-direction: row; gap: 4px; }
+    .vp-side-foot { margin-top: 0; flex-direction: row; align-items: center; padding: 0; }
+    .vp-side-note { display: none; }
+    .vp-main { padding: 18px 14px 24px; }
+    .vp-summary, .vp-cards, .vp-fields { grid-template-columns: minmax(0, 1fr); }
+    .vp-table { font-size: 10px; }
+`;
+
 const STYLE = `
 .vp-root {
     color-scheme: light;
@@ -183,21 +207,10 @@ const STYLE = `
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: auto; max-height: 260px;
     white-space: pre-wrap; word-break: break-word;
 }
-@media (max-width: 780px) {
-    .vp-root { flex-direction: column; }
-    .vp-side {
-        width: 100%; flex-direction: row; align-items: center; gap: 10px;
-        padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--pkg-border);
-        overflow-x: auto;
-    }
-    .vp-brand small { display: none; }
-    .vp-nav { flex-direction: row; gap: 4px; }
-    .vp-side-foot { margin-top: 0; flex-direction: row; align-items: center; padding: 0; }
-    .vp-side-note { display: none; }
-    .vp-main { padding: 18px 14px 24px; }
-    .vp-summary, .vp-cards, .vp-fields { grid-template-columns: minmax(0, 1fr); }
-    .vp-table { font-size: 10px; }
-}
+/* #174: narrow WINDOW (not viewport) → horizontal strip; short viewport
+   (landscape phone, fullscreen) → same compact layout via @media. */
+@container vp-window (max-width: 780px) {${COMPACT_RULES}}
+@media (max-height: 500px) {${COMPACT_RULES}}
 `;
 
 const TABS = [
@@ -242,6 +255,11 @@ function ago(seconds) {
 
 export function render(container, ctx) {
     container.replaceChildren();
+    // #174: declare the mount element as the sizing context — a named
+    // inline-size container the shell's @container rules key on (window
+    // width), because @media answers to the browser viewport instead.
+    container.style.containerType = 'inline-size';
+    container.style.containerName = 'vp-window';
 
     const style = document.createElement('style');
     style.textContent = STYLE;

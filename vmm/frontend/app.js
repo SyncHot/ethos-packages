@@ -7,6 +7,29 @@
 // container's port 8094 to a free host port and the window discovers that port
 // through /api/containers, so the package never squats a fixed host port.
 
+/* #174 — window-width responsiveness: the package renders as a blob module
+   inside a resizable ethos-nas window (MIN_WIN_W = 400 px), so the compact
+   layout must key on the WINDOW width, not the browser viewport. render()
+   declares the mount element as a named inline-size container (`vmm-window`);
+   the width breakpoint is a @container query. The height breakpoint stays
+   @media — landscape phones (812×375) are fullscreen, where viewport ≈ window.
+   One ruleset feeds both at-rules (no duplication). Pattern: backup-manager
+   #170 (`bm-window`), documented in skill package-ui. */
+const COMPACT_RULES = `
+    .vmm-root { flex-direction: column; }
+    .vmm-side {
+        width: auto; flex: none; flex-direction: row; align-items: center; gap: 10px;
+        padding: 10px 12px; overflow-x: auto; border-right: 0;
+        border-bottom: 1px solid var(--vmm-border);
+    }
+    .vmm-brand small, .vmm-note { display: none; }
+    .vmm-nav { flex-direction: row; gap: 6px; }
+    .vmm-side-foot { margin-top: 0; flex-direction: row; align-items: center; }
+    .vmm-two, .vmm-specs { grid-template-columns: 1fr; }
+    .vmm-body { padding: 0 12px 16px; }
+    .vmm-header { padding: 12px 12px 8px; }
+`;
+
 const STYLE = `
 .vmm-root {
     color-scheme: light;
@@ -141,21 +164,10 @@ const STYLE = `
 .vmm-defs div span { display: block; font-size: 11px; color: var(--vmm-muted); }
 .vmm-defs div strong { font-size: 13px; }
 
-/* ≤780 px: the rail becomes a horizontal strip (shared package-shell rule). */
-@media (max-width: 780px) {
-    .vmm-root { flex-direction: column; }
-    .vmm-side {
-        width: auto; flex: none; flex-direction: row; align-items: center; gap: 10px;
-        padding: 10px 12px; overflow-x: auto; border-right: 0;
-        border-bottom: 1px solid var(--vmm-border);
-    }
-    .vmm-brand small, .vmm-note { display: none; }
-    .vmm-nav { flex-direction: row; gap: 6px; }
-    .vmm-side-foot { margin-top: 0; flex-direction: row; align-items: center; }
-    .vmm-two, .vmm-specs { grid-template-columns: 1fr; }
-    .vmm-body { padding: 0 12px 16px; }
-    .vmm-header { padding: 12px 12px 8px; }
-}
+/* #174: narrow WINDOW (not viewport) → horizontal strip; short viewport
+   (landscape phone, fullscreen) → same compact layout via @media. */
+@container vmm-window (max-width: 780px) {${COMPACT_RULES}}
+@media (max-height: 500px) {${COMPACT_RULES}}
 `;
 
 const VIEWS = {
@@ -196,6 +208,11 @@ function gb(bytes) {
 
 export function render(container, ctx) {
     container.replaceChildren();
+    // #174: declare the mount element as the sizing context — a named
+    // inline-size container the shell's @container rules key on (window
+    // width), because @media answers to the browser viewport instead.
+    container.style.containerType = 'inline-size';
+    container.style.containerName = 'vmm-window';
 
     const style = document.createElement('style');
     style.textContent = STYLE;

@@ -1,0 +1,122 @@
+[
+ {
+  "name": "ethos-vpn-win400",
+  "package": "ethos-vpn",
+  "viewport": "1280x800",
+  "window": "400",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 400,
+  "renderError": null
+ },
+ {
+  "name": "ethos-vpn-mobile360",
+  "package": "ethos-vpn",
+  "viewport": "360x740",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 360,
+  "renderError": null
+ },
+ {
+  "name": "ethos-vpn-landscape",
+  "package": "ethos-vpn",
+  "viewport": "812x375",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 812,
+  "renderError": null
+ },
+ {
+  "name": "mail-server-win400",
+  "package": "mail-server",
+  "viewport": "1280x800",
+  "window": "400",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 400,
+  "renderError": null
+ },
+ {
+  "name": "mail-server-mobile360",
+  "package": "mail-server",
+  "viewport": "360x740",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 360,
+  "renderError": null
+ },
+ {
+  "name": "mail-server-landscape",
+  "package": "mail-server",
+  "viewport": "812x375",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 812,
+  "renderError": null
+ },
+ {
+  "name": "task-scheduler-win400",
+  "package": "task-scheduler",
+  "viewport": "1280x800",
+  "window": "400",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 400,
+  "renderError": null
+ },
+ {
+  "name": "task-scheduler-mobile360",
+  "package": "task-scheduler",
+  "viewport": "360x740",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 360,
+  "renderError": null
+ },
+ {
+  "name": "task-scheduler-landscape",
+  "package": "task-scheduler",
+  "viewport": "812x375",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 812,
+  "renderError": null
+ },
+ {
+  "name": "vmm-win400",
+  "package": "vmm",
+  "viewport": "1280x800",
+  "window": "400",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 400,
+  "renderError": null
+ },
+ {
+  "name": "vmm-mobile360",
+  "package": "vmm",
+  "viewport": "360x740",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 360,
+  "renderError": null
+ },
+ {
+  "name": "vmm-landscape",
+  "package": "vmm",
+  "viewport": "812x375",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 812,
+  "renderError": null
+ }
+]

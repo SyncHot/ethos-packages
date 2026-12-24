@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-vpn",
   "name": "WireGuard VPN",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "A WireGuard VPN endpoint on your NAS: add a peer, download its configuration and import it into the WireGuard app on your phone, and every byte travels home through the tunnel. Each peer is full-tunnel (all IPv4 traffic exits at home) or split-tunnel (only the home LAN and this NAS), so the NAS and the devices behind it are reachable from anywhere without opening a single extra port. Kernel WireGuard, automatic per-peer keys and preshared keys, live handshake and transfer counters.",
   "icon": "🛡️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/icon.svg",
@@ -32,10 +32,10 @@
   "system_requires": [
     "docker"
   ],
-  "changelog": "1.0.3: fix — on a fresh install with zero peers the watcher logged “refusing to apply … no [Interface] section” every ~5 s because the empty peers.conf tripped the apply guard each cycle, burying the Diagnostics apply log in error-shaped lines; an empty file is now recorded without an apply attempt (#98). 1.0.2: fix — the compose file hardcoded VPN_VERSION 1.0.0, so the window sidebar and /api/state reported a stale version; it now matches the manifest (audit #31 F2). 1.0.1: fix — a connected peer could not reach anything: the WireGuard image added the server address as a /32, dropping return traffic after NAT. The watcher now re-asserts the tunnel route every cycle, healing restarts too. 1.0.0: first release — kernel WireGuard endpoint on UDP 51820 with the linuxserver/wireguard 1.0.20260223 image, a python control plane and a native EthOS window. Peers are full-tunnel (all IPv4 traffic through home) or split-tunnel (home LAN + NAS only), each with its own X25519 keypair and preshared key; the configuration downloads as a .conf for the WireGuard Android/iOS app. Peer changes are applied live by a watcher with wg setconf — no container restart — and the window shows handshake and transfer counters. Needs the EthOS net_admin capability (2.52.0) so the container can create its own wg0 inside its own network namespace; host networking, privileged mode and devices stay rejected.",
+  "changelog": "1.0.4: window-width responsiveness (#174) — the compact shell layout now keys on the window width via a container query (@container vp-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the 218 px rail to the horizontal strip; the short-viewport (landscape phone) @media rule shares one ruleset. 1.0.3: fix — on a fresh install with zero peers the watcher logged “refusing to apply … no [Interface] section” every ~5 s because the empty peers.conf tripped the apply guard each cycle, burying the Diagnostics apply log in error-shaped lines; an empty file is now recorded without an apply attempt (#98). 1.0.2: fix — the compose file hardcoded VPN_VERSION 1.0.0, so the window sidebar and /api/state reported a stale version; it now matches the manifest (audit #31 F2). 1.0.1: fix — a connected peer could not reach anything: the WireGuard image added the server address as a /32, dropping return traffic after NAT. The watcher now re-asserts the tunnel route every cycle, healing restarts too. 1.0.0: first release — kernel WireGuard endpoint on UDP 51820 with the linuxserver/wireguard 1.0.20260223 image, a python control plane and a native EthOS window. Peers are full-tunnel (all IPv4 traffic through home) or split-tunnel (home LAN + NAS only), each with its own X25519 keypair and preshared key; the configuration downloads as a .conf for the WireGuard Android/iOS app. Peer changes are applied live by a watcher with wg setconf — no container restart — and the window shows handshake and transfer counters. Needs the EthOS net_admin capability (2.52.0) so the container can create its own wg0 inside its own network namespace; host networking, privileged mode and devices stay rejected.",
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/docker-compose.yml",
-    "sha256": "96124ca13d8659b08815da40444f5376bb4c04b60fa5171d2ab866c1963020f2"
+    "sha256": "0fdcba0f77da1331d7f1d72c4bf25756569504793a1d05cf984ca2b32733942d"
   },
   "files": [
     {
@@ -46,7 +46,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/frontend/app.js",
-      "sha256": "8066820ee94d222bb929b0b7fe742db917635428b409565bbf8e55e43de9769b",
+      "sha256": "5afd9c68ee6928f8db13b24fb51a812ee844e2870e79fb5005facd54b211abc5",
       "path": "frontend/app.js",
       "mode": 420
     },

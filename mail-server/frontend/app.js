@@ -8,6 +8,24 @@
 // 218 px rail, tokens from the package-theme skill, panels, summary tiles,
 // tables, tags. Light + dark.
 
+/* #174 — window-width responsiveness: the package renders as a blob module
+   inside a resizable ethos-nas window (MIN_WIN_W = 400 px), so the compact
+   layout must key on the WINDOW width, not the browser viewport. render()
+   declares the mount element as a named inline-size container (`ms-window`);
+   the width breakpoint is a @container query. The height breakpoint stays
+   @media — landscape phones (812×375) are fullscreen, where viewport ≈ window.
+   One ruleset feeds both at-rules (no duplication). Pattern: backup-manager
+   #170 (`bm-window`), documented in skill package-ui. */
+const COMPACT_RULES = `
+    .ms-root { flex-direction: column; }
+    .ms-side { width: auto; flex-direction: row; align-items: center; border-right: none; border-bottom: 1px solid var(--ms-border); padding: 12px 14px; gap: 10px; }
+    .ms-nav { flex-direction: row; }
+    .ms-side-note { display: none; }
+    .ms-side-foot { margin-top: 0; margin-left: auto; }
+    .ms-main { padding: 16px 14px 24px; }
+    .ms-summary { grid-template-columns: 1fr 1fr; }
+`;
+
 const STYLE = `
 .ms-root {
     color-scheme: light;
@@ -240,15 +258,10 @@ const STYLE = `
 .ms-review-item { padding: 9px 11px; border-radius: 9px; border: 1px solid var(--ms-border); background: var(--ms-surface); }
 .ms-review-item span { display: block; font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--ms-muted); font-weight: 700; }
 .ms-review-item strong { display: block; margin-top: 3px; font-size: 12px; overflow-wrap: anywhere; }
-@media (max-width: 780px) {
-    .ms-root { flex-direction: column; }
-    .ms-side { width: auto; flex-direction: row; align-items: center; border-right: none; border-bottom: 1px solid var(--ms-border); padding: 12px 14px; gap: 10px; }
-    .ms-nav { flex-direction: row; }
-    .ms-side-note { display: none; }
-    .ms-side-foot { margin-top: 0; margin-left: auto; }
-    .ms-main { padding: 16px 14px 24px; }
-    .ms-summary { grid-template-columns: 1fr 1fr; }
-}
+/* #174: narrow WINDOW (not viewport) → horizontal strip; short viewport
+   (landscape phone, fullscreen) → same compact layout via @media. */
+@container ms-window (max-width: 780px) {${COMPACT_RULES}}
+@media (max-height: 500px) {${COMPACT_RULES}}
 `;
 
 function esc(value) {
@@ -261,6 +274,11 @@ function esc(value) {
 }
 
 export function render(container, ctx) {
+    // #174: declare the mount element as the sizing context — a named
+    // inline-size container the shell's @container rules key on (window
+    // width), because @media answers to the browser viewport instead.
+    container.style.containerType = 'inline-size';
+    container.style.containerName = 'ms-window';
     const state = {
         view: 'wizard',
         config: null,
