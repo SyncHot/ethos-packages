@@ -93,7 +93,7 @@ function injectStyles() {
                  --gd-diff-del: rgba(239,68,68,.16);
                  --gd-diff-add: rgba(34,197,94,.14);
                  --gd-diff-gap: rgba(127,127,127,.06);
-                 --gd-sel-text: rgba(88,101,242,.32);
+                 --gd-sel-bg: rgba(88,101,242,.32);
                  --gd-sel-line: rgba(88,101,242,.18);
                  --gd-hunk-border: rgba(127,127,127,.35);
                  --gd-error-border: rgba(239,68,68,.45);
@@ -120,7 +120,7 @@ function injectStyles() {
                  --gd-diff-del: rgba(239,68,68,.16);
                  --gd-diff-add: rgba(34,197,94,.14);
                  --gd-diff-gap: rgba(127,127,127,.06);
-                 --gd-sel-text: rgba(88,101,242,.32);
+                 --gd-sel-bg: rgba(88,101,242,.32);
                  --gd-sel-line: rgba(88,101,242,.18);
                  --gd-hunk-border: rgba(127,127,127,.35);
                  --gd-error-border: rgba(239,68,68,.45);
@@ -172,7 +172,7 @@ function injectStyles() {
         .gd-line.gd-del .gd-tx, .gd-line.gd-both .gd-tx { background: var(--gd-diff-del); }
         .gd-line.gd-add .gd-tx, .gd-line.gd-both .gd-tx { background: var(--gd-diff-add); }
         .gd-line.gd-gap .gd-tx { background: var(--gd-diff-gap); }
-        .gd-line.gd-sel .gd-tx { background: var(--gd-sel-text); }
+        .gd-line.gd-sel .gd-tx { background: var(--gd-sel-bg); }
         .gd-line.gd-sel .gd-ln { background: var(--gd-sel-line); opacity: 1; }
         .gd-line.gd-hunk-start { border-top: 1px dashed var(--gd-hunk-border); }
         .gd-line[data-hunk] { cursor: pointer; }

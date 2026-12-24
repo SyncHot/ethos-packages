@@ -73,7 +73,7 @@ class TestGitDiffColorTokens(unittest.TestCase):
             "--gd-diff-del",
             "--gd-diff-add",
             "--gd-diff-gap",
-            "--gd-sel-text",
+            "--gd-sel-bg",
             "--gd-sel-line",
             "--gd-hunk-border",
             "--gd-error-border",
