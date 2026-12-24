@@ -305,6 +305,12 @@ input[type=range].em-range::-moz-range-thumb{width:12px;height:12px;border-radiu
 .em-settings-card p{margin:0 0 12px;font-size:12.5px;color:${C.secondary};line-height:1.6}
 .em-settings-inputrow{display:flex;gap:10px}
 .em-settings-inputrow input[type=text]{flex:1;background:${C.elevated};border:none;border-radius:8px;padding:10px 13px;color:${C.white};font-size:13px;outline:none;font-family:ui-monospace,Menlo,monospace}
+/* Visible keyboard focus (#184): the base rules above set outline:none, so every
+   input/search/range gets an explicit :focus-visible ring. The green is a fixed
+   brand color present in both palettes, so the ring works in light and dark. */
+.em-searchfield:focus-visible,.em-dialog input[type=text]:focus-visible,.em-settings-inputrow input[type=text]:focus-visible{outline:2px solid ${C.green};outline-offset:2px}
+input[type=range].em-range:focus-visible{outline:2px solid ${C.green};outline-offset:4px}
+.em-root input:focus-visible,.em-menu input:focus-visible{outline:2px solid ${C.green};outline-offset:2px}
 `;
     document.head.appendChild(st);
 }
@@ -323,6 +329,12 @@ function el(tag, attrs = {}, ...children) {
     // reader announces “Play / pause” instead of an empty button.
     if ((n.tagName === 'BUTTON' || n.tagName === 'A') && n.title && !n.getAttribute('aria-label') && !n.textContent.trim()) {
         n.setAttribute('aria-label', n.title);
+    }
+    // Form fields (#184): placeholder-only inputs need an accessible name too —
+    // fall back to title, then placeholder, when no aria-label was set.
+    if ((n.tagName === 'INPUT' || n.tagName === 'SELECT' || n.tagName === 'TEXTAREA') && !n.getAttribute('aria-label')) {
+        const fallback = n.title || n.getAttribute('placeholder');
+        if (fallback) n.setAttribute('aria-label', fallback);
     }
     for (const c of children.flat()) {
         if (c == null || c === false) continue;
@@ -1917,6 +1929,7 @@ export function renderMusicPage(body) {
             class: 'em-searchfield', type: 'text',
             placeholder: 'What do you want to listen to? Tracks, podcasts, radio stations…',
             value: app.searchQ,
+            'aria-label': 'Search music',
             'data-testid': 'em-search',
         });
         parent.appendChild(field);
@@ -2743,7 +2756,7 @@ export function renderMusicPage(body) {
     // ── Add-to-playlist dialog (AddToPlaylistDialog.kt) ──────────────
     function openAddToPlaylistDialog(t) {
         openDialog('Add to playlist', (dlg, close) => {
-            const input = el('input', { type: 'text', placeholder: 'New playlist…' });
+            const input = el('input', { type: 'text', placeholder: 'New playlist…', 'aria-label': 'New playlist name' });
             dlg.appendChild(input);
 
             const list = el('div', { class: 'em-dialog-list' });
@@ -2796,6 +2809,7 @@ export function renderMusicPage(body) {
         const field = el('input', {
             class: 'em-searchfield', type: 'text',
             placeholder: 'Search Polish podcasts…', value: podcastQuery,
+            'aria-label': 'Search podcasts',
             'data-testid': 'em-podcast-search',
         });
         parent.appendChild(field);
@@ -2874,7 +2888,7 @@ export function renderMusicPage(body) {
 
     function openAddFeedDialog() {
         openDialog('Add podcast', (dlg, close) => {
-            const input = el('input', { type: 'text', placeholder: 'https://example.com/feed.xml', 'data-testid': 'em-feed-input' });
+            const input = el('input', { type: 'text', placeholder: 'https://example.com/feed.xml', 'aria-label': 'Podcast RSS feed URL', 'data-testid': 'em-feed-input' });
             dlg.appendChild(input);
             const btns = el('div', { class: 'em-dialog-btnrow' },
                 el('button', { class: 'em-btn ghost', onclick: close }, 'Cancel'),
@@ -2895,7 +2909,7 @@ export function renderMusicPage(body) {
     // ── Create-playlist dialog (prompt for name before creating) ────
     function openCreatePlaylistDialog() {
         openDialog('New playlist', (dlg, close) => {
-            const input = el('input', { type: 'text', placeholder: 'Playlist name…', 'data-testid': 'em-create-input' });
+            const input = el('input', { type: 'text', placeholder: 'Playlist name…', 'aria-label': 'Playlist name', 'data-testid': 'em-create-input' });
             dlg.appendChild(input);
             const btns = el('div', { class: 'em-dialog-btnrow' },
                 el('button', { class: 'em-btn ghost', onclick: close }, 'Cancel'),
@@ -2914,7 +2928,7 @@ export function renderMusicPage(body) {
 
     function openRenamePlaylistDialog(pl) {
         openDialog('Rename playlist', (dlg, close) => {
-            const input = el('input', { type: 'text', value: pl.name, 'data-testid': 'em-rename-input' });
+            const input = el('input', { type: 'text', value: pl.name, 'aria-label': 'Playlist name', 'data-testid': 'em-rename-input' });
             dlg.appendChild(input);
             const btns = el('div', { class: 'em-dialog-btnrow' },
                 el('button', { class: 'em-btn ghost', onclick: close }, 'Cancel'),
@@ -2974,7 +2988,7 @@ export function renderMusicPage(body) {
             pick('End of track', { endOfTrack: true }, 'em-sleep-end-track');
             const trackRowEl = el('div', { style: 'display:flex;gap:8px;align-items:center;padding:6px 2px' },
                 el('span', { style: 'font-size:13px' }, 'After'),
-                el('input', { type: 'number', min: '1', max: '20', value: '3', 'data-testid': 'em-sleep-tracks', style: 'width:64px;background:var(--em-elevated);border:none;border-radius:6px;padding:6px 8px;color:var(--em-text)' }),
+                el('input', { type: 'number', min: '1', max: '20', value: '3', 'aria-label': 'Number of tracks to play', 'data-testid': 'em-sleep-tracks', style: 'width:64px;background:var(--em-elevated);border:none;border-radius:6px;padding:6px 8px;color:var(--em-text)' }),
                 el('span', { style: 'font-size:13px' }, 'tracks'));
             list.appendChild(trackRowEl);
             const applyN = el('button', { class: 'em-btn', 'data-testid': 'em-sleep-apply-tracks' }, 'Apply');
@@ -3125,6 +3139,7 @@ export function renderMusicPage(body) {
             'Polish live stations — tap to listen.'));
         const field = el('input', {
             class: 'em-searchfield', type: 'text', placeholder: 'Search stations…', value: radioQuery,
+            'aria-label': 'Search radio stations',
             'data-testid': 'em-radio-search',
         });
         parent.appendChild(field);
@@ -3377,7 +3392,7 @@ export function renderMusicPage(body) {
             });
             const field = el('input', {
                 class: 'em-searchfield', type: 'text', value: nasQuery,
-                placeholder: 'Search in downloads…', 'data-testid': 'em-nas-search',
+                placeholder: 'Search in downloads…', 'aria-label': 'Search in downloads', 'data-testid': 'em-nas-search',
             });
             field.addEventListener('input', () => {
                 nasQuery = field.value;
@@ -3683,7 +3698,7 @@ export function renderMusicPage(body) {
             el('h4', {}, 'Download folder'),
             el('p', {}, 'Music downloaded from YouTube lands in this directory (converted to m4a with ffmpeg).'));
         const row = el('div', { class: 'em-settings-inputrow' });
-        const input = el('input', { type: 'text', value: '', 'data-testid': 'em-download-dir' });
+        const input = el('input', { type: 'text', value: '', 'aria-label': 'Download directory', 'data-testid': 'em-download-dir' });
         row.appendChild(input);
         // EthOS picker when the core provides it (packages must not make users type
         // absolute paths); the typed input stays as the fallback for older cores.
