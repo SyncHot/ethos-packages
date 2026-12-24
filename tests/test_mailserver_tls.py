@@ -89,7 +89,8 @@ class MailServerTlsWiringTest(unittest.TestCase):
                 text=True,
                 check=True,
             ).stdout
-            self.assertIn("CN=nas.myserver.pl", details)
+            # OpenSSL 3.x renders "CN = value" (spaced), older builds "CN=value".
+            self.assertRegex(details, r"CN\s*=\s*nas\.myserver\.pl")
             self.assertIn("DNS:nas.myserver.pl", details)
             self.assertIn("DNS:jedra.org", details)
             self.assertIn("DNS:mail.jedra.org", details)
@@ -107,7 +108,7 @@ class MailServerTlsWiringTest(unittest.TestCase):
                 text=True,
                 check=True,
             ).stdout
-            self.assertIn("CN=mail.jedra.org", details)
+            self.assertRegex(details, r"CN\s*=\s*mail\.jedra\.org")
             self.assertEqual(names.read_text(encoding="utf-8").strip(), "mail.jedra.org jedra.org")
 
 
