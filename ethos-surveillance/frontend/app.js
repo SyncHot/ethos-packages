@@ -8,6 +8,27 @@
 // camera pipelines in EthOS core. Credentials never reach the browser: the
 // API returns masked URLs and the backend injects them for ffmpeg.
 
+/* #175 — window-width responsiveness: the package renders as a blob module
+   inside a resizable ethos-nas window (MIN_WIN_W = 400 px), so the compact
+   layout must key on the WINDOW width, not the browser viewport. render()
+   declares the mount element as a named inline-size container
+   (`surveillance-window`); the width breakpoint is a @container query. One
+   ruleset feeds the at-rule (no duplication). Pattern: backup-manager #170
+   (`bm-window`), ethos-editor #169, slices #176 — skill package-ui "Window-
+   width responsiveness". The root flips to column so the full-width rail
+   becomes a horizontal strip above the content (bm-root pattern); without it
+   the 100%-wide rail in a row root would squeeze `.sv-main` to zero. */
+const COMPACT_RULES = `
+    .sv-root { flex-direction: column; }
+    .sv-side { width:100%; flex-direction:row; align-items:center; gap:8px; padding:10px 12px;
+        border-right:0; border-bottom:1px solid var(--sv-border); overflow-x:auto; }
+    .sv-brand small, .sv-side-foot { display:none; }
+    .sv-nav { flex-direction:row; }
+    .sv-main { padding:16px 14px 24px; }
+    .sv-summary { grid-template-columns:repeat(2,1fr); }
+    .sv-grid.c2 { grid-template-columns:1fr; }
+`;
+
 const STYLE = `
 .sv-root {
     color-scheme: light;
@@ -129,15 +150,10 @@ const STYLE = `
 .sv-bar { height:6px; border-radius:999px; background:var(--sv-surface); overflow:hidden; }
 .sv-bar span { display:block; height:100%; background:var(--sv-accent); }
 .sv-loading { padding:22px; text-align:center; color:var(--sv-muted); font-size:12px; }
-@media (max-width: 900px) {
-    .sv-side { width:100%; flex-direction:row; align-items:center; gap:8px; padding:10px 12px;
-        border-right:0; border-bottom:1px solid var(--sv-border); overflow-x:auto; }
-    .sv-brand small, .sv-side-foot { display:none; }
-    .sv-nav { flex-direction:row; }
-    .sv-main { padding:16px 14px 24px; }
-    .sv-summary { grid-template-columns:repeat(2,1fr); }
-    .sv-grid.c2 { grid-template-columns:1fr; }
-}
+/* #175: narrow WINDOW (not viewport) → horizontal strip. Threshold 900 px
+   (this package's historical breakpoint); max-width includes the boundary,
+   so a 900 px window is already compact. */
+@container surveillance-window (max-width: 900px) {${COMPACT_RULES}}
 `;
 
 const API = '/api/surveillance';
@@ -305,9 +321,13 @@ const SECTIONS = [
 ];
 
 function mountShell(container) {
-    container.classList.add('sv-root');
+    // #175: the shell root is a CHILD of the mount element — the mount element
+    // itself is the named inline-size container (see render()), and a container
+    // cannot query itself, so `.sv-root` must be a descendant for the
+    // @container rules to restyle it (flex-direction). Pattern: cleaner/bm.
     container.innerHTML = `
         <style>${STYLE}</style>
+        <div class="sv-root">
         <aside class="sv-side">
             <div class="sv-brand">
                 <span class="sv-brand-icon">📹</span>
@@ -326,7 +346,8 @@ function mountShell(container) {
             <p class="sv-sub" id="sv-subtitle"></p>
             <p class="sv-status" id="sv-status" role="status"></p>
             <section class="sv-view" id="sv-view"><div class="sv-loading">Loading…</div></section>
-        </main>`;
+        </main>
+        </div>`;
     container.querySelectorAll('.sv-nav-item').forEach((button) => {
         button.addEventListener('click', () => showSection(button.dataset.section));
     });
@@ -1161,6 +1182,11 @@ function renderSettings(view) {
 export async function render(container, ctx) {
     _ctx = ctx;
     ctx.log('info', 'Cameras opened');
+    // #175: declare the mount element as the sizing context — a named
+    // inline-size container the shell's @container rules key on (window
+    // width), because @media answers to the browser viewport instead.
+    container.style.containerType = 'inline-size';
+    container.style.containerName = 'surveillance-window';
     container.style.padding = '0';
     container.style.overflow = 'hidden';
     mountShell(container);
