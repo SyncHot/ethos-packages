@@ -222,7 +222,7 @@ table.dc-table { width: 100%; border-collapse: collapse; font-size: 11px; }
 .dc-kv dd { margin: 0; font-variant-numeric: tabular-nums; }
 .dc-action-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .dc-loading { padding: 22px; text-align: center; color: var(--dc-muted); font-size: 11px; }
-@media (max-width: 780px) {
+@container dc-window (max-width: 780px) {
     .dc-root { flex-direction: column; }
     .dc-side {
         width: 100%; flex-direction: row; align-items: center; gap: 12px;
@@ -295,6 +295,14 @@ const ACTION_META = {
 const PAGE_SIZE_CHUNK = 50;
 
 export async function render(container, ctx) {
+    // #176 — window-width responsiveness: the package renders as a blob module
+    // inside a resizable ethos-nas window (MIN_WIN_W = 400 px), so the compact
+    // shell must key on the WINDOW width, not the browser viewport. Declare the
+    // mount element as a named inline-size container (`dc-window`); the width
+    // breakpoint below is a @container query. Pattern: backup-manager #170
+    // (`bm-window`), skill package-ui "Window-width responsiveness".
+    container.style.containerType = 'inline-size';
+    container.style.containerName = 'dc-window';
     const esc = (value) => ctx.escape.html(value == null ? '' : String(value));
     const attr = (value) => ctx.escape.attr(value == null ? '' : String(value));
 
