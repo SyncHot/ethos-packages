@@ -1,0 +1,178 @@
+[
+ {
+  "name": "domains-400px-window-vw1280",
+  "package": "domains",
+  "viewport": "1280x800",
+  "window": 400,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 400,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "domains-600px-window-vw1280",
+  "package": "domains",
+  "viewport": "1280x800",
+  "window": 600,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 600,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "domains-900px-window-vw1280",
+  "package": "domains",
+  "viewport": "1280x800",
+  "window": 900,
+  "rootDir": "row",
+  "sideDir": "column",
+  "sideWidth": 218,
+  "expect": "desktop-rail",
+  "pass": true
+ },
+ {
+  "name": "domains-mobile-360",
+  "package": "domains",
+  "viewport": "360x740",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 360,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "download-manager-400px-window-vw1280",
+  "package": "download-manager",
+  "viewport": "1280x800",
+  "window": 400,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 400,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "download-manager-600px-window-vw1280",
+  "package": "download-manager",
+  "viewport": "1280x800",
+  "window": 600,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 600,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "download-manager-900px-window-vw1280",
+  "package": "download-manager",
+  "viewport": "1280x800",
+  "window": 900,
+  "rootDir": "row",
+  "sideDir": "column",
+  "sideWidth": 218,
+  "expect": "desktop-rail",
+  "pass": true
+ },
+ {
+  "name": "download-manager-mobile-360",
+  "package": "download-manager",
+  "viewport": "360x740",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 360,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "ethos-antivirus-400px-window-vw1280",
+  "package": "ethos-antivirus",
+  "viewport": "1280x800",
+  "window": 400,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 400,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "ethos-antivirus-600px-window-vw1280",
+  "package": "ethos-antivirus",
+  "viewport": "1280x800",
+  "window": 600,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 600,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "ethos-antivirus-900px-window-vw1280",
+  "package": "ethos-antivirus",
+  "viewport": "1280x800",
+  "window": 900,
+  "rootDir": "row",
+  "sideDir": "column",
+  "sideWidth": 218,
+  "expect": "desktop-rail",
+  "pass": true
+ },
+ {
+  "name": "ethos-antivirus-mobile-360",
+  "package": "ethos-antivirus",
+  "viewport": "360x740",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 360,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "ethos-books-400px-window-vw1280",
+  "package": "ethos-books",
+  "viewport": "1280x800",
+  "window": 400,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 400,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "ethos-books-600px-window-vw1280",
+  "package": "ethos-books",
+  "viewport": "1280x800",
+  "window": 600,
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 600,
+  "expect": "compact",
+  "pass": true
+ },
+ {
+  "name": "ethos-books-900px-window-vw1280",
+  "package": "ethos-books",
+  "viewport": "1280x800",
+  "window": 900,
+  "rootDir": "row",
+  "sideDir": "column",
+  "sideWidth": 218,
+  "expect": "desktop-rail",
+  "pass": true
+ },
+ {
+  "name": "ethos-books-mobile-360",
+  "package": "ethos-books",
+  "viewport": "360x740",
+  "window": "full",
+  "rootDir": "column",
+  "sideDir": "row",
+  "sideWidth": 360,
+  "expect": "compact",
+  "pass": true
+ }
+]
