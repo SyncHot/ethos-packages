@@ -292,16 +292,18 @@ const ADMIN_REQUIRED_ACTIONS = new Set([
 
 // ── Small helpers ────────────────────────────────────────────────
 
+// Label-only map: the status chip colour comes from `_statusTone()` →
+// `--dk-*` tokens, never from hard-coded literals here (audit #14 F-03).
 const STATUS_META = {
-    running:    { dot: '#22c55e', badge: 'badge-green',  label: 'Running' },
-    exited:     { dot: '#ef4444', badge: 'badge-red',    label: 'Exited' },
-    paused:     { dot: '#eab308', badge: 'badge-yellow', label: 'Paused' },
-    restarting: { dot: '#eab308', badge: 'badge-yellow', label: 'Restarting' },
-    created:    { dot: '#94a3b8', badge: 'badge-blue',   label: 'Created' },
+    running:    { label: 'Running' },
+    exited:     { label: 'Exited' },
+    paused:     { label: 'Paused' },
+    restarting: { label: 'Restarting' },
+    created:    { label: 'Created' },
 };
 
 function _statusMeta(status) {
-    return STATUS_META[status] || { dot: '#94a3b8', badge: 'badge-blue', label: String(status || '?').charAt(0).toUpperCase() + String(status || '').slice(1) };
+    return STATUS_META[status] || { label: String(status || '?').charAt(0).toUpperCase() + String(status || '').slice(1) };
 }
 
 function _cap(s) { return String(s || '?').charAt(0).toUpperCase() + String(s || '').slice(1); }
