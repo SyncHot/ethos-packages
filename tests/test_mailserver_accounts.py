@@ -102,22 +102,47 @@ class MailServerAccountsTest(unittest.TestCase):
         self.assertEqual(oct(self._cf_path().stat().st_mode)[-3:], "600")
         self.assertEqual(oct(self._meta_path().stat().st_mode)[-3:], "600")
 
-    def test_create_nas_account_stores_no_secret(self) -> None:
+    def test_create_nas_account_with_password_projects_to_accounts_cf(self) -> None:
         result = self.api.create_account(
-            {"address": "marcin@example.com", "kind": "nas", "nas_user": "marcin"}
+            {
+                "address": "marcin@example.com",
+                "kind": "nas",
+                "nas_user": "marcin",
+                "password": "longenoughpass1",
+            }
         )
         self.assertTrue(result["ok"])
+        self.assertEqual(result["kind"], "nas")
         entry = self._meta()["accounts"]["marcin@example.com"]
         self.assertEqual(entry["kind"], "nas")
         self.assertEqual(entry["nas_user"], "marcin")
-        self.assertNotIn("hash", entry)
-        # NAS-linked accounts must not project a password line into the .cf file.
-        self.assertNotIn("marcin@example.com", "\n".join(self._cf_lines()))
+        self.assertTrue(entry["hash"].startswith("{SHA512-CRYPT}$6$"))
+        self.assertNotIn("longenoughpass1", self._meta_path().read_text(encoding="utf-8"))
+        lines = self._cf_lines()
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].startswith("marcin@example.com|{SHA512-CRYPT}$6$"))
+        self.assertNotIn("longenoughpass1", self._cf_path().read_text(encoding="utf-8"))
+        self.assertIn("marcin@example.com", {m["address"] for m in self.api.scan_mailboxes()})
+        account = next(
+            item for item in self.api.list_accounts()["accounts"]
+            if item["address"] == "marcin@example.com"
+        )
+        self.assertTrue(account["has_password"])
 
     def test_nas_account_requires_nas_user(self) -> None:
         with self.assertRaises(self.api.MailApiError) as caught:
-            self.api.create_account({"address": "x@example.com", "kind": "nas"})
+            self.api.create_account(
+                {"address": "x@example.com", "kind": "nas", "password": "longenoughpass1"}
+            )
         self.assertEqual(caught.exception.status, 400)
+
+    def test_nas_account_requires_mail_password(self) -> None:
+        for password in ("", None, "short"):
+            with self.subTest(password=password), self.assertRaises(self.api.MailApiError) as caught:
+                self.api.create_account(
+                    {"address": "x@example.com", "kind": "nas", "nas_user": "x", "password": password}
+                )
+            self.assertEqual(caught.exception.status, 400)
 
     def test_validation_rejects_bad_address_domain_and_password(self) -> None:
         bad_addresses = [
@@ -183,11 +208,31 @@ class MailServerAccountsTest(unittest.TestCase):
         self.assertNotIn("longenoughpass1", content)
         self.assertNotIn("evenlongerpass2", content)
 
-    def test_change_password_refuses_nas_account(self) -> None:
-        self.api.create_account({"address": "nas@example.com", "kind": "nas", "nas_user": "nas"})
-        with self.assertRaises(self.api.MailApiError) as caught:
-            self.api.change_password({"address": "nas@example.com", "password": "longenoughpass1"})
-        self.assertEqual(caught.exception.status, 409)
+    def test_change_password_works_for_nas_account_and_repairs_legacy_entry(self) -> None:
+        self.api.create_account(
+            {"address": "nas@example.com", "kind": "nas", "nas_user": "nas", "password": "longenoughpass1"}
+        )
+        first = self._cf_lines()[0].partition("|")[2]
+        result = self.api.change_password({"address": "nas@example.com", "password": "evenlongerpass2"})
+        self.assertTrue(result["ok"])
+        self.assertNotEqual(first, self._cf_lines()[0].partition("|")[2])
+        # Legacy 1.3.x NAS entry created without a hash: setting a password must
+        # restore its postfix-accounts.cf line so it becomes a real mailbox.
+        meta = self._meta()
+        meta["accounts"]["legacy@example.com"] = {"kind": "nas", "nas_user": "legacy"}
+        self._meta_path().write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        self.assertNotIn("legacy@example.com", "\n".join(self._cf_lines()))
+        listing = self.api.list_accounts()
+        legacy = next(item for item in listing["accounts"] if item["address"] == "legacy@example.com")
+        self.assertFalse(legacy["has_password"])
+        self.api.change_password({"address": "legacy@example.com", "password": "longenoughpass1"})
+        self.assertIn("legacy@example.com|{SHA512-CRYPT}$6$", "\n".join(self._cf_lines()))
+        self.assertIn("legacy@example.com", {m["address"] for m in self.api.scan_mailboxes()})
+        repaired = next(
+            item for item in self.api.list_accounts()["accounts"]
+            if item["address"] == "legacy@example.com"
+        )
+        self.assertTrue(repaired["has_password"])
 
     def test_change_password_unknown_account_404(self) -> None:
         with self.assertRaises(self.api.MailApiError) as caught:
@@ -295,6 +340,7 @@ class MailServerAccountsTest(unittest.TestCase):
         account = next(item for item in listing["accounts"] if item["address"] == "secret@example.com")
         self.assertEqual(account["kind"], "mail")
         self.assertTrue(account["managed"])
+        self.assertTrue(account["has_password"])
         self.assertEqual(listing["catchall"], {"example.com": "secret@example.com"})
         self.assertEqual(len(listing["aliases"]), 1)
 
@@ -449,8 +495,12 @@ class MailServerAccountsWiringTest(unittest.TestCase):
             "accounts/password",
             "mutateAccounts('aliases'",
             "mutateAccounts('catchall'",
+            "ms-account-no-password",
+            "Ustaw hasło",
+            "item.has_password === false",
         ):
             self.assertIn(needle, app_js)
+        self.assertNotIn("logują się hasłem konta EthOS", app_js)
 
 
 if __name__ == "__main__":

@@ -282,8 +282,9 @@ def first_account() -> dict | None:
 #
 # Passwords are received in request bodies only, hashed with SHA512-CRYPT
 # (dovecot's ``{SHA512-CRYPT}`` scheme — the same one docker-mailserver uses)
-# and never returned by any endpoint nor logged. NAS-linked accounts carry no
-# password at all: login stays on the NAS side, the link is by address only.
+# and never returned by any endpoint nor logged. NAS-linked accounts are linked
+# to an EthOS user by metadata only; because there is no PAM/LDAP bridge they
+# still need their own mail password to be real Docker Mailserver mailboxes.
 # ---------------------------------------------------------------------------
 
 ADDRESS_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
@@ -609,6 +610,7 @@ def list_accounts() -> dict:
                 "kind": (entry.get("kind") if entry else "external") or "external",
                 "nas_user": (entry or {}).get("nas_user", ""),
                 "managed": bool(entry),
+                "has_password": bool((entry or {}).get("hash")),
             }
         )
     for address, entry in sorted(managed.items()):
@@ -621,6 +623,7 @@ def list_accounts() -> dict:
                 "kind": entry.get("kind") or "mail",
                 "nas_user": entry.get("nas_user", ""),
                 "managed": True,
+                "has_password": bool(entry.get("hash")),
             }
         )
     accounts.sort(key=lambda item: (item["domain"], item["address"]))
@@ -640,7 +643,7 @@ def list_accounts() -> dict:
 
 
 def create_account(payload: dict) -> dict:
-    """Create a mail-only account or link a NAS account (no password stored)."""
+    """Create a mail-only account or a NAS-linked account (both need a mail password)."""
     address = _validate_address(payload.get("address"), what="Konto")
     domain = address.rsplit("@", 1)[-1]
     _validate_domain(domain)
@@ -650,6 +653,13 @@ def create_account(payload: dict) -> dict:
     nas_user = str(payload.get("nas_user") or "").strip()
     if kind == "nas" and not nas_user:
         raise MailApiError(400, "Konto powiązane z NAS wymaga pola 'nas_user'.")
+    if kind == "nas" and not str(payload.get("password") or ""):
+        raise MailApiError(
+            400,
+            "Konto powiązane z NAS wymaga hasła poczty (min. 10 znaków) — "
+            "to osobne hasło, inne niż hasło do NAS.",
+        )
+    password = _validate_password(payload.get("password"))
 
     with _state_lock:
         meta = _load_meta()
@@ -659,13 +669,9 @@ def create_account(payload: dict) -> dict:
         if address in existing:
             raise MailApiError(409, f"Konto {address} już istnieje.")
 
-        entry: dict = {"kind": kind}
+        entry: dict = {"kind": kind, "hash": _hash_password(password)}
         if nas_user:
             entry["nas_user"] = nas_user
-        if kind == "mail":
-            # Mail-only accounts carry their own password; NAS-linked accounts
-            # authenticate on the NAS side and store no secret here.
-            entry["hash"] = _hash_password(_validate_password(payload.get("password")))
         meta["accounts"][address] = entry
         _save_accounts_cf(meta)
         _save_meta(meta)
@@ -674,7 +680,7 @@ def create_account(payload: dict) -> dict:
 
 
 def change_password(payload: dict) -> dict:
-    """Set a new password for a mail-only account (NAS accounts refuse)."""
+    """Set a new mail password for any EthOS-managed account (including NAS-linked)."""
     address = _validate_address(payload.get("address"), what="Konto")
     password = _validate_password(payload.get("password"))
     with _state_lock:
@@ -686,12 +692,6 @@ def change_password(payload: dict) -> dict:
                 f"Konto {address} nie jest zarządzane przez EthOS — zmień jego "
                 "hasło narzędziem docker-mailserver (setup email update).",
             )
-        if entry.get("kind") == "nas":
-            raise MailApiError(
-                409,
-                f"Konto {address} jest powiązane z kontem NAS i nie ma własnego "
-                "hasła w tym serwerze — zmień hasło na poziomie EthOS.",
-                )
         entry["hash"] = _hash_password(password)
         _save_accounts_cf(meta)
         _save_meta(meta)

@@ -582,11 +582,11 @@ export function render(container, ctx) {
 
         const rows = accounts.map((item) => `
             <tr>
-                <td class="path" data-testid="ms-account-address">${esc(item.address)}</td>
+                <td class="path" data-testid="ms-account-address">${esc(item.address)}${item.managed && item.has_password === false ? ' <span class="ms-tag is-warn" data-testid="ms-account-no-password">brak hasła poczty</span>' : ''}</td>
                 <td>${kindBadge(item.kind)}</td>
                 <td>${item.kind === 'nas' ? esc(item.nas_user || '—') : '—'}</td>
                 <td class="num">
-                    ${item.managed && item.kind === 'mail' ? `<button class="ms-btn small" type="button" data-testid="ms-account-pw" data-action="pw" data-address="${esc(item.address)}">Zmień hasło</button>` : ''}
+                    ${item.managed ? `<button class="ms-btn small" type="button" data-testid="ms-account-pw" data-action="pw" data-address="${esc(item.address)}">${item.has_password === false ? 'Ustaw hasło' : 'Zmień hasło'}</button>` : ''}
                     ${item.managed ? ` <button class="ms-btn small" type="button" data-testid="ms-account-delete" data-action="delete-account" data-address="${esc(item.address)}">Usuń</button>` : ''}
                     ${!item.managed ? '<span class="ms-muted">tylko podgląd</span>' : ''}
                 </td>
@@ -656,12 +656,12 @@ export function render(container, ctx) {
                             <label for="ms-new-kind">Typ konta</label>
                             <select class="ms-select" id="ms-new-kind" name="kind" data-testid="ms-new-kind">
                                 <option value="mail" selected>Tylko mailowe (własne hasło)</option>
-                                <option value="nas">Powiązane z kontem NAS</option>
+                                <option value="nas">Powiązane z kontem NAS (osobne hasło poczty)</option>
                             </select>
                         </div>
                         <div class="ms-field" data-testid="ms-new-password-field">
-                            <label for="ms-new-password">Hasło (min. 10 znaków)</label>
-                            <input class="ms-input" id="ms-new-password" name="password" type="password" autocomplete="new-password" data-testid="ms-new-password">
+                            <label for="ms-new-password">Hasło poczty (min. 10 znaków)</label>
+                            <input class="ms-input" id="ms-new-password" name="password" type="password" autocomplete="new-password" data-testid="ms-new-password" required>
                         </div>
                         <div class="ms-field" hidden data-testid="ms-new-nasuser-field">
                             <label for="ms-new-nasuser">Użytkownik NAS</label>
@@ -673,7 +673,7 @@ export function render(container, ctx) {
                         <button class="ms-btn primary" type="submit" data-testid="ms-account-add">Dodaj konto</button>
                     </div>
                 </form>
-                <p class="ms-muted" data-testid="ms-accounts-note">Konta powiązane z NAS logują się hasłem konta EthOS — to serwera poczty nie znają tego hasła i go nie przechowują. Konta „tylko mailowe” mają własne hasło zapisane jako hash SHA512-CRYPT.</p>
+                <p class="ms-muted" data-testid="ms-accounts-note">Konta powiązane z NAS są tylko oznaczone jako należące do użytkownika NAS (brak PAM/LDAP) — do logowania w webmailu/IMAP/SMTP mają własne hasło poczty (min. 10 znaków), inne niż hasło do NAS. Wszystkie hasła są zapisywane wyłącznie jako hash SHA512-CRYPT.</p>
             </section>
             <section class="ms-panel">
                 <div class="ms-toolbar"><h2>Aliasy (${aliases.length})</h2></div>
@@ -763,7 +763,9 @@ export function render(container, ctx) {
         if (kindSelect && pwField && nasField) {
             const syncKindFields = () => {
                 const isNas = kindSelect.value === 'nas';
-                pwField.hidden = isNas;
+                // Both kinds need a mail password in docker-mailserver; the NAS
+                // link is metadata only (no PAM/LDAP bridge).
+                pwField.hidden = false;
                 nasField.hidden = !isNas;
             };
             kindSelect.addEventListener('change', syncKindFields);
@@ -777,9 +779,8 @@ export function render(container, ctx) {
                 address: String(new FormData(addForm).get('address') || '').trim(),
                 kind: String(new FormData(addForm).get('kind') || 'mail'),
             };
-            if (payload.kind === 'mail') {
-                payload.password = String(new FormData(addForm).get('password') || '');
-            } else {
+            payload.password = String(new FormData(addForm).get('password') || '');
+            if (payload.kind === 'nas') {
                 payload.nas_user = String(new FormData(addForm).get('nas_user') || '').trim();
             }
             await mutateAccounts('accounts', payload);

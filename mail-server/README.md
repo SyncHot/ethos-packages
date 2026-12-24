@@ -87,7 +87,7 @@ Kontener `ethos-mail` używa `SSL_TYPE=manual` ze wskazaniem tych plików, więc
 
 - 465 publikuje SMTPS (implicit TLS), 587 STARTTLS, 25 STARTTLS,
 - Dovecot otwiera IMAPS 993 i POP3S 995,
-- Roundcube łączy się przez `tls://mail:993` i `tls://mail:465`.
+- Roundcube łączy się przez `ssl://mail:993` i `ssl://mail:465` (implicit TLS, self-signed cert zaakceptowany w configu pakietu).
 
 Certyfikat jest self-signed — klienci poczty pokażą ostrzeżenie przy pierwszym połączeniu
 (zaakceptuj lub dodaj certyfikat do zaufanych). Wymiana na certyfikat z Let's Encrypt jest poza
@@ -97,9 +97,12 @@ zakresem tego pakietu.
 
 The **Konta** view in the native window manages three kinds of addresses:
 
-- **Konto NAS** — linked to an EthOS user by address only (`kind: nas`). Login stays on the NAS
-  side; the mail server never sees or stores that password.
-- **Konto tylko mailowe** (`kind: mail`) — own password, min. 10 characters, stored as a
+- **Konto NAS** — linked to an EthOS user by metadata only (`kind: nas`, `nas_user`). There is
+  no PAM/LDAP bridge and it does **not** share the EthOS password: like any mailbox it needs its
+  own mail password (min. 10 characters), stored as a `{SHA512-CRYPT}$6$…` hash, and the account
+  is projected to `postfix-accounts.cf` so it appears in **Skrzynki** and can log in over
+  IMAP/SMTP/webmail with that mail password.
+- **Konto tylko mailowe** (`kind: mail`) — own mail password, min. 10 characters, stored as a
   `{SHA512-CRYPT}$6$…` hash (the scheme docker-mailserver/Dovecot verify). Passwords are sent in
   request bodies only, never returned by any endpoint and never logged.
 - **Alias / catch-all** — `biuro@domena.pl → ala@…, eve@…` and a per-domain catch-all that routes
@@ -107,8 +110,10 @@ The **Konta** view in the native window manages three kinds of addresses:
 
 Where changes are stored (mail-config volume):
 
-- `ethos-accounts.cf` — managed accounts in docker-mailserver v17 format (`address|{hash}`), mode
-  `0600`, written atomically; the mailbox scan reads these back.
+- `postfix-accounts.cf` — docker-mailserver v17 format (`address|{hash}`): managed accounts are
+  projected here (external lines preserved, legacy `ethos-accounts.cf` migrated once), mode
+  `0600`, written atomically; the mailbox scan and docker-mailserver read these back.
+- `postfix-virtual.cf` — aliases (`source dest1,dest2`) and catch-all (`@domain dest`).
 - `ethos-mail-meta.json` — EthOS metadata: account kind + NAS link, aliases, catch-all (mode `0600`).
 
 Changes take effect after a **stack restart**, which the window triggers through EthOS's package
@@ -118,8 +123,10 @@ as `external`: visible, but their passwords are not managed here.
 
 **Limitations.** Catch-all and alias entries are EthOS-managed configuration applied when the stack
 restarts; docker-mailserver's own `setup` tooling does not validate them. NAS-linked accounts do not
-share passwords with EthOS (no PAM/LDAP bridge — by design). Deleting an account removes its line
-from whichever `.cf` file holds it, but mail already delivered stays on disk. The API refuses
+share passwords with EthOS (no PAM/LDAP bridge — by design); they have a separate mail password shown
+as **Ustaw/Zmień hasło** in the Konta view (accounts created before 1.3.3 may show `brak hasła
+poczty` — set a password to project them into `postfix-accounts.cf`). Deleting an account removes
+its line from whichever `.cf` file holds it, but mail already delivered stays on disk. The API refuses
 addresses in domains the server does not know (`MAIL_DOMAIN` + scanned domains).
 
 ## API
@@ -171,6 +178,10 @@ the window are written back into the same volume (see *Hybrid accounts*).
 
 ## Changelog
 
+- **1.3.3** — poprawka kont powiązanych z NAS (ethos-packages#183): konto `kind: nas` wymaga
+  osobnego hasła poczty (min. 10 znaków) i jest projektowane do `postfix-accounts.cf`, więc pojawia
+  się w **Skrzynki** i loguje w webmailu/IMAP; „Zmień hasło” działa też dla kont NAS i naprawia
+  starsze wpisy bez hasha.
 - **1.3.2** — poprawka webmaila Roundcube po włączeniu TLS (ethos-packages#181): konfiguracja
   używa `ssl://mail:993` i `ssl://mail:465` (implicit TLS) zamiast `tls://` (STARTTLS) na portach
   TLS; mountowany plik `files/roundcube-selfsigned.php` akceptuje self-signed certyfikat kontenera
