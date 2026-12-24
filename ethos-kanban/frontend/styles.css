@@ -44,6 +44,13 @@
      * and inherited from the light block (ethos-packages#130). */
 }
 
+/* Typed keyboard focus ring (#189): --kb-accent is theme-independent (#130), so
+ * the same ring renders in light and dark. */
+.kb-root :focus-visible, .kb-modal :focus-visible {
+    outline: 2px solid var(--kb-accent);
+    outline-offset: 2px;
+}
+
 /* Reduced motion (ethos-packages#186): honour the user preference — kill entry
    animations/transitions everywhere inside the board and the shared modal. */
 @media (prefers-reduced-motion: reduce) {

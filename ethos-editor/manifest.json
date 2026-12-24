@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.8.13",
+  "version": "1.8.14",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -21,6 +21,7 @@
     "port": 8107
   },
   "changelog": [
+    "1.8.14: visible :focus-visible keyboard focus ring on the package accent token, light and dark (#189). ",
     "1.8.13: prefers-reduced-motion support (#186) — entry animations and transitions are disabled when the OS requests reduced motion; no functional change.",
     "1.8.12: Fix — the assistant chat dock no longer swallows narrow windows (#169, UI audit #163 F-2): below 780 px of window width the dock becomes an overlay drawer (container query on .ed-root, width capped at the window, resize grip hidden) and the restored localStorage width is skipped there, so a 400 px window keeps the editor fully usable instead of squeezing it to ~0 px.",
     "1.8.11: Fix — package-theme contract (#140): the injected stylesheet moves to an --ed-* token block (light base + :root.dark overrides, color-scheme in both palettes) scoped to the shell and the body-mounted overlay roots; every literal hex/rgba in component rules becomes var(--ed-*); chat error/delete colours go through --ed-error; the xterm palette already follows the runtime theme toggle via a MutationObserver (verified).",
@@ -54,7 +55,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/app.js",
-      "sha256": "363077ac240426fc9bbc27b3cf84026f47317fcf2e8f4501a0324c635d394e02",
+      "sha256": "a55acda8a268befc420f07d6b891b79dffdde9c39055032a34b8fc0e2c40573d",
       "path": "frontend/app.js",
       "mode": 420
     },

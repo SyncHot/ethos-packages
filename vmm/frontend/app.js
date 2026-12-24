@@ -78,6 +78,8 @@ const STYLE = `
 .vmm-root * { box-sizing: border-box; }
 /* the hidden attribute must win over the panel/console display rules below */
 .vmm-root [hidden] { display: none !important; }
+/* Typed keyboard focus ring (#189): --vmm-accent is defined in both theme blocks. */
+.vmm-root :focus-visible { outline: 2px solid var(--vmm-accent); outline-offset: 2px; }
 .vmm-side {
     width: 218px; flex: 0 0 218px; padding: 20px 14px; border-right: 1px solid var(--vmm-border);
     background: var(--vmm-side); display: flex; flex-direction: column; gap: 16px; overflow-y: auto;

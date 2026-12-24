@@ -125,6 +125,8 @@ function injectStyles() {
                  --gd-hunk-border: rgba(127,127,127,.35);
                  --gd-error-border: rgba(239,68,68,.45);
                  --gd-error-bg: rgba(239,68,68,.08); }
+        /* Typed keyboard focus ring (#189): --gd-accent is defined in both theme blocks. */
+        #gdApp :focus-visible { outline: 2px solid var(--gd-accent); outline-offset: 2px; }
         #gdApp { display: flex; flex-direction: column; height: 100%; background: var(--gd-bg);
                  font-family: system-ui, sans-serif; color: var(--gd-text-1); }
         .gd-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px;

@@ -141,6 +141,8 @@ const STYLE = `
 }
 .dk-root *, .dk-root *::before, .dk-root *::after { box-sizing: border-box; }
 .dk-root button, .dk-root input { font-family: inherit; }
+/* Typed keyboard focus ring (#189): --dk-accent is defined in both theme blocks. */
+.dk-root :focus-visible { outline: 2px solid var(--dk-accent); outline-offset: 2px; }
 .dk-side { flex: none; width: 218px; padding: 20px 14px; border-right: 1px solid var(--dk-border);
     background: var(--dk-side-bg); display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
 .dk-brand { display: flex; align-items: center; gap: 10px; padding: 0 4px; }

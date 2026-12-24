@@ -113,6 +113,10 @@ Copy this and replace `<prefix>`/`<Product>`; keep the class names and values id
     --pkg-amber-border: rgba(251, 191, 36, 0.45);
     --pkg-hover: rgba(148, 163, 184, 0.09);
 }
+/* Typed keyboard focus ring (#189): one scoped catch-all per shell. The accent
+   token is defined in both theme blocks above, so the ring renders in light and
+   dark alike; never ship `outline:none` without a replacement like this. */
+.<prefix>-root :focus-visible { outline: 2px solid var(--pkg-accent); outline-offset: 2px; }
 ```
 
 ### Markup
@@ -224,6 +228,8 @@ Guards pin the pattern as source assertions (`tests/test_mobile_p3.py`,
 - [ ] Content uses panels/summary/tables/tags; no custom cards with different radii or fonts.
 - [ ] Long actions use `ctx.progress`; confirms use `ctx.modal`.
 - [ ] Light **and** dark screenshots match AntiVirus/Backup Manager.
+- [ ] Keyboard focus shows the typed `:focus-visible` ring (accent token, both themes) —
+      skeleton rule above (#189).
 - [ ] ≤780 px renders as a horizontal strip with one-column grids; the width breakpoint is a
       `@container` query on the mount element (#170), and `@media (max-height: 500px)`
       applies the same compact layout (landscape phones).

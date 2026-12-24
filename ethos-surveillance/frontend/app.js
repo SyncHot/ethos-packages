@@ -61,6 +61,8 @@ const STYLE = `
 .sv-root, .sv-root * { box-sizing: border-box; }
 .sv-root [hidden] { display: none !important; }
 .sv-root button, .sv-root input, .sv-root select { font-family: inherit; }
+/* Typed keyboard focus ring (#189): --sv-accent exists in both theme blocks. */
+.sv-root :focus-visible { outline:2px solid var(--sv-accent); outline-offset:2px; }
 .sv-side { flex:none; width:218px; display:flex; flex-direction:column; gap:16px; padding:20px 14px;
     border-right:1px solid var(--sv-border); background:var(--sv-side); overflow-y:auto; }
 .sv-brand { display:flex; align-items:center; gap:10px; padding:0 8px; }
