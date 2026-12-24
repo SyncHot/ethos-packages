@@ -78,19 +78,59 @@ A reverse proxy is **not required** for mail to work:
 - Later you can install the **Domains** package (Caddy) and add `mail.<domain>` →
   `http://127.0.0.1:8200` for HTTPS webmail. Never proxy SMTP/IMAPS through an HTTP reverse proxy.
 
+## Hybrid accounts (1.2.0+)
+
+The **Konta** view in the native window manages three kinds of addresses:
+
+- **Konto NAS** — linked to an EthOS user by address only (`kind: nas`). Login stays on the NAS
+  side; the mail server never sees or stores that password.
+- **Konto tylko mailowe** (`kind: mail`) — own password, min. 10 characters, stored as a
+  `{SHA512-CRYPT}$6$…` hash (the scheme docker-mailserver/Dovecot verify). Passwords are sent in
+  request bodies only, never returned by any endpoint and never logged.
+- **Alias / catch-all** — `biuro@domena.pl → ala@…, eve@…` and a per-domain catch-all that routes
+  everything for the domain to one address in it.
+
+Where changes are stored (mail-config volume):
+
+- `ethos-accounts.cf` — managed accounts in docker-mailserver v17 format (`address|{hash}`), mode
+  `0600`, written atomically; the mailbox scan reads these back.
+- `ethos-mail-meta.json` — EthOS metadata: account kind + NAS link, aliases, catch-all (mode `0600`).
+
+Changes take effect after a **stack restart**, which the window triggers through EthOS's package
+action endpoint (`POST /api/packages/mail-server/action`, admin-only) — no manual `docker exec`,
+no docker socket inside the package. Accounts created outside EthOS (`setup email add`) are listed
+as `external`: visible, but their passwords are not managed here.
+
+**Limitations.** Catch-all and alias entries are EthOS-managed configuration applied when the stack
+restarts; docker-mailserver's own `setup` tooling does not validate them. NAS-linked accounts do not
+share passwords with EthOS (no PAM/LDAP bridge — by design). Deleting an account removes its line
+from whichever `.cf` file holds it, but mail already delivered stays on disk. The API refuses
+addresses in domains the server does not know (`MAIL_DOMAIN` + scanned domains).
+
 ## API
 
-The package API is read-only (`127.0.0.1:8097`, reached only through EthOS's authenticated
-`/api/packages/mail-server/proxy/` endpoint):
+The package API listens on `127.0.0.1:8097` and is reached only through EthOS's authenticated
+`/api/packages/mail-server/proxy/` endpoint (admin-only for this package):
 
 - `GET /api/config` — hostname/domain/public IP, ports, webmail port, first-account note and relay
   metadata (`provider`, `host`, `port`, `user`, `configured` — no password).
 - `GET /api/mailboxes` — accounts found in the config volume (`*.cf`, docker-mailserver v17
   `address|{hash}` layout or older `address:secret`).
+- `GET /api/accounts` — managed + external accounts with kind/NAS link, aliases and catch-all.
+  Never contains passwords or hashes.
+- `POST /api/accounts` — create an account (`address`, `kind: mail|nas`, `password` for mail-only,
+  `nas_user` for NAS-linked). `409` on duplicates, `400` on invalid address/domain/password.
+- `POST /api/accounts/password` — change a mail-only account's password (`409` for NAS accounts).
+- `POST /api/accounts/delete` — remove an account (also strips aliases pointing at it).
+- `POST /api/aliases` / `POST /api/aliases/delete` — upsert/remove an alias.
+- `POST /api/catchall` — set (`domain`, `destination`) or disable (empty `destination`).
 - `GET /api/providers` — relay presets used by the wizard.
 - `GET /api/dns?domain=&hostname=&provider=&public_ip=` — DNS checklist and reverse-proxy guide
   for the wizard preview.
 - `GET /api/wizard` — combined config + providers + DNS + guide.
+
+All mutating endpoints require the `X-Ethos-Role: admin` header that EthOS's package proxy derives
+server-side from the session; anything else gets `403`.
 
 ## Configuration via `.env` (legacy / advanced)
 
@@ -103,18 +143,25 @@ Copy `files/config.env.example` to `.env` in the package directory and adjust:
 - `MAIL_RELAY_PROVIDER`, `MAIL_RELAY_HOST`, `MAIL_RELAY_PORT`, `MAIL_RELAY_USER`,
   `MAIL_RELAY_PASSWORD`, `MAIL_PUBLIC_IP` — wizard/relay settings (see above).
 
-Further mailboxes are created after the first start:
+Further mailboxes are normally created from the EthOS window (**Konta** view, 1.2.0+). The CLI path
+still works and its accounts appear in the window as `external`:
 
 ```sh
 docker exec ethos-mail setup email add alice@example.com 'strong-password'
 docker exec ethos-mail setup email list
 ```
 
-The EthOS window lists every mailbox it finds in the mail config volume; the read-only directory
-API never writes account files.
+The EthOS window lists every mailbox it finds in the mail config volume; accounts created through
+the window are written back into the same volume (see *Hybrid accounts*).
 
 ## Changelog
 
+- **1.2.0** — hybrid mail accounts (ethos-packages#179): NAS-linked and mail-only accounts, password
+  changes, deletion, aliases and per-domain catch-all in the native **Konta** view; docker-mailserver
+  v17 persistence (`ethos-accounts.cf` + `ethos-mail-meta.json`, SHA512-CRYPT hashes, mode 0600);
+  apply via stack restart through the EthOS package action endpoint (no `docker exec`, no docker
+  socket); api container mounts mail-config read-write; mutating API endpoints are admin-gated and
+  never return or log passwords.
 - **1.1.0** — setup wizard (domain/hostname, relay presets OVH/Gmail/Microsoft 365/home.pl/nazwa.pl/
   custom, DNS checklist A/MX/SPF/DKIM/DMARC/PTR, reverse-proxy/no-proxy guidance), manifest
   `settings` + compose interpolation for domain/hostname/relay/public IP, read-only `/api/providers`,

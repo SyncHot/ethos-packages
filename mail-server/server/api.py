@@ -1,18 +1,29 @@
-"""EthOS Mail Server — package directory and setup-wizard API.
+"""EthOS Mail Server — package directory, setup-wizard and accounts API.
 
 Listens inside the container on ``MAIL_API_PORT`` (default 8097); compose
 publishes it as ``127.0.0.1:8097`` on the NAS, so the only way in is EthOS's
 authenticated ``/api/packages/mail-server/proxy/`` endpoint — the same
 loopback pattern vmm uses.
 
-The service is read-only. It never touches mail accounts, never sees passwords
-beyond the one-shot generated first-account note and never writes: it scans the
-docker-mailserver config volume for account files (v17 stores
+The service reads the docker-mailserver config volume (v17 stores
 ``address|{hash}`` lines in ``*.cf`` files; older layouts used
-``address:secret``) and reports the addresses plus the static port map to the
-EthOS window. If the scan finds nothing — a layout this version does not know
-yet — the window shows an empty state with the ``setup email add`` hint instead
-of guessing.
+``address:secret``) and, since 1.2.0 (ethos-packages#179), also manages the
+hybrid account model from the EthOS window: NAS-linked accounts, mail-only
+accounts with their own password, aliases and per-domain catch-all. Mutations
+are written back into the same volume — managed accounts are projected to
+``ethos-accounts.cf`` in the docker-mailserver v17 format with a
+``{SHA512-CRYPT}`` hash, metadata (kind/nas_user, aliases, catch-all) lives in
+``ethos-mail-meta.json`` — and take effect after a stack restart that the UI
+triggers through EthOS's package action endpoint (no manual ``docker exec``,
+no docker socket). Passwords are only ever received in request bodies, hashed
+with SHA512-CRYPT and never returned by any endpoint nor written to logs; the
+one-shot generated first-account note remains the single exception it always
+was. Mutating endpoints require the ``X-Ethos-Role: admin`` header that EthOS's
+package proxy derives server-side from the session.
+
+If the scan finds nothing — a layout this version does not know yet — the
+window shows an empty state with the ``setup email add`` hint instead of
+guessing.
 
 Configuration (domain, hostname, relay provider, public IP) is owned by the
 EthOS core: the native window saves manifest ``settings`` through
@@ -22,9 +33,12 @@ DNS checklist and reverse-proxy guidance; ``MAIL_RELAY_PASSWORD`` is never
 passed to this container.
 """
 
+import hashlib
 import json
 import os
 import re
+import secrets
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -69,6 +83,31 @@ ACCOUNT_LINE = re.compile(r"^([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})[|:
 # window instead of only in container logs. Read-only; deleting the file hides
 # the note again.
 FIRST_ACCOUNT_FILE = "ethos-first-account.txt"
+
+# Hybrid-account management (ethos-packages#179). Managed accounts are
+# projected into MANAGED_ACCOUNTS_FILE in the docker-mailserver v17
+# ``address|{hash}`` format so the existing mailbox scan (and docker-mailserver
+# itself after a restart) sees them; EthOS-only metadata (account kind, NAS
+# user link, aliases, catch-all) lives in MANAGED_META_FILE. Both are written
+# atomically (tmp + os.replace) with mode 0600 — the .cf file holds password
+# hashes and must never become world-readable.
+MANAGED_ACCOUNTS_FILE = "ethos-accounts.cf"
+MANAGED_META_FILE = "ethos-mail-meta.json"
+MIN_PASSWORD_LENGTH = 10
+MAX_PASSWORD_LENGTH = 128
+MAX_BODY_BYTES = 64 * 1024
+# Mutations are serialized: the stdlib server is threaded and two concurrent
+# writes would race on the read-modify-write of the meta file.
+_state_lock = threading.Lock()
+
+
+class MailApiError(Exception):
+    """Error carrying an HTTP status for the window; message is user-safe."""
+
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.message = message
 
 PORTS = [
     {"port": 25, "service": "SMTP", "description": "Server-to-server delivery"},
@@ -223,6 +262,490 @@ def first_account() -> dict | None:
     if not address or not password:
         return None
     return {"address": address, "password": password}
+
+
+# ---------------------------------------------------------------------------
+# Hybrid accounts, aliases and catch-all (ethos-packages#179)
+#
+# Storage model — two files inside the mail-config volume:
+#
+#   ethos-accounts.cf     docker-mailserver v17 format: one ``address|{hash}``
+#                         line per managed account. The mailbox scan above
+#                         reads these back, so after a restart
+#                         docker-mailserver serves exactly the accounts EthOS
+#                         wrote.
+#   ethos-mail-meta.json  EthOS-only metadata: {"accounts": {address: {kind,
+#                         nas_user, hash}}, "aliases": [{source,
+#                         destinations[]}], "catchall": {domain: destination}}.
+#
+# Passwords are received in request bodies only, hashed with SHA512-CRYPT
+# (dovecot's ``{SHA512-CRYPT}`` scheme — the same one docker-mailserver uses)
+# and never returned by any endpoint nor logged. NAS-linked accounts carry no
+# password at all: login stays on the NAS side, the link is by address only.
+# ---------------------------------------------------------------------------
+
+ADDRESS_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+
+
+def _known_domains() -> set[str]:
+    """Domains this server may serve: MAIL_DOMAIN plus every scanned one."""
+    found = {DOMAIN.strip().lower()} if DOMAIN else set()
+    for mailbox in scan_mailboxes():
+        found.add(mailbox["domain"].lower())
+    return {d for d in found if d}
+
+
+def _validate_address(raw: object, what: str = "Adres") -> str:
+    address = str(raw or "").strip().lower()
+    if not ADDRESS_RE.match(address):
+        raise MailApiError(400, f"{what} '{raw}' nie jest poprawnym adresem e-mail.")
+    return address
+
+
+def _validate_domain(raw: object) -> str:
+    domain = str(raw or "").strip().lower().rstrip(".")
+    if not re.match(r"^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$", domain):
+        raise MailApiError(400, f"Domena '{raw}' nie jest poprawna.")
+    known = _known_domains()
+    if known and domain not in known:
+        raise MailApiError(
+            400,
+            f"Domena '{domain}' nie istnieje na tym serwerze "
+            f"(znane domeny: {', '.join(sorted(known))}).",
+        )
+    return domain
+
+
+def _validate_password(raw: object) -> str:
+    password = str(raw or "")
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise MailApiError(
+            400, f"Hasło musi mieć co najmniej {MIN_PASSWORD_LENGTH} znaków."
+        )
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise MailApiError(
+            400, f"Hasło może mieć co najwyżej {MAX_PASSWORD_LENGTH} znaków."
+        )
+    return password
+
+
+# ---------------------------------------------------------------------------
+# Pure-Python SHA512-CRYPT ($6$) — the sha2-crypt algorithm.
+#
+# Implemented in-module (no stdlib ``crypt`` dependency, which Python 3.13+
+# removed and musl/Alpine only partially provides) so account hashing behaves
+# identically in the python:3.12 runtime container and on any host. The output
+# is byte-for-byte compatible with ``openssl passwd -6`` / glibc crypt(3), which
+# is what Dovecot (and therefore docker-mailserver) verifies against.
+# ---------------------------------------------------------------------------
+
+_SHA512_B64 = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+_SHA512_SALT_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+_SHA512_ROUNDS = 5000
+# Byte transposition applied to the final digest before base64 (sha2-crypt spec).
+_SHA512_TRANSPOSE = (
+    42, 21, 0, 1, 43, 22, 23, 2, 44, 45, 24, 3, 4, 46, 25, 26, 5, 47, 48, 27,
+    6, 7, 49, 28, 29, 8, 50, 51, 30, 9, 10, 52, 31, 32, 11, 53, 54, 33, 12, 13,
+    55, 34, 35, 14, 56, 57, 36, 15, 16, 58, 37, 38, 17, 59, 60, 39, 18, 19, 61,
+    40, 41, 20, 62, 63,
+)
+
+
+def _sha512_repeat(source: bytes, size: int) -> bytes:
+    """Repeat ``source`` to at least ``size`` bytes, then truncate to ``size``."""
+    mult = 1 + (size - 1) // len(source)
+    return (source * mult)[:size]
+
+
+def _sha512_b64(data: bytes) -> str:
+    """Little-endian crypt base64 (the ``./0-9A-Za-z`` alphabet sha2-crypt uses)."""
+    out: list[str] = []
+    chunks, tail = divmod(len(data), 3)
+    i = 0
+    for _ in range(chunks):
+        v1, v2, v3 = data[i], data[i + 1], data[i + 2]
+        out.append(_SHA512_B64[v1 & 0x3F])
+        out.append(_SHA512_B64[((v2 & 0x0F) << 2) | (v1 >> 6)])
+        out.append(_SHA512_B64[((v3 & 0x03) << 4) | (v2 >> 4)])
+        out.append(_SHA512_B64[v3 >> 2])
+        i += 3
+    if tail == 1:
+        v1 = data[i]
+        out.append(_SHA512_B64[v1 & 0x3F])
+        out.append(_SHA512_B64[v1 >> 6])
+    elif tail == 2:
+        v1, v2 = data[i], data[i + 1]
+        out.append(_SHA512_B64[v1 & 0x3F])
+        out.append(_SHA512_B64[((v2 & 0x0F) << 2) | (v1 >> 6)])
+        out.append(_SHA512_B64[v2 >> 4])
+    return "".join(out)
+
+
+def _sha512_crypt_raw(password: str, salt: str, rounds: int = _SHA512_ROUNDS) -> str:
+    """Return the ``$6$<salt>$<hash>`` string for ``password``/``salt``."""
+    pwd = password.encode("utf-8")
+    salt_b = salt.encode("ascii")
+    pwd_len = len(pwd)
+    salt_len = len(salt_b)
+
+    # B = H(P + S + P)
+    db = hashlib.sha512(pwd + salt_b + pwd).digest()
+
+    # A = H(P + S + repeat(B, len(P)) + <B-or-P per bit of len(P)>)
+    a_ctx = hashlib.sha512(pwd + salt_b)
+    a_ctx.update(_sha512_repeat(db, pwd_len))
+    i = pwd_len
+    while i:
+        a_ctx.update(db if i & 1 else pwd)
+        i >>= 1
+    da = a_ctx.digest()
+
+    # P digest: the password hashed len(P) times, repeated to len(P) bytes.
+    # Passwords are capped at MAX_PASSWORD_LENGTH, so this stays cheap.
+    dp = _sha512_repeat(hashlib.sha512(pwd * pwd_len).digest(), pwd_len)
+
+    # S digest: salt stretched by the first A byte.
+    ds = hashlib.sha512(salt_b * (16 + da[0])).digest()[:salt_len]
+
+    # C digest: variable-rounds mix of A, P and S (sha2-crypt spec loop).
+    dc = da
+    for i in range(rounds):
+        ctx = hashlib.sha512(dp if i & 1 else dc)
+        if i % 3:
+            ctx.update(ds)
+        if i % 7:
+            ctx.update(dp)
+        ctx.update(dc if i & 1 else dp)
+        dc = ctx.digest()
+
+    transposed = bytes(dc[offset] for offset in _SHA512_TRANSPOSE)
+    return "$6$" + salt + "$" + _sha512_b64(transposed)
+
+
+def _hash_password(password: str) -> str:
+    """SHA512-CRYPT hash in dovecot's ``{SHA512-CRYPT}$6$…`` form.
+
+    Uses the pure-Python sha2-crypt above (openssl-compatible) with a fresh
+    random salt per password, so it works on every runtime regardless of
+    whether the stdlib crypt(3) module exists.
+    """
+    salt = "".join(secrets.choice(_SHA512_SALT_ALPHABET) for _ in range(16))
+    try:
+        hashed = _sha512_crypt_raw(password, salt)
+    except (TypeError, ValueError) as exc:  # pragma: no cover — defensive
+        print(f"password hashing failed: {exc}", flush=True)
+        raise MailApiError(500, "Nie udało się zahashować hasła.") from exc
+    return "{SHA512-CRYPT}" + hashed
+
+
+def _meta_path() -> Path:
+    return CONFIG_ROOT / MANAGED_META_FILE
+
+
+def _accounts_cf_path() -> Path:
+    return CONFIG_ROOT / MANAGED_ACCOUNTS_FILE
+
+
+def _load_meta() -> dict:
+    path = _meta_path()
+    if not path.is_file():
+        return {"accounts": {}, "aliases": [], "catchall": {}}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        # Never destroy a corrupt meta file silently; start from empty and let
+        # the next mutation rewrite it (the .cf projection stays readable).
+        print(f"cannot read {path}: {exc} - starting from empty metadata", flush=True)
+        return {"accounts": {}, "aliases": [], "catchall": {}}
+    if not isinstance(data, dict):
+        return {"accounts": {}, "aliases": [], "catchall": {}}
+    data.setdefault("accounts", {})
+    data.setdefault("aliases", [])
+    data.setdefault("catchall", {})
+    return data
+
+
+def _save_meta(meta: dict) -> None:
+    path = _meta_path()
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(meta, indent=2, sort_keys=True), encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+
+
+def _save_accounts_cf(lines: list[str]) -> None:
+    """Rewrite the docker-mailserver-format projection atomically."""
+    path = _accounts_cf_path()
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+
+
+def _managed_lines(meta: dict) -> list[str]:
+    """Rebuild the full ``address|{hash}`` projection from stored hashes."""
+    lines = []
+    for address in sorted(meta["accounts"]):
+        entry = meta["accounts"][address]
+        hashed = entry.get("hash", "") if isinstance(entry, dict) else ""
+        if hashed:
+            lines.append(f"{address}|{hashed}")
+    return lines
+
+
+def _find_account_file(address: str) -> Path | None:
+    """Locate a non-managed account's ``*.cf`` file (created via setup email)."""
+    address = address.lower()
+    for path in sorted(CONFIG_ROOT.rglob("*.cf")):
+        if path.name == MANAGED_ACCOUNTS_FILE:
+            continue
+        try:
+            content = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            print(f"cannot read {path}: {exc}", flush=True)
+            continue
+        for line in content.splitlines():
+            match = ACCOUNT_LINE.match(line.strip())
+            if match and match.group(1).lower() == address:
+                return path
+    return None
+
+
+def list_accounts() -> dict:
+    """Accounts (NAS-linked + mail-only), aliases and catch-all for the window.
+
+    Passwords/hashes never appear in the result — only addresses, kinds and
+    the NAS user link. Accounts docker-mailserver knows about but EthOS did not
+    create are reported with ``kind: "external"`` so the window can show them
+    without pretending to manage their passwords.
+    """
+    meta = _load_meta()
+    managed = {
+        address.lower(): entry
+        for address, entry in meta["accounts"].items()
+        if isinstance(entry, dict)
+    }
+    accounts: list[dict] = []
+    seen: set[str] = set()
+    for mailbox in scan_mailboxes():
+        address = mailbox["address"].lower()
+        seen.add(address)
+        entry = managed.get(address)
+        accounts.append(
+            {
+                "address": address,
+                "domain": mailbox["domain"],
+                "kind": (entry.get("kind") if entry else "external") or "external",
+                "nas_user": (entry or {}).get("nas_user", ""),
+                "managed": bool(entry),
+            }
+        )
+    for address, entry in sorted(managed.items()):
+        if address in seen:
+            continue
+        accounts.append(
+            {
+                "address": address,
+                "domain": address.rsplit("@", 1)[-1],
+                "kind": entry.get("kind") or "mail",
+                "nas_user": entry.get("nas_user", ""),
+                "managed": True,
+            }
+        )
+    accounts.sort(key=lambda item: (item["domain"], item["address"]))
+    aliases = [
+        {
+            "source": str(item.get("source", "")).lower(),
+            "destinations": [str(d).lower() for d in item.get("destinations", [])],
+        }
+        for item in meta["aliases"]
+        if isinstance(item, dict)
+    ]
+    catchall = {
+        str(domain).lower(): str(target).lower()
+        for domain, target in meta["catchall"].items()
+    }
+    return {"accounts": accounts, "aliases": aliases, "catchall": catchall}
+
+
+def create_account(payload: dict) -> dict:
+    """Create a mail-only account or link a NAS account (no password stored)."""
+    address = _validate_address(payload.get("address"), what="Konto")
+    domain = address.rsplit("@", 1)[-1]
+    _validate_domain(domain)
+    kind = str(payload.get("kind") or "mail").lower()
+    if kind not in ("nas", "mail"):
+        raise MailApiError(400, f"Nieznany typ konta: '{kind}'.")
+    nas_user = str(payload.get("nas_user") or "").strip()
+    if kind == "nas" and not nas_user:
+        raise MailApiError(400, "Konto powiązane z NAS wymaga pola 'nas_user'.")
+
+    with _state_lock:
+        meta = _load_meta()
+        existing = {a.lower() for a in meta["accounts"]}
+        for mailbox in scan_mailboxes():
+            existing.add(mailbox["address"].lower())
+        if address in existing:
+            raise MailApiError(409, f"Konto {address} już istnieje.")
+
+        entry: dict = {"kind": kind}
+        if nas_user:
+            entry["nas_user"] = nas_user
+        if kind == "mail":
+            # Mail-only accounts carry their own password; NAS-linked accounts
+            # authenticate on the NAS side and store no secret here.
+            entry["hash"] = _hash_password(_validate_password(payload.get("password")))
+        meta["accounts"][address] = entry
+        _save_accounts_cf(_managed_lines(meta))
+        _save_meta(meta)
+    print(f"mail account {address} created (kind={kind})", flush=True)
+    return {"ok": True, "address": address, "kind": kind, "restart_required": True}
+
+
+def change_password(payload: dict) -> dict:
+    """Set a new password for a mail-only account (NAS accounts refuse)."""
+    address = _validate_address(payload.get("address"), what="Konto")
+    password = _validate_password(payload.get("password"))
+    with _state_lock:
+        meta = _load_meta()
+        entry = meta["accounts"].get(address)
+        if entry is None:
+            raise MailApiError(
+                404,
+                f"Konto {address} nie jest zarządzane przez EthOS — zmień jego "
+                "hasło narzędziem docker-mailserver (setup email update).",
+            )
+        if entry.get("kind") == "nas":
+            raise MailApiError(
+                409,
+                f"Konto {address} jest powiązane z kontem NAS i nie ma własnego "
+                "hasła w tym serwerze — zmień hasło na poziomie EthOS.",
+                )
+        entry["hash"] = _hash_password(password)
+        _save_accounts_cf(_managed_lines(meta))
+        _save_meta(meta)
+    print(f"mail account {address} password changed", flush=True)
+    return {"ok": True, "address": address, "restart_required": True}
+
+
+def delete_account(payload: dict) -> dict:
+    """Remove a managed account, its projection line and its metadata."""
+    address = _validate_address(payload.get("address"), what="Konto")
+    with _state_lock:
+        meta = _load_meta()
+        if address not in meta["accounts"]:
+            # Maybe it lives in a setup-email-created .cf file instead.
+            other = _find_account_file(address)
+            if other is None:
+                raise MailApiError(404, f"Konto {address} nie istnieje.")
+            content = other.read_text(encoding="utf-8", errors="replace")
+            kept = []
+            for line in content.splitlines():
+                match = ACCOUNT_LINE.match(line.strip())
+                if match and match.group(1).lower() == address:
+                    continue
+                kept.append(line)
+            other.write_text("".join(f"{line}\n" for line in kept), encoding="utf-8")
+            print(f"mail account {address} deleted from {other.name}", flush=True)
+            return {"ok": True, "address": address, "restart_required": True}
+        del meta["accounts"][address]
+        # Drop aliases that pointed at the removed account so no dangling
+        # delivery target survives a delete.
+        meta["aliases"] = [
+            item
+            for item in meta["aliases"]
+            if not (
+                isinstance(item, dict)
+                and (
+                    str(item.get("source", "")).lower() == address
+                    or any(
+                        str(d).lower() == address for d in item.get("destinations", [])
+                    )
+                )
+            )
+        ]
+        _save_accounts_cf(_managed_lines(meta))
+        _save_meta(meta)
+    print(f"mail account {address} deleted", flush=True)
+    return {"ok": True, "address": address, "restart_required": True}
+
+
+def upsert_alias(payload: dict) -> dict:
+    """Add or replace an alias ``source -> destinations[]``."""
+    source = _validate_address(payload.get("source"), what="Alias")
+    raw_targets = payload.get("destinations")
+    if isinstance(raw_targets, str):
+        raw_targets = [part.strip() for part in raw_targets.split(",")]
+    if not isinstance(raw_targets, list) or not raw_targets:
+        raise MailApiError(400, "Alias musi mieć co najmniej jeden adres docelowy.")
+    destinations = [
+        _validate_address(target, what="Adres docelowy aliasu") for target in raw_targets
+    ]
+    domains_to_check = {source.rsplit("@", 1)[-1]}
+    domains_to_check.update(d.rsplit("@", 1)[-1] for d in destinations)
+    for domain in domains_to_check:
+        _validate_domain(domain)
+    with _state_lock:
+        meta = _load_meta()
+        meta["aliases"] = [
+            item
+            for item in meta["aliases"]
+            if not (
+                isinstance(item, dict)
+                and str(item.get("source", "")).lower() == source
+            )
+        ]
+        meta["aliases"].append({"source": source, "destinations": destinations})
+        meta["aliases"].sort(key=lambda item: item["source"])
+        _save_meta(meta)
+    print(f"mail alias {source} -> {', '.join(destinations)}", flush=True)
+    return {"ok": True, "source": source, "restart_required": True}
+
+
+def delete_alias(payload: dict) -> dict:
+    """Remove an alias by its source address."""
+    source = _validate_address(payload.get("source"), what="Alias")
+    with _state_lock:
+        meta = _load_meta()
+        before = len(meta["aliases"])
+        meta["aliases"] = [
+            item
+            for item in meta["aliases"]
+            if not (
+                isinstance(item, dict)
+                and str(item.get("source", "")).lower() == source
+            )
+        ]
+        if len(meta["aliases"]) == before:
+            raise MailApiError(404, f"Alias {source} nie istnieje.")
+        _save_meta(meta)
+    print(f"mail alias {source} deleted", flush=True)
+    return {"ok": True, "source": source, "restart_required": True}
+
+
+def set_catchall(payload: dict) -> dict:
+    """Route all mail for ``domain`` to ``destination`` (empty = disable)."""
+    domain = _validate_domain(payload.get("domain"))
+    destination = str(payload.get("destination") or "").strip().lower()
+    with _state_lock:
+        meta = _load_meta()
+        if not destination:
+            if domain not in meta["catchall"]:
+                raise MailApiError(404, f"Domena {domain} nie ma catch-all.")
+            del meta["catchall"][domain]
+            action = "removed"
+        else:
+            destination = _validate_address(destination, what="Adres docelowy catch-all")
+            if destination.rsplit("@", 1)[-1] != domain:
+                raise MailApiError(
+                    400,
+                    f"Adres docelowy catch-all musi być w domenie {domain}.",
+                )
+            meta["catchall"][domain] = destination
+            action = "set"
+        _save_meta(meta)
+    print(f"mail catch-all for {domain} {action}", flush=True)
+    return {"ok": True, "domain": domain, "restart_required": True}
 
 
 def domains(mailboxes: list[dict]) -> list[str]:
@@ -416,7 +939,7 @@ def wizard_payload(domain: str | None = None, hostname: str | None = None,
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "EthOSMailDir/1.1"
+    server_version = "EthOSMailDir/1.2"
 
     def _send(self, status: int, payload: dict) -> None:
         body = json.dumps(payload).encode("utf-8")
@@ -427,6 +950,66 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _read_json_body(self) -> dict:
+        """Parse a bounded JSON object body; never log the body itself."""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise MailApiError(400, "Nieprawidłowy nagłówek Content-Length.")
+        if length <= 0:
+            raise MailApiError(400, "Brak treści żądania (JSON object wymagany).")
+        if length > MAX_BODY_BYTES:
+            raise MailApiError(413, "Treść żądania jest zbyt duża.")
+        raw = self.rfile.read(length)
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise MailApiError(400, "Treść żądania musi być poprawnym JSON-em.") from exc
+        if not isinstance(data, dict):
+            raise MailApiError(400, "Żądanie musi być obiektem JSON.")
+        return data
+
+    def _handle_mutation(self, func, payload: dict) -> None:
+        """Admin-gated mutation dispatch with uniform error mapping.
+
+        EthOS's package proxy derives ``X-Ethos-Role`` server-side from the
+        session (this package has no ``user_access``, so only admins reach the
+        proxy at all); re-checking here keeps the service safe even if it is
+        ever reached some other way.
+        """
+        role = str(self.headers.get("X-Ethos-Role") or "").strip().lower()
+        if role != "admin":
+            self._send(403, {"error": "Zarządzanie kontami wymaga uprawnień administratora."})
+            return
+        try:
+            result = func(payload)
+        except MailApiError as exc:
+            self._send(exc.status, {"error": exc.message})
+            return
+        self._send(200, result)
+
+    def do_POST(self) -> None:  # noqa: N802 — stdlib naming
+        parsed = urlparse(self.path)
+        path = parsed.path.rstrip("/") or "/"
+        try:
+            payload = self._read_json_body()
+        except MailApiError as exc:
+            self._send(exc.status, {"error": exc.message})
+            return
+        routes = {
+            "/api/accounts": create_account,
+            "/api/accounts/password": change_password,
+            "/api/accounts/delete": delete_account,
+            "/api/aliases": upsert_alias,
+            "/api/aliases/delete": delete_alias,
+            "/api/catchall": set_catchall,
+        }
+        func = routes.get(path)
+        if func is None:
+            self._send(404, {"error": "not found"})
+            return
+        self._handle_mutation(func, payload)
+
     def do_GET(self) -> None:  # noqa: N802 — stdlib naming
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
@@ -435,6 +1018,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"status": "ok", "service": "mail-server"})
         elif path == "/api/config":
             self._send(200, config_payload())
+        elif path == "/api/accounts":
+            # Addresses, kinds and the NAS link only — never hashes/passwords.
+            self._send(200, list_accounts())
         elif path == "/api/mailboxes":
             mailboxes = scan_mailboxes()
             self._send(200, {"mailboxes": mailboxes, "count": len(mailboxes)})

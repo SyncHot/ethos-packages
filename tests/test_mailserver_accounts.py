@@ -1,0 +1,426 @@
+#!/usr/bin/env python3
+"""Offline tests for the #179 hybrid mail accounts (mail-server 1.2.0).
+
+Covers the accounts/aliases/catch-all API (validation, docker-mailserver v17
+persistence, password hygiene), the HTTP surface (admin gating) and the static
+wiring the native window needs.
+
+Run from the repo root:
+
+    python3 -m unittest tests.test_mailserver_accounts -v
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import tempfile
+import threading
+import types
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+REPO = Path(__file__).resolve().parent.parent
+PKG = REPO / "mail-server"
+API_FILE = PKG / "server" / "api.py"
+
+ADMIN_HEADERS = {"Content-Type": "application/json", "X-Ethos-Role": "admin"}
+
+
+def _load_api(config_dir: Path, env: dict[str, str] | None = None) -> types.ModuleType:
+    """Load server/api.py with deterministic environment variables."""
+    values = {
+        "MAIL_CONFIG_DIR": str(config_dir),
+        "MAIL_HOSTNAME": "mail.example.com",
+        "MAIL_DOMAIN": "example.com",
+        "MAIL_PUBLIC_IP": "203.0.113.10",
+        "MAIL_RELAY_PROVIDER": "selfhosted",
+        "MAIL_RELAY_HOST": "",
+        "MAIL_RELAY_PORT": "587",
+        "MAIL_RELAY_USER": "",
+        "MAIL_WEBMAIL_PORT": "8200",
+    }
+    if env:
+        values.update(env)
+    spec = importlib.util.spec_from_file_location("mail_server_accounts_api_test", API_FILE)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    with mock.patch.dict(os.environ, values, clear=False):
+        spec.loader.exec_module(module)
+    return module
+
+
+class MailServerAccountsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.config_dir = Path(self.tmp.name)
+        self.api = _load_api(self.config_dir)
+
+    # -- helpers ----------------------------------------------------------
+
+    def _cf_path(self) -> Path:
+        return self.config_dir / "ethos-accounts.cf"
+
+    def _meta_path(self) -> Path:
+        return self.config_dir / "ethos-mail-meta.json"
+
+    def _meta(self) -> dict:
+        return json.loads(self._meta_path().read_text(encoding="utf-8"))
+
+    def _cf_lines(self) -> list[str]:
+        if not self._cf_path().exists():
+            return []
+        return [line for line in self._cf_path().read_text(encoding="utf-8").splitlines() if line]
+
+    # -- account creation ---------------------------------------------------
+
+    def test_create_mail_only_account_writes_dms_v17_format(self) -> None:
+        result = self.api.create_account(
+            {"address": "Alice@Example.com", "password": "correct horse battery", "kind": "mail"}
+        )
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["address"], "alice@example.com")  # normalized
+        self.assertTrue(result["restart_required"])
+        lines = self._cf_lines()
+        self.assertEqual(len(lines), 1)
+        address, _, hashed = lines[0].partition("|")
+        self.assertEqual(address, "alice@example.com")
+        self.assertTrue(hashed.startswith("{SHA512-CRYPT}$6$"), hashed)
+        # The plaintext password must never reach disk.
+        self.assertNotIn("correct horse battery", self._cf_path().read_text(encoding="utf-8"))
+        meta = self._meta()
+        entry = meta["accounts"]["alice@example.com"]
+        self.assertEqual(entry["kind"], "mail")
+        self.assertTrue(entry["hash"].startswith("{SHA512-CRYPT}$6$"))
+        # Hash material is not world-readable.
+        self.assertEqual(oct(self._cf_path().stat().st_mode)[-3:], "600")
+        self.assertEqual(oct(self._meta_path().stat().st_mode)[-3:], "600")
+
+    def test_create_nas_account_stores_no_secret(self) -> None:
+        result = self.api.create_account(
+            {"address": "marcin@example.com", "kind": "nas", "nas_user": "marcin"}
+        )
+        self.assertTrue(result["ok"])
+        entry = self._meta()["accounts"]["marcin@example.com"]
+        self.assertEqual(entry["kind"], "nas")
+        self.assertEqual(entry["nas_user"], "marcin")
+        self.assertNotIn("hash", entry)
+        # NAS-linked accounts must not project a password line into the .cf file.
+        self.assertNotIn("marcin@example.com", "\n".join(self._cf_lines()))
+
+    def test_nas_account_requires_nas_user(self) -> None:
+        with self.assertRaises(self.api.MailApiError) as caught:
+            self.api.create_account({"address": "x@example.com", "kind": "nas"})
+        self.assertEqual(caught.exception.status, 400)
+
+    def test_validation_rejects_bad_address_domain_and_password(self) -> None:
+        bad_addresses = [
+            {"address": "not-an-address", "password": "longenoughpass1"},
+            {"address": "a@nodot", "password": "longenoughpass1"},
+            {"address": "", "password": "longenoughpass1"},
+        ]
+        for payload in bad_addresses:
+            with self.subTest(payload=payload), self.assertRaises(self.api.MailApiError) as caught:
+                self.api.create_account(payload)
+            self.assertEqual(caught.exception.status, 400)
+        # Unknown domain (server only knows MAIL_DOMAIN=example.com).
+        with self.assertRaises(self.api.MailApiError) as caught:
+            self.api.create_account({"address": "x@unknown-domain.org", "password": "longenoughpass1"})
+        self.assertEqual(caught.exception.status, 400)
+        # Short / missing password for a mail-only account.
+        for password in ("short", "", None):
+            with self.subTest(password=password), self.assertRaises(self.api.MailApiError) as caught:
+                self.api.create_account({"address": "ok@example.com", "password": password, "kind": "mail"})
+            self.assertEqual(caught.exception.status, 400)
+        # Unknown kind.
+        with self.assertRaises(self.api.MailApiError) as caught:
+            self.api.create_account({"address": "ok2@example.com", "kind": "admin"})
+        self.assertEqual(caught.exception.status, 400)
+
+    def test_duplicate_account_rejected(self) -> None:
+        self.api.create_account({"address": "dup@example.com", "password": "longenoughpass1"})
+        with self.assertRaises(self.api.MailApiError) as caught:
+            self.api.create_account({"address": "dup@example.com", "password": "anotherlongpass1"})
+        self.assertEqual(caught.exception.status, 409)
+
+    def test_scanner_sees_managed_accounts(self) -> None:
+        self.api.create_account({"address": "seen@example.com", "password": "longenoughpass1"})
+        addresses = {item["address"] for item in self.api.scan_mailboxes()}
+        self.assertIn("seen@example.com", addresses)
+
+    # -- password change / delete -------------------------------------------
+
+    def test_change_password_rotates_hash(self) -> None:
+        self.api.create_account({"address": "pw@example.com", "password": "longenoughpass1"})
+        first = self._cf_lines()[0].partition("|")[2]
+        result = self.api.change_password({"address": "pw@example.com", "password": "evenlongerpass2"})
+        self.assertTrue(result["ok"])
+        second = self._cf_lines()[0].partition("|")[2]
+        self.assertNotEqual(first, second)  # fresh salt per hash
+        content = self._cf_path().read_text(encoding="utf-8")
+        self.assertNotIn("longenoughpass1", content)
+        self.assertNotIn("evenlongerpass2", content)
+
+    def test_change_password_refuses_nas_account(self) -> None:
+        self.api.create_account({"address": "nas@example.com", "kind": "nas", "nas_user": "nas"})
+        with self.assertRaises(self.api.MailApiError) as caught:
+            self.api.change_password({"address": "nas@example.com", "password": "longenoughpass1"})
+        self.assertEqual(caught.exception.status, 409)
+
+    def test_change_password_unknown_account_404(self) -> None:
+        with self.assertRaises(self.api.MailApiError) as caught:
+            self.api.change_password({"address": "ghost@example.com", "password": "longenoughpass1"})
+        self.assertEqual(caught.exception.status, 404)
+
+    def test_delete_managed_account_removes_line_and_metadata(self) -> None:
+        self.api.create_account({"address": "gone@example.com", "password": "longenoughpass1"})
+        self.api.upsert_alias({"source": "biuro@example.com", "destinations": "gone@example.com"})
+        result = self.api.delete_account({"address": "gone@example.com"})
+        self.assertTrue(result["ok"])
+        self.assertNotIn("gone@example.com", "\n".join(self._cf_lines()))
+        meta = self._meta()
+        self.assertNotIn("gone@example.com", meta["accounts"])
+        # Aliases pointing at the deleted account must not dangle.
+        self.assertEqual(meta["aliases"], [])
+
+    def test_delete_unmanaged_account_edits_source_cf(self) -> None:
+        legacy = self.config_dir / "postfix-virtual.cf"
+        legacy.write_text(
+            "legacy@example.com:{PLAIN}old-secret\nkeep@example.com:{PLAIN}stay\n",
+            encoding="utf-8",
+        )
+        result = self.api.delete_account({"address": "legacy@example.com"})
+        self.assertTrue(result["ok"])
+        content = legacy.read_text(encoding="utf-8")
+        self.assertNotIn("legacy@example.com", content)
+        self.assertIn("keep@example.com", content)
+
+    def test_delete_unknown_account_404(self) -> None:
+        with self.assertRaises(self.api.MailApiError) as caught:
+            self.api.delete_account({"address": "ghost@example.com"})
+        self.assertEqual(caught.exception.status, 404)
+
+    # -- aliases and catch-all ----------------------------------------------
+
+    def test_alias_upsert_accepts_string_and_list(self) -> None:
+        result = self.api.upsert_alias({"source": "biuro@example.com", "destinations": "ala@example.com, eve@example.com"})
+        self.assertTrue(result["ok"])
+        meta = self._meta()
+        self.assertEqual(
+            meta["aliases"],
+            [{"source": "biuro@example.com", "destinations": ["ala@example.com", "eve@example.com"]}],
+        )
+        # Upsert replaces instead of duplicating.
+        self.api.upsert_alias({"source": "biuro@example.com", "destinations": ["ala@example.com"]})
+        self.assertEqual(len(self._meta()["aliases"]), 1)
+
+    def test_alias_validation(self) -> None:
+        with self.assertRaises(self.api.MailApiError) as caught:
+            self.api.upsert_alias({"source": "biuro@example.com", "destinations": []})
+        self.assertEqual(caught.exception.status, 400)
+        with self.assertRaises(self.api.MailApiError) as caught:
+            self.api.upsert_alias({"source": "biuro@unknown.org", "destinations": ["ala@example.com"]})
+        self.assertEqual(caught.exception.status, 400)
+        with self.assertRaises(self.api.MailApiError) as caught:
+            self.api.delete_alias({"source": "ghost@example.com"})
+        self.assertEqual(caught.exception.status, 404)
+
+    def test_catchall_set_and_remove(self) -> None:
+        result = self.api.set_catchall({"domain": "example.com", "destination": "admin@example.com"})
+        self.assertTrue(result["ok"])
+        self.assertEqual(self._meta()["catchall"], {"example.com": "admin@example.com"})
+        # Target must live in the same domain.
+        with self.assertRaises(self.api.MailApiError) as caught:
+            self.api.set_catchall({"domain": "example.com", "destination": "admin@other.org"})
+        self.assertEqual(caught.exception.status, 400)
+        # Unknown domain is rejected.
+        with self.assertRaises(self.api.MailApiError) as caught:
+            self.api.set_catchall({"domain": "unknown.org", "destination": "x@unknown.org"})
+        self.assertEqual(caught.exception.status, 400)
+        # Empty destination disables; disabling twice is a 404.
+        self.api.set_catchall({"domain": "example.com", "destination": ""})
+        self.assertEqual(self._meta()["catchall"], {})
+        with self.assertRaises(self.api.MailApiError) as caught:
+            self.api.set_catchall({"domain": "example.com", "destination": ""})
+        self.assertEqual(caught.exception.status, 404)
+
+    # -- password hygiene ----------------------------------------------------
+
+    def test_list_accounts_never_contains_secrets(self) -> None:
+        self.api.create_account({"address": "secret@example.com", "password": "longenoughpass1"})
+        self.api.upsert_alias({"source": "biuro@example.com", "destinations": ["secret@example.com"]})
+        self.api.set_catchall({"domain": "example.com", "destination": "secret@example.com"})
+        payload = json.dumps(self.api.list_accounts())
+        self.assertNotIn("longenoughpass1", payload)
+        self.assertNotIn("{SHA512-CRYPT}", payload)
+        self.assertNotIn("$6$", payload)
+        listing = self.api.list_accounts()
+        account = next(item for item in listing["accounts"] if item["address"] == "secret@example.com")
+        self.assertEqual(account["kind"], "mail")
+        self.assertTrue(account["managed"])
+        self.assertEqual(listing["catchall"], {"example.com": "secret@example.com"})
+        self.assertEqual(len(listing["aliases"]), 1)
+
+    def test_list_accounts_marks_external_accounts(self) -> None:
+        (self.config_dir / "postfix-virtual.cf").write_text(
+            "legacy@example.com:{PLAIN}old\n", encoding="utf-8"
+        )
+        listing = self.api.list_accounts()
+        account = next(item for item in listing["accounts"] if item["address"] == "legacy@example.com")
+        self.assertEqual(account["kind"], "external")
+        self.assertFalse(account["managed"])
+
+
+class MailServerAccountsHttpTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.config_dir = Path(self.tmp.name)
+        self.api = _load_api(self.config_dir)
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), self.api.Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self._stop_server)
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def _stop_server(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+
+    def _request(self, method: str, path: str, payload: dict | None = None,
+                 headers: dict | None = None) -> tuple[int, dict]:
+        data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        request = urllib.request.Request(self.base + path, data=data, method=method)
+        for key, value in (headers or {}).items():
+            request.add_header(key, value)
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status, json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            body = error.read().decode("utf-8")
+            try:
+                parsed = json.loads(body)
+            except ValueError:
+                parsed = {"error": body}
+            return error.code, parsed
+
+    def test_mutation_requires_admin_role(self) -> None:
+        status, body = self._request(
+            "POST", "/api/accounts",
+            {"address": "x@example.com", "password": "longenoughpass1"},
+            headers={"Content-Type": "application/json"},  # no X-Ethos-Role
+        )
+        self.assertEqual(status, 403)
+        self.assertIn("administratora", body.get("error", ""))
+
+    def test_http_roundtrip_create_list_change_delete(self) -> None:
+        status, body = self._request(
+            "POST", "/api/accounts",
+            {"address": "http@example.com", "password": "longenoughpass1", "kind": "mail"},
+            headers=ADMIN_HEADERS,
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(body["ok"])
+
+        status, body = self._request("GET", "/api/accounts")
+        self.assertEqual(status, 200)
+        addresses = {item["address"] for item in body["accounts"]}
+        self.assertIn("http@example.com", addresses)
+        self.assertNotIn("longenoughpass1", json.dumps(body))
+
+        status, body = self._request(
+            "POST", "/api/accounts/password",
+            {"address": "http@example.com", "password": "evenlongerpass2"},
+            headers=ADMIN_HEADERS,
+        )
+        self.assertEqual(status, 200)
+
+        status, body = self._request(
+            "POST", "/api/accounts/delete",
+            {"address": "http@example.com"},
+            headers=ADMIN_HEADERS,
+        )
+        self.assertEqual(status, 200)
+        status, body = self._request("GET", "/api/accounts")
+        self.assertNotIn("http@example.com", {item["address"] for item in body["accounts"]})
+
+    def test_http_alias_and_catchall_endpoints(self) -> None:
+        status, body = self._request(
+            "POST", "/api/aliases",
+            {"source": "biuro@example.com", "destinations": ["ala@example.com"]},
+            headers=ADMIN_HEADERS,
+        )
+        self.assertEqual(status, 200)
+        status, body = self._request(
+            "POST", "/api/catchall",
+            {"domain": "example.com", "destination": "ala@example.com"},
+            headers=ADMIN_HEADERS,
+        )
+        self.assertEqual(status, 200)
+        status, body = self._request("GET", "/api/accounts")
+        self.assertEqual(body["catchall"], {"example.com": "ala@example.com"})
+        self.assertEqual(len(body["aliases"]), 1)
+
+    def test_http_error_shapes(self) -> None:
+        # Invalid JSON body.
+        request = urllib.request.Request(
+            self.base + "/api/accounts", data=b"{not json", method="POST",
+            headers=ADMIN_HEADERS,
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                self.fail(f"expected 400, got {response.status}")
+        except urllib.error.HTTPError as error:
+            self.assertEqual(error.code, 400)
+        # Unknown route.
+        status, body = self._request("POST", "/api/nope", {}, headers=ADMIN_HEADERS)
+        self.assertEqual(status, 404)
+        # Validation error surfaces the message for the window.
+        status, body = self._request(
+            "POST", "/api/accounts",
+            {"address": "bad", "password": "longenoughpass1"},
+            headers=ADMIN_HEADERS,
+        )
+        self.assertEqual(status, 400)
+        self.assertTrue(body.get("error"))
+
+
+class MailServerAccountsWiringTest(unittest.TestCase):
+    def test_compose_mounts_mail_config_read_write_for_api(self) -> None:
+        compose = (PKG / "docker-compose.yml").read_text(encoding="utf-8")
+        api_section = compose.split("\n  api:\n", 1)[1]
+        self.assertIn("mail-config:/mail-config", api_section)
+        self.assertNotIn("mail-config:/mail-config:ro", api_section)
+
+    def test_manifest_version_bumped_for_accounts_feature(self) -> None:
+        manifest = json.loads((PKG / "manifest.json").read_text(encoding="utf-8"))
+        self.assertTrue(manifest["version"].startswith("1.2."), manifest["version"])
+
+    def test_frontend_has_accounts_view_markers(self) -> None:
+        app_js = (PKG / "frontend" / "app.js").read_text(encoding="utf-8")
+        for needle in (
+            'data-testid="ms-nav-accounts"',
+            'data-testid="ms-accounts-table"',
+            'data-testid="ms-account-add-form"',
+            'data-testid="ms-new-kind"',
+            'data-testid="ms-pw-new"',
+            'data-testid="ms-alias-add-form"',
+            'data-testid="ms-catchall-add-form"',
+            'data-testid="ms-accounts-restart"',
+            "api/accounts",
+            "accounts/password",
+            "mutateAccounts('aliases'",
+            "mutateAccounts('catchall'",
+        ):
+            self.assertIn(needle, app_js)
+
+
+if __name__ == "__main__":
+    unittest.main()

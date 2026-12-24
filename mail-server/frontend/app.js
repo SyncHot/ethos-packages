@@ -265,6 +265,15 @@ export function render(container, ctx) {
         view: 'wizard',
         config: null,
         mailboxes: [],
+        // Hybrid account management (#179): loaded lazily when the Konta view
+        // opens; passwords live only in form fields and are never stored here.
+        accounts: null,
+        accountsError: '',
+        accountsMessage: '',
+        accountsDirty: false,
+        pwFor: '',
+        restarting: false,
+        nasUsers: [],
         status: 'starting',
         note: 'Connecting to the mail directory service…',
         error: '',
@@ -306,16 +315,17 @@ export function render(container, ctx) {
         <aside class="ms-side">
             <div class="ms-brand">
                 <span class="ms-brand-icon" aria-hidden="true">✉️</span>
-                <div><strong>EthOS Mail Server</strong><small>EthOS package · v1.1.0</small></div>
+                <div><strong>EthOS Mail Server</strong><small>EthOS package · v1.2.0</small></div>
             </div>
             <nav class="ms-nav" aria-label="Mail Server sections">
                 <button class="ms-nav-item is-active" type="button" data-view="wizard" data-testid="ms-nav-wizard">Setup wizard</button>
                 <button class="ms-nav-item" type="button" data-view="overview" data-testid="ms-nav-overview">Overview</button>
+                <button class="ms-nav-item" type="button" data-view="accounts" data-testid="ms-nav-accounts">Konta</button>
                 <button class="ms-nav-item" type="button" data-view="mailboxes" data-testid="ms-nav-mailboxes">Mailboxes</button>
             </nav>
             <div class="ms-side-foot">
                 <span class="ms-pill starting" role="status" aria-live="polite" data-testid="ms-pill">Starting…</span>
-                <span class="ms-side-note" data-testid="ms-side-note">Read-only view + setup wizard for docker-mailserver.</span>
+                <span class="ms-side-note" data-testid="ms-side-note">Accounts, aliases and setup wizard for docker-mailserver.</span>
             </div>
         </aside>
         <main class="ms-main">
@@ -462,12 +472,340 @@ export function render(container, ctx) {
                 credentials file is removed from the mail config volume.
             </div>` : ''}
             <div class="ms-startup" data-testid="ms-hint">
-                This window is read-only: it lists the accounts docker-mailserver already knows.
-                Add, remove or change passwords with <code>setup email …</code> inside the
-                <code>ethos-mail</code> container; the list refreshes on the next load.
+                This view lists every address docker-mailserver knows. To add accounts,
+                change passwords, manage aliases or set a per-domain catch-all use the
+                <strong>Konta</strong> view — changes are written to the mail config and
+                applied with one restart, no <code>docker exec</code> needed.
             </div>`;
         const refreshBtn = viewEl.querySelector('[data-action="refresh"]');
         if (refreshBtn) refreshBtn.addEventListener('click', () => load());
+    }
+
+    // -----------------------------------------------------------------------
+    // Konta — hybrid account management (ethos-packages#179)
+    // -----------------------------------------------------------------------
+
+    async function loadAccounts() {
+        try {
+            const data = await api('api/accounts');
+            state.accounts = (data && Array.isArray(data.accounts))
+                ? data
+                : { accounts: [], aliases: [], catchall: {} };
+            state.accountsError = '';
+        } catch (error) {
+            state.accountsError = String(error?.detail || error?.message || error || 'błąd');
+        }
+    }
+
+    async function loadNasUsers() {
+        if (state.nasUsers.length || !ctx || typeof ctx.apiJsonFetch !== 'function') return;
+        try {
+            const info = await ctx.apiJsonFetch('/api/users');
+            state.nasUsers = ((info && Array.isArray(info.users) ? info.users : [])
+                .map((item) => String(item?.username || ''))
+                .filter(Boolean));
+        } catch { /* the picker is a convenience — free text still works */ }
+    }
+
+    function confirmDialog(title, message, okText) {
+        if (ctx.modal && typeof ctx.modal.confirm === 'function') {
+            return new Promise((resolve) => {
+                ctx.modal.confirm({ title, message, okText: okText || 'OK',
+                    onConfirm: () => resolve(true), onCancel: () => resolve(false) });
+            });
+        }
+        return Promise.resolve(window.confirm(`${title}\n\n${message}`));
+    }
+
+    async function mutateAccounts(path, payload) {
+        state.accountsError = '';
+        try {
+            await ctx.proxy(`api/${path}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            state.accountsMessage = 'Zapisano. Restart stosu pocztowego jest wymagany, aby zmiany zaczęły obowiązywać.';
+            state.accountsDirty = true;
+            await loadAccounts();
+        } catch (error) {
+            state.accountsError = String(error?.detail || error?.message || error || 'błąd zapisu');
+        }
+        renderAccounts();
+    }
+
+    async function restartMailStack() {
+        if (state.restarting) return;
+        if (!ctx || typeof ctx.apiJsonFetch !== 'function') return;
+        state.restarting = true;
+        state.accountsError = '';
+        renderAccounts();
+        try {
+            const pkgId = encodeURIComponent((ctx.pkg && ctx.pkg.id) || 'mail-server');
+            await ctx.apiJsonFetch(`/api/packages/${pkgId}/action`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'restart' }),
+            });
+            state.accountsMessage = 'Restart stosu pocztowego wystartował — lista kont odświeży się za chwilę.';
+            state.accountsDirty = false;
+            // The api container is recreated too; give the stack a bounded wait
+            // before pulling the fresh account list.
+            setTimeout(async () => {
+                await loadAccounts();
+                state.restarting = false;
+                renderAccounts();
+            }, 8000);
+        } catch (error) {
+            state.restarting = false;
+            state.accountsError = String(error?.detail || error?.message || error || 'błąd restartu');
+            renderAccounts();
+        }
+    }
+
+    function kindBadge(kind) {
+        if (kind === 'nas') return '<span class="ms-tag is-info" data-testid="ms-kind-nas">NAS</span>';
+        if (kind === 'mail') return '<span class="ms-tag is-ok" data-testid="ms-kind-mail">mail</span>';
+        return '<span class="ms-tag is-warn" data-testid="ms-kind-external">external</span>';
+    }
+
+    function renderAccounts() {
+        titleEl.textContent = 'Konta';
+        subtitleEl.textContent = 'Konta hybrydowe: powiązane z NAS, tylko mailowe, aliasy i catch-all.';
+        const data = state.accounts || { accounts: [], aliases: [], catchall: {} };
+        const accounts = data.accounts || [];
+        const aliases = data.aliases || [];
+        const catchall = data.catchall || {};
+        const domains = (state.config && Array.isArray(state.config.domains) && state.config.domains.length)
+            ? state.config.domains
+            : [...new Set(accounts.map((item) => item.domain).filter(Boolean))];
+
+        const rows = accounts.map((item) => `
+            <tr>
+                <td class="path" data-testid="ms-account-address">${esc(item.address)}</td>
+                <td>${kindBadge(item.kind)}</td>
+                <td>${item.kind === 'nas' ? esc(item.nas_user || '—') : '—'}</td>
+                <td class="num">
+                    ${item.managed && item.kind === 'mail' ? `<button class="ms-btn small" type="button" data-testid="ms-account-pw" data-action="pw" data-address="${esc(item.address)}">Zmień hasło</button>` : ''}
+                    ${item.managed ? ` <button class="ms-btn small" type="button" data-testid="ms-account-delete" data-action="delete-account" data-address="${esc(item.address)}">Usuń</button>` : ''}
+                    ${!item.managed ? '<span class="ms-muted">tylko podgląd</span>' : ''}
+                </td>
+            </tr>`).join('');
+
+        const aliasRows = aliases.map((item) => `
+            <tr>
+                <td class="path" data-testid="ms-alias-source">${esc(item.source)}</td>
+                <td class="path">${(item.destinations || []).map(esc).join(', ')}</td>
+                <td class="num"><button class="ms-btn small" type="button" data-testid="ms-alias-delete" data-action="delete-alias" data-source="${esc(item.source)}">Usuń</button></td>
+            </tr>`).join('');
+
+        const catchRows = domains.map((domain) => `
+            <tr>
+                <td class="path" data-testid="ms-catchall-domain">${esc(domain)}</td>
+                <td class="path">${catchall[domain] ? esc(catchall[domain]) : '<span class="ms-muted">—</span>'}</td>
+                <td class="num">
+                    ${catchall[domain] ? `<button class="ms-btn small" type="button" data-testid="ms-catchall-remove" data-action="remove-catchall" data-domain="${esc(domain)}">Wyłącz</button>` : ''}
+                </td>
+            </tr>`).join('');
+
+        viewEl.innerHTML = `
+            ${state.accountsMessage ? `<div class="ms-startup" data-testid="ms-accounts-message">${esc(state.accountsMessage)}</div>` : ''}
+            ${state.accountsError ? `<div class="ms-startup error" data-testid="ms-accounts-error">${esc(state.accountsError)}</div>` : ''}
+            ${state.accountsDirty ? `
+            <div class="ms-startup" data-testid="ms-restart-banner">
+                Zmiany kont są zapisane w konfiguracji, ale jeszcze nieaktywne.
+                <button class="ms-btn primary small" type="button" data-testid="ms-accounts-restart" data-action="restart" ${state.restarting ? 'disabled' : ''}>${state.restarting ? 'Restartuję…' : 'Zastosuj — restart stosu pocztowego'}</button>
+            </div>` : ''}
+            <section class="ms-panel">
+                <div class="ms-toolbar">
+                    <h2>Konta (${accounts.length})</h2>
+                    <div class="ms-row">
+                        <button class="ms-btn small" type="button" data-testid="ms-accounts-refresh" data-action="refresh-accounts">Odśwież</button>
+                    </div>
+                </div>
+                ${state.accounts === null ? '<div class="ms-empty" data-testid="ms-accounts-loading">Ładowanie kont…</div>'
+                    : accounts.length === 0 ? '<div class="ms-empty" data-testid="ms-accounts-empty">Brak kont — dodaj pierwsze poniżej.</div>' : `
+                <table class="ms-table" data-testid="ms-accounts-table">
+                    <thead><tr><th>Adres</th><th>Typ</th><th>Konto NAS</th><th>Akcje</th></tr></thead>
+                    <tbody>${rows}</tbody>
+                </table>`}
+            </section>
+            ${state.pwFor ? `
+            <section class="ms-panel">
+                <div class="ms-toolbar"><h2>Zmiana hasła — ${esc(state.pwFor)}</h2></div>
+                <div class="ms-field-grid">
+                    <div class="ms-field">
+                        <label for="ms-pw-new">Nowe hasło (min. 10 znaków)</label>
+                        <input class="ms-input" id="ms-pw-new" type="password" autocomplete="new-password" data-testid="ms-pw-new">
+                    </div>
+                </div>
+                <div class="ms-row" style="margin-top:10px">
+                    <button class="ms-btn primary" type="button" data-testid="ms-pw-save" data-action="save-password">Zapisz hasło</button>
+                    <button class="ms-btn" type="button" data-testid="ms-pw-cancel" data-action="cancel-password">Anuluj</button>
+                </div>
+            </section>` : ''}
+            <section class="ms-panel">
+                <div class="ms-toolbar"><h2>Nowe konto</h2></div>
+                <form data-testid="ms-account-add-form" autocomplete="off">
+                    <div class="ms-field-grid">
+                        <div class="ms-field">
+                            <label for="ms-new-address">Adres e-mail</label>
+                            <input class="ms-input" id="ms-new-address" name="address" type="text" placeholder="ala@domena.pl" data-testid="ms-new-address" required>
+                        </div>
+                        <div class="ms-field">
+                            <label for="ms-new-kind">Typ konta</label>
+                            <select class="ms-select" id="ms-new-kind" name="kind" data-testid="ms-new-kind">
+                                <option value="mail" selected>Tylko mailowe (własne hasło)</option>
+                                <option value="nas">Powiązane z kontem NAS</option>
+                            </select>
+                        </div>
+                        <div class="ms-field" data-testid="ms-new-password-field">
+                            <label for="ms-new-password">Hasło (min. 10 znaków)</label>
+                            <input class="ms-input" id="ms-new-password" name="password" type="password" autocomplete="new-password" data-testid="ms-new-password">
+                        </div>
+                        <div class="ms-field" hidden data-testid="ms-new-nasuser-field">
+                            <label for="ms-new-nasuser">Użytkownik NAS</label>
+                            <input class="ms-input" id="ms-new-nasuser" name="nas_user" type="text" list="ms-nas-users" placeholder="np. marcin" data-testid="ms-new-nasuser">
+                            <datalist id="ms-nas-users">${state.nasUsers.map((name) => `<option value="${esc(name)}"></option>`).join('')}</datalist>
+                        </div>
+                    </div>
+                    <div class="ms-row" style="margin-top:10px">
+                        <button class="ms-btn primary" type="submit" data-testid="ms-account-add">Dodaj konto</button>
+                    </div>
+                </form>
+                <p class="ms-muted" data-testid="ms-accounts-note">Konta powiązane z NAS logują się hasłem konta EthOS — to serwera poczty nie znają tego hasła i go nie przechowują. Konta „tylko mailowe” mają własne hasło zapisane jako hash SHA512-CRYPT.</p>
+            </section>
+            <section class="ms-panel">
+                <div class="ms-toolbar"><h2>Aliasy (${aliases.length})</h2></div>
+                ${aliases.length === 0 ? '<div class="ms-empty" data-testid="ms-aliases-empty">Brak aliasów.</div>' : `
+                <table class="ms-table" data-testid="ms-aliases-table">
+                    <thead><tr><th>Alias</th><th>Docelowe</th><th>Akcje</th></tr></thead>
+                    <tbody>${aliasRows}</tbody>
+                </table>`}
+                <form data-testid="ms-alias-add-form" autocomplete="off" style="margin-top:10px">
+                    <div class="ms-field-grid">
+                        <div class="ms-field">
+                            <label for="ms-alias-source">Adres aliasu</label>
+                            <input class="ms-input" id="ms-alias-source" name="source" type="text" placeholder="biuro@domena.pl" data-testid="ms-alias-source" required>
+                        </div>
+                        <div class="ms-field">
+                            <label for="ms-alias-targets">Docelowe adresy (po przecinku)</label>
+                            <input class="ms-input" id="ms-alias-targets" name="destinations" type="text" placeholder="ala@domena.pl, eve@domena.pl" data-testid="ms-alias-targets" required>
+                        </div>
+                    </div>
+                    <div class="ms-row" style="margin-top:10px">
+                        <button class="ms-btn primary" type="submit" data-testid="ms-alias-add">Dodaj alias</button>
+                    </div>
+                </form>
+            </section>
+            <section class="ms-panel">
+                <div class="ms-toolbar"><h2>Catch-all na domenę</h2></div>
+                <table class="ms-table" data-testid="ms-catchall-table">
+                    <thead><tr><th>Domena</th><th>Przekierowanie do</th><th>Akcje</th></tr></thead>
+                    <tbody>${catchRows || '<tr><td colspan="3" class="ms-muted">Brak skonfigurowanych domen.</td></tr>'}</tbody>
+                </table>
+                <form data-testid="ms-catchall-add-form" autocomplete="off" style="margin-top:10px">
+                    <div class="ms-field-grid">
+                        <div class="ms-field">
+                            <label for="ms-catchall-domain">Domena</label>
+                            <select class="ms-select" id="ms-catchall-domain" name="domain" data-testid="ms-catchall-domain-input">
+                                ${domains.map((domain) => `<option value="${esc(domain)}">${esc(domain)}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="ms-field">
+                            <label for="ms-catchall-target">Adres docelowy (w tej domenie)</label>
+                            <input class="ms-input" id="ms-catchall-target" name="destination" type="text" placeholder="admin@domena.pl" data-testid="ms-catchall-target">
+                        </div>
+                    </div>
+                    <div class="ms-row" style="margin-top:10px">
+                        <button class="ms-btn primary" type="submit" data-testid="ms-catchall-set">Ustaw catch-all</button>
+                    </div>
+                </form>
+            </section>`;
+
+        // --- wiring -------------------------------------------------------
+        viewEl.querySelectorAll('[data-action="refresh-accounts"]').forEach((btn) =>
+            btn.addEventListener('click', async () => { await loadAccounts(); renderAccounts(); }));
+        viewEl.querySelectorAll('[data-action="restart"]').forEach((btn) =>
+            btn.addEventListener('click', () => restartMailStack()));
+        viewEl.querySelectorAll('[data-action="pw"]').forEach((btn) =>
+            btn.addEventListener('click', () => { state.pwFor = btn.dataset.address; renderAccounts(); }));
+        viewEl.querySelectorAll('[data-action="cancel-password"]').forEach((btn) =>
+            btn.addEventListener('click', () => { state.pwFor = ''; renderAccounts(); }));
+        const pwSave = viewEl.querySelector('[data-action="save-password"]');
+        if (pwSave) pwSave.addEventListener('click', async () => {
+            const input = viewEl.querySelector('[data-testid="ms-pw-new"]');
+            const password = input ? input.value : '';
+            await mutateAccounts('accounts/password', { address: state.pwFor, password });
+            state.pwFor = '';
+            renderAccounts();
+        });
+        viewEl.querySelectorAll('[data-action="delete-account"]').forEach((btn) =>
+            btn.addEventListener('click', async () => {
+                const address = btn.dataset.address;
+                const ok = await confirmDialog('Usunąć konto?', `Konto ${address} zostanie usunięte z serwera poczty po restarcie stosu.`, 'Usuń');
+                if (ok) await mutateAccounts('accounts/delete', { address });
+            }));
+        viewEl.querySelectorAll('[data-action="delete-alias"]').forEach((btn) =>
+            btn.addEventListener('click', async () => {
+                const ok = await confirmDialog('Usunąć alias?', `Alias ${btn.dataset.source} zostanie usunięty.`, 'Usuń');
+                if (ok) await mutateAccounts('aliases/delete', { source: btn.dataset.source });
+            }));
+        viewEl.querySelectorAll('[data-action="remove-catchall"]').forEach((btn) =>
+            btn.addEventListener('click', async () => {
+                const ok = await confirmDialog('Wyłączyć catch-all?', `Catch-all dla ${btn.dataset.domain} zostanie wyłączony.`, 'Wyłącz');
+                if (ok) await mutateAccounts('catchall', { domain: btn.dataset.domain, destination: '' });
+            }));
+
+        const kindSelect = viewEl.querySelector('[data-testid="ms-new-kind"]');
+        const pwField = viewEl.querySelector('[data-testid="ms-new-password-field"]');
+        const nasField = viewEl.querySelector('[data-testid="ms-new-nasuser-field"]');
+        if (kindSelect && pwField && nasField) {
+            const syncKindFields = () => {
+                const isNas = kindSelect.value === 'nas';
+                pwField.hidden = isNas;
+                nasField.hidden = !isNas;
+            };
+            kindSelect.addEventListener('change', syncKindFields);
+            syncKindFields();
+        }
+
+        const addForm = viewEl.querySelector('[data-testid="ms-account-add-form"]');
+        if (addForm) addForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const payload = {
+                address: String(new FormData(addForm).get('address') || '').trim(),
+                kind: String(new FormData(addForm).get('kind') || 'mail'),
+            };
+            if (payload.kind === 'mail') {
+                payload.password = String(new FormData(addForm).get('password') || '');
+            } else {
+                payload.nas_user = String(new FormData(addForm).get('nas_user') || '').trim();
+            }
+            await mutateAccounts('accounts', payload);
+        });
+
+        const aliasForm = viewEl.querySelector('[data-testid="ms-alias-add-form"]');
+        if (aliasForm) aliasForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const form = new FormData(aliasForm);
+            await mutateAccounts('aliases', {
+                source: String(form.get('source') || '').trim(),
+                destinations: String(form.get('destinations') || ''),
+            });
+        });
+
+        const catchForm = viewEl.querySelector('[data-testid="ms-catchall-add-form"]');
+        if (catchForm) catchForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const form = new FormData(catchForm);
+            await mutateAccounts('catchall', {
+                domain: String(form.get('domain') || '').trim(),
+                destination: String(form.get('destination') || '').trim(),
+            });
+        });
+
+        if (state.accounts === null) loadNasUsers();
     }
 
     function providerById(id) {
@@ -887,6 +1225,10 @@ export function render(container, ctx) {
 
     function renderView() {
         if (state.view === 'wizard') renderWizard();
+        else if (state.view === 'accounts') {
+            if (!state.accounts) loadAccounts();
+            renderAccounts();
+        }
         else if (state.view === 'mailboxes') renderMailboxes();
         else renderOverview();
     }

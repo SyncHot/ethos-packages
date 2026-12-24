@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "mail-server",
   "name": "EthOS Mail Server",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Self-hosted mail for the NAS: docker-mailserver (Postfix/Dovecot SMTP + IMAPS) with Roundcube webmail, a setup wizard (domain, relay/presets, DNS, reverse proxy), a native EthOS window and pinned, resource-capped containers.",
   "icon": "✉️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/icon.svg",
@@ -23,7 +23,7 @@
     "port": 8097,
     "path": "/api/health"
   },
-  "changelog": "1.1.0: setup wizard in the native window (domain/hostname, own-server vs relay presets OVH/Gmail/Microsoft 365/home.pl/nazwa.pl/custom, DNS checklist A/MX/SPF/DKIM/DMARC/PTR, reverse-proxy / no-reverse-proxy guidance) stored through EthOS package settings -> compose env (MAIL_DOMAIN, MAIL_HOSTNAME, MAIL_RELAY_*, MAIL_PUBLIC_IP); relay is passed to docker-mailserver as RELAY_HOST/PORT/USER/PASSWORD, the API never returns the relay password and exposes /api/providers + /api/dns; 1.0.4: webmail default host port moved 8110 -> 8200 — 8110 can be taken by the core's dynamic venv port remap (ethos-photos-ml was remapped 8104 -> 8110 on the reference NAS), which made mail-server install fail with 'Port 8110 is already used' (ethos-packages#177); 1.0.3: webmail default host port moved 8096 -> 8110 — 8096 is ethos-music-engine's catalog port, so a fresh install with Music Engine running failed to bind (\"address already in use\", ethos-packages#142); MAIL_WEBMAIL_PORT override still works and the API/window report the remapped port; 1.0.2: fresh installs reach healthy without manual docker exec — a one-shot mail-init service provisions the first account before Dovecot starts (MAIL_ADMIN_EMAIL/MAIL_ADMIN_PASSWORD from .env, or generated credentials shown once in the window); the mailbox scan now matches the v17 address|{hash} account format; 1.0.1: webmail host port is configurable via MAIL_WEBMAIL_PORT (default 8096) — the API and window report the remapped port; 1.0.0: first release — docker-mailserver (SMTP 25/465/587, IMAPS 993) + Roundcube webmail on :8096, a read-only mailbox directory API and a native EthOS window (shared package shell, light + dark).",
+  "changelog": "1.2.0: hybrid mail accounts (#179) — add NAS-linked and mail-only accounts, change passwords, delete accounts, aliases and per-domain catch-all from the native window (Konta view). Managed accounts are written to the mail-config volume in docker-mailserver v17 format with SHA512-CRYPT hashes and applied via a stack restart through the EthOS package action endpoint (no manual docker exec, no docker socket); passwords are never returned by the API nor logged. The api container now mounts mail-config read-write to persist them.\n1.1.0: setup wizard in the native window (domain/hostname, own-server vs relay presets OVH/Gmail/Microsoft 365/home.pl/nazwa.pl/custom, DNS checklist A/MX/SPF/DKIM/DMARC/PTR, reverse-proxy / no-reverse-proxy guidance) stored through EthOS package settings -> compose env (MAIL_DOMAIN, MAIL_HOSTNAME, MAIL_RELAY_*, MAIL_PUBLIC_IP); relay is passed to docker-mailserver as RELAY_HOST/PORT/USER/PASSWORD, the API never returns the relay password and exposes /api/providers + /api/dns; 1.0.4: webmail default host port moved 8110 -> 8200 — 8110 can be taken by the core's dynamic venv port remap (ethos-photos-ml was remapped 8104 -> 8110 on the reference NAS), which made mail-server install fail with 'Port 8110 is already used' (ethos-packages#177); 1.0.3: webmail default host port moved 8096 -> 8110 — 8096 is ethos-music-engine's catalog port, so a fresh install with Music Engine running failed to bind (\"address already in use\", ethos-packages#142); MAIL_WEBMAIL_PORT override still works and the API/window report the remapped port; 1.0.2: fresh installs reach healthy without manual docker exec — a one-shot mail-init service provisions the first account before Dovecot starts (MAIL_ADMIN_EMAIL/MAIL_ADMIN_PASSWORD from .env, or generated credentials shown once in the window); the mailbox scan now matches the v17 address|{hash} account format; 1.0.1: webmail host port is configurable via MAIL_WEBMAIL_PORT (default 8096) — the API and window report the remapped port; 1.0.0: first release — docker-mailserver (SMTP 25/465/587, IMAPS 993) + Roundcube webmail on :8096, a read-only mailbox directory API and a native EthOS window (shared package shell, light + dark).",
   "system_requires": [
     "docker"
   ],
@@ -103,7 +103,7 @@
   ],
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/docker-compose.yml",
-    "sha256": "acd4558a192ea6032a33c9e97c5362596004d17ba9bfdef42695456198175111"
+    "sha256": "47dbd63c45051b9769d56a4fc392f2ebc151c85fe7f03992be9d03ea47d78fce"
   },
   "files": [
     {
@@ -114,13 +114,13 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/server/api.py",
-      "sha256": "b966d304cdd4bc9c996b33f74466d931c85928a6a82820ea1a89d3747181e3d5",
+      "sha256": "c8c017862a1a0b379e3f21035253a520c6e2125425186b8d6665077ef5f2c359",
       "path": "server/api.py",
       "mode": 420
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/frontend/app.js",
-      "sha256": "ab26dadf482ed54774a73ec5b72186f3ce1c060eee000c7674571cd9e273154b",
+      "sha256": "3138da7bf3835f71e0bcd1925ec1142949082c3d9cb1243f2cd54cc02fe7cf5e",
       "path": "frontend/app.js",
       "mode": 420
     },

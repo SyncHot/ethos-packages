@@ -133,9 +133,12 @@ services:
       start_period: 90s
 
   api:
-    # Read-only mailbox directory for the EthOS window — same loopback-proxy
-    # pattern as vmm: published on 127.0.0.1 only, reachable through EthOS's
-    # authenticated /api/packages/mail-server/proxy/ endpoint.
+    # Mailbox directory + hybrid account management for the EthOS window —
+    # same loopback-proxy pattern as vmm: published on 127.0.0.1 only,
+    # reachable through EthOS's authenticated /api/packages/mail-server/proxy/
+    # endpoint. The mail-config volume is mounted read-write since #179 so the
+    # API can persist managed accounts/aliases/catch-all (ethos-accounts.cf +
+    # ethos-mail-meta.json); writes are atomic, mode 0600 and admin-gated.
     image: python:3.12-alpine
     container_name: ethos-mail-api
     restart: unless-stopped
@@ -153,7 +156,7 @@ services:
       MAIL_WEBMAIL_PORT: ${MAIL_WEBMAIL_PORT:-8200}
     volumes:
       - ./server:/app:ro
-      - mail-config:/mail-config:ro
+      - mail-config:/mail-config
     ports:
       - "127.0.0.1:8097:8097"
     mem_limit: 96m
