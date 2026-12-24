@@ -183,6 +183,13 @@ const STYLE = `
     letter-spacing: 0.08em; color: var(--dk-muted); border-bottom: 1px solid var(--dk-border); }
 .dk-table td { padding: 9px; vertical-align: middle; border-bottom: 1px solid var(--dk-border); }
 .dk-table tr:last-child td { border-bottom: 0; }
+/* package-ui table sorting standard (#193/#199): .dk-sort copies the
+   ethos-cleaner .dc-sort reference — inherit header typography, typed
+   :focus-visible ring on the package accent token. */
+.dk-table th .dk-sort { border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; padding: 0; }
+.dk-table th .dk-sort:focus-visible { outline: 2px solid var(--dk-accent); outline-offset: 2px; }
+.dk-table th[aria-sort="ascending"] .dk-sort::after { content: ' ↑'; }
+.dk-table th[aria-sort="descending"] .dk-sort::after { content: ' ↓'; }
 .dk-name { font-weight: 600; color: var(--dk-text); }
 .dk-meta-line { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 400; color: var(--dk-muted); }
 .dk-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
@@ -682,6 +689,117 @@ function _composeGroupRow(project, members, info) {
     </tr>`;
 }
 
+// ── Table sorting (package-ui standard, ethos-packages#193/#199) ─────────
+// Sortable headers with aria-sort; .dk-sort copies the ethos-cleaner .dc-sort
+// style. Sorting is client-side over the loaded rows: the tab loaders cache
+// their payload and the 'table-sort' handler re-renders from that cache — no
+// server round-trip. Same key toggles direction, a new key starts ascending.
+// The containers table keeps its System/user sections and compose grouping:
+// sorting orders the container rows inside each group and the standalone
+// list; group order stays alphabetical by project name. Ports/Actions columns
+// stay unsorted (no comparable value).
+const _sortState = {
+    containers: { key: 'name', dir: 1 },
+    stopped: { key: 'name', dir: 1 },
+    images: { key: 'repository', dir: 1 },
+    volumes: { key: 'name', dir: 1 },
+};
+
+// Last payload per tab, so a sort click re-renders without refetching.
+let _containersCache = null;
+let _imagesCache = null;
+let _volumesCache = null;
+
+// Status ranks keep status sorting deterministic and meaningful: normal
+// first, attention-needed last.
+function _containerStatusRank(c) {
+    if (c.status === 'running') return 0;
+    if (c.status === 'paused' || c.status === 'restarting' || c.status === 'created') return 1;
+    return 2; // exited / unknown
+}
+
+function sortContainers(list, sort) {
+    const rows = [...(list || [])];
+    rows.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'name') cmp = String(a.name || '').localeCompare(String(b.name || ''));
+        else if (sort.key === 'image') cmp = String(a.image || '').localeCompare(String(b.image || ''));
+        else if (sort.key === 'status') cmp = _containerStatusRank(a) - _containerStatusRank(b);
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return rows;
+}
+
+function sortStoppedProjects(list, sort) {
+    const rows = [...(list || [])];
+    rows.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'name') cmp = _projectLabel(a.name, a).localeCompare(_projectLabel(b.name, b));
+        else if (sort.key === 'location') cmp = String(a.working_dir || '').localeCompare(String(b.working_dir || ''));
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return rows;
+}
+
+function _imageStatusRank(img) {
+    if (img.is_dangling) return 2;
+    return img.in_use ? 0 : 1;
+}
+
+function sortImages(list, sort) {
+    const rows = [...(list || [])];
+    rows.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'repository') cmp = String(a.repository || '').localeCompare(String(b.repository || ''));
+        else if (sort.key === 'size') cmp = Number(a.size?.raw ?? -1) - Number(b.size?.raw ?? -1);
+        else if (sort.key === 'created') cmp = (Date.parse(a.created_at || 0) || 0) - (Date.parse(b.created_at || 0) || 0);
+        else if (sort.key === 'status') cmp = _imageStatusRank(a) - _imageStatusRank(b);
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return rows;
+}
+
+function _volumeStatusRank(v) {
+    if (v.is_orphaned) return 2;
+    return (v.held_by_exited || []).length > 0 ? 1 : 0;
+}
+
+function sortVolumes(list, sort) {
+    const rows = [...(list || [])];
+    rows.sort((a, b) => {
+        let cmp;
+        if (sort.key === 'name') cmp = String(a.name || '').localeCompare(String(b.name || ''));
+        else if (sort.key === 'size') cmp = Number(a.size ?? -1) - Number(b.size ?? -1);
+        else if (sort.key === 'status') cmp = _volumeStatusRank(a) - _volumeStatusRank(b);
+        else cmp = 0;
+        return cmp * sort.dir;
+    });
+    return rows;
+}
+
+/** Sortable <th> per the package-ui standard: aria-sort + typed focus ring. */
+function _dkSortTh(table, key, label, state) {
+    const active = state.key === key;
+    const aria = active ? (state.dir === 1 ? 'ascending' : 'descending') : 'none';
+    return `<th aria-sort="${aria}"><button class="dk-sort" type="button"
+        data-action="table-sort" data-table="${table}" data-sort="${key}"
+        data-testid="dk-${table}-sort-${key}">${label}</button></th>`;
+}
+
+/** Re-render a tab from its cached payload after a sort toggle (no fetch). */
+function _rerenderSortedTable(table) {
+    if (table === 'containers' || table === 'stopped') {
+        if (_containersCache) _renderContainersTab(); else _loadContainersTab();
+    } else if (table === 'images') {
+        if (_imagesCache) _renderImagesTab(); else _loadImagesTab();
+    } else if (table === 'volumes') {
+        if (_volumesCache) _renderVolumesTab(); else _loadVolumesTab();
+    }
+}
+
 async function _loadContainersTab() {
     const content = _windowBody && _windowBody.querySelector('#dockerContent');
     if (!content) return;
@@ -737,109 +855,131 @@ async function _loadContainersTab() {
         const attentionCount = cs.filter(c => c.status === 'restarting'
             || c.network_detached
             || (c.status === 'exited' && (c.restart_policy || 'no') === 'no')).length;
-        _setChrome(body, {
-            title: 'Containers',
-            sub: 'Containers, Compose stacks and their health.',
-            panelTitle: 'All containers',
-            panelSub: `${cs.length} total · ${runningCount} running · ${groups.size} compose project${groups.size === 1 ? '' : 's'}`,
-            actions: `<button class="dk-btn small" data-action="refresh" data-testid="containers-refresh-btn">Refresh</button>`,
-        });
-
-        if (cs.length === 0) {
-            content.innerHTML = _emptyCard('No containers found', 'Start a container or install a package to see it here.');
-            return;
-        }
-
-        let html = `<div class="dk-summary">
-            <div><span>Containers</span><strong>${cs.length}</strong></div>
-            <div><span>Running</span><strong>${runningCount}</strong></div>
-            <div><span>Compose projects</span><strong>${groups.size}</strong></div>
-            <div><span>Need attention</span><strong style="${attentionCount ? 'color:var(--dk-red);' : ''}">${attentionCount}</strong></div>
-        </div>`;
-
-        // Containers that will not recover on their own: crash-looping, stopped
-        // with restart=no, or running without a network. Surfacing them is the
-        // point of this screen — a "half up" stack should never look healthy.
-        const attention = cs.filter(c => c.status === 'restarting'
-            || c.network_detached
-            || (c.status === 'exited' && (c.restart_policy || 'no') === 'no'));
-        const crashLoops = attention.filter(c => c.status === 'restarting');
-        if (attention.length) {
-            const names = attention.slice(0, 4).map(c => c.name).join(', ');
-            html += `<div class="dk-callout error" data-testid="containers-attention-banner">
-                <strong>${attention.length} container${attention.length !== 1 ? 's' : ''} need${attention.length === 1 ? 's' : ''} attention${crashLoops.length ? ` — ${crashLoops.length} in a restart loop` : ''}</strong>
-                ${escapeHtml(names)}${attention.length > 4 ? ` +${attention.length - 4} more` : ''}. Open Logs to see the reason.
-            </div>`;
-        }
-
-        // Compose metadata drives the Up buttons and the stopped-project list. If
-        // that call failed, say so instead of silently disabling project actions.
-        if (!cr.ok) {
-            html += `<div class="dk-callout" data-testid="containers-compose-error">
-                <strong>Compose project details are unavailable</strong>
-                The Docker daemon did not return project information (HTTP ${cr.status}). Project Up and the stopped-project list stay hidden until the next refresh.
-            </div>`;
-        }
-
-        html += `<table class="dk-table" data-testid="containers-table"><thead><tr>
-            <th>Status</th><th>Container</th><th>Image</th><th>Ports</th><th style="width:200px;"></th>
-        </tr></thead><tbody>`;
-
-        // Compose projects as collapsible groups (collapsed by default), then standalone containers.
-        // Package Center stacks get their own System section, shown with the `ethos-` prefix.
-        const projectGroups = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-        const _isManaged = ([project]) => !!(projectInfo.get(project) || {}).managed;
-        const systemGroups = projectGroups.filter(_isManaged);
-        const userGroups = projectGroups.filter(g => !_isManaged(g));
-        const _renderGroup = ([project, members]) => {
-            const expanded = _expandedProjects.has(project);
-            let out = _composeGroupRow(project, members, projectInfo.get(project) || {});
-            for (const c of members) out += _containerRow(c, project, !expanded);
-            return out;
+        // Cache the payload so a sort click can re-render without a refetch
+        // (package-ui sorting standard, #199 — client-side over loaded rows).
+        _containersCache = {
+            cs, groups, standalone, projectInfo, stoppedProjects,
+            runningCount, attentionCount, composeOk: cr.ok, composeStatus: cr.status,
         };
-        if (systemGroups.length) {
-            html += _sectionRow('System');
-            for (const g of systemGroups) html += _renderGroup(g);
-        }
-        if (userGroups.length) {
-            html += _sectionRow('Compose projects');
-            for (const g of userGroups) html += _renderGroup(g);
-        }
-        if (standalone.length) {
-            html += _sectionRow('Standalone containers');
-            for (const c of standalone) html += _containerRow(c);
-        }
-
-        html += '</tbody></table>';
-
-        // Stopped projects (no containers left) — kept reachable so they can be brought back up.
-        if (stoppedProjects.length > 0) {
-            html += `<div class="dk-section" style="padding-top:18px;">Stopped projects</div>
-                <table class="dk-table" data-testid="stopped-projects-table"><thead><tr>
-                    <th>Project</th><th>Location</th><th style="width:90px;"></th>
-                </tr></thead><tbody>`;
-            const stoppedSystem = stoppedProjects.filter(p => p.managed);
-            const stoppedUser = stoppedProjects.filter(p => !p.managed);
-            const _stoppedRows = (list) => list.map(p => {
-                const safe = escapeAttr(p.name);
-                const label = _projectLabel(p.name, p);
-                return `<tr>
-                    <td class="dk-name"${label !== p.name ? ` title="compose project: ${escapeAttr(p.name)}"` : ''}>${escapeHtml(label)}</td>
-                    <td class="dk-mono" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dk-muted);" title="${escapeAttr(p.working_dir || '')}">${escapeHtml(p.working_dir || '—')}</td>
-                    <td><div class="dk-actions"><button class="dk-btn small" data-testid="compose-stopped-up-${safe}" data-action="compose-action" data-project="${safe}" data-verb="up" title="docker compose up -d">Up</button></div></td>
-                </tr>`;
-            }).join('');
-            if (stoppedSystem.length) html += _sectionRow('System', 3) + _stoppedRows(stoppedSystem);
-            if (stoppedUser.length) html += _sectionRow('Compose projects', 3) + _stoppedRows(stoppedUser);
-            html += '</tbody></table>';
-        }
-
-        content.innerHTML = html;
-
+        _renderContainersTab();
     } catch (e) {
         if (token !== _loadToken) return;
         content.innerHTML = _errorCard(e);
     }
+}
+
+/** Render the containers tab from the cached payload (no fetch — #199). */
+function _renderContainersTab() {
+    const data = _containersCache;
+    const content = _windowBody && _windowBody.querySelector('#dockerContent');
+    if (!data || !content) return;
+    const body = content.closest('.dk-root');
+    const { cs, groups, standalone, projectInfo, stoppedProjects, runningCount, attentionCount, composeOk, composeStatus } = data;
+
+    _setChrome(body, {
+        title: 'Containers',
+        sub: 'Containers, Compose stacks and their health.',
+        panelTitle: 'All containers',
+        panelSub: `${cs.length} total · ${runningCount} running · ${groups.size} compose project${groups.size === 1 ? '' : 's'}`,
+        actions: `<button class="dk-btn small" data-action="refresh" data-testid="containers-refresh-btn">Refresh</button>`,
+    });
+
+    if (cs.length === 0) {
+        content.innerHTML = _emptyCard('No containers found', 'Start a container or install a package to see it here.');
+        return;
+    }
+
+    let html = `<div class="dk-summary">
+        <div><span>Containers</span><strong>${cs.length}</strong></div>
+        <div><span>Running</span><strong>${runningCount}</strong></div>
+        <div><span>Compose projects</span><strong>${groups.size}</strong></div>
+        <div><span>Need attention</span><strong style="${attentionCount ? 'color:var(--dk-red);' : ''}">${attentionCount}</strong></div>
+    </div>`;
+
+    // Containers that will not recover on their own: crash-looping, stopped
+    // with restart=no, or running without a network. Surfacing them is the
+    // point of this screen — a "half up" stack should never look healthy.
+    const attention = cs.filter(c => c.status === 'restarting'
+        || c.network_detached
+        || (c.status === 'exited' && (c.restart_policy || 'no') === 'no'));
+    const crashLoops = attention.filter(c => c.status === 'restarting');
+    if (attention.length) {
+        const names = attention.slice(0, 4).map(c => c.name).join(', ');
+        html += `<div class="dk-callout error" data-testid="containers-attention-banner">
+            <strong>${attention.length} container${attention.length !== 1 ? 's' : ''} need${attention.length === 1 ? 's' : ''} attention${crashLoops.length ? ` — ${crashLoops.length} in a restart loop` : ''}</strong>
+            ${escapeHtml(names)}${attention.length > 4 ? ` +${attention.length - 4} more` : ''}. Open Logs to see the reason.
+        </div>`;
+    }
+
+    // Compose metadata drives the Up buttons and the stopped-project list. If
+    // that call failed, say so instead of silently disabling project actions.
+    if (!composeOk) {
+        html += `<div class="dk-callout" data-testid="containers-compose-error">
+            <strong>Compose project details are unavailable</strong>
+            The Docker daemon did not return project information (HTTP ${composeStatus}). Project Up and the stopped-project list stay hidden until the next refresh.
+        </div>`;
+    }
+
+    // Ports and the actions column stay unsorted — no comparable value (#199).
+    html += `<table class="dk-table" data-testid="containers-table"><thead><tr>
+        ${_dkSortTh('containers', 'status', 'Status', _sortState.containers)}
+        ${_dkSortTh('containers', 'name', 'Container', _sortState.containers)}
+        ${_dkSortTh('containers', 'image', 'Image', _sortState.containers)}
+        <th>Ports</th><th style="width:200px;"></th>
+    </tr></thead><tbody>`;
+
+    // Compose projects as collapsible groups (collapsed by default), then standalone containers.
+    // Package Center stacks get their own System section, shown with the `ethos-` prefix.
+    const projectGroups = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    const _isManaged = ([project]) => !!(projectInfo.get(project) || {}).managed;
+    const systemGroups = projectGroups.filter(_isManaged);
+    const userGroups = projectGroups.filter(g => !_isManaged(g));
+    const _renderGroup = ([project, members]) => {
+        const expanded = _expandedProjects.has(project);
+        let out = _composeGroupRow(project, members, projectInfo.get(project) || {});
+        for (const c of sortContainers(members, _sortState.containers)) out += _containerRow(c, project, !expanded);
+        return out;
+    };
+    if (systemGroups.length) {
+        html += _sectionRow('System');
+        for (const g of systemGroups) html += _renderGroup(g);
+    }
+    if (userGroups.length) {
+        html += _sectionRow('Compose projects');
+        for (const g of userGroups) html += _renderGroup(g);
+    }
+    if (standalone.length) {
+        html += _sectionRow('Standalone containers');
+        for (const c of sortContainers(standalone, _sortState.containers)) html += _containerRow(c);
+    }
+
+    html += '</tbody></table>';
+
+    // Stopped projects (no containers left) — kept reachable so they can be brought back up.
+    if (stoppedProjects.length > 0) {
+        html += `<div class="dk-section" style="padding-top:18px;">Stopped projects</div>
+            <table class="dk-table" data-testid="stopped-projects-table"><thead><tr>
+                ${_dkSortTh('stopped', 'name', 'Project', _sortState.stopped)}
+                ${_dkSortTh('stopped', 'location', 'Location', _sortState.stopped)}
+                <th style="width:90px;"></th>
+            </tr></thead><tbody>`;
+        const stoppedSystem = stoppedProjects.filter(p => p.managed);
+        const stoppedUser = stoppedProjects.filter(p => !p.managed);
+        const _stoppedRows = (list) => list.map(p => {
+            const safe = escapeAttr(p.name);
+            const label = _projectLabel(p.name, p);
+            return `<tr>
+                <td class="dk-name"${label !== p.name ? ` title="compose project: ${escapeAttr(p.name)}"` : ''}>${escapeHtml(label)}</td>
+                <td class="dk-mono" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dk-muted);" title="${escapeAttr(p.working_dir || '')}">${escapeHtml(p.working_dir || '—')}</td>
+                <td><div class="dk-actions"><button class="dk-btn small" data-testid="compose-stopped-up-${safe}" data-action="compose-action" data-project="${safe}" data-verb="up" title="docker compose up -d">Up</button></div></td>
+            </tr>`;
+        }).join('');
+        if (stoppedSystem.length) html += _sectionRow('System', 3) + _stoppedRows(sortStoppedProjects(stoppedSystem, _sortState.stopped));
+        if (stoppedUser.length) html += _sectionRow('Compose projects', 3) + _stoppedRows(sortStoppedProjects(stoppedUser, _sortState.stopped));
+        html += '</tbody></table>';
+    }
+
+    content.innerHTML = html;
 }
 
 // ════════════════════════════════════════════
@@ -870,69 +1010,86 @@ async function _loadImagesTab() {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const d = await r.json();
         const imgs = d.images || [];
-
-        _setChrome(body, {
-            title: 'Images',
-            sub: 'Images stored on this NAS.',
-            panelTitle: 'Local images',
-            panelSub: `${imgs.length} image${imgs.length !== 1 ? 's' : ''}${d.total_size_bytes ? ` · ${formatBytes(d.total_size_bytes)}` : ''}`,
-            actions: `
-                <button class="dk-btn primary small" data-action="toggle-pull" data-testid="images-pull-btn">Pull image</button>
-                <button class="dk-btn small" data-action="update-all-latest" data-testid="images-update-all-btn" title="Re-pull every local image tagged :latest from its registry">Update latest</button>
-                <button class="dk-btn danger small" data-action="prune-images" data-testid="images-prune-btn" title="Remove all unused images">Prune</button>
-                <button class="dk-btn small" data-action="refresh" data-testid="images-refresh-btn">Refresh</button>`,
-        });
-
-        let html = '';
-        if (_pullVisible) {
-            html += `<div class="dk-row" style="margin-bottom:12px;">
-                <input id="imagesPullInput" data-testid="images-pull-input" class="dk-input" type="text"
-                       placeholder="e.g. nginx:latest or bitnami/redis:7.2" style="flex:1;min-width:220px;" />
-                <button class="dk-btn primary small" data-testid="images-pull-execute-btn" data-action="execute-pull">Pull</button>
-                <button class="dk-btn small" data-testid="images-pull-cancel-btn" data-action="cancel-pull">Cancel</button>
-            </div>`;
-        }
-
-        if (imgs.length === 0) {
-            content.innerHTML = html + _emptyCard('No images yet', 'Pull an image from a registry to get started.');
-            return;
-        }
-
-        html += `<table class="dk-table"><thead><tr>
-            <th>Repository</th><th>Size</th><th>Created</th><th>Status</th><th style="width:140px;"></th>
-        </tr></thead><tbody>`;
-
-        for (const img of imgs) {
-            const isDangling = img.is_dangling;
-            const sizeStr = img.size?.raw ? formatBytes(img.size.raw) : '—';
-            const createdDate = img.created_at ? new Date(img.created_at).toLocaleDateString() : '—';
-            const statusTag = isDangling
-                ? '<span class="dk-tag is-warn">Dangling</span>'
-                : img.in_use
-                    ? '<span class="dk-tag is-ok">In use</span>'
-                    : '<span class="dk-tag is-info">Unused</span>';
-            const repo = isDangling
-                ? '<span class="dk-mono" style="color:var(--dk-muted);">&lt;none&gt;</span>'
-                : escapeHtml(img.repository);
-
-            html += `<tr>
-                <td>
-                    <span class="dk-name">${repo}</span>
-                    <span class="dk-meta-line">${img.tag ? `<span class="dk-tag">${escapeHtml(img.tag)}</span>` : ''}
-                        <span class="dk-mono" style="margin-left:4px;">${escapeHtml((img.id || '').replace('sha256:', '').slice(0, 12))}</span></span>
-                </td>
-                <td class="dk-mono">${sizeStr}</td>
-                <td style="color:var(--dk-muted);white-space:nowrap;">${createdDate}</td>
-                <td>${statusTag}</td>
-                <td><div class="dk-actions">${!isDangling && img.ref ? `<button class="dk-btn small" data-testid="image-update-${escapeAttr(img.id)}" data-action="update-image" data-ref="${escapeAttr(img.ref)}" title="Re-pull ${escapeAttr(img.ref)} from its registry">Update</button>` : ''}<button class="dk-btn small danger" data-testid="image-delete-${escapeAttr(img.id || img.repository)}" data-action="delete-image" data-image="${escapeAttr(img.id || img.repository)}" title="Delete image">Delete</button></div></td>
-            </tr>`;
-        }
-        html += '</tbody></table>';
-        content.innerHTML = html;
+        // Cache the payload so a sort click can re-render without a refetch (#199).
+        _imagesCache = { imgs, totalSize: d.total_size_bytes };
+        _renderImagesTab();
     } catch (e) {
         if (token !== _loadToken) return;
         content.innerHTML = _errorCard(e);
     }
+}
+
+/** Render the images tab from the cached payload (no fetch — #199). */
+function _renderImagesTab() {
+    const data = _imagesCache;
+    const content = _windowBody && _windowBody.querySelector('#dockerContent');
+    if (!data || !content) return;
+    const body = content.closest('.dk-root');
+    const { imgs, totalSize } = data;
+
+    _setChrome(body, {
+        title: 'Images',
+        sub: 'Images stored on this NAS.',
+        panelTitle: 'Local images',
+        panelSub: `${imgs.length} image${imgs.length !== 1 ? 's' : ''}${totalSize ? ` · ${formatBytes(totalSize)}` : ''}`,
+        actions: `
+            <button class="dk-btn primary small" data-action="toggle-pull" data-testid="images-pull-btn">Pull image</button>
+            <button class="dk-btn small" data-action="update-all-latest" data-testid="images-update-all-btn" title="Re-pull every local image tagged :latest from its registry">Update latest</button>
+            <button class="dk-btn danger small" data-action="prune-images" data-testid="images-prune-btn" title="Remove all unused images">Prune</button>
+            <button class="dk-btn small" data-action="refresh" data-testid="images-refresh-btn">Refresh</button>`,
+    });
+
+    let html = '';
+    if (_pullVisible) {
+        html += `<div class="dk-row" style="margin-bottom:12px;">
+            <input id="imagesPullInput" data-testid="images-pull-input" class="dk-input" type="text"
+                   placeholder="e.g. nginx:latest or bitnami/redis:7.2" style="flex:1;min-width:220px;" />
+            <button class="dk-btn primary small" data-testid="images-pull-execute-btn" data-action="execute-pull">Pull</button>
+            <button class="dk-btn small" data-testid="images-pull-cancel-btn" data-action="cancel-pull">Cancel</button>
+        </div>`;
+    }
+
+    if (imgs.length === 0) {
+        content.innerHTML = html + _emptyCard('No images yet', 'Pull an image from a registry to get started.');
+        return;
+    }
+
+    // The actions column stays unsorted — no comparable value (#199).
+    html += `<table class="dk-table"><thead><tr>
+        ${_dkSortTh('images', 'repository', 'Repository', _sortState.images)}
+        ${_dkSortTh('images', 'size', 'Size', _sortState.images)}
+        ${_dkSortTh('images', 'created', 'Created', _sortState.images)}
+        ${_dkSortTh('images', 'status', 'Status', _sortState.images)}
+        <th style="width:140px;"></th>
+    </tr></thead><tbody>`;
+
+    for (const img of sortImages(imgs, _sortState.images)) {
+        const isDangling = img.is_dangling;
+        const sizeStr = img.size?.raw ? formatBytes(img.size.raw) : '—';
+        const createdDate = img.created_at ? new Date(img.created_at).toLocaleDateString() : '—';
+        const statusTag = isDangling
+            ? '<span class="dk-tag is-warn">Dangling</span>'
+            : img.in_use
+                ? '<span class="dk-tag is-ok">In use</span>'
+                : '<span class="dk-tag is-info">Unused</span>';
+        const repo = isDangling
+            ? '<span class="dk-mono" style="color:var(--dk-muted);">&lt;none&gt;</span>'
+            : escapeHtml(img.repository);
+
+        html += `<tr>
+            <td>
+                <span class="dk-name">${repo}</span>
+                <span class="dk-meta-line">${img.tag ? `<span class="dk-tag">${escapeHtml(img.tag)}</span>` : ''}
+                    <span class="dk-mono" style="margin-left:4px;">${escapeHtml((img.id || '').replace('sha256:', '').slice(0, 12))}</span></span>
+            </td>
+            <td class="dk-mono">${sizeStr}</td>
+            <td style="color:var(--dk-muted);white-space:nowrap;">${createdDate}</td>
+            <td>${statusTag}</td>
+            <td><div class="dk-actions">${!isDangling && img.ref ? `<button class="dk-btn small" data-testid="image-update-${escapeAttr(img.id)}" data-action="update-image" data-ref="${escapeAttr(img.ref)}" title="Re-pull ${escapeAttr(img.ref)} from its registry">Update</button>` : ''}<button class="dk-btn small danger" data-testid="image-delete-${escapeAttr(img.id || img.repository)}" data-action="delete-image" data-image="${escapeAttr(img.id || img.repository)}" title="Delete image">Delete</button></div></td>
+        </tr>`;
+    }
+    html += '</tbody></table>';
+    content.innerHTML = html;
 }
 
 // ════════════════════════════════════════════
@@ -961,52 +1118,68 @@ async function _loadVolumesTab() {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const d = await r.json();
         const vols = d.volumes || [];
-
-        _setChrome(body, {
-            title: 'Volumes',
-            sub: 'Named volumes that hold container data.',
-            panelTitle: 'Volumes',
-            panelSub: `${vols.length} volume${vols.length !== 1 ? 's' : ''}${d.orphaned_count > 0 ? ` · ${d.orphaned_count} orphaned` : ''}`,
-            actions: `
-                <button class="dk-btn danger small" data-action="prune-volumes" data-testid="volumes-prune-btn" title="Remove all unused volumes">Prune unused${d.orphaned_count > 0 ? ` (${d.orphaned_count})` : ''}</button>
-                <button class="dk-btn small" data-action="refresh" data-testid="volumes-refresh-btn">Refresh</button>`,
-        });
-
-        if (vols.length === 0) {
-            content.innerHTML = _emptyCard('No volumes yet', 'Volumes appear when a container declares one.');
-            return;
-        }
-
-        const anySize = vols.some(v => v.size != null);
-
-        let html = `<table class="dk-table"><thead><tr>
-            <th>Name</th>${anySize ? '<th>Size</th>' : ''}<th>Status</th><th style="width:50px;"></th>
-        </tr></thead><tbody>`;
-
-        for (const v of vols) {
-            const isOrphan = v.is_orphaned;
-            const heldByExited = (v.held_by_exited || []).length > 0;
-            const statusTag = isOrphan
-                ? '<span class="dk-tag is-warn">Orphaned</span>'
-                : heldByExited
-                    ? `<span class="dk-tag is-info" style="cursor:help;" title="Referenced by exited container(s): ${escapeAttr((v.held_by_exited || []).join(', '))}">Held (exited)</span>`
-                    : '<span class="dk-tag is-ok">In use</span>';
-            html += `<tr>
-                <td>
-                    <span class="dk-name dk-mono">${escapeHtml(v.name)}</span>
-                    <span class="dk-meta-line">${escapeHtml(v.driver || 'local')}${v.mountpoint ? ` · ${escapeHtml(v.mountpoint)}` : ''}</span>
-                </td>
-                ${anySize ? `<td class="dk-mono">${v.size_human ? escapeHtml(v.size_human) : '—'}</td>` : ''}
-                <td>${statusTag}</td>
-                <td><div class="dk-actions"><button class="dk-btn small danger" data-testid="volume-delete-${escapeAttr(v.name)}" data-action="delete-volume" data-name="${escapeAttr(v.name)}" title="Delete volume">Delete</button></div></td>
-            </tr>`;
-        }
-        html += '</tbody></table>';
-        content.innerHTML = html;
+        // Cache the payload so a sort click can re-render without a refetch (#199).
+        _volumesCache = { vols, orphanedCount: d.orphaned_count };
+        _renderVolumesTab();
     } catch (e) {
         if (token !== _loadToken) return;
         content.innerHTML = _errorCard(e);
     }
+}
+
+/** Render the volumes tab from the cached payload (no fetch — #199). */
+function _renderVolumesTab() {
+    const data = _volumesCache;
+    const content = _windowBody && _windowBody.querySelector('#dockerContent');
+    if (!data || !content) return;
+    const body = content.closest('.dk-root');
+    const { vols, orphanedCount } = data;
+
+    _setChrome(body, {
+        title: 'Volumes',
+        sub: 'Named volumes that hold container data.',
+        panelTitle: 'Volumes',
+        panelSub: `${vols.length} volume${vols.length !== 1 ? 's' : ''}${orphanedCount > 0 ? ` · ${orphanedCount} orphaned` : ''}`,
+        actions: `
+            <button class="dk-btn danger small" data-action="prune-volumes" data-testid="volumes-prune-btn" title="Remove all unused volumes">Prune unused${orphanedCount > 0 ? ` (${orphanedCount})` : ''}</button>
+            <button class="dk-btn small" data-action="refresh" data-testid="volumes-refresh-btn">Refresh</button>`,
+    });
+
+    if (vols.length === 0) {
+        content.innerHTML = _emptyCard('No volumes yet', 'Volumes appear when a container declares one.');
+        return;
+    }
+
+    const anySize = vols.some(v => v.size != null);
+
+    // The actions column stays unsorted — no comparable value (#199).
+    let html = `<table class="dk-table"><thead><tr>
+        ${_dkSortTh('volumes', 'name', 'Name', _sortState.volumes)}
+        ${anySize ? _dkSortTh('volumes', 'size', 'Size', _sortState.volumes) : ''}
+        ${_dkSortTh('volumes', 'status', 'Status', _sortState.volumes)}
+        <th style="width:50px;"></th>
+    </tr></thead><tbody>`;
+
+    for (const v of sortVolumes(vols, _sortState.volumes)) {
+        const isOrphan = v.is_orphaned;
+        const heldByExited = (v.held_by_exited || []).length > 0;
+        const statusTag = isOrphan
+            ? '<span class="dk-tag is-warn">Orphaned</span>'
+            : heldByExited
+                ? `<span class="dk-tag is-info" style="cursor:help;" title="Referenced by exited container(s): ${escapeAttr((v.held_by_exited || []).join(', '))}">Held (exited)</span>`
+                : '<span class="dk-tag is-ok">In use</span>';
+        html += `<tr>
+            <td>
+                <span class="dk-name dk-mono">${escapeHtml(v.name)}</span>
+                <span class="dk-meta-line">${escapeHtml(v.driver || 'local')}${v.mountpoint ? ` · ${escapeHtml(v.mountpoint)}` : ''}</span>
+            </td>
+            ${anySize ? `<td class="dk-mono">${v.size_human ? escapeHtml(v.size_human) : '—'}</td>` : ''}
+            <td>${statusTag}</td>
+            <td><div class="dk-actions"><button class="dk-btn small danger" data-testid="volume-delete-${escapeAttr(v.name)}" data-action="delete-volume" data-name="${escapeAttr(v.name)}" title="Delete volume">Delete</button></div></td>
+        </tr>`;
+    }
+    html += '</tbody></table>';
+    content.innerHTML = html;
 }
 
 // ════════════════════════════════════════════
@@ -1094,6 +1267,18 @@ async function _handleRootClick(event) {
             case 'prune-volumes':
                 _pruneVolumes(actionElement);
                 break;
+            case 'table-sort': {
+                // package-ui table sorting standard (#193/#199): same key
+                // toggles direction, a new key starts ascending. Re-render
+                // from the cached payload — no server round-trip.
+                const st = _sortState[actionElement.dataset.table];
+                if (!st) break;
+                const sortKey = actionElement.dataset.sort;
+                if (st.key === sortKey) st.dir *= -1;
+                else { st.key = sortKey; st.dir = 1; }
+                _rerenderSortedTable(actionElement.dataset.table);
+                break;
+            }
             default:
                 return;
         }
