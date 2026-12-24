@@ -269,24 +269,23 @@ function _psShareOptionsModal(count) {
     return new Promise((resolve) => {
         const ov = document.createElement('div');
         ov.id = 'ps-share-overlay';
-        ov.style.cssText = 'position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px);';
+        ov.className = 'ps-share-overlay';
         ov.innerHTML = `
-            <div style="width:min(380px,90vw);background:var(--ps-panel);border:1px solid var(--ps-border);border-radius:14px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.55);">
-                <div style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--ps-text);margin-bottom:6px;">${_svg('share', 'width:16px;height:16px;')} Share ${count} photo${count === 1 ? '' : 's'}</div>
-                <div id="ps-share-hint" style="font-size:12.5px;line-height:1.45;color:var(--ps-muted);margin-bottom:14px;">One public link for all ${count} photos (Shared Links). Recipients can browse them, download single photos or grab everything as a .zip — no account needed.</div>
-                <label style="display:block;font-size:12px;color:var(--ps-muted);margin-bottom:4px;">Expires</label>
-                <select aria-label="Share Expiry" id="ps-share-expiry" style="width:100%;box-sizing:border-box;background:var(--ps-surface,#1e293b);border:1px solid var(--ps-border);border-radius:8px;color:var(--ps-text);font-size:14px;padding:9px 12px;margin-bottom:12px;">
+            <div class="ps-share-panel">
+                <div class="ps-share-title">${_svg('share', 'width:16px;height:16px;')} Share ${count} photo${count === 1 ? '' : 's'}</div>
+                <div id="ps-share-hint" class="ps-share-hint">One public link for all ${count} photos (Shared Links). Recipients can browse them, download single photos or grab everything as a .zip — no account needed.</div>
+                <label class="ps-share-label">Expires</label>
+                <select aria-label="Share Expiry" id="ps-share-expiry" class="ps-share-select">
                     <option value="">Never</option>
                     <option value="1">1 day</option>
                     <option value="7" selected>7 days</option>
                     <option value="30">30 days</option>
                 </select>
-                <label style="display:block;font-size:12px;color:var(--ps-muted);margin-bottom:4px;">Max downloads per link (optional)</label>
-                <input id="ps-share-maxdl" type="number" min="1" placeholder="∞" autocomplete="off"
-                    style="width:100%;box-sizing:border-box;background:var(--ps-surface,#1e293b);border:1px solid var(--ps-border);border-radius:8px;color:var(--ps-text);font-size:14px;padding:9px 12px;margin-bottom:16px;">
-                <div style="display:flex;gap:8px;justify-content:flex-end;">
-                    <button id="ps-share-cancel" class="btn-ghost" style="font-size:13px;padding:8px 14px;border-radius:8px;">Cancel</button>
-                    <button id="ps-share-ok" style="background:#0e7490;border:none;color:#fff;font-size:13px;font-weight:600;padding:8px 18px;border-radius:8px;cursor:pointer;">Create link</button>
+                <label class="ps-share-label">Max downloads per link (optional)</label>
+                <input id="ps-share-maxdl" class="ps-share-input" type="number" min="1" placeholder="∞" autocomplete="off">
+                <div class="ps-share-actions">
+                    <button id="ps-share-cancel" class="btn-ghost ps-share-cancel">Cancel</button>
+                    <button id="ps-share-ok" class="ps-share-ok">Create link</button>
                 </div>
             </div>`;
         document.body.appendChild(ov);
