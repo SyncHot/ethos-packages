@@ -163,7 +163,7 @@ function ensureStyles() {
 .em-card{background:${C.card};border-radius:10px;padding:12px;cursor:pointer;transition:background .15s;min-width:0}
 .em-card:hover{background:${C.elevated}}
 .em-card{position:relative}
-.em-card-heart{position:absolute;top:8px;right:8px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border:none;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;cursor:pointer;opacity:0;transition:opacity .12s;z-index:2}
+.em-card-heart{position:absolute;top:8px;right:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:none;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;cursor:pointer;opacity:0;transition:opacity .12s;z-index:2}
 .em-card:hover .em-card-heart, .em-card:focus-within .em-card-heart, .em-card-heart[aria-pressed="true"]{opacity:1}
 @media (hover: none) { .em-card-heart{opacity:.9} }
 .em-card{content-visibility:auto;contain-intrinsic-size:auto 214px}
@@ -208,6 +208,9 @@ function ensureStyles() {
 .em-row-heart{opacity:0;transition:opacity .12s}
 .em-row:hover .em-row-heart, .em-row:focus-within .em-row-heart, .em-row-heart[aria-pressed="true"]{opacity:1}
 @media (hover: none) { .em-row-heart{opacity:.85} }
+/* Touch devices: 44 px nav hit-targets, ≥32 px row hearts (desktop-first keeps
+   the compact desktop metrics; see .github/skills/package-ui — mobile polish). */
+@media (hover: none) { .em-navitem{min-height:44px} .em-row-heart{min-width:32px;min-height:32px;display:inline-flex;align-items:center;justify-content:center} }
 .em-row:hover{background:var(--em-hover)}
 .em-row-idx{width:18px;text-align:center;font-size:13px;color:${C.secondary};flex:none;font-variant-numeric:tabular-nums}
 .em-row-thumb{width:48px;height:48px;border-radius:6px;object-fit:cover;background:var(--em-thumb);flex:none;display:block}
@@ -227,7 +230,7 @@ function ensureStyles() {
 .em-mini-main{flex:1;min-width:0}
 .em-mini-title{font-size:13.5px;font-weight:600;color:${C.white};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .em-mini-sub{font-size:12px;color:${C.secondary};margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.em-nav{display:flex;background:${C.nav};padding:6px 14px 8px;gap:0;flex:none;order:2}
+.em-nav{display:flex;background:${C.nav};padding:6px 14px calc(8px + env(safe-area-inset-bottom));gap:0;flex:none;order:2}
 .em-navitem{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:none;color:${C.secondary};cursor:pointer;padding:4px 0;font-size:11px;font-weight:600;font-family:inherit}
 /* The mini bar and the content share a column; the nav is a bottom bar on narrow
    windows and a 218 px text rail (the package-UI metric) on a desktop window. */
@@ -242,7 +245,7 @@ function ensureStyles() {
 .em-navitem.active{color:${C.white}}
 .em-full{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;background:#121212;color:#fff;overflow:hidden;--em-text:#fff;--em-muted:#A7A7A7;--em-elevated:rgba(255,255,255,.12);--em-elevated-hover:rgba(255,255,255,.18);--em-thumb:#3a3a3a;--em-panel:#1a1a1a;--em-hover:rgba(255,255,255,.12);--em-track:rgba(255,255,255,.2);--em-play-bg:#fff;--em-play-fg:#000;}
 .em-full-bg{position:absolute;inset:-60px;background-size:cover;background-position:center;filter:blur(52px) brightness(.5);transform:scale(1.3)}
-.em-full-inner{position:relative;z-index:1;display:flex;flex-direction:column;height:100%;padding:14px 28px 26px}
+.em-full-inner{position:relative;z-index:1;display:flex;flex-direction:column;height:100%;padding:calc(14px + env(safe-area-inset-top)) 28px calc(26px + env(safe-area-inset-bottom))}
 .em-full-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px}
 .em-full-label{font-size:11.5px;font-weight:700;color:${C.secondary};letter-spacing:.8px;text-transform:uppercase}
 .em-art-wrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:6px 0}

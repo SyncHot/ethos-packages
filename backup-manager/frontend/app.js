@@ -74,6 +74,9 @@ const STYLE = `
     --bm-glow-2: rgba(74, 222, 128, 0.10);
 }
 .bm-root, .bm-root * { box-sizing: border-box; }
+/* Notch/home-indicator safe area (pattern: ethos-nas books.css) — the shell keeps
+   its edges clear when the window is fullscreen on a phone. */
+.bm-root { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .bm-root [hidden] { display: none !important; }
 .bm-root button, .bm-root input, .bm-root select { font-family: inherit; }
 .bm-side {
@@ -128,13 +131,13 @@ const STYLE = `
 .bm-btn {
     padding: 8px 13px; border: 1px solid var(--bm-border); border-radius: 9px;
     background: var(--bm-surface); color: var(--bm-text);
-    font-size: 11px; font-weight: 600; cursor: pointer;
+    font-size: 11px; font-weight: 600; cursor: pointer; min-height: 32px;
 }
 .bm-btn:hover:not(:disabled) { border-color: var(--bm-accent); }
 .bm-btn:disabled { opacity: 0.5; cursor: wait; }
 .bm-btn.primary { border-color: var(--bm-accent-border); background: var(--bm-accent-soft); }
 .bm-btn.danger { border-color: var(--bm-red-border); color: var(--bm-red); }
-.bm-btn.small { padding: 4px 9px; font-size: 10px; font-family: ui-monospace, monospace; }
+.bm-btn.small { padding: 4px 9px; min-height: 32px; font-size: 10px; font-family: ui-monospace, monospace; }
 .bm-hint { margin: 8px 0 0; color: var(--bm-muted); font-size: 10px; line-height: 1.5; }
 .bm-root code { color: var(--bm-accent); font-family: ui-monospace, monospace; }
 .bm-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
@@ -180,9 +183,16 @@ const STYLE = `
 .bm-def-grid strong { font-size: 12px; font-weight: 600; word-break: break-word; }
 .bm-error { color: var(--bm-red); font-size: 11px; min-height: 16px; margin-top: 8px; }
 .bm-danger { color: var(--bm-red); }
-@media (max-width: 780px) {
+/* Touch devices get the 44 px hit-target minimum (desktop-first keeps 32 px). */
+@media (hover: none) {
+    .bm-btn, .bm-btn.small { min-height: 44px; }
+    .bm-nav-item { min-height: 44px; display: flex; align-items: center; }
+}
+/* Landscape phones (e.g. 812×375) are wider than 780 px but far too short for the
+   desktop rail — the compact horizontal-strip layout keys on height as well. */
+@media (max-width: 780px), (max-height: 500px) {
     .bm-root { flex-direction: column; }
-    .bm-side { width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--bm-border); overflow-x: auto; }
+    .bm-side { width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--bm-border); overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
     .bm-brand { padding: 0; }
     .bm-brand small, .bm-side-note { display: none; }
     .bm-nav { flex-direction: row; }

@@ -161,7 +161,7 @@ contract, not suggestions.
 | `.summary` | 4 equal tiles; `9px` uppercase labels, `20px` tabular values |
 | `.toolbar` | title block left, `.row` of `.btn`s right, wraps |
 | `.table` | `11px`; `8px 9px` cells; `9px` uppercase headers; `.path` mono, `.num` right, `.actions` right |
-| `.btn` | `8px 13px`, `radius 9px`, `11px/600`; `.primary`, `.danger`, `.small` (`4px 9px`, `10px`) |
+| `.btn` | `8px 13px`, `radius 9px`, `11px/600`, `min-height:32px`; `.primary`, `.danger`, `.small` (`4px 9px`, `10px`, `min-height:32px`) |
 | `.input` | `9px 11px`, `radius 9px`, `12px` monospace |
 | `.field` | label uppercase `10px`; 6 px gap; `.fields` 2-column grid, `.full` spans |
 | `.tag` | `3px 8px`, `radius 999px`, `10px` mono; `is-ok/is-bad/is-warn/is-info` |
@@ -170,6 +170,29 @@ contract, not suggestions.
 | `.def-grid` | auto-fit cards (label + value) for read-only facts |
 | `.form-actions` | right-aligned buttons, top border |
 
+## Mobile polish — safe area, touch targets, landscape (ethos-packages#171)
+
+Phone coverage happens through the EthOS PWAs, but native windows can still be opened fullscreen on
+a phone. Three small rules keep every shell usable there; `backup-manager` and `ethos-music` are the
+reference implementations, the pattern is for **all** shells:
+
+1. **Safe area (notch / home indicator).** Respect `env(safe-area-inset-*)` on the edges the shell
+   owns — pattern: ethos-nas `frontend/static/css/books.css`. Shell root: one line covers all four
+   insets (`.bm-root { padding: env(safe-area-inset-top) env(safe-area-inset-right)
+   env(safe-area-inset-bottom) env(safe-area-inset-left); }`); bottom bars add the inset to their
+   own padding (`.em-nav { padding: … calc(8px + env(safe-area-inset-bottom)) }`). `ethos-video`
+   already does this in its player; remaining shells adopt it the same way.
+2. **Touch targets.** Interactive controls keep `min-height: 32px` on desktop (desktop-first
+   compromise — dense table buttons stay compact); under `@media (hover: none)` raise buttons and
+   nav items to the 44 px platform minimum (`.bm-btn, .bm-btn.small { min-height: 44px }`,
+   `.bm-nav-item { min-height: 44px; display:flex; align-items:center }`). Icon-only controls get
+   ≥32 px hit boxes on touch.
+3. **Landscape / short viewports.** Width-based breakpoints alone put the desktop rail on an
+   812×375 landscape phone. Key the compact layout on height too:
+   `@media (max-width: 780px), (max-height: 500px) { … }`. The horizontal nav strip gets
+   `scrollbar-width: thin; -webkit-overflow-scrolling: touch` so off-screen positions are
+   discoverable.
+
 ## Definition of done
 
 - [ ] Native module renders with no iframe and no page errors.
@@ -177,7 +200,9 @@ contract, not suggestions.
 - [ ] Content uses panels/summary/tables/tags; no custom cards with different radii or fonts.
 - [ ] Long actions use `ctx.progress`; confirms use `ctx.modal`.
 - [ ] Light **and** dark screenshots match AntiVirus/Backup Manager.
-- [ ] ≤780 px renders as a horizontal strip with one-column grids.
+- [ ] ≤780 px renders as a horizontal strip with one-column grids; `@media (max-height: 500px)`
+      applies the same compact layout (landscape phones).
+- [ ] Safe-area insets respected on shell edges; touch controls ≥32 px (44 px under `hover:none`).
 - [ ] Every interactive element has a `data-testid` (or a stable action attribute) for tests.
 - [ ] Version + changelog bumped; `ethos-pack build/sign/verify` passes.
 
