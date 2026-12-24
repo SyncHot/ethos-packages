@@ -60,7 +60,9 @@ const state = {
     total: 0,
     byPath: new Map(),
     dups: [],
+    dupsSort: { key: 'size', dir: -1 },
     tags: [],
+    tagsSort: { key: 'tag', dir: 1 },
     loading: false,
     error: '',
     statusText: 'Ready.',
@@ -926,6 +928,42 @@ async function loadDuplicates() {
     }
 }
 
+// Client-side sorting over the loaded rows (package-ui table sorting standard,
+// ethos-packages#193/#205): sortable headers with aria-sort, .vl-sort copies
+// the ethos-cleaner .dc-sort style. The library grid sorts server-side through
+// the velvet-sort control because it is paginated.
+const DUP_NUMERIC_KEYS = new Set(['duration', 'size', 'mtime']);
+
+function sortDupItems(items) {
+    const { key, dir } = state.dupsSort;
+    const list = [...(items || [])];
+    list.sort((a, b) => {
+        let cmp;
+        if (key === 'name') cmp = String(a.name || '').localeCompare(String(b.name || ''));
+        else if (key === 'res_label') cmp = String(a.res_label || '').localeCompare(String(b.res_label || ''));
+        else cmp = Number(a[key] || 0) - Number(b[key] || 0);
+        return cmp * dir;
+    });
+    return list;
+}
+
+function sortTagRows() {
+    const { key, dir } = state.tagsSort;
+    const list = [...state.tags];
+    list.sort((a, b) => (key === 'tag'
+        ? String(a.tag || '').localeCompare(String(b.tag || ''))
+        : Number(a.count || 0) - Number(b.count || 0)) * dir);
+    return list;
+}
+
+function sortTh(table, key, label, cls, activeKey, dir) {
+    const active = activeKey === key;
+    const aria = active ? (dir === 1 ? 'ascending' : 'descending') : 'none';
+    return `<th class="${cls || ''}" aria-sort="${aria}"><button class="vl-sort" type="button"
+        data-action="table-sort" data-table="${table}" data-sort="${key}"
+        data-testid="velvet-${table}-sort-${key}">${label}</button></th>`;
+}
+
 function duplicatesHtml() {
     if (!state.dups.length) {
         return `<section class="vl-panel vl-empty"><strong>No duplicates found</strong>
@@ -933,7 +971,7 @@ function duplicatesHtml() {
     }
     const reclaim = state.dups.reduce((sum, group) => sum + Math.max(0, group.size - group.keep_bytes), 0);
     const groups = state.dups.map((group) => {
-        const rows = (group.items || []).map((item) => {
+        const rows = sortDupItems(group.items).map((item) => {
             const selected = state.selected.has(item.path);
             return `<tr>
               <td><input type="checkbox" data-action="select" data-path="${attr(item.path)}" ${selected ? 'checked' : ''} data-testid="velvet-dup-select"></td>
@@ -955,7 +993,7 @@ function duplicatesHtml() {
               <span class="vl-muted">${group.count} files · ${fmtBytes(group.size)} · saves ${fmtBytes(group.size - group.keep_bytes)}</span></div>
             <button class="vl-btn small" type="button" data-action="dup-select-others" data-key="${attr(group.key)}" data-testid="velvet-dup-select-others">Select all but largest</button>
           </div>
-          <table class="vl-table"><thead><tr><th></th><th></th><th>File</th><th>Res</th><th>Duration</th><th>Size</th><th>Date</th><th></th></tr></thead>
+          <table class="vl-table" data-testid="velvet-dup-table"><thead><tr><th></th><th></th>${sortTh('dup', 'name', 'File', '', state.dupsSort.key, state.dupsSort.dir)}${sortTh('dup', 'res_label', 'Res', 'vl-num', state.dupsSort.key, state.dupsSort.dir)}${sortTh('dup', 'duration', 'Duration', 'vl-num', state.dupsSort.key, state.dupsSort.dir)}${sortTh('dup', 'size', 'Size', 'vl-num', state.dupsSort.key, state.dupsSort.dir)}${sortTh('dup', 'mtime', 'Date', 'vl-num', state.dupsSort.key, state.dupsSort.dir)}<th></th></tr></thead>
           <tbody>${rows}</tbody></table>
         </section>`;
     }).join('');
@@ -992,8 +1030,8 @@ function tagsHtml() {
             <p>Open a file and add labels — performer, scene type, anything you want to filter by.</p></section>`;
     }
     return `<section class="vl-panel">
-      <table class="vl-table"><thead><tr><th>Tag</th><th class="vl-num">Files</th><th></th></tr></thead>
-      <tbody>${state.tags.map((row) => `<tr>
+      <table class="vl-table" data-testid="velvet-tags-table"><thead><tr>${sortTh('tag', 'tag', 'Tag', '', state.tagsSort.key, state.tagsSort.dir)}${sortTh('tag', 'count', 'Files', 'vl-num', state.tagsSort.key, state.tagsSort.dir)}<th></th></tr></thead>
+      <tbody>${sortTagRows().map((row) => `<tr>
         <td><span class="vl-tag is-info">${esc(row.tag)}</span></td>
         <td class="vl-num">${row.count}</td>
         <td class="vl-actions">
@@ -1006,6 +1044,9 @@ function tagsHtml() {
 // ── Settings ────────────────────────────────────────────────────────────────
 
 function settingsHtml() {
+    // The folders table stays unsorted on purpose (package-ui escape hatch):
+    // a fixed, small list of user-added watch folders (usually ≲10 rows),
+    // not generated content — sort UI would be noise.
     const folders = state.folders.length
         ? state.folders.map((folder) => `<tr>
             <td class="vl-path">${esc(folder.path)}</td>
@@ -1763,6 +1804,19 @@ function onClick(event) {
         case 'delete-path':
             if (path) deletePaths([path]);
             return;
+        case 'table-sort': {
+            const table = actionEl.dataset.table;
+            const key = actionEl.dataset.sort;
+            const sortState = table === 'dup' ? state.dupsSort : table === 'tag' ? state.tagsSort : null;
+            if (!sortState) return;
+            if (sortState.key === key) sortState.dir *= -1;
+            else {
+                sortState.key = key;
+                sortState.dir = (table === 'dup' && DUP_NUMERIC_KEYS.has(key)) ? -1 : 1;
+            }
+            renderView();
+            return;
+        }
         case 'filter-toggle': {
             const key = actionEl.dataset.key;
             state.filters[key] = !state.filters[key];
@@ -2229,6 +2283,10 @@ const STYLES = `
 .vl-table .vl-path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; word-break: break-all; }
 .vl-table .vl-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .vl-table .vl-actions { text-align: right; white-space: nowrap; }
+.vl-sort { border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; padding: 0; }
+.vl-sort:focus-visible { outline: 2px solid var(--pkg-accent); outline-offset: 2px; }
+.vl-table th[aria-sort="ascending"] .vl-sort::after { content: ' ↑'; }
+.vl-table th[aria-sort="descending"] .vl-sort::after { content: ' ↓'; }
 .vl-row-thumb { width: 56px; height: 32px; object-fit: cover; border-radius: 6px; background: var(--vl-media-bg); display: block; }
 .vl-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
 .vl-tag {
