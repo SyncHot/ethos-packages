@@ -174,6 +174,32 @@ contract, not suggestions.
 | `.def-grid` | auto-fit cards (label + value) for read-only facts |
 | `.form-actions` | right-aligned buttons, top border |
 
+## Table sorting standard (ethos-packages#193)
+
+Every **data table** in a native package must offer user-facing sorting. Two accepted forms:
+
+1. **Sortable column headers** — `<th><button class="xx-sort" data-action="sort"
+   data-sort="<key>">…</button></th>` toggling asc/desc, with `aria-sort` on the `<th>` and the typed
+   `:focus-visible` ring. Reference implementation: `ethos-cleaner/frontend/app.js` (`.dc-sort`,
+   header buttons + drill links). Use for tables whose columns are directly comparable (name, size,
+   date, status).
+2. **Explicit sort control** — a select/segmented control in the toolbar with
+   `data-testid="<pkg>-sort"` when header sorting does not fit the semantics (e.g. queue order that
+   drag-and-drop also edits). Reference: `download-manager` (`dm-sort`).
+
+Rules of thumb:
+
+- Sorting is client-side over the loaded rows; no server round-trip unless the table is paginated.
+- Sort buttons inherit header typography (`font: inherit; letter-spacing: inherit`) — copy `.dc-sort`
+  CSS, do not invent a second style.
+- Every sort control gets a `data-testid` for Playwright tests.
+- **Escape hatch:** fixed, small system lists (≲10 rows, not user-generated) may stay unsorted —
+  document the reason in the package; do not add sort UI for noise.
+
+Rollout: packages whose tables have neither form get their own child ticket of #193 (one per
+package). `download-manager` and `ethos-books` already comply (explicit controls); `ethos-cleaner`
+is the reference implementation — it is **not** an exception.
+
 ## Mobile polish — safe area, touch targets, landscape (ethos-packages#171)
 
 Phone coverage happens through the EthOS PWAs, but native windows can still be opened fullscreen on
@@ -235,6 +261,8 @@ Guards pin the pattern as source assertions (`tests/test_mobile_p3.py`,
       applies the same compact layout (landscape phones).
 - [ ] Safe-area insets respected on shell edges; touch controls ≥32 px (44 px under `hover:none`).
 - [ ] Every interactive element has a `data-testid` (or a stable action attribute) for tests.
+- [ ] Data tables offer sorting — sortable headers (`dc-sort` pattern) or an explicit control — or the
+      fixed-small-list escape hatch is documented (#193).
 - [ ] Version + changelog bumped; `ethos-pack build/sign/verify` passes.
 
 ## Do not
