@@ -24,9 +24,6 @@
     --ps-accent:#2563eb;
     --ps-accent-hover:#2b5ce0;
     --ps-accent-soft:rgba(60,110,245,.18);
-    --ps-scrim:rgba(15,23,42,.5);
-    --ps-shadow:0 20px 60px rgba(15,23,42,.25);
-    --ps-on-accent:#ffffff;
     /* Status/link/error tokens (ethos-packages#187) — WCAG AA ≥4.5:1 in both themes. */
     --ps-badge-moments-text:#6d28d9;
     --ps-badge-moments-bg:rgba(167,139,250,.14);
@@ -46,9 +43,6 @@
     --ps-accent:#2563eb;
     --ps-accent-hover:#4d96f0;
     --ps-accent-soft:rgba(53,132,228,.25);
-    --ps-scrim:rgba(0,0,0,.65);
-    --ps-shadow:0 20px 60px rgba(0,0,0,.55);
-    --ps-on-accent:#ffffff;
     --ps-badge-moments-text:#a78bfa;
     --ps-badge-moments-bg:rgba(167,139,250,.14);
     --ps-badge-private-text:#f59e0b;
@@ -58,8 +52,7 @@
 }
 .ps-app{color-scheme:light;}
 .ps-picker{color-scheme:light;}
-.ps-share-overlay{color-scheme:light;}
-:root.dark .ps-app,:root.dark .ps-picker,:root.dark .ps-share-overlay{color-scheme:dark;}
+:root.dark .ps-app,:root.dark .ps-picker{color-scheme:dark;}
 /* ══ Photos — modern UI (Synology Photos / QuMagie inspired) ══════════ */
 .ps-app{position:relative;display:flex;height:100%;min-height:0;background:var(--ps-bg);color:var(--ps-text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;}
 .ps-app *,.ps-app *::before,.ps-app *::after{box-sizing:border-box;}
@@ -392,23 +385,16 @@
 .ps-pin-input{width:100%;box-sizing:border-box;background:var(--ps-bg);border:1px solid var(--ps-border);border-radius:10px;color:var(--ps-text);font-size:16px;letter-spacing:.3em;padding:10px 12px;margin-bottom:10px;outline:none;transition:border-color .14s,box-shadow .14s;}
 .ps-pin-input:focus{border-color:var(--ps-accent);box-shadow:0 0 0 3px var(--ps-accent-soft);}
 
-/* ── Share options modal (ethos-packages#167) ─────────────────────
-   Bulk-share dialog (grid-actions.js). Every colour resolves through the
-   --ps-* token block above — no literals in these rules, light and dark
-   included. The overlay mounts on document.body outside .ps-app, so it
-   carries its own color-scheme (see the palette block near the top). */
-.ps-share-overlay{position:fixed;inset:0;z-index:9600;background:var(--ps-scrim);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px);}
-.ps-share-panel{width:min(380px,90vw);background:var(--ps-panel);border:1px solid var(--ps-border);border-radius:14px;padding:22px;box-shadow:var(--ps-shadow);}
-.ps-share-title{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--ps-text);margin-bottom:6px;}
+/* ── Share options modal (ethos-packages#167, #194) ───────────────
+   Bulk-share dialog body (grid-actions.js). The dialog itself is the host's
+   unified modal (ctx.modal.form → core/modal.js), so only the form fields
+   carry package styles here. Every colour resolves through the --ps-* token
+   block above — no literals in these rules, light and dark included. */
 .ps-share-hint{font-size:12.5px;line-height:1.45;color:var(--ps-muted);margin-bottom:14px;}
 .ps-share-label{display:block;font-size:12px;color:var(--ps-muted);margin-bottom:4px;}
 .ps-share-select,.ps-share-input{width:100%;box-sizing:border-box;background:var(--ps-surface);border:1px solid var(--ps-border);border-radius:8px;color:var(--ps-text);font-size:14px;padding:9px 12px;}
 .ps-share-select{margin-bottom:12px;}
-.ps-share-input{margin-bottom:16px;}
-.ps-share-actions{display:flex;gap:8px;justify-content:flex-end;}
-.ps-share-cancel{font-size:13px;padding:8px 14px;border-radius:8px;}
-.ps-share-ok{background:var(--ps-accent);border:none;color:var(--ps-on-accent);font-size:13px;font-weight:600;padding:8px 18px;border-radius:8px;cursor:pointer;transition:background .14s;}
-.ps-share-ok:hover{background:var(--ps-accent-hover);}
+.ps-share-input{margin-bottom:4px;}
 
 /* ── Welcome ────────────────────────────────────────────────────── */
 .ps-welcome{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:32px;text-align:center;background:radial-gradient(120% 90% at 50% 0%,var(--ps-accent-soft),transparent 62%);}

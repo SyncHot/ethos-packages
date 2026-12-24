@@ -243,7 +243,11 @@ Guards pin the pattern as source assertions (`tests/test_mobile_p3.py`,
 - Do not style with EthOS host variables or a literal palette instead of your own token block
   (see "Theme vocabulary — one rule, no drift" above).
 - Do not use teal/purple gradients, glassmorphism, or a different accent.
-- Do not add a second progress component or modal system.
+- Do not add a second progress component or modal system. Dialogs go through
+  `ctx.modal.{confirm,alert,form}` only — no package ships its own overlay with
+  hand-rolled Escape/Enter/backdrop handling. (Decision #194: ethos-photos' bulk-share
+  dialog was the last custom overlay (`ps-share-overlay`); it migrated to
+  `ctx.modal.form`, so no native package keeps a modal exception.)
 - Do not put emoji icons in the nav (brand emoji only).
 - Do not copy another package's *content*; copy only the layout and tokens.
 

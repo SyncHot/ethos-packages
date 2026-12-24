@@ -1,28 +1,32 @@
 #!/usr/bin/env python3
-"""Regression guard for ethos-packages#167 (UI audit #166 F-1).
+"""Regression guard for ethos-packages#194 (UI audit #164 F-4).
 
 The bulk-share options modal in ``ethos-photos/frontend/grid-actions.js``
-used to carry hard-coded colours outside the ``--ps-*`` token block: the
-"Create link" button was ``background:#0e7490;color:#fff`` and the select /
-number inputs fell back to a dark surface (``var(--ps-surface,#1e293b)``),
-so in the light theme the modal rendered dark controls on a light panel.
-Every colour of the modal now resolves through ``var(--ps-*)``; the scrim,
-panel shadow and on-accent text live in new ``--ps-scrim`` / ``--ps-shadow``
-/ ``--ps-on-accent`` tokens defined identically in both palettes (contract:
-``.github/skills/package-ui`` → "Theme vocabulary — one rule, no drift").
+used to be a hand-rolled overlay (``ps-share-overlay`` on ``document.body``,
+its own Escape/Enter/backdrop handlers and Cancel/Create buttons) — a second
+modal implementation next to the host's unified modal system, against the
+package-ui contract "Dialogs: ctx.modal.confirm/alert/form; never a second
+modal implementation".
 
-This guard pins the contract statically (pattern:
-``test_sticky_notes_color_tokens.py``, #168/#140):
+The dialog now renders through ``ctx.modal.form`` (host ``core/modal.js``
+``showFormModal``), so focus trap, Escape/backdrop close, Enter submit and
+the header/footer come from the one shared implementation. This guard pins
+the contract statically:
 
-  • the share-modal markup in ``grid-actions.js`` carries no inline
-    ``style=`` attribute at all (layout + colours live in ``.ps-share-*``);
+  • ``_psShareOptionsModal`` calls ``H._ctx.modal.form`` and creates no DOM
+    overlay of its own (no ``document.createElement``, no ``ps-share-overlay``
+    anywhere in the package);
+  • the form fields carry ``name`` attributes (``expiry``, ``maxdl``) so the
+    host modal's ``collect()`` resolves them;
+  • the share-modal markup carries no inline ``style=`` attribute — layout +
+    colours live in ``.ps-share-*`` (kept from #167);
   • no ``.ps-share-*`` rule in ``styles.css`` contains a hex/rgba literal —
-    colours resolve through ``var(--ps-*)`` only;
-  • the new tokens are defined in BOTH the light (``:root``) and dark
-    (``:root.dark``) blocks, and the two token sets stay equal;
-  • the overlay (mounted on ``document.body``, outside ``.ps-app``) sets
-    ``color-scheme`` in both palettes so native select/number controls
-    follow the theme.
+    colours resolve through ``var(--ps-*)`` only (#167 contract retained for
+    the remaining field rules);
+  • the light and dark ``--ps-*`` token blocks stay equal.
+
+The former overlay-only tokens (``--ps-scrim``, ``--ps-shadow``,
+``--ps-on-accent``) were removed together with the overlay (#194).
 """
 
 from __future__ import annotations
@@ -37,7 +41,6 @@ STYLES = REPO / "ethos-photos" / "frontend" / "styles.css"
 
 COLOR_LITERAL = re.compile(r"#[0-9a-fA-F]{3,8}\b|rgba?\(")
 TOKEN_NAME = re.compile(r"--(ps-[a-z0-9-]+):")
-NEW_TOKENS = {"ps-scrim", "ps-shadow", "ps-on-accent"}
 
 
 def _strip_comments(css: str) -> str:
@@ -94,6 +97,26 @@ class TestPhotosShareModalTokens(unittest.TestCase):
         cls.css = _strip_comments(STYLES.read_text(encoding="utf-8")) + "\n"
         cls.modal = _share_modal_source(cls.js)
 
+    def test_share_dialog_uses_host_modal_form(self) -> None:
+        # #194: one modal implementation — the host's ctx.modal.form.
+        self.assertIn("H._ctx.modal.form(", self.modal)
+
+    def test_no_custom_overlay(self) -> None:
+        # The hand-rolled overlay (ps-share-overlay) must stay gone: no DOM
+        # creation inside the dialog function, no overlay class in CSS/JS.
+        self.assertNotIn("document.createElement", self.modal)
+        self.assertNotIn("ps-share-overlay", self.js)
+        self.assertNotIn("ps-share-overlay", self.css)
+        for dead in ("ps-share-panel", "ps-share-title", "ps-share-actions",
+                     "ps-share-cancel", "ps-share-ok"):
+            self.assertNotIn(dead, self.js, f"dead overlay class {dead} in grid-actions.js")
+            self.assertNotIn(dead, self.css, f"dead overlay rule .{dead} in styles.css")
+
+    def test_form_fields_are_named_for_host_collect(self) -> None:
+        # core/modal.js collect() reads el.name — both fields must carry one.
+        self.assertRegex(self.modal, r'name="expiry"')
+        self.assertRegex(self.modal, r'name="maxdl"')
+
     def test_share_modal_has_no_inline_styles(self) -> None:
         offenders = re.findall(r'style="[^"]*"', self.modal)
         self.assertFalse(
@@ -112,33 +135,16 @@ class TestPhotosShareModalTokens(unittest.TestCase):
             + "; ".join(o[:90] for o in offenders[:5]),
         )
 
-    def test_share_rules_reference_tokens(self) -> None:
-        joined = " ".join(_rules_with_selector(self.css, "ps-share"))
-        self.assertIn("var(--ps-scrim)", joined)
-        self.assertIn("var(--ps-shadow)", joined)
-        self.assertIn("var(--ps-on-accent)", joined)
-        self.assertIn("var(--ps-accent)", joined)
-
-    def test_new_tokens_defined_in_both_palettes(self) -> None:
-        light = _token_block(self.css, ":root{")
-        dark = _token_block(self.css, ":root.dark{")
-        for token in NEW_TOKENS:
-            self.assertIn(token, light, f"--ps-{token} missing from the light block")
-            self.assertIn(token, dark, f"--ps-{token} missing from the dark block")
+    def test_overlay_tokens_removed(self) -> None:
+        # --ps-scrim/--ps-shadow/--ps-on-accent existed only for the overlay.
+        for token in ("ps-scrim", "ps-shadow", "ps-on-accent"):
+            self.assertNotIn(f"--{token}:", self.css, f"dead token --{token} left behind")
 
     def test_light_and_dark_define_same_token_set(self) -> None:
         light = _token_block(self.css, ":root{")
         dark = _token_block(self.css, ":root.dark{")
         self.assertTrue(light, "no --ps-* tokens found in the light block")
         self.assertEqual(light, dark, "light/dark --ps-* token sets diverge")
-
-    def test_overlay_color_scheme_in_both_palettes(self) -> None:
-        # The overlay mounts on document.body outside .ps-app, so it needs
-        # its own color-scheme or native controls stay light in dark mode.
-        self.assertRegex(self.css, r"\.ps-share-overlay\{[^}]*color-scheme:light;")
-        self.assertRegex(
-            self.css, r":root\.dark[^{]*\.ps-share-overlay\{[^}]*color-scheme:dark;"
-        )
 
 
 if __name__ == "__main__":

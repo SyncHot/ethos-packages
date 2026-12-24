@@ -264,49 +264,31 @@ async function _psDownloadSelected() {
 // public link — they're skipped with an explanatory toast.
 
 // Options modal for bulk sharing (mirrors the Shared Links create form):
-// expiry + max downloads applied to every selected photo.
+// expiry + max downloads applied to every selected photo. Rendered through
+// the host's unified modal — ctx.modal.form (core/modal.js showFormModal) —
+// so focus trap, Escape/backdrop close, Enter submit and the header/footer
+// come from the one shared implementation (#194: no second modal system).
 function _psShareOptionsModal(count) {
-    return new Promise((resolve) => {
-        const ov = document.createElement('div');
-        ov.id = 'ps-share-overlay';
-        ov.className = 'ps-share-overlay';
-        ov.innerHTML = `
-            <div class="ps-share-panel">
-                <div class="ps-share-title">${_svg('share', 'width:16px;height:16px;')} Share ${count} photo${count === 1 ? '' : 's'}</div>
-                <div id="ps-share-hint" class="ps-share-hint">One public link for all ${count} photos (Shared Links). Recipients can browse them, download single photos or grab everything as a .zip — no account needed.</div>
-                <label class="ps-share-label">Expires</label>
-                <select aria-label="Share Expiry" id="ps-share-expiry" class="ps-share-select">
-                    <option value="">Never</option>
-                    <option value="1">1 day</option>
-                    <option value="7" selected>7 days</option>
-                    <option value="30">30 days</option>
-                </select>
-                <label class="ps-share-label">Max downloads per link (optional)</label>
-                <input id="ps-share-maxdl" class="ps-share-input" type="number" min="1" placeholder="∞" autocomplete="off">
-                <div class="ps-share-actions">
-                    <button id="ps-share-cancel" class="btn-ghost ps-share-cancel">Cancel</button>
-                    <button id="ps-share-ok" class="ps-share-ok">Create link</button>
-                </div>
-            </div>`;
-        document.body.appendChild(ov);
-        const maxEl = ov.querySelector('#ps-share-maxdl');
-        if (maxEl) maxEl.focus();
-
-        let done = false;
-        const close = (opts) => { if (!done) { done = true; ov.remove(); resolve(opts); } };
-        ov.querySelector('#ps-share-cancel').onclick = () => close(null);
-        ov.onclick = (e) => { if (e.target === ov) close(null); };
-        const escKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(null); } };
-        document.addEventListener('keydown', escKey, true);
-        const submit = () => {
-            const exp = Number(ov.querySelector('#ps-share-expiry').value || 0);
-            const maxDl = parseInt(maxEl.value, 10) > 0 ? parseInt(maxEl.value, 10) : null;
-            document.removeEventListener('keydown', escKey, true);
-            close({ expires_in_days: exp || null, max_downloads: maxDl });
-        };
-        ov.querySelector('#ps-share-ok').onclick = submit;
-        const onKey = (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
-        ov.addEventListener('keydown', onKey);
+    return H._ctx.modal.form({
+        title: `Share ${count} photo${count === 1 ? '' : 's'}`,
+        confirmLabel: 'Create link',
+        bodyHtml: `
+            <div class="ps-share-hint">One public link for all ${count} photos (Shared Links). Recipients can browse them, download single photos or grab everything as a .zip — no account needed.</div>
+            <label class="ps-share-label" for="ps-share-expiry">Expires</label>
+            <select id="ps-share-expiry" name="expiry" aria-label="Share Expiry" class="ps-share-select">
+                <option value="">Never</option>
+                <option value="1">1 day</option>
+                <option value="7" selected>7 days</option>
+                <option value="30">30 days</option>
+            </select>
+            <label class="ps-share-label" for="ps-share-maxdl">Max downloads per link (optional)</label>
+            <input id="ps-share-maxdl" name="maxdl" class="ps-share-input" type="number" min="1" placeholder="∞" autocomplete="off">`,
+        onReady: (body) => { body.querySelector('#ps-share-maxdl')?.focus(); },
+    }).then((values) => {
+        if (!values) return null;   // cancelled — the host modal resolves null
+        const exp = Number(values.expiry || 0);
+        const maxDl = parseInt(values.maxdl, 10) > 0 ? parseInt(values.maxdl, 10) : null;
+        return { expires_in_days: exp || null, max_downloads: maxDl };
     });
 }
 
