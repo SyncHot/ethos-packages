@@ -173,6 +173,8 @@ const STYLE = `
 .bm-table td.path { font-family: ui-monospace, monospace; word-break: break-all; }
 .bm-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bm-table td.actions { text-align: right; white-space: nowrap; }
+.bm-sort { border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; padding: 0; }
+.bm-sort:focus-visible { outline: 2px solid var(--bm-accent); outline-offset: 2px; }
 .bm-scroll { overflow-x: auto; margin-top: 12px; }
 .bm-empty { margin-top: 12px; padding: 24px; text-align: center; color: var(--bm-muted); font-size: 11px; border: 1px dashed var(--bm-border); border-radius: 11px; }
 .bm-empty strong { display: block; color: var(--bm-text); margin-bottom: 4px; }
@@ -235,6 +237,82 @@ const CRON_PRESETS = [
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
+// ── Table sorting (#195, package-ui standard) ─────────────────────────────
+// Pure client-side comparators over the loaded rows — a sort click never
+// round-trips to the API. Pattern: ethos-cleaner .dc-sort reference, same as
+// domains #197 / ethos-antivirus #196 / ethos-docker #199. Same key toggles
+// direction, a new key starts ascending; missing values sort consistently
+// (empty string first ascending for text, Infinity last for numbers).
+function compareValues(a, b) {
+    return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function sortTargets(list, sort) {
+    const key = sort && sort.key;
+    if (!key) return list;
+    const dir = sort.dir === -1 ? -1 : 1;
+    const value = (target) => {
+        if (key === 'backups') return ((target && target.schedules) || []).join(', ').toLowerCase();
+        if (key === 'destination') return String((target && target.path) || '').toLowerCase();
+        if (key === 'protected') return Number((target && target.backup_bytes) || 0);
+        if (key === 'free') return Number((target && target.free_bytes) || 0);
+        if (key === 'status') return target && target.online ? 1 : 0;
+        return 0;
+    };
+    return [...list].sort((a, b) => compareValues(value(a), value(b)) * dir);
+}
+
+function sortSchedules(list, sort) {
+    const key = sort && sort.key;
+    if (!key) return list;
+    const dir = sort.dir === -1 ? -1 : 1;
+    const value = (schedule) => {
+        if (key === 'name') return String((schedule && schedule.name) || '').toLowerCase();
+        if (key === 'path') return `${(schedule && schedule.source) || ''} ${(schedule && schedule.destination) || ''}`.toLowerCase();
+        // cron expressions sort lexicographically — good enough for presets
+        // and stable for custom ones; the column shows the same text.
+        if (key === 'schedule') return String((schedule && schedule.cron) || '');
+        // ISO-8601 — lexicographic order is chronological; never-run ('')
+        // sorts first ascending, last descending.
+        if (key === 'last') return String((schedule && schedule.last_run_at) || '');
+        return 0;
+    };
+    return [...list].sort((a, b) => compareValues(value(a), value(b)) * dir);
+}
+
+function sortGenerations(list, sort) {
+    const key = sort && sort.key;
+    if (!key) return list;
+    const dir = sort.dir === -1 ? -1 : 1;
+    const value = (generation) => {
+        if (!generation) return '';
+        if (key === 'created') return String(generation.created_at || generation.generation || '');
+        if (key === 'status') return String(generation.status || '');
+        // unindexed generations (size_bytes null) sort last ascending.
+        if (key === 'size') return generation.size_bytes == null ? Number.POSITIVE_INFINITY : Number(generation.size_bytes);
+        if (key === 'verified') return String((generation.verified && generation.verified.status) || '');
+        return 0;
+    };
+    return [...list].sort((a, b) => compareValues(value(a), value(b)) * dir);
+}
+
+function sortHistory(list, sort) {
+    const key = sort && sort.key;
+    if (!key) return list;
+    const dir = sort.dir === -1 ? -1 : 1;
+    const value = (item) => {
+        if (!item) return '';
+        if (key === 'result') return String(item.status || '');
+        if (key === 'backup') return String(item.schedule_name || item.schedule_id || '').toLowerCase();
+        // ISO-8601 — lexicographic order is chronological.
+        if (key === 'finished') return String(item.finished_at || '');
+        // runs without a recorded duration sort last ascending.
+        if (key === 'duration') return item.duration_seconds == null ? Number.POSITIVE_INFINITY : Number(item.duration_seconds);
+        return 0;
+    };
+    return [...list].sort((a, b) => compareValues(value(a), value(b)) * dir);
+}
+
 export async function render(container, ctx) {
     container.replaceChildren();
     // #170: declare the mount element as the sizing context — a named
@@ -260,6 +338,11 @@ export async function render(container, ctx) {
         form: null,
         status: null,
         lastOpId: null,
+        // #195 — client-side table sorting (package-ui standard).
+        targetSort: { key: '', dir: 1 },
+        scheduleSort: { key: '', dir: 1 },
+        generationSort: { key: '', dir: 1 },
+        historySort: { key: '', dir: 1 },
         timer: null,
         task: null,
         fatal: '',
@@ -557,11 +640,28 @@ export async function render(container, ctx) {
         return response;
     }
 
+    // ── #195 — sortable table headers (package-ui standard) ───────────────
+    // Same key toggles direction, a new key starts ascending; aria-sort
+    // follows on the <th>. Client-side only — the comparators above run over
+    // the loaded rows, a sort click never round-trips to the API.
+    const SORT_STATE = {
+        targets: () => state.targetSort,
+        schedules: () => state.scheduleSort,
+        generations: () => state.generationSort,
+        history: () => state.historySort,
+    };
+    function sortTh(table, key, label) {
+        const sortState = SORT_STATE[table]();
+        const active = sortState.key === key;
+        const aria = active ? (sortState.dir === 1 ? 'ascending' : 'descending') : 'none';
+        return `<th aria-sort="${aria}"><button class="bm-sort" type="button" data-action="table-sort" data-table="${table}" data-sort="${key}" data-testid="bm-${table}-sort-${key}">${label}</button></th>`;
+    }
+
     // ── overview ───────────────────────────────────────────────────────────
     function renderOverview() {
         notice('');
         const summary = state.overview?.summary || {};
-        const targets = state.overview?.targets || [];
+        const targets = sortTargets(state.overview?.targets || [], state.targetSort);
         const recent = state.overview?.recent || [];
         const hasProblem = summary.recent_failures || summary.recent_skips;
         const readyText = hasProblem
@@ -600,7 +700,7 @@ export async function render(container, ctx) {
                     </div>
                 </div>
                 ${targets.length ? `<div class="bm-scroll"><table class="bm-table">
-                    <thead><tr><th>Backups</th><th>Destination</th><th>Protected</th><th>Free</th><th>Status</th></tr></thead>
+                    <thead><tr>${sortTh('targets', 'backups', 'Backups')}${sortTh('targets', 'destination', 'Destination')}${sortTh('targets', 'protected', 'Protected')}${sortTh('targets', 'free', 'Free')}${sortTh('targets', 'status', 'Status')}</tr></thead>
                     <tbody>${targetRows}</tbody></table></div>`
                     : '<div class="bm-empty"><strong>No destinations yet</strong>Create a backup to start protecting data.</div>'}
             </div>
@@ -621,7 +721,7 @@ export async function render(container, ctx) {
     function renderSchedules() {
         notice('');
         if (state.form) { renderForm(); return; }
-        const rows = state.schedules.map((schedule) => `<tr>
+        const rows = sortSchedules(state.schedules, state.scheduleSort).map((schedule) => `<tr>
                 <td><strong>${esc(schedule.name)}</strong><div class="bm-muted">${schedule.type === 'docker-compose' ? '🐳 Docker projects' : '📁 Folder'} · ${retentionText(schedule.retention)}</div></td>
                 <td class="path">${esc(schedule.source)}<div class="bm-muted">→ ${esc(schedule.destination)}</div></td>
                 <td>${esc(cronText(schedule.cron))}<div class="bm-muted">next ${relTime(schedule.next_run)}</div></td>
@@ -642,7 +742,7 @@ export async function render(container, ctx) {
                 </div>
             </div>
             ${state.schedules.length ? `<div class="bm-scroll"><table class="bm-table">
-                <thead><tr><th>Backup</th><th>Source → destination</th><th>Schedule</th><th>Last run</th><th></th></tr></thead>
+                <thead><tr>${sortTh('schedules', 'name', 'Backup')}${sortTh('schedules', 'path', 'Source → destination')}${sortTh('schedules', 'schedule', 'Schedule')}${sortTh('schedules', 'last', 'Last run')}<th></th></tr></thead>
                 <tbody>${rows}</tbody></table></div>`
                 : '<div class="bm-empty"><strong>No backups yet</strong>A new backup takes three short steps: what, where, when.</div>'}
         </section>`;
@@ -807,7 +907,7 @@ export async function render(container, ctx) {
         }
         const options = state.schedules.map((schedule) => `<option value="${esc(schedule.id)}" ${schedule.id === state.restoreScheduleId ? 'selected' : ''}>${esc(schedule.name)}</option>`).join('');
         const selected = state.schedules.find((schedule) => schedule.id === state.restoreScheduleId);
-        const generations = state.generations || [];
+        const generations = sortGenerations(state.generations || [], state.generationSort);
         const rows = generations.length ? generations.map((generation) => `<tr data-gen-row="${esc(generation.generation)}">
                 <td>${esc(fmtTime(generation.created_at || generation.generation))}<div class="bm-muted">${esc(generation.generation)}</div></td>
                 <td>${badge(generation.status)}${generation.legacy ? ' <span class="bm-tag is-info">legacy</span>' : ''}</td>
@@ -850,7 +950,7 @@ export async function render(container, ctx) {
             <section class="bm-panel">
                 <h2>Generations</h2>
                 ${generations.length ? `<div class="bm-scroll"><table class="bm-table">
-                    <thead><tr><th>Created</th><th>Status</th><th>Size</th><th>Verified</th><th></th></tr></thead>
+                    <thead><tr>${sortTh('generations', 'created', 'Created')}${sortTh('generations', 'status', 'Status')}${sortTh('generations', 'size', 'Size')}${sortTh('generations', 'verified', 'Verified')}<th></th></tr></thead>
                     <tbody>${rows}</tbody></table></div>`
                     : '<div class="bm-empty"><strong>No generations yet</strong>Run the backup once, then it appears here.</div>'}
             </section>
@@ -892,10 +992,14 @@ export async function render(container, ctx) {
     }
 
     function historyTable(items, compact) {
-        if (!items || !items.length) {
+        // #195 — the Activity table (compact=false) is sortable; the compact
+        // Overview preview (≤5 rows, backend-capped) stays unsorted by design
+        // (escape hatch: fixed small list, not a data table).
+        const list = compact ? items : sortHistory(items, state.historySort);
+        if (!list || !list.length) {
             return '<div class="bm-empty"><strong>No runs recorded</strong>Activity appears here after the first backup.</div>';
         }
-        const rows = items.map((item) => `<tr>
+        const rows = list.map((item) => `<tr>
             <td>${badge(item.status)}<div class="bm-muted">${esc(item.kind || 'backup')} · ${esc(item.trigger || 'manual')}</div></td>
             <td><strong>${esc(item.schedule_name || item.schedule_id)}</strong>${compact ? '' : `<div class="bm-muted">${esc(item.generation || '')}</div>`}</td>
             <td>${relTime(item.finished_at)}<div class="bm-muted">${fmtTime(item.finished_at)}</div></td>
@@ -903,7 +1007,7 @@ export async function render(container, ctx) {
             ${compact ? '' : `<td class="path">${esc(item.error || item.remote_status || '')}</td>`}
         </tr>`).join('');
         return `<div class="bm-scroll"><table class="bm-table">
-            <thead><tr><th>Result</th><th>Backup</th><th>Finished</th><th>Duration / size</th>${compact ? '' : '<th>Details</th>'}</tr></thead>
+            <thead><tr>${compact ? '<th>Result</th><th>Backup</th><th>Finished</th><th>Duration / size</th>' : `${sortTh('history', 'result', 'Result')}${sortTh('history', 'backup', 'Backup')}${sortTh('history', 'finished', 'Finished')}${sortTh('history', 'duration', 'Duration / size')}<th>Details</th>`}</tr></thead>
             <tbody>${rows}</tbody></table></div>`;
     }
 
@@ -1027,6 +1131,17 @@ export async function render(container, ctx) {
         const scheduleId = button.dataset.id;
         try {
             if (action === 'retry') { await boot(); return; }
+            if (action === 'table-sort') {
+                // #195 — sortable headers: same key toggles direction, a new
+                // key starts ascending. Client-side only; re-render the view.
+                const sortState = SORT_STATE[button.dataset.table]?.();
+                if (!sortState) return;
+                const key = button.dataset.sort;
+                if (sortState.key === key) sortState.dir = sortState.dir === 1 ? -1 : 1;
+                else { sortState.key = key; sortState.dir = 1; }
+                renderView();
+                return;
+            }
             if (action === 'refresh') { await loadAll(); renderView(); return; }
             if (action === 'new-schedule') { state.form = { schedule: null }; setView('schedules'); return; }
             if (action === 'edit') {

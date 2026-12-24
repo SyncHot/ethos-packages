@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "backup-manager",
   "name": "EthOS Backup Manager",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Versioned backups for folders and Docker Compose projects. Dated hardlink snapshots, GFS retention, quick/deep verify, a restore wizard and optional rclone offsite replication — in a native EthOS window.",
   "icon": "🔄",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/backup-manager/icon.svg",
@@ -19,12 +19,12 @@
     "mode": "native",
     "entry": "frontend/app.js"
   },
-  "changelog": "1.0.5: window-width responsiveness (#170) — the compact shell layout now keys on the window width via a container query (@container bm-window, declared on the mount element) instead of the browser viewport, so narrowing the package window on a wide desktop switches the 218 px rail to the horizontal strip; the short-viewport (landscape phone) @media rule is kept and both share one ruleset. 1.0.4: mobile/PWA polish (#171) — safe-area insets on the shell root (notch/home indicator), ≥32 px touch targets on buttons (44 px on touch devices), compact layout now also keys on height so landscape phones (e.g. 812×375) keep the horizontal nav strip, which is scrollable with a visible scrollbar. 1.0.3: requires EthOS 2.0. 1.0.2: legacy generations show their real size and file count after indexing; unknown sizes render as — instead of 0 B. 1.0.1: the window now uses the shared AntiVirus/Domains shell — 218 px rail, text-only nav, panels, summary tiles, tables, tag pills and the same light/dark tokens. 1.0.0: first release — dated rsync hardlink snapshots, 7/4/6 GFS retention, completion manifest, quick and deep verify, cancel and queued runs, restore in place or to another folder, Docker Compose project discovery with volume/image snapshots, and rclone mirror with 30-day remote history.",
+  "changelog": "1.0.6: sortable table headers (#195) — the Destinations, Schedules, Generations and Run-history tables get .bm-sort sortable headers per the package-ui standard (ethos-cleaner .dc-sort reference) with aria-sort on the <th> and a typed focus ring; pure module-scope comparators (sortTargets/sortSchedules/sortGenerations/sortHistory) sort client-side over the loaded rows — a sort click never round-trips to the API — same key toggles direction, new key starts ascending. The compact Overview recent-activity preview (≤5 rows) and the Settings remotes list stay unsorted by design (fixed small lists). 1.0.5: window-width responsiveness (#170) — the compact shell layout now keys on the window width via a container query (@container bm-window, declared on the mount element) instead of the browser viewport, so narrowing the package window on a wide desktop switches the 218 px rail to the horizontal strip; the short-viewport (landscape phone) @media rule is kept and both share one ruleset. 1.0.4: mobile/PWA polish (#171) — safe-area insets on the shell root (notch/home indicator), ≥32 px touch targets on buttons (44 px on touch devices), compact layout now also keys on height so landscape phones (e.g. 812×375) keep the horizontal nav strip, which is scrollable with a visible scrollbar. 1.0.3: requires EthOS 2.0. 1.0.2: legacy generations show their real size and file count after indexing; unknown sizes render as — instead of 0 B. 1.0.1: the window now uses the shared AntiVirus/Domains shell — 218 px rail, text-only nav, panels, summary tiles, tables, tag pills and the same light/dark tokens. 1.0.0: first release — dated rsync hardlink snapshots, 7/4/6 GFS retention, completion manifest, quick and deep verify, cancel and queued runs, restore in place or to another folder, Docker Compose project discovery with volume/image snapshots, and rclone mirror with 30-day remote history.",
   "compose": null,
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/backup-manager/frontend/app.js",
-      "sha256": "1ee2ef9cd1cb9ffcd4e9677a47a38d818bc86df0e48b87ddcdcd19cf13ba5d27",
+      "sha256": "ef06067224aaef3c20b8b9aa6c2c4b4ddc204a86978644af230faed719c11119",
       "path": "frontend/app.js",
       "mode": 420
     },
