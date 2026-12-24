@@ -167,6 +167,8 @@ const STYLE = `
 .dm-table { width: 100%; border-collapse: collapse; font-size: 11px; }
 .dm-table th, .dm-table td { text-align: left; padding: 8px 9px; border-bottom: 1px solid var(--dm-border); vertical-align: top; }
 .dm-table th { color: var(--dm-muted); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.dm-sort { border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; padding: 0; }
+.dm-sort:focus-visible { outline: 2px solid var(--dm-accent); outline-offset: 2px; }
 .dm-table tbody tr:last-child td { border-bottom: 0; }
 .dm-table td.mono { font-family: ui-monospace, monospace; word-break: break-all; }
 .dm-table td.actions { text-align: right; white-space: nowrap; }
@@ -240,6 +242,57 @@ function certTone(days) {
     if (days === null || days === undefined) return 'muted';
     if (days < 0) return 'bad';
     return days <= 30 ? 'warn' : 'ok';
+}
+
+// The API stores domains as a list, but stay tolerant of a string so one
+// malformed record cannot break the whole table. Module scope (#197) so the
+// route sort comparator can share it.
+function domainsOf(route) {
+    const value = (route && route.domains) || [];
+    if (Array.isArray(value)) return value.filter(Boolean);
+    return String(value).split(/[,\s]+/).filter(Boolean);
+}
+
+// ── Table sorting (#197, package-ui standard) ─────────────────────────────
+// Pure client-side comparators over the loaded rows — a sort click never
+// round-trips to the API. Pattern: ethos-cleaner .dc-sort reference.
+function compareValues(a, b) {
+    return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function sortRoutes(list, sort, certDaysFor) {
+    const key = sort && sort.key;
+    if (!key) return list;
+    const dir = sort.dir === -1 ? -1 : 1;
+    const value = (route) => {
+        if (key === 'domain') return domainsOf(route).join(', ').toLowerCase();
+        if (key === 'target') return String(route.redirect_to || route.upstream || '').toLowerCase();
+        if (key === 'certificate') {
+            const days = certDaysFor ? certDaysFor(domainsOf(route)) : null;
+            return days === null || days === undefined ? Number.POSITIVE_INFINITY : Number(days);
+        }
+        if (key === 'enabled') return route.enabled === false ? 0 : 1;
+        return 0;
+    };
+    return [...list].sort((a, b) => compareValues(value(a), value(b)) * dir);
+}
+
+function sortCerts(list, sort) {
+    const key = sort && sort.key;
+    if (!key) return list;
+    const dir = sort.dir === -1 ? -1 : 1;
+    const value = (item) => {
+        if (key === 'names') return ((item && item.names) || []).join(', ').toLowerCase();
+        if (key === 'issuer') return String((item && item.issuer) || '').toLowerCase();
+        // not_after is ISO-8601 — lexicographic order is chronological.
+        if (key === 'expires') return String((item && item.not_after) || '');
+        if (key === 'status') {
+            const days = item && item.days_left;
+            return days === null || days === undefined ? Number.POSITIVE_INFINITY : Number(days);
+        }
+        return 0;
+    };
+    return [...list].sort((a, b) => compareValues(value(a), value(b)) * dir);
 }
 
 export function render(container, ctx) {
@@ -389,7 +442,14 @@ export function render(container, ctx) {
                 <section class="dm-panel">
                     <div class="dm-scroll" data-routes-box hidden>
                         <table class="dm-table" data-testid="dm-routes-table">
-                            <thead><tr><th>Domain</th><th>Target</th><th>Options</th><th>Certificate</th><th>On</th><th style="text-align:right;">Actions</th></tr></thead>
+                            <thead><tr>
+                                <th aria-sort="none"><button class="dm-sort" type="button" data-action="table-sort" data-table="routes" data-sort="domain" data-testid="dm-routes-sort-domain">Domain</button></th>
+                                <th aria-sort="none"><button class="dm-sort" type="button" data-action="table-sort" data-table="routes" data-sort="target" data-testid="dm-routes-sort-target">Target</button></th>
+                                <th>Options</th>
+                                <th aria-sort="none"><button class="dm-sort" type="button" data-action="table-sort" data-table="routes" data-sort="certificate" data-testid="dm-routes-sort-certificate">Certificate</button></th>
+                                <th aria-sort="none"><button class="dm-sort" type="button" data-action="table-sort" data-table="routes" data-sort="enabled" data-testid="dm-routes-sort-enabled">On</button></th>
+                                <th style="text-align:right;">Actions</th>
+                            </tr></thead>
                             <tbody data-route-rows></tbody>
                         </table>
                     </div>
@@ -413,7 +473,12 @@ export function render(container, ctx) {
                     </div>
                     <div class="dm-scroll" data-certs-box hidden>
                         <table class="dm-table" data-testid="dm-certs-table">
-                            <thead><tr><th>Names</th><th>Issuer</th><th>Expires</th><th>Status</th></tr></thead>
+                            <thead><tr>
+                                <th aria-sort="none"><button class="dm-sort" type="button" data-action="table-sort" data-table="certs" data-sort="names" data-testid="dm-certs-sort-names">Names</button></th>
+                                <th aria-sort="none"><button class="dm-sort" type="button" data-action="table-sort" data-table="certs" data-sort="issuer" data-testid="dm-certs-sort-issuer">Issuer</button></th>
+                                <th aria-sort="none"><button class="dm-sort" type="button" data-action="table-sort" data-table="certs" data-sort="expires" data-testid="dm-certs-sort-expires">Expires</button></th>
+                                <th aria-sort="none"><button class="dm-sort" type="button" data-action="table-sort" data-table="certs" data-sort="status" data-testid="dm-certs-sort-status">Status</button></th>
+                            </tr></thead>
                             <tbody data-cert-rows></tbody>
                         </table>
                     </div>
@@ -542,6 +607,9 @@ export function render(container, ctx) {
         notice: null,
         dns: '',
         logLimit: 120,
+        // #197 — client-side table sorting (package-ui standard).
+        routeSort: { key: '', dir: 1 },
+        certSort: { key: '', dir: 1 },
     };
 
     // ── Plumbing ────────────────────────────────────────────────────────────
@@ -586,14 +654,6 @@ export function render(container, ctx) {
 
     function certFor(domains) {
         return certs().find((item) => (item.names || []).some((name) => domains.includes(name))) || null;
-    }
-
-    // The API stores domains as a list, but stay tolerant of a string so one
-    // malformed record cannot break the whole table.
-    function domainsOf(route) {
-        const value = (route && route.domains) || [];
-        if (Array.isArray(value)) return value.filter(Boolean);
-        return String(value).split(/[,\s]+/).filter(Boolean);
     }
 
     function routeFlags(route) {
@@ -664,7 +724,10 @@ export function render(container, ctx) {
     }
 
     function renderRoutes() {
-        const list = routes();
+        const list = sortRoutes(routes(), state.routeSort, (names) => {
+            const cert = certFor(names);
+            return cert ? cert.days_left : null;
+        });
         routesEmpty.hidden = list.length > 0;
         routesBox.hidden = list.length === 0;
         if (!list.length) return;
@@ -707,7 +770,7 @@ export function render(container, ctx) {
     }
 
     function renderCertificates() {
-        const items = certs();
+        const items = sortCerts(certs(), state.certSort);
         const expiring = items.filter((item) => (item.days_left ?? 999) >= 0 && (item.days_left ?? 999) <= 30).length;
         const expired = items.filter((item) => (item.days_left ?? 0) < 0).length;
         $('[data-cert-total]').textContent = String(items.length);
@@ -980,6 +1043,29 @@ export function render(container, ctx) {
             logOut.textContent = proxyError(err);
         }
     }
+
+    // #197 — sortable table headers: same key toggles direction, a new key
+    // starts ascending; aria-sort follows on the <th>. Client-side only.
+    function updateSortHeaders() {
+        $$('[data-action="table-sort"]').forEach((button) => {
+            const th = button.closest('th');
+            if (!th) return;
+            const sortState = button.dataset.table === 'certs' ? state.certSort : state.routeSort;
+            const active = sortState.key === button.dataset.sort;
+            th.setAttribute('aria-sort', active ? (sortState.dir === 1 ? 'ascending' : 'descending') : 'none');
+        });
+    }
+
+    $$('[data-action="table-sort"]').forEach((button) => button.addEventListener('click', () => {
+        const isCerts = button.dataset.table === 'certs';
+        const sortState = isCerts ? state.certSort : state.routeSort;
+        const key = button.dataset.sort;
+        if (sortState.key === key) sortState.dir = sortState.dir === 1 ? -1 : 1;
+        else { sortState.key = key; sortState.dir = 1; }
+        updateSortHeaders();
+        if (isCerts) renderCertificates();
+        else renderRoutes();
+    }));
 
     $$('[data-action="dns"]').forEach((button) => button.addEventListener('click', runDns));
     dnsInput.addEventListener('keydown', (event) => {
