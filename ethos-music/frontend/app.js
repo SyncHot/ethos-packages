@@ -311,6 +311,7 @@ input[type=range].em-range::-moz-range-thumb{width:12px;height:12px;border-radiu
 .em-searchfield:focus-visible,.em-dialog input[type=text]:focus-visible,.em-settings-inputrow input[type=text]:focus-visible{outline:2px solid ${C.green};outline-offset:2px}
 input[type=range].em-range:focus-visible{outline:2px solid ${C.green};outline-offset:4px}
 .em-root input:focus-visible,.em-menu input:focus-visible{outline:2px solid ${C.green};outline-offset:2px}
+@media (prefers-reduced-motion: reduce) { .em-root *, .em-menu * { transition: none !important; animation: none !important; } }
 `;
     document.head.appendChild(st);
 }

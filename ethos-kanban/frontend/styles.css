@@ -43,3 +43,9 @@
      * overridden here — the functional accents above are theme-independent
      * and inherited from the light block (ethos-packages#130). */
 }
+
+/* Reduced motion (ethos-packages#186): honour the user preference — kill entry
+   animations/transitions everywhere inside the board and the shared modal. */
+@media (prefers-reduced-motion: reduce) {
+    .kb-root *, .kb-modal * { transition: none !important; animation: none !important; }
+}

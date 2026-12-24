@@ -452,3 +452,8 @@
     .ps-tile-info{opacity:1;transform:none;}
     .ps-tile-shade{opacity:.5;}
 }
+/* Reduced motion (ethos-packages#186): the lightbox renders on document.body,
+   outside .ps-app, so both roots are covered. */
+@media (prefers-reduced-motion: reduce){
+    .ps-app *, #ps-lightbox *{transition:none !important;animation:none !important;}
+}

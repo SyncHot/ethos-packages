@@ -224,6 +224,7 @@ const STYLE = `
     .dk-main { padding: 16px; }
     .dk-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (prefers-reduced-motion: reduce) { .dk-root * { transition: none !important; animation: none !important; } }
 `;
 
 function _ensureStyles() {
