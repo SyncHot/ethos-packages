@@ -19,6 +19,18 @@ services:
       # in the data folder stay owned by whoever runs the NAS.
       PLEX_UID: "${ETHOS_SERVICE_UID:-1000}"
       PLEX_GID: "${ETHOS_SERVICE_GID:-1000}"
+      # HONESTY NOTE (ethos-packages#206, audit #160; follows the homeassistant#94
+      # precedent): the official plexinc/pms-docker image does not document PUID/PGID
+      # support, so treat these as lint-recognised service-identity markers only — do
+      # not rely on them changing file ownership. The container may write /config
+      # root-owned; packages backups still read it because EthOS grants a default ACL
+      # on the package data folder at install time. A compose `user:` was tested and
+      # rejected for homeassistant (#94): it works on a fresh install but breaks
+      # existing installs whose config is root-owned (EthOS is not root and cannot
+      # chown them). Folders created 0700 before the ACL existed need the setfacl
+      # remedy in README §Backups.
+      PUID: "${ETHOS_SERVICE_UID:-1000}"
+      PGID: "${ETHOS_SERVICE_GID:-1000}"
       # Only meaningful with the NVIDIA container runtime, which EthOS injects
       # into docker-compose.override.yml when the host really has it. Inert
       # otherwise, so the same signed file works on every NAS.

@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-25T11:57:01+00:00",
+  "generated_at": "2026-12-25T12:04:49+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -849,7 +849,7 @@
     {
       "id": "jellyfin",
       "name": "Jellyfin",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "description": "Free media server for your NAS: movies, series, music and photos with posters, subtitles and Chromecast. Hardware transcoding uses the NAS's Intel/AMD GPU (VAAPI/QuickSync) or an NVIDIA card when EthOS can pass one through, so 4K playback stays smooth without pinning the CPU. Data lives in a package folder that survives updates. Note: Jellyfin has no login until its first-run setup wizard is completed — during that window anyone on your LAN can open http://<nas>:8094 and claim the admin account first-come-first-served, so finish the wizard right after installing or do not expose port 8094.",
       "icon": "🎬",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/jellyfin/icon.svg",
@@ -869,10 +869,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.3: install-dialog caveat — Jellyfin is open to the LAN without a login until the first-run setup wizard completes, so any device can claim the admin account during that window; finish the setup or do not expose port 8094. 1.0.2: catalog icon moved to the 256 px package-icon template. 1.0.1: UI on host port 8094 (8096/8098 belong to other packages) and the icon ships in files[]. 1.0.0: first release — Jellyfin 10.11.11, data folder that survives updates, read-only media, VAAPI/QuickSync via /dev/dri and NVENC, CPU fallback without a GPU.",
+      "changelog": "1.0.4: documented the backup identity — the official Jellyfin image runs as root and does not honour PUID/PGID, so compose gains lint-recognised PUID/PGID markers (no-op on this image) and a README Backups section with the setfacl remedy, keeping the data folder readable by the ethos-nas packages backup (audit #160, ethos-packages#206). 1.0.3: install-dialog caveat — Jellyfin is open to the LAN without a login until the first-run setup wizard completes, so any device can claim the admin account during that window; finish the setup or do not expose port 8094. 1.0.2: catalog icon moved to the 256 px package-icon template. 1.0.1: UI on host port 8094 (8096/8098 belong to other packages) and the icon ships in files[]. 1.0.0: first release — Jellyfin 10.11.11, data folder that survives updates, read-only media, VAAPI/QuickSync via /dev/dri and NVENC, CPU fallback without a GPU.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/jellyfin/manifest.json",
-      "manifest_sha256": "0e14df1c7d449771f7abd37f6077878160e0097b542453012463ec685d46a804",
-      "size_bytes": 2592
+      "manifest_sha256": "8914126d4898c57e114e93df305ca7c11b087b2ade1c28e89303bb2fa7b404d6",
+      "size_bytes": 3541
     },
     {
       "id": "lidarr",
@@ -929,7 +929,7 @@
     {
       "id": "plex",
       "name": "Plex Media Server",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "description": "Plex for the NAS: films, series, music and photos with rich metadata, apps on every TV and phone, and hardware transcoding on the host GPU (Intel/AMD Quick Sync via /dev/dri, NVIDIA when the Docker nvidia runtime is configured). The library is mounted read-only from the shares and the database lives in a package folder that survives updates. Note: the bundled ALLOWED_NETWORKS default lets any device on your LAN or Docker networks use Plex without a login until you claim the server and clear that field.",
       "icon": "▶️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/plex/icon.svg",
@@ -949,10 +949,10 @@
         "docker"
       ],
       "screenshots": [],
-      "changelog": "1.0.5: the claim-token setting is a masked password field — the stored token is never shown and an empty field keeps the stored value. 1.0.4: install-dialog caveat — the bundled ALLOWED_NETWORKS default allows LAN access without a Plex login until the server is claimed. 1.0.3: catalog icon moved to the 256 px package-icon template (rounded-square background). 1.0.2: ALLOWED_NETWORKS setting (LAN + Docker ranges) so the claim/setup wizard can be reached without host networking, transcode scratch on its own volume, and a claim-token walkthrough. 1.0.1: the icon ships in files[]. 1.0.0: first release — Plex Media Server 1.43.5, data folder that survives updates, read-only media, VAAPI/QuickSync via /dev/dri and NVENC, CPU fallback without a GPU.",
+      "changelog": "1.0.6: documented the backup identity — the official Plex image does not document PUID/PGID support, so compose gains lint-recognised PUID/PGID markers (not relied on for ownership) and a README Backups section with the setfacl remedy, keeping the data folder readable by the ethos-nas packages backup (audit #160, ethos-packages#206). 1.0.5: the claim-token setting is a masked password field — the stored token is never shown and an empty field keeps the stored value. 1.0.4: install-dialog caveat — the bundled ALLOWED_NETWORKS default allows LAN access without a Plex login until the server is claimed. 1.0.3: catalog icon moved to the 256 px package-icon template (rounded-square background). 1.0.2: ALLOWED_NETWORKS setting (LAN + Docker ranges) so the claim/setup wizard can be reached without host networking, transcode scratch on its own volume, and a claim-token walkthrough. 1.0.1: the icon ships in files[]. 1.0.0: first release — Plex Media Server 1.43.5, data folder that survives updates, read-only media, VAAPI/QuickSync via /dev/dri and NVENC, CPU fallback without a GPU.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/plex/manifest.json",
-      "manifest_sha256": "ec5ef5765058a78ea7dd201dc6464e75f343c5e5577987c1227baca539b798fe",
-      "size_bytes": 3029
+      "manifest_sha256": "785c54d28b674aeea1e49de9f74e71b9513aae91ac63c5c0e6aa78596633148a",
+      "size_bytes": 3903
     },
     {
       "id": "task-scheduler",

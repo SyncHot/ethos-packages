@@ -1,69 +1,46 @@
 # Jellyfin
 
 Free media server for the NAS — movies, series, music and photos with posters, subtitles and
-hardware transcoding. Runs upstream `jellyfin/jellyfin` (pinned 10.11.11) in an EthOS package; the
-web UI opens in a browser tab (Jellyfin refuses to be framed).
+Chromecast. Runs the **official** `jellyfin/jellyfin` container (pinned) in an EthOS package; the
+web UI opens in a browser tab on host port **8094** (Jellyfin refuses to be framed).
 
-## What you get
+## Backups
 
-- **Library from the shares.** `/home`, `/mnt` and `/media` are mounted **read-only** at
-  `/media/home`, `/media/mnt`, `/media/media` — add those paths in Jellyfin's library setup.
-- **Config in a folder you choose.** Installed → Settings → data folder; it survives updates and a
-  reinstall (unless you tick “delete package data” on uninstall).
-- **Transcode scratch** on a named volume (`jellyfin-cache`), so it never fills the config folder.
-- Web UI and API on host port **8094** (`ui.expose: lan`, Jellyfin's own login). Jellyfin still
-  listens on 8096 *inside* the container; only the host side moves, because 8096–8100 are already
-  declared by other EthOS packages (Music engine, Media enhance, Kanban, Sticky Notes, Velvet).
+EthOS packages backups (`type: "packages"`) rsync this package's data folder as the `ethos-nas`
+service user. **The container runs as root** — the official Jellyfin image does not honour
+`PUID`/`PGID` (a LinuxServer.io convention; same situation as homeassistant, ethos-packages#94) —
+so everything it writes under `/config` is **root-owned**. The backup still reads it because EthOS
+grants a default ACL on the package data folder at install time. A compose `user:` was tested and
+rejected for homeassistant (#94): it works on a fresh install but breaks existing installs, whose
+root-owned config files the non-root EthOS service cannot chown.
 
-## Hardware transcoding
-
-The package declares `capabilities: ["compose", "dri", "nvidia"]`. EthOS probes the host and, only
-when a GPU is actually usable, writes the devices into the package's
-`docker-compose.override.yml`:
-
-```yaml
-devices: ["/dev/dri/renderD128"]
-group_add: ["990", "44"]        # the host's render/video group ids
-```
-
-NVENC additionally gets `runtime: nvidia` + a GPU reservation when `docker info` advertises the
-`nvidia` runtime. Without a GPU nothing is injected — the package still installs and transcodes on
-the CPU, just slower.
-
-Enable it in **Jellyfin → Dashboard → Playback → Transcoding**: pick `VAAPI` (Intel/AMD) or
-`NVIDIA NVENC`, and keep “Enable hardware decoding” on for H.264/HEVC. If the dashboard does not
-list a hardware type, check:
+**Installs whose data folder predates the ACL** (or where Jellyfin created a sub-folder with
+`0700`) are not readable by the backup service: `rsync` exits 23 and the package is **skipped**
+from the packages backup instead of failing the whole run. Grant the service user read access once,
+after the first start:
 
 ```bash
-# Host: is the render node there and can the EthOS account open it?
-ls -l /dev/dri; groups ethos-nas          # expect render + video; otherwise:
-sudo usermod -aG render,video ethos-nas && sudo systemctl restart ethos-nas
-
-# Container: does Jellyfin see the GPU?
-docker exec ethos-jellyfin /usr/lib/jellyfin-ffmpeg/vainfo
+sudo setfacl -m u:ethos-nas:rX <data folder>
 ```
 
-After installing a driver or joining the group, press **Repair ports & devices** in the package's
-detail dialog (or Stop → Start) — the devices are re-detected on every start.
-
-## Notes and limits
-
-- **No host networking** (EthOS policy), so client auto-discovery and DLNA are unavailable. Add the
-  server by address in the Jellyfin app: `http://<nas>:8094`.
-- The port has **no EthOS login**: Jellyfin authenticates its own users. Keep the NAS on a trusted
-  network and do not forward port 8094 from the internet.
-- Firmware/driver installation is the operator's job. EthOS only detects what is already there.
-- 3 GB memory, 3 CPUs and 1024 processes are the container caps; the package cannot take the NAS down
-  with a runaway scan.
+The mask is what blocks access — if `getfacl` shows `user:ethos-nas:rwx #effective:---`, widen it
+with `sudo setfacl -m m::rX <data folder>`. Never "fix" this with a group chmod: on an ACL'd
+directory the group bits are the mask, and `chmod g-w` strips the service user's access.
+Sub-folders created with `0700` before the ACL existed need the same entry
+(`sudo setfacl -R -m u:ethos-nas:rX <data folder>`), or re-create them after the ACL is in place.
+Verify with `sudo -u ethos-nas test -r <data folder> && echo ok`, then run a packages backup and
+check the history row for jellyfin. Because the container runs as root, **all** files it creates
+stay root-owned — the folder ACL (above) is what keeps them backup-readable, so re-apply it if a
+data folder is ever recreated without EthOS's install-time ACL.
 
 ## Changelog
 
-- **1.0.3** — install-dialog caveat: Jellyfin is open to the LAN without a login until the first-run
-  setup wizard completes, so any device can claim the admin account during that window; finish the
-  setup right after installing or do not expose port 8094.
+- **1.0.4** — documented the backup identity: compose `PUID`/`PGID` markers (recognised by
+  `ethos-pack lint`, no-op on this image) and this README's Backups section with the `setfacl`
+  remedy, so the packages backup can read the data folder (audit #160, ethos-packages#206).
+- **1.0.3** — install-dialog caveat: Jellyfin is open to the LAN without a login until the
+  first-run setup wizard completes.
 - **1.0.2** — catalog icon moved to the 256 px package-icon template.
-- **1.0.1** — UI moved to host port 8094 (8096–8100 belong to other packages) and the icon now
-  ships in `files[]`.
-- **1.0.0** — first release: Jellyfin 10.11.11 pinned, config folder that survives updates, read-only
-  media from `/home`, `/mnt` and `/media`, VAAPI/QuickSync via `/dev/dri` and NVENC via the Docker
-  nvidia runtime, CPU fallback when no GPU is available.
+- **1.0.1** — UI on host port 8094 and the icon ships in `files[]`.
+- **1.0.0** — first release: Jellyfin 10.11.11, data folder that survives updates, read-only
+  media, VAAPI/QuickSync via `/dev/dri` and NVENC.

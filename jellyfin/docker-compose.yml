@@ -6,6 +6,19 @@ services:
     environment:
       # Chosen in the Package Center install dialog (Installed → Settings later).
       TZ: "${TZ:-Europe/Warsaw}"
+      # HONESTY NOTE (ethos-packages#206, audit #160; follows the homeassistant#94
+      # precedent): the official jellyfin/jellyfin image runs as root and does not
+      # honour PUID/PGID — that is a LinuxServer.io convention. The container keeps
+      # writing /config root-owned; packages backups still read it because EthOS
+      # grants a default ACL on the package data folder at install time. A compose
+      # `user:` was tested and rejected for homeassistant (#94): it works on a fresh
+      # install but breaks existing installs whose config is root-owned (EthOS is not
+      # root and cannot chown them). The vars are kept because `ethos-pack lint`
+      # recognises them as the service identity; do not rely on them changing file
+      # ownership. Folders created 0700 before the ACL existed need the setfacl
+      # remedy in README §Backups.
+      PUID: "${ETHOS_SERVICE_UID:-1000}"
+      PGID: "${ETHOS_SERVICE_GID:-1000}"
       # Only meaningful with the NVIDIA container runtime, which EthOS injects
       # into docker-compose.override.yml when the host really has it. Inert
       # otherwise, so the same signed file works on every NAS.
