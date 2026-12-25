@@ -929,18 +929,25 @@ export function render(container, ctx) {
                 renderResults(mergeResults(merged, data));
             }
             const threats = merged.infected.length;
+            const errorCount = merged.errors.length;
+            // A scan that finished with errors is not a plain success: surface the
+            // error count in the status line (warn styling) and raise a toast (#275).
             setStatus(threats
                 ? `${label} finished: ${threats} threat${threats === 1 ? '' : 's'} found.`
-                : `${label} finished: ${merged.clean} clean file${merged.clean === 1 ? '' : 's'} checked${merged.skipped ? `, ${merged.skipped} skipped` : ''}.`,
-                threats ? 'error' : '');
+                : `${label} finished: ${merged.clean} clean file${merged.clean === 1 ? '' : 's'} checked`
+                    + `${merged.skipped ? `, ${merged.skipped} skipped` : ''}`
+                    + `${errorCount ? `, ${errorCount} error${errorCount === 1 ? '' : 's'}` : ''}.`,
+                threats ? 'error' : (errorCount ? 'warn' : ''));
             task?.finish('done', {
                 percent: 100,
                 detail: threats
                     ? `${threats} threat${threats === 1 ? '' : 's'} found`
-                    : `${merged.clean} clean, ${merged.skipped} skipped`,
+                    : `${merged.clean} clean, ${merged.skipped} skipped${errorCount ? `, ${errorCount} error${errorCount === 1 ? '' : 's'}` : ''}`,
             });
             if (threats) {
                 notify(`AntiVirus: ${threats} threat${threats === 1 ? '' : 's'} found`, 'error');
+            } else if (errorCount) {
+                notify(`AntiVirus: ${label.toLowerCase()} finished with ${errorCount} error${errorCount === 1 ? '' : 's'}`, 'warning');
             }
             await Promise.all([loadStatus(), loadLogs(), loadQuarantine()]);
         } catch (err) {
