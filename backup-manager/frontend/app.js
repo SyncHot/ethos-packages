@@ -977,11 +977,12 @@ export async function render(container, ctx) {
         notice('');
         if (state.form) { renderForm(); return; }
         const rows = sortSchedules(state.schedules, state.scheduleSort).map((schedule) => `<tr>
-                <td><strong>${esc(schedule.name)}</strong><div class="bm-muted">${schedule.type === 'docker-compose' ? '🐳 Docker projects' : '📁 Folder'} · ${retentionText(schedule.retention)}</div></td>
+                <td><strong>${esc(schedule.name)}</strong>${schedule.enabled === false ? ' <span class="bm-tag" data-testid="bm-schedule-disabled">disabled</span>' : ''}<div class="bm-muted">${schedule.type === 'docker-compose' ? '🐳 Docker projects' : '📁 Folder'} · ${retentionText(schedule.retention)}</div></td>
                 <td class="path">${esc(schedule.source)}<div class="bm-muted">→ ${esc(schedule.destination)}</div></td>
                 <td>${esc(cronText(schedule.cron))}<div class="bm-muted">next ${relTime(schedule.next_run)}</div></td>
                 <td>${badge(schedule.last_status || 'never')}<div class="bm-muted">${relTime(schedule.last_run_at)}</div></td>
                 <td class="actions"><div class="bm-row" style="justify-content:flex-end">
+                    <button class="bm-btn small" type="button" data-action="toggle-schedule" data-id="${esc(schedule.id)}" data-testid="bm-toggle-${esc(schedule.id)}" aria-label="${schedule.enabled === false ? 'Enable' : 'Disable'} ${esc(schedule.name)}">${schedule.enabled === false ? 'Enable' : 'Disable'}</button>
                     <button class="bm-btn small" type="button" data-action="run" data-id="${esc(schedule.id)}">Run</button>
                     <button class="bm-btn small" type="button" data-action="gens" data-id="${esc(schedule.id)}">Restore</button>
                     <button class="bm-btn small" type="button" data-action="edit" data-id="${esc(schedule.id)}" aria-label="Edit ${esc(schedule.name)}">Edit</button>
@@ -1099,8 +1100,12 @@ export async function render(container, ctx) {
         const cron = preset === 'custom' ? ($('#bm-cron-custom')?.value.trim() || '') : preset;
         const projectsText = $('#bm-projects')?.value.trim() || '';
         const excludeText = $('#bm-exclude')?.value.trim() || '';
+        // #240 — editing a plan must never silently flip its enabled state:
+        // keep the stored value (new plans start enabled).
+        const existingSchedule = state.form?.schedule;
         return {
-            name, type, source, destination, cron, enabled: true,
+            name, type, source, destination, cron,
+            enabled: existingSchedule ? existingSchedule.enabled !== false : true,
             remote: {
                 enabled: Boolean($('#bm-remote-enabled')?.checked),
                 remote: $('#bm-remote-name')?.value.trim() || '',
@@ -1430,7 +1435,11 @@ export async function render(container, ctx) {
                 created_at: new Date().toISOString(),
             });
             added += 1;
-            try { ctx.notifications?.emit?.({ kind: 'backup-alert', title: alert.title, message: alert.message }); } catch { /* older cores without emit */ }
+            // #240 — the core NotificationIn.kind is a Literal (success/error/
+            // warning/info); 'backup-alert' was rejected with 422, so alerts
+            // never reached the Notification Center. The alert type stays in
+            // the panel's own history; the center gets a valid kind.
+            try { ctx.notifications?.emit?.({ kind: 'warning', title: alert.title, message: alert.message }); } catch { /* older cores without emit */ }
             try { ctx.log?.('warn', `Backup alert recorded: ${alert.title} — ${alert.message}`); } catch { /* best effort */ }
         }
         if (added) {
@@ -1732,6 +1741,23 @@ export async function render(container, ctx) {
             }
             if (action === 'cancel-form') { state.form = null; renderView(); return; }
             if (action === 'save-schedule') { await saveSchedule(); return; }
+            if (action === 'toggle-schedule') {
+                // #240 — enable/disable a snapshot plan without deleting it.
+                // The core scheduler skips schedules with enabled=false; the
+                // plan (path + cron + retention) stays in the store either way.
+                const schedule = state.schedules.find((item) => item.id === scheduleId);
+                if (!schedule) return;
+                const nextEnabled = schedule.enabled === false;
+                await api(`/schedules/${encodeURIComponent(scheduleId)}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ enabled: nextEnabled }),
+                });
+                await loadAll();
+                renderView();
+                notify(nextEnabled ? 'Backup schedule enabled' : 'Backup schedule disabled', 'success');
+                return;
+            }
             if (action === 'run') {
                 await runOperation(`/schedules/${encodeURIComponent(scheduleId)}/run`);
                 notify('Backup queued', 'success');

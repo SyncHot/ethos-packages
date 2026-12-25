@@ -5,8 +5,20 @@ EthOS Package Center app.
 
 - **Dated generations** — every run is a point-in-time snapshot built with
   `rsync --link-dest`, so unchanged files are hardlinks (cheap incrementals).
-- **GFS retention** — default 7 daily / 4 weekly / 6 monthly, pruned only after
-  a newer complete generation exists.
+- **Snapshot plans with per-plan retention** — every backup schedule is a
+  standalone snapshot plan (source path + cron interval + retention
+  `keep_last` / `keep_daily` / `keep_weekly` / `keep_monthly`), created under
+  *Schedules* → *+ New backup* and persisted in the EthOS backup store, so a
+  plan survives a restart. The core scheduler fires each plan on its cron
+  (missed runs are caught up once after startup) and creates a new dated
+  generation visible in the *Restore* list; pruning keeps the newest
+  generation plus the configured daily/weekly/monthly buckets (default
+  7 daily / 4 weekly / 6 monthly) and only prunes after a newer complete
+  generation exists.
+- **Enable / disable a plan** — every schedule row carries a *Disable* /
+  *Enable* toggle: a disabled plan stops firing on its cron but keeps its
+  path, cron and retention in the store (and can still be snapshotted on
+  demand with *Run*). Editing a plan never silently re-enables it.
 - **Completion manifest + verify** — a killed run never looks complete; quick
   (size/mtime) verify runs after each backup, deep (checksum) verify on demand.
 - **Queue and cancel** — one operation at a time, additional runs are queued,
@@ -31,7 +43,7 @@ EthOS Package Center app.
   generation age in days, min free space in GB) are configurable in the view;
   a breach is recorded once per day per schedule in the panel's *Alert history*
   and pushed to the global Notification Center (`ctx.notifications.emit`,
-  `kind: backup-alert`). *Copy status JSON* exports the computed status object
+  `kind: warning`). *Copy status JSON* exports the computed status object
   for monitors/debugging.
 - **SSH snapshot replication** — replicate any dated generation to a remote NAS
   over `rsync`/SSH (the DSM *Snapshot Replication* / QNAP *HBS* offsite step).

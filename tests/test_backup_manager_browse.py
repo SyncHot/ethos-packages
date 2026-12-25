@@ -251,8 +251,8 @@ class StaticUiGuardsTest(unittest.TestCase):
         self.assertIn("/api/snapshots/restore-file", self.readme)
 
     def test_manifest_version_bumped_with_changelog(self):
-        self.assertEqual(MANIFEST["version"], "1.2.0")
-        self.assertIn("1.2.0:", MANIFEST["changelog"])
+        self.assertEqual(MANIFEST["version"], "1.2.1")
+        self.assertIn("1.2.1:", MANIFEST["changelog"])
         self.assertIn("#242", MANIFEST["changelog"].split("1.1.0:")[0])
 
 
