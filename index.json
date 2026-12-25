@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-25T19:30:40+00:00",
+  "generated_at": "2026-12-25T19:43:56+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -61,8 +61,8 @@
     {
       "id": "cancer-fighter",
       "name": "Franek Cancer Killer",
-      "version": "1.0.0",
-      "description": "A tiny canvas arcade game: steer Franek around the board with arrow keys, WASD or a touch joystick. Opens directly in an EthOS window. No container, no port.",
+      "version": "1.1.0",
+      "description": "Canvas platformer: help Franek travel through three organs, collect leukocytes, stomp or attack tumours and grab power-ups. Opens directly in an EthOS window. No container, no port.",
       "icon": "🎮",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/cancer-fighter/icon.svg",
       "category": "games",
@@ -75,10 +75,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.0.0: initial release — Franek cancer killer as a native EthOS window (built snapshot of marcin/fighting-cancer); keyboard, WASD and touch joystick input.",
+      "changelog": "1.1.0: rebuilt from marcin/fighting-cancer @ 3d98402 — pixel-art atlas renderer with organ parallax, three-organ platformer levels (physics, jump, checkpoints, combo), three tumour enemy types with stomp/attack combat and hearts, three power-ups (szczepionka, tarcza, super leukocyt), procedural WebAudio SFX with mute (M), keyboard + touch controls. 1.0.0: initial release as a native EthOS window.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/cancer-fighter/manifest.json",
-      "manifest_sha256": "35619c718b0c26237f9fd877c4e3fd26bd49003fd10bda4d4afefee48870c75e",
-      "size_bytes": 11370
+      "manifest_sha256": "343a48dc63057412ea84d78baa60a3aa1a30ad7b46d888d377a563e6796c0937",
+      "size_bytes": 51564
     },
     {
       "id": "domains",
