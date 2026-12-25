@@ -72,6 +72,13 @@ repo.pub            publisher public key (private key never committed)
   .venv/bin/python scripts/ethos-pack verify --repo ~/apps/compose/ethos-packages \
     --pub ~/apps/compose/ethos-packages/repo.pub
   ```
+- **Trusted sources (`trusted_sources.json`, #227).** The repo-level validator
+  (`.github/scripts/validate_repo.py`, run by CI) verifies `index.json` against the
+  allowlist in `trusted_sources.json`: the source URL must be listed and the signature
+  must verify with the public key registered for it — an unlisted source or a key
+  mismatch fails validation. `repo.pub` must stay in sync with the listed key.
+  After `ethos-pack rotate`, update the `pubkey` in `trusted_sources.json` in the same
+  commit as `repo.pub`. Guard: `tests/test_trusted_sources.py`.
 - **Images are pinned and services restart.** `ethos-pack lint` (and the repo CI) fails on `:latest`,
   `:stable`, `:edge`, any tag without a version number, an untagged image, or a compose service
   without a `restart:` policy. Add a `healthcheck:` whenever the image makes one possible — it is a

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Validate the signed package repository without the EthOS core.
 
-Checks the detached Ed25519 signature, the manifest <-> index hash chain, the
+Checks the detached Ed25519 signature against the trusted-source allowlist
+(`trusted_sources.json`, #227), the manifest <-> index hash chain, the
 manifest identity rules and the icon contract from `.github/skills/package-icon`.
 Run locally with `python .github/scripts/validate_repo.py`; CI runs the same file.
 """
@@ -34,14 +35,67 @@ def fail(where: str, message: str) -> None:
     errors.append(f"{where}: {message}")
 
 
+TRUSTED_SOURCES_FILE = "trusted_sources.json"
+
+
+def load_trusted_sources(sources_path: Path | None = None) -> list[dict]:
+    """The trusted-source allowlist: a list of {url, pubkey} entries (#227)."""
+    path = sources_path or (ROOT / TRUSTED_SOURCES_FILE)
+    if not path.is_file():
+        return []
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return []
+    sources = doc.get("sources")
+    if not isinstance(sources, list):
+        return []
+    return [entry for entry in sources if isinstance(entry, dict)]
+
+
+def trusted_entry(source_url: str, sources_path: Path | None = None) -> dict | None:
+    """The allowlist entry for *source_url* (trailing slash insensitive)."""
+    normalized = str(source_url).rstrip("/")
+    return next((entry for entry in load_trusted_sources(sources_path)
+                 if str(entry.get("url", "")).rstrip("/") == normalized), None)
+
+
+def check_trusted_source(source_url: str, index_bytes: bytes, signature: bytes,
+                         sources_path: Path | None = None) -> str | None:
+    """Reject an index.json whose source is not allowlisted or whose signature
+    does not verify with the public key listed for that source (#227).
+
+    Returns None when the source is trusted and the signature matches, else an
+    error message describing the rejection. Pure function: tests drive both
+    rejection paths with throwaway keypairs."""
+    entry = trusted_entry(source_url, sources_path)
+    if entry is None:
+        return f"index source {source_url} is not listed in {TRUSTED_SOURCES_FILE}"
+    try:
+        public = Ed25519PublicKey.from_public_bytes(
+            base64.b64decode(str(entry.get("pubkey", "")), validate=True))
+        public.verify(signature, index_bytes)
+    except Exception as exc:  # noqa: BLE001 - report the verification failure
+        return f"signature does not match the trusted key for {source_url}: {exc}"
+    return None
+
+
 def verify_signature() -> dict:
     index_bytes = (ROOT / "index.json").read_bytes()
     signature = base64.b64decode((ROOT / "index.json.sig").read_text().strip())
-    public = Ed25519PublicKey.from_public_bytes(base64.b64decode((ROOT / "repo.pub").read_text().strip()))
-    try:
-        public.verify(signature, index_bytes)
-    except Exception as exc:  # noqa: BLE001 - report the verification failure
-        fail("index.json.sig", f"signature does not verify: {exc}")
+    source_url = f"{BASE_URL}/index.json"
+    rejection = check_trusted_source(source_url, index_bytes, signature)
+    if rejection:
+        fail("trusted-sources", rejection)
+    else:
+        # repo.pub is what pinned clients verify against; it must agree with
+        # the trusted key for this source or clients reject the repository.
+        entry = trusted_entry(source_url)
+        pub_path = ROOT / "repo.pub"
+        if entry and pub_path.is_file() and \
+                pub_path.read_text(encoding="utf-8").strip() != str(entry.get("pubkey", "")).strip():
+            fail("repo.pub", "differs from the trusted key in " + TRUSTED_SOURCES_FILE
+                 + " (keep both in sync, e.g. after ethos-pack rotate)")
     return json.loads(index_bytes)
 
 

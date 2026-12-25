@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "comment": "Trusted index.json sources (#227). validate_repo.py verifies the signed index against this allowlist: the source URL must be listed and the signature must verify with the public key registered for it. An unlisted source or a key mismatch fails validation. After `ethos-pack rotate`, update the pubkey here in the same commit as repo.pub.",
+  "sources": [
+    {
+      "name": "EthOS Community Packages (official)",
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/index.json",
+      "pubkey": "sXiL7v0droY2BVyttuDt0Bqq6jB7MpknylJo+/iavqE="
+    }
+  ]
+}
