@@ -428,6 +428,101 @@ class TestDownloadLifecycle(EngineTestCase):
                 self.assertNotIn("+", fmt)
 
 
+# ── concurrency limit + stall guards (#208) ──────────────────────────────────
+
+class TestConcurrencyAndStall(EngineTestCase):
+    def _blocking_download(self, timeout: float = 10.0):
+        """download_fn that blocks until released and reports no progress."""
+        release = threading.Event()
+
+        def download_fn(ydl, url):
+            release.wait(timeout=timeout)
+            return {}
+
+        self.script.download_fn = download_fn
+        return release
+
+    def test_concurrency_limit_queues_surplus(self):
+        release = self._blocking_download()
+        total = engine.MAX_CONCURRENT_DOWNLOADS + 2
+        with tempfile.TemporaryDirectory() as dest:
+            ids = [engine.start_download(f"https://example.invalid/v{i}", dest)["id"]
+                   for i in range(total)]
+            # Every worker blocks inside extract_info, so exactly MAX calls can
+            # be in flight; the surplus must stay queued, never start a thread.
+            self.assertTrue(_wait_for(
+                lambda: len(self.script.calls) >= engine.MAX_CONCURRENT_DOWNLOADS, timeout=5))
+            self.assertEqual(len(self.script.calls), engine.MAX_CONCURRENT_DOWNLOADS)
+            for download_id in ids[engine.MAX_CONCURRENT_DOWNLOADS:]:
+                self.assertEqual(engine.get_status(download_id)["status"], "queued")
+            release.set()
+            self.assertTrue(_wait_for(
+                lambda: all(engine.get_status(i)["status"] in ("error", "finished")
+                            for i in ids), timeout=10))
+
+    def test_cancel_queued_download_skips_execution(self):
+        release = self._blocking_download()
+        urls = [f"https://example.invalid/v{i}"
+                for i in range(engine.MAX_CONCURRENT_DOWNLOADS + 1)]
+        with tempfile.TemporaryDirectory() as dest:
+            ids = [engine.start_download(u, dest)["id"] for u in urls]
+            queued_id = ids[-1]
+            self.assertTrue(_wait_for(
+                lambda: len(self.script.calls) >= engine.MAX_CONCURRENT_DOWNLOADS, timeout=5))
+            snapshot = engine.cancel_download(queued_id)
+            self.assertIsNotNone(snapshot)
+            release.set()
+            self.assertTrue(_wait_for(
+                lambda: all(engine.get_status(i)["status"] in ("error", "finished", "cancelled")
+                            for i in ids), timeout=10))
+            self.assertEqual(engine.get_status(queued_id)["status"], "cancelled")
+            self.assertNotIn(urls[-1], [call["url"] for call in self.script.calls])
+
+    def test_stalled_download_is_settled_with_error(self):
+        saved = (engine.STALL_TIMEOUT, engine.WATCHDOG_INTERVAL)
+        engine.STALL_TIMEOUT = 0.3
+        engine.WATCHDOG_INTERVAL = 0.05
+        release = self._blocking_download()
+        try:
+            with tempfile.TemporaryDirectory() as dest:
+                result = engine.start_download("https://example.invalid/stall", dest)
+                download_id = result["id"]
+                # No progress ticks at all — the watchdog must settle it.
+                self.assertTrue(_wait_for(
+                    lambda: (engine.get_status(download_id) or {}).get("status") == "error",
+                    timeout=10))
+                self.assertIn("stalled", engine.get_status(download_id)["error"])
+                release.set()
+                # The worker returns late; the terminal status must not change.
+                self.assertTrue(_wait_for(lambda: engine._download_queue.empty(), timeout=5))
+                snapshot = engine.get_status(download_id)
+                self.assertEqual(snapshot["status"], "error")
+                self.assertIn("stalled", snapshot["error"])
+        finally:
+            engine.STALL_TIMEOUT, engine.WATCHDOG_INTERVAL = saved
+
+    def test_socket_timeout_reaches_ydl_opts(self):
+        self.script.download_fn = lambda ydl, url: {}
+        with tempfile.TemporaryDirectory() as dest:
+            engine.start_download("https://example.invalid/v", dest)
+            self.assertTrue(_wait_for(lambda: len(self.script.calls) == 1, timeout=5))
+            self.assertEqual(
+                self.script.calls[0]["opts"]["socket_timeout"], engine.DOWNLOAD_SOCKET_TIMEOUT)
+
+    def test_cancel_without_progress_ticks_marks_cancelled(self):
+        release = self._blocking_download()
+        with tempfile.TemporaryDirectory() as dest:
+            result = engine.start_download("https://example.invalid/v", dest)
+            download_id = result["id"]
+            self.assertTrue(_wait_for(lambda: len(self.script.calls) == 1, timeout=5))
+            snapshot = engine.cancel_download(download_id)
+            self.assertIsNotNone(snapshot)
+            release.set()
+            # No progress hook ever fired; the post-extract cancel check settles it.
+            self.assertTrue(_wait_for(
+                lambda: engine.get_status(download_id)["status"] == "cancelled", timeout=5))
+
+
 # ── HTTP contract ────────────────────────────────────────────────────────────
 
 class TestHttpApi(EngineTestCase):

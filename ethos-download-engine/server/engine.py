@@ -9,10 +9,12 @@ itself, which keeps the extractor out of the core environment (the same split
 Endpoints
     GET  /health                    {"ok", "version", "yt_dlp", "ffmpeg", "active"}
     POST /resolve {url}             metadata + direct URL + format list
-    POST /download {url, dir, stem} {"id"} — starts an async download
+    POST /download {url, dir, stem} {"id"} — starts an async download; more
+      than MAX_CONCURRENT_DOWNLOADS stay "queued" until a worker frees up
     GET  /status?id=<id>            progress: bytes/total/speed/eta/path/error
     GET  /downloads                 all tracked downloads (newest first)
-    POST /cancel {id}               best-effort cancel of a running download
+    POST /cancel {id}               cancel of a queued/running download — works
+      without a live progress tick (socket timeout + stall watchdog settle it)
 
 The server binds 127.0.0.1 only and runs as the `ethos-nas` service user, the
 same identity as the core. URL validation and SSRF/private-address guards are
@@ -27,6 +29,7 @@ availability so the core can degrade visibly.
 
 import json
 import os
+import queue
 import shutil
 import sys
 import threading
@@ -42,6 +45,17 @@ ALLOWED_SCHEMES = ("http", "https")
 # registry is a polling aid for the core, not a store; it must stay bounded.
 MAX_FORMATS = 30
 MAX_TRACKED = 200
+# Concurrency + stall guards (#208): the core fires downloads in bursts; a
+# thread-per-request pool exhausts threads, fds and bandwidth under load.
+# Surplus requests stay "queued" until one of the workers frees up.
+MAX_CONCURRENT_DOWNLOADS = 3
+# yt-dlp socket timeout (seconds): a dead/stalled connection raises instead of
+# holding a worker thread forever with no progress ticks to check.
+DOWNLOAD_SOCKET_TIMEOUT = 30
+# A download reporting no progress hook for this long is settled as an error
+# by the watchdog and released via _cancel.
+STALL_TIMEOUT = 300
+WATCHDOG_INTERVAL = 5.0
 # Default output template: title truncated to 180 bytes + id keeps names
 # deterministic and collision-free without user input.
 DEFAULT_OUTTMPL = "%(title).180B-[%(id)s].%(ext)s"
@@ -120,6 +134,7 @@ def _new_record(download_id: str, url: str, dest_dir: str, stem: str) -> dict:
         "size": None,
         "error": None,
         "_cancel": threading.Event(),
+        "_last_tick": time.time(),
     }
 
 
@@ -157,6 +172,17 @@ def _prune_locked() -> None:
 
 def _update(record: dict, **fields) -> None:
     with _state_lock:
+        record.update(fields)
+
+
+_TERMINAL_STATUSES = ("finished", "error", "cancelled")
+
+
+def _settle(record: dict, **fields) -> None:
+    """Terminal transition — first writer wins (worker vs stall watchdog)."""
+    with _state_lock:
+        if record["status"] in _TERMINAL_STATUSES:
+            return
         record.update(fields)
 
 
@@ -292,6 +318,7 @@ def _progress_hook(record: dict):
     def hook(dct: dict) -> None:
         if record["_cancel"].is_set():
             raise DownloadCancelled()
+        record["_last_tick"] = time.time()
         # yt-dlp reports "finished" when the byte transfer ends — before
         # merging/post-processing and before the final file is verified. The
         # record only becomes "finished" in _run_download (with a validated
@@ -317,10 +344,16 @@ def _produced_path(info) -> str | None:
 
 
 def _run_download(record: dict) -> None:
+    if record["_cancel"].is_set():
+        # Cancelled while queued — never touch the network.
+        _settle(record, status="cancelled")
+        print(f"download {record['id']} cancelled before start", file=sys.stderr, flush=True)
+        return
     opts = {
         "quiet": True,
         "no_warnings": True,
         "noplaylist": True,
+        "socket_timeout": DOWNLOAD_SOCKET_TIMEOUT,
         "progress_hooks": [_progress_hook(record)],
         **_youtube_opts(),
     }
@@ -338,12 +371,16 @@ def _run_download(record: dict) -> None:
     try:
         with _ydl(opts) as ydl:
             info = ydl.extract_info(record["url"], download=True)
+        # /cancel may have arrived while the blocking call was stuck (no
+        # progress ticks): honour it before treating the result as final.
+        if record["_cancel"].is_set():
+            raise DownloadCancelled()
         path = _produced_path(info)
         if not path or not os.path.isfile(path):
             raise RuntimeError("download finished but no file was produced")
         if not _contained_in(record["dir"], path):
             raise RuntimeError("download escaped the target directory — refused")
-        _update(
+        _settle(
             record,
             status="finished",
             path=path,
@@ -351,12 +388,68 @@ def _run_download(record: dict) -> None:
             downloaded_bytes=os.path.getsize(path),
         )
     except DownloadCancelled:
-        _update(record, status="cancelled")
+        _settle(record, status="cancelled")
         print(f"download {record['id']} cancelled", file=sys.stderr, flush=True)
     except Exception as exc:  # noqa: BLE001 — every failure must reach the core
         message = str(exc)[:300]
-        _update(record, status="error", error=message)
+        _settle(record, status="error", error=message)
         print(f"download {record['id']} failed: {message}", file=sys.stderr, flush=True)
+
+
+# ── bounded worker pool + stall watchdog (#208) ───────────────────────────────
+
+_download_queue: "queue.Queue[dict]" = queue.Queue()
+_pool_lock = threading.Lock()
+_pool_started = False
+
+
+def _worker_loop() -> None:
+    while True:
+        record = _download_queue.get()
+        try:
+            _run_download(record)
+        finally:
+            _download_queue.task_done()
+
+
+def _ensure_workers() -> None:
+    """Start the bounded pool once; surplus downloads wait in the queue."""
+    global _pool_started
+    with _pool_lock:
+        if _pool_started:
+            return
+        _pool_started = True
+        for index in range(MAX_CONCURRENT_DOWNLOADS):
+            threading.Thread(
+                target=_worker_loop, name=f"ethos-download-worker-{index}", daemon=True
+            ).start()
+
+
+def _watchdog_loop() -> None:
+    """Settle downloads that stopped reporting progress (stalled connection)."""
+    while True:
+        time.sleep(WATCHDOG_INTERVAL)
+        deadline = time.time() - STALL_TIMEOUT
+        with _state_lock:
+            running = [rec for rec in _downloads.values() if rec["status"] == "downloading"]
+        for record in running:
+            if record["_last_tick"] < deadline:
+                _settle(record, status="error",
+                        error=f"stalled: no progress for {STALL_TIMEOUT:g}s")
+                record["_cancel"].set()
+
+
+_watchdog_lock = threading.Lock()
+_watchdog_started = False
+
+
+def _ensure_watchdog() -> None:
+    global _watchdog_started
+    with _watchdog_lock:
+        if _watchdog_started:
+            return
+        _watchdog_started = True
+        threading.Thread(target=_watchdog_loop, name="ethos-download-watchdog", daemon=True).start()
 
 
 def start_download(url: str, dest_dir: str, stem: str = "") -> dict:
@@ -367,10 +460,9 @@ def start_download(url: str, dest_dir: str, stem: str = "") -> dict:
     with _state_lock:
         _downloads[download_id] = record
         _prune_locked()
-    thread = threading.Thread(
-        target=_run_download, args=(record,), name=f"ethos-download-{download_id[:8]}", daemon=True
-    )
-    thread.start()
+    _ensure_workers()
+    _ensure_watchdog()
+    _download_queue.put(record)
     return {"id": download_id, "status": record["status"]}
 
 
@@ -391,7 +483,9 @@ def cancel_download(download_id: str) -> dict | None:
         record = _downloads.get(download_id)
         if not record:
             return None
-        # Best effort: the running hook raises DownloadCancelled on the next tick.
+        # Queued downloads are skipped by the worker; running ones settle on
+        # the next progress tick, the socket timeout or the stall watchdog —
+        # cancel no longer needs a live progress hook (#208).
         record["_cancel"].set()
         return _snapshot(record)
 

@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-25T12:11:44+00:00",
+  "generated_at": "2026-12-25T12:19:07+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -239,7 +239,7 @@
     {
       "id": "ethos-download-engine",
       "name": "Download Engine",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "description": "Streaming and direct downloads for the EthOS Download Manager: a private yt-dlp engine on loopback that resolves page/stream URLs (YouTube, HLS/DASH, generic media) to direct URLs or delegates the download with live progress. Files land in directories the core validated; ffmpeg is used when present. The heavy extractor stays out of the core.",
       "icon": "📥",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/icon.svg",
@@ -253,10 +253,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.0.3: hardening startu silnika — czytelny komunikat zamiast tracebacku przy zajętym porcie (podpowiedź ETHOS_PACKAGE_PORT) oraz wyciszenie access-logu dla żądań sukcesu 2xx/3xx; błędy 4xx/5xx nadal trafiają do logu (#207). 1.0.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w /resolve i /download (#139). 1.0.1: yt-dlp 2026.10.26 -> 2026.12.12 — keeps the download engine on the same extractor as Music Engine (#135). 1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
+      "changelog": "1.0.4: hardening współbieżności i zadławień pobrań (#208) — pula MAX_CONCURRENT_DOWNLOADS=3 workerów (nadwyżka żądań kolejkowana ze statusem queued zamiast nieograniczonej liczby wątków), socket_timeout yt-dlp (30 s) kinający martwym połączeniem, watchdog braku postępu (pobranie bez ticka progresu 5 min → error) oraz /cancel działające bez ticka progressu. 1.0.3: hardening startu silnika — czytelny komunikat zamiast tracebacku przy zajętym porcie (podpowiedź ETHOS_PACKAGE_PORT) oraz wyciszenie access-logu dla żądań sukcesu 2xx/3xx; błędy 4xx/5xx nadal trafiają do logu (#207). 1.0.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w /resolve i /download (#139). 1.0.1: yt-dlp 2026.10.26 -> 2026.12.12 — keeps the download engine on the same extractor as Music Engine (#135). 1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/manifest.json",
-      "manifest_sha256": "a49855b3791cbfdcbfe7d45cf17db0d9c4d83df1b56ac54da54d93fdeda57cb1",
-      "size_bytes": 21877
+      "manifest_sha256": "65a441ae15faf50c1d4b281af3ced1ef1cdddae7ec56e2d63f1bd3029ad3e954",
+      "size_bytes": 25384
     },
     {
       "id": "ethos-editor",

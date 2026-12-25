@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-download-engine",
   "name": "Download Engine",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Streaming and direct downloads for the EthOS Download Manager: a private yt-dlp engine on loopback that resolves page/stream URLs (YouTube, HLS/DASH, generic media) to direct URLs or delegates the download with live progress. Files land in directories the core validated; ffmpeg is used when present. The heavy extractor stays out of the core.",
   "icon": "📥",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/icon.svg",
@@ -18,12 +18,12 @@
     "port": 8103,
     "path": "/health"
   },
-  "changelog": "1.0.3: hardening startu silnika — czytelny komunikat zamiast tracebacku przy zajętym porcie (podpowiedź ETHOS_PACKAGE_PORT) oraz wyciszenie access-logu dla żądań sukcesu 2xx/3xx; błędy 4xx/5xx nadal trafiają do logu (#207). 1.0.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w /resolve i /download (#139). 1.0.1: yt-dlp 2026.10.26 -> 2026.12.12 — keeps the download engine on the same extractor as Music Engine (#135). 1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
+  "changelog": "1.0.4: hardening współbieżności i zadławień pobrań (#208) — pula MAX_CONCURRENT_DOWNLOADS=3 workerów (nadwyżka żądań kolejkowana ze statusem queued zamiast nieograniczonej liczby wątków), socket_timeout yt-dlp (30 s) kinający martwym połączeniem, watchdog braku postępu (pobranie bez ticka progresu 5 min → error) oraz /cancel działające bez ticka progressu. 1.0.3: hardening startu silnika — czytelny komunikat zamiast tracebacku przy zajętym porcie (podpowiedź ETHOS_PACKAGE_PORT) oraz wyciszenie access-logu dla żądań sukcesu 2xx/3xx; błędy 4xx/5xx nadal trafiają do logu (#207). 1.0.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w /resolve i /download (#139). 1.0.1: yt-dlp 2026.10.26 -> 2026.12.12 — keeps the download engine on the same extractor as Music Engine (#135). 1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
   "compose": null,
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/server/engine.py",
-      "sha256": "581cc229899f65acecb0b8977ebe94a9676ddca15310ca2c8d3cc7cf6f1f9583",
+      "sha256": "6b51cea7813ccf82f84f4b99f888ea3c72c1a01f219cb221689cf433a2801f5a",
       "path": "server/engine.py",
       "mode": 420
     },
