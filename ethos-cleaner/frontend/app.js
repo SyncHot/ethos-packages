@@ -930,6 +930,27 @@ export async function render(container, ctx) {
         return [...state.cleanup.selected].map((path) => itemByPath(path)).filter(Boolean);
     }
 
+    // Single source of truth for the Cleanup safety filter — used both to render
+    // the rows and to prune the selection when the filter changes (#247).
+    function matchesSafetyFilter(item, filter) {
+        if (filter === 'safe') return item.safety === 'safe';
+        if (filter === 'caution') return item.safety !== 'safe';
+        return true;
+    }
+
+    // #247 (audit F-04): the selection used to survive safety-filter switches,
+    // so "Delete selected" could permanently delete rows hidden by the current
+    // filter. Auto-clear: dropping those selections on switch makes the hazard
+    // impossible instead of merely visible.
+    function pruneHiddenSelections() {
+        for (const path of [...state.cleanup.selected]) {
+            const item = itemByPath(path);
+            if (!item || !matchesSafetyFilter(item, state.cleanup.filter)) {
+                state.cleanup.selected.delete(path);
+            }
+        }
+    }
+
     function cleanupHtml() {
         if (state.suggestionsLoading && !state.suggestions) {
             return `<section class="dc-panel"><div class="dc-loading">Scanning trash, temporary files, caches and logs…</div></section>`;
@@ -963,11 +984,7 @@ export async function render(container, ctx) {
 
         const categoryHtml = categories.map((category) => {
             const meta = CATEGORY_META[category];
-            const items = (data.categories[category] || []).filter((item) => {
-                if (filter === 'safe') return item.safety === 'safe';
-                if (filter === 'caution') return item.safety !== 'safe';
-                return true;
-            });
+            const items = (data.categories[category] || []).filter((item) => matchesSafetyFilter(item, filter));
             if (!items.length) return '';
             const bytes = items.reduce((sum, item) => sum + Number(item.size || 0), 0);
             const rows = items.map((item, index) => `
@@ -1725,6 +1742,7 @@ export async function render(container, ctx) {
             await loadSuggestions(true);
         } else if (action === 'cleanup-filter') {
             state.cleanup.filter = trigger.dataset.filter;
+            pruneHiddenSelections();
             renderView();
             syncSelection();
         } else if (action === 'select-safe') {

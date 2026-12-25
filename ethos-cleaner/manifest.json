@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-cleaner",
   "name": "Disk Cleaner",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "Find what is eating your disk — folder sizes, biggest files, junk cleanup, EthOS caches and Docker leftovers — with recoverable deletes.",
   "icon": "🧹",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-cleaner/icon.svg",
@@ -19,12 +19,12 @@
     "mode": "native",
     "entry": "frontend/app.js"
   },
-  "changelog": "2.0.4: the delete/trash success toast and finished task row now report the actual freed bytes from the file-op snapshots (bytes_done) instead of the server's pre-delete du estimate; chunked deletes sum correctly across chunks and fall back to the estimate when a snapshot lacks the field (#248). 2.0.3: switching Folders↔Biggest files no longer orphans a running scan — a replacement scan cancels the previous job first (serialized starts), and completed results are cached per path/mode so toggling back restores instantly instead of rescanning (#246). 2.0.2: Overview shows an error callout with a Try again button after a failed load — a failing partitions/storage-usage/history request no longer silently renders empty data (#245). 2.0.1: window-width responsiveness (#176) — the compact shell layout now keys on the window width via a container query (@container dc-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 2.0.0: rebuilt on the shared EthOS shell with progress+cancel scans, a space map, trash-safe deletes, cache/Docker/journal cleanup and reclaim history. 1.0.1: light theme was white-on-white and is fixed; Browse… uses the EthOS folder picker; scans, deletes and journal vacuum report progress in the shared task panel; the Biggest files view parses again. 1.0.0: first release. The Disk Cleaner desktop app moves out of the core install; every delete still goes through EthOS's scoped file service.",
+  "changelog": "2.0.5: the Cleanup selection no longer survives safety-filter switches — switching All/Safe only/Caution only now drops any selected item the new filter hides (or that vanished from the scan), so Delete selected can never permanently delete rows you cannot currently see; Select all safe items is unchanged (#247). 2.0.4: the delete/trash success toast and finished task row now report the actual freed bytes from the file-op snapshots (bytes_done) instead of the server's pre-delete du estimate; chunked deletes sum correctly across chunks and fall back to the estimate when a snapshot lacks the field (#248). 2.0.3: switching Folders↔Biggest files no longer orphans a running scan — a replacement scan cancels the previous job first (serialized starts), and completed results are cached per path/mode so toggling back restores instantly instead of rescanning (#246). 2.0.2: Overview shows an error callout with a Try again button after a failed load — a failing partitions/storage-usage/history request no longer silently renders empty data (#245). 2.0.1: window-width responsiveness (#176) — the compact shell layout now keys on the window width via a container query (@container dc-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 2.0.0: rebuilt on the shared EthOS shell with progress+cancel scans, a space map, trash-safe deletes, cache/Docker/journal cleanup and reclaim history. 1.0.1: light theme was white-on-white and is fixed; Browse… uses the EthOS folder picker; scans, deletes and journal vacuum report progress in the shared task panel; the Biggest files view parses again. 1.0.0: first release. The Disk Cleaner desktop app moves out of the core install; every delete still goes through EthOS's scoped file service.",
   "compose": null,
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-cleaner/frontend/app.js",
-      "sha256": "183ffa775dc4a7c952f124ac4430feac619923ee009f2bb7141c094ae4b9b859",
+      "sha256": "b0dd87d8c558f42566f661c4a091c8e36482eff44194842dfe064a29c05f6d87",
       "path": "frontend/app.js",
       "mode": 420
     },
