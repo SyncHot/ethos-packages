@@ -576,6 +576,20 @@ export async function render(container, ctx) {
             </div></td>`;
         const src = sourceInfo(task);
         const landingWarn = task.source === 'direct' && isKnownHosterUrl(task.url);
+        // Seeding stats (#252): torrent/debrid tasks carry uploaded/ratio plus
+        // the enforced limits; show the live ratio while seeding, else the set limit.
+        const uploaded = Number(task.uploaded || 0);
+        const ratio = Number(task.ratio || 0);
+        const maxRatio = Number(task.max_ratio || 0);
+        const maxSeedMinutes = Number(task.max_seed_minutes || 0);
+        const hasSeedLimits = maxRatio > 0 || maxSeedMinutes > 0;
+        const seedLimitText = [maxRatio > 0 ? `ratio ${maxRatio}` : '', maxSeedMinutes > 0 ? `${maxSeedMinutes} min` : ''].filter(Boolean).join(' · ');
+        const seedActionText = task.seed_action === 'remove' ? 'remove' : 'pause';
+        const seedingTag = uploaded > 0 || ratio > 0
+            ? `<span class="dm-tag is-info" title="Seeding — uploaded ${escAttr(fmtBytes(uploaded))}${hasSeedLimits ? ` · limit ${escAttr(seedLimitText)} → ${seedActionText}` : ''}" data-testid="dm-task-seed-${escAttr(task.id)}">⇡ Seeding · ratio ${ratio.toFixed(2)}</span>`
+            : hasSeedLimits
+                ? `<span class="dm-tag" title="Seeding limit: ${escAttr(seedLimitText)} → ${seedActionText}" data-testid="dm-task-seedlimit-${escAttr(task.id)}">⇡ Limit ${maxRatio > 0 ? `×${maxRatio}` : `${maxSeedMinutes}m`}</span>`
+                : '';
         return `<tr data-task-id="${escAttr(task.id)}" data-status="${escAttr(task.status)}" data-testid="dm-task-${escAttr(task.id)}"${orderable && !compact ? ' draggable="true"' : ''}>
             <td class="dm-handle">${!compact && orderable ? '<span data-drag-handle title="Drag this row to reorder the queue">⣿</span>' : ''}</td>
             <td>
@@ -584,6 +598,7 @@ export async function render(container, ctx) {
                     <span class="dm-tag ${src.tone}" title="${escAttr(src.title)}" data-testid="dm-task-source-${escAttr(task.id)}">${escHtml(src.text)}</span>${landingWarn ? '<span class="dm-tag is-warn" title="Direct HTTP on a known file hoster saves the HTML landing page, not the file — pick Auto or a provider for the real download." data-testid="dm-task-landing">⚠ Landing page</span>' : ''}
                     ${waiting && task.queue_position ? `<span class="dm-tag is-info">#${task.queue_position}</span>` : ''}
                     ${task.category ? `<span class="dm-tag">${escHtml(task.category)}</span>` : ''}
+                    ${seedingTag}
                     ${extracting ? '<span class="dm-tag is-info">Extracting…</span>' : ''}
                 </div>
                 <div class="dm-bar ${barClass}" role="progressbar" aria-busy="${extracting ? 'true' : 'false'}"><i style="width:${percent}%"></i></div>
@@ -786,7 +801,23 @@ export async function render(container, ctx) {
                     <p class="dm-hint">Current default: <code>${escHtml(state.config?.download_dir || '—')}</code>. An explicit folder wins over the category.</p></div>
             </section>
             <section class="dm-panel">
-                <h2>3 · Torrent files</h2>
+                <h2>3 · Seeding limits (torrents)</h2>
+                <p class="dm-muted">Optional per-task limits for magnet/.torrent downloads (#252). Blank falls back to the category default, then to unlimited; when a limit is reached the task is paused or removed.</p>
+                <div class="dm-fields" style="margin-top:10px">
+                    <div class="dm-field"><label for="dm-add-max-ratio">Max share ratio</label>
+                        <input class="dm-input" id="dm-add-max-ratio" name="max_ratio" type="number" min="0" max="1000" step="0.1" placeholder="0 = unlimited" data-testid="dm-add-max-ratio"></div>
+                    <div class="dm-field"><label for="dm-add-max-seed">Max seeding time (minutes)</label>
+                        <input class="dm-input" id="dm-add-max-seed" name="max_seed_minutes" type="number" min="0" max="43200" step="1" placeholder="Unlimited" data-testid="dm-add-max-seed-minutes"></div>
+                    <div class="dm-field"><label for="dm-add-seed-action">When a limit is reached</label>
+                        <select class="dm-input" id="dm-add-seed-action" name="seed_action" data-testid="dm-add-seed-action">
+                            <option value="">Pause (default)</option>
+                            <option value="pause">Pause</option>
+                            <option value="remove">Remove from list</option>
+                        </select></div>
+                </div>
+            </section>
+            <section class="dm-panel">
+                <h2>4 · Torrent files</h2>
                 <p class="dm-muted">Upload one or more .torrent files; they are queued through the torrent provider into the category or folder selected in step 2.</p>
                 <div class="dm-row" style="margin-top:12px">
                     <input type="file" id="dm-add-torrents" accept=".torrent" multiple aria-label="Torrent files" data-testid="dm-add-torrents">
@@ -803,6 +834,13 @@ export async function render(container, ctx) {
     const categoryRows = (categories) => categories.map((c, i) => `<tr data-cat-row="${i}">
         <td><input class="dm-input" data-cat-name value="${escAttr(c.name || '')}" placeholder="Name" aria-label="Category name"></td>
         <td><input class="dm-input" data-cat-path value="${escAttr(c.save_path || '')}" placeholder="Blank = download dir / name" aria-label="Category destination"></td>
+        <td><input class="dm-input" data-cat-max-ratio type="number" min="0" max="1000" step="0.1" value="${c.max_ratio ?? ''}" placeholder="0 = unlimited" aria-label="Max share ratio" data-testid="dm-cat-max-ratio"></td>
+        <td><input class="dm-input" data-cat-max-seed type="number" min="0" max="43200" step="1" value="${c.max_seed_minutes ?? ''}" placeholder="Minutes" aria-label="Max seeding time in minutes" data-testid="dm-cat-max-seed"></td>
+        <td><select class="dm-input" data-cat-seed-action aria-label="Action when a seeding limit is reached" data-testid="dm-cat-seed-action">
+            <option value="">Pause (default)</option>
+            <option value="pause"${c.seed_action === 'pause' ? ' selected' : ''}>Pause</option>
+            <option value="remove"${c.seed_action === 'remove' ? ' selected' : ''}>Remove</option>
+        </select></td>
         <td class="actions"><button class="dm-btn small danger" type="button" data-action="remove-cat">Remove</button></td>
     </tr>`).join('');
 
@@ -932,7 +970,7 @@ export async function render(container, ctx) {
                     <button class="dm-btn primary" type="button" data-action="save-cats" data-testid="dm-save-cats">Save categories</button></div>
             </div>
             <div class="dm-scroll"><table class="dm-table">
-                <thead><tr><th>Name</th><th>Destination</th><th></th></tr></thead>
+                <thead><tr><th>Name</th><th>Destination</th><th>Max ratio</th><th>Max seed (min)</th><th>On limit</th><th></th></tr></thead>
                 <tbody id="dm-cat-list">${categoryRows(cfg.categories || [])}</tbody></table></div>
         </section>
         <section class="dm-panel">
@@ -1005,6 +1043,10 @@ export async function render(container, ctx) {
                 `Speed: ${fmtSpeed(task.speed)}`,
                 `Provider: ${task.provider || '—'}${task.debrid_status ? ` (${task.debrid_status})` : ''}`,
                 `Download via: ${sourceInfo(task).text}`,
+                ...(Number(task.uploaded || 0) > 0 || Number(task.ratio || 0) > 0
+                    ? [`Seeding: ratio ${Number(task.ratio || 0).toFixed(2)} · uploaded ${fmtBytes(task.uploaded)}`] : []),
+                ...(Number(task.max_ratio || 0) > 0 || Number(task.max_seed_minutes || 0) > 0
+                    ? [`Seeding limits: ${[Number(task.max_ratio || 0) > 0 ? `max ratio ${task.max_ratio}` : '', Number(task.max_seed_minutes || 0) > 0 ? `max ${task.max_seed_minutes} min` : ''].filter(Boolean).join(' · ')} → ${task.seed_action === 'remove' ? 'remove' : 'pause'}`] : []),
                 `Created: ${fmtTime(task.created_at)}`,
                 `Finished: ${fmtTime(task.finished_at)}`,
                 `Destination: ${task.path || '—'}`,
@@ -1075,6 +1117,14 @@ export async function render(container, ctx) {
             category: form.querySelector('[name="category"]').value || null,
             ...(mirrors.length ? { mirrors } : {}),
             ...(source ? { source } : {}) };
+        // Seeding limits (#252) — torrent tasks only; blank = inherit the
+        // category default / unlimited, so the keys stay out of the body.
+        const maxRatioRaw = (form.querySelector('[name="max_ratio"]')?.value || '').trim();
+        const maxSeedRaw = (form.querySelector('[name="max_seed_minutes"]')?.value || '').trim();
+        const seedAction = form.querySelector('[name="seed_action"]')?.value || '';
+        if (maxRatioRaw !== '' && Number.isFinite(Number(maxRatioRaw))) body.max_ratio = Number(maxRatioRaw);
+        if (maxSeedRaw !== '' && Number.isFinite(Number(maxSeedRaw))) body.max_seed_minutes = Math.round(Number(maxSeedRaw));
+        if (seedAction) body.seed_action = seedAction;
         try {
             const task = await postJson('/tasks', body);
             notify(task?.duplicate ? 'Already in the list' : 'Download started',
@@ -1197,10 +1247,21 @@ export async function render(container, ctx) {
 
     async function saveCategories() {
         const rows = [...root.querySelectorAll('[data-cat-row]')];
-        const categories = rows.map((row) => ({
-            name: row.querySelector('[data-cat-name]').value.trim(),
-            save_path: row.querySelector('[data-cat-path]').value.trim(),
-        })).filter((c) => c.name);
+        const categories = rows.map((row) => {
+            const cat = {
+                name: row.querySelector('[data-cat-name]').value.trim(),
+                save_path: row.querySelector('[data-cat-path]').value.trim(),
+            };
+            // Seeding-limit defaults (#252) ride along per category; the core
+            // drops unusable values, so only send what carries one.
+            const maxRatio = (row.querySelector('[data-cat-max-ratio]')?.value || '').trim();
+            const maxSeed = (row.querySelector('[data-cat-max-seed]')?.value || '').trim();
+            const seedAction = row.querySelector('[data-cat-seed-action]')?.value || '';
+            if (maxRatio !== '' && Number.isFinite(Number(maxRatio)) && Number(maxRatio) > 0) cat.max_ratio = Number(maxRatio);
+            if (maxSeed !== '' && Number.isFinite(Number(maxSeed)) && Number(maxSeed) > 0) cat.max_seed_minutes = Math.round(Number(maxSeed));
+            if (seedAction) cat.seed_action = seedAction;
+            return cat;
+        }).filter((c) => c.name);
         try {
             await postJson('/config', { categories });
             notify('Categories saved', 'success');

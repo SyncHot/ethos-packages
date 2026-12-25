@@ -6,6 +6,7 @@ Native Package Center window for the EthOS Download Station engine.
 - Add downloads from an HTTP(S) URL, a magnet link or uploaded `.torrent` files.
 - Archives (`.zip`, `.tar.*`, `.rar`, `.7z`, …) unpack themselves into a folder next to the download and the source volumes are removed after a successful extraction — both switches are on by default and can be turned off in Settings.
 - Categories with their own destination, daily start window, global/per-task speed limits.
+- Seeding management for torrents (#252): per-task and per-category max share ratio / max seeding time with a pause-or-remove action when a limit is reached; queue rows show the live seeding ratio and uploaded bytes.
 - Debrid provider setup (AllDebrid / Real-Debrid / TorBox) with key verification.
 - Two independent provider slots — a torrent debrid **and** a hoster-link multihoster (AllDebrid / tb7.pl) can be active together.
 - tb7.pl username/password login with account status (premium until, transfer left) and its supported-hoster list.
@@ -49,6 +50,13 @@ Query params: `status` (exact match, e.g. `downloading`, `paused`, `waiting`, `e
 ```
 
 `GET /api/downloads/tasks/{id}` returns a single task object (same shape) or **404**.
+
+Torrent/debrid tasks additionally carry the seeding fields (#252): `uploaded` (bytes),
+`ratio` (uploaded/downloaded), `max_ratio`, `max_seed_minutes` and `seed_action`
+(`pause` | `remove`; 0/empty = unlimited). `POST /api/downloads/tasks` accepts
+`max_ratio` (0–1000), `max_seed_minutes` (0–43200) and `seed_action` per task — blank
+falls back to the category defaults, which `POST /api/downloads/config` stores per
+category under the same keys.
 
 ### Control actions (per task id)
 
