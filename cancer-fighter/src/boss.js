@@ -1,5 +1,5 @@
-// Boss finale (#269): Cień / Nokturn — the final boss of the campaign, fought on
-// a dedicated arena in the lungs after board 3 is completed (see BOSS_ARENA).
+// Boss finale (#269, 3D rebuild #289): Cień / Nokturn — the final boss of the
+// campaign, fought on a dedicated 3D arena in the lungs after board 3.
 // Pure and headless-testable (node --test); src/game.js wires drawing, audio and
 // the story overlay around it.
 //
@@ -65,14 +65,19 @@ export function aabbOverlap(a, b) {
 /**
  * Create the boss standing off-center in the arena. The body floats above the
  * floor (a shadow, not a walker): Franek reaches it with a jump-stomp or the
- * action button while it dashes at him.
+ * action button while it dashes at him. In 3D (#289) the boss also roams the z
+ * axis — `opts.z` seeds its depth; without it (the 2D fallback) it stays on the
+ * z = 0 line.
  */
 export function createBoss(opts = {}) {
   const x = opts.x != null ? opts.x : 1200;
+  const z = opts.z != null ? opts.z : 0;
   return {
     name: "Cień / Nokturn",
     x,
     homeX: x,
+    z,
+    homeZ: z,
     y: GROUND_Y - BOSS_HH - 70, // floats above the arena floor
     hw: BOSS_HW,
     hh: BOSS_HH,
@@ -100,7 +105,10 @@ export function bossBox(boss) {
  * Advance the boss by dt seconds and return the events it emitted:
  *   {type:"telegraph"|"attack-start"|"attack-end"|"vulnerable"|"vulnerable-end"
  *    |"summon"|"idle", phase?, big?}
- * ctx: { franek, bounds:{minX,maxX}, minionsAlive(), spawnMinion(boss) }.
+ * ctx: { franek, bounds:{minX,maxX,minZ?,maxZ?}, minionsAlive(), spawnMinion(boss) }.
+ * Franek may carry a `z` (3D mode, #289): the boss then hovers and dashes toward
+ * him on BOTH horizontal axes and clamps inside bounds.minZ/maxZ. A Franek stub
+ * without `z` keeps the 2D behaviour — the boss stays on the z = 0 line.
  * A dead boss is a no-op — the campaign loop owns what happens next.
  */
 export function stepBoss(boss, dt, ctx = {}) {
@@ -127,11 +135,16 @@ export function stepBoss(boss, dt, ctx = {}) {
   boss.stateT -= dt;
   switch (boss.state) {
     case "idle": {
-      // Hover toward Franek so the fight stays mobile but readable.
+      // Hover toward Franek so the fight stays mobile but readable — on both
+      // horizontal axes in 3D (#289), x-only on the 2D fallback.
       if (franek) {
         const dx = franek.x - boss.x;
         if (dx !== 0) boss.dir = dx >= 0 ? 1 : -1;
         boss.x += Math.sign(dx) * Math.min(Math.abs(dx), HOVER_SPEED[phase] * dt);
+        if (franek.z != null) {
+          const dz = franek.z - boss.z;
+          boss.z += Math.sign(dz) * Math.min(Math.abs(dz), HOVER_SPEED[phase] * dt);
+        }
       }
       if (boss.stateT <= 0) {
         boss.state = "telegraph";
@@ -150,11 +163,14 @@ export function stepBoss(boss, dt, ctx = {}) {
       break;
     }
     case "attack": {
-      // Dash toward Franek while the hitbox is live.
+      // Dash toward Franek while the hitbox is live — the dash closes on his
+      // depth too in 3D (#289), so dodging means reading the telegraph AND moving.
       if (franek) {
         const dx = franek.x - boss.x;
+        const dz = franek.z != null ? franek.z - boss.z : 0;
         if (dx !== 0) boss.dir = dx >= 0 ? 1 : -1;
         boss.x += Math.sign(dx) * Math.min(Math.abs(dx), DASH_SPEED[phase] * dt);
+        boss.z += Math.sign(dz) * Math.min(Math.abs(dz), DASH_SPEED[phase] * dt);
       }
       if (boss.stateT <= 0) {
         if (phase === 3) {
@@ -194,10 +210,13 @@ export function stepBoss(boss, dt, ctx = {}) {
       boss.stateT = IDLE_TIME[phase];
   }
 
-  // Keep the boss inside the arena bounds.
+  // Keep the boss inside the arena bounds (x always; z when the arena defines it).
   const bounds = ctx.bounds;
   if (bounds) {
     boss.x = Math.min(bounds.maxX - boss.hw, Math.max(bounds.minX + boss.hw, boss.x));
+    if (bounds.minZ != null && bounds.maxZ != null) {
+      boss.z = Math.min(bounds.maxZ - boss.hw, Math.max(bounds.minZ + boss.hw, boss.z));
+    }
   }
   return events;
 }

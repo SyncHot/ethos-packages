@@ -25,9 +25,12 @@ import { GROUND_Y } from "../src/levels.js";
 import { buildBossFinaleScenes } from "../src/story-ui.js";
 import { BOSS_FIGHT, ENDING, SPEAKERS } from "../src/story.js";
 
-// Minimal Franek stub — the contact resolver only reads x/y/hw/hh/vy.
-function franekStub(x, y, vy = 0) {
-  return { x, y, hw: 12, hh: 15, vx: 0, vy };
+// Minimal Franek stub — the contact resolver only reads x/y/hw/hh/vy; `z` is
+// passed only for the 3D tests (#289), where stepBoss reads franek.z.
+function franekStub(x, y, vy = 0, z = null) {
+  const f = { x, y, hw: 12, hh: 15, vx: 0, vy };
+  if (z != null) f.z = z;
+  return f;
 }
 
 // Step the boss for `seconds` in fixed ticks, collecting every event.
@@ -171,6 +174,49 @@ test("defeat in the arena keeps the fight going without losing progress", () => 
   assert.equal(boss.state, "idle", "the boss resets to a readable idle");
   assert.ok(boss.stateT > 1.0, "Franek gets a breather after respawning");
   assert.equal(boss.vulnerable, false);
+});
+
+// --- 3D arena (#289) ----------------------------------------------------------
+// In 3D the boss roams the depth axis too: it hovers and dashes toward Franek's
+// (x, z) and stays inside the arena's z bounds. A Franek stub without `z` keeps
+// the 2D fallback behaviour — the boss never leaves the z = 0 line.
+
+test("3D: the boss hunts Franek on both horizontal axes (#289)", () => {
+  const boss = createBoss({ x: 1200, z: 140 }); // starts off the centre line
+  assert.equal(boss.z, 140);
+  // Franek stands at z = -100: hover must pull the boss toward his depth.
+  const ctx = {
+    franek: franekStub(200, GROUND_Y - 15, 0, -100),
+    bounds: { minX: 120, maxX: 1680, minZ: -278, maxZ: 278 },
+  };
+  runBoss(boss, 3, ctx);
+  assert.ok(boss.z < 140, `the boss must close on Franek's depth, got z=${boss.z}`);
+  // The dash phase closes the remaining depth too.
+  const zBeforeDash = boss.z;
+  boss.state = "attack";
+  boss.stateT = 0.45;
+  runBoss(boss, 0.4, ctx);
+  assert.ok(boss.z <= zBeforeDash, "the dash never moves away from Franek in z");
+});
+
+test("3D: the boss stays inside the arena's z bounds (#289)", () => {
+  const boss = createBoss({ x: 1200, z: 0 });
+  // Franek hugs the far wall in z — the boss chases but never leaves the arena.
+  const ctx = {
+    franek: franekStub(200, GROUND_Y - 15, 0, 277),
+    bounds: { minX: 120, maxX: 1680, minZ: -278, maxZ: 278 },
+  };
+  runBoss(boss, 20, ctx);
+  assert.ok(boss.z <= 278 - boss.hw + 0.001, `boss.z escaped the arena: ${boss.z}`);
+  assert.ok(boss.z >= -278 + boss.hw - 0.001, `boss.z escaped the arena: ${boss.z}`);
+});
+
+test("2D fallback: a Franek without z keeps the boss on the z = 0 line (#289)", () => {
+  const boss = createBoss({ x: 1200 });
+  assert.equal(boss.z, 0);
+  const ctx = { franek: franekStub(200, GROUND_Y - 15), bounds: { minX: 120, maxX: 1680 } };
+  runBoss(boss, 8, ctx);
+  assert.equal(boss.z, 0, "the 2D path must not drift in depth");
 });
 
 test("the finale arena is a playable duel board in the lungs", () => {

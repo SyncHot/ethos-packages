@@ -24,6 +24,9 @@ import { getWorldSpec, buildWorldFromSpec } from "./worlds3d.js";
 export const CORRIDOR_HALF = 140; // z ∈ [-CORRIDOR_HALF, +CORRIDOR_HALF]
 export const PLATFORM_DEPTH = 120; // obstacle depth (z extent) of a platform box
 export const ITEM_Z = 0; // pickups/checkpoints/goal sit on the corridor centre line
+// The finale duel space (#289): wider than the exploration corridor so the 3D
+// boss fight reads as a real arena — Franek and Cień/Nokturn roam ±ARENA_Z_HALF.
+export const ARENA_Z_HALF = 300;
 
 // Pure: 2D y-down height → 3D y-up height above the ground plane.
 export function heightOf(y2d) {
@@ -37,11 +40,12 @@ export function heightOf(y2d) {
  *
  * #285: campaign chapters (naczynia → serce → płuca) build from the explorable
  * 3D world specs in worlds3d.js (real terrain heights, paths/forks, zones and
- * gates). Levels without a spec — the boss arena and any flat board — keep the
- * classic 2D adapter below.
+ * gates). The finale arena (#289) builds from buildArenaWorld3d — a dedicated
+ * 3D duel space. Any other flat board keeps the classic 2D adapter below.
  */
 export function buildWorld3d(level) {
-  const spec = level.arena ? null : getWorldSpec(level.id);
+  if (level.arena) return buildArenaWorld3d(level);
+  const spec = getWorldSpec(level.id);
   if (spec) return buildWorldFromSpec(spec);
 
   const worldW = level.worldW || 2400;
@@ -135,4 +139,67 @@ export function enemies3d(level, world = null) {
       : null;
     return createEnemy3d(e.type, e.x, heightOf(e.groundY), ITEM_Z, waypoints);
   });
+}
+
+// --- the finale arena in 3D (#289) ---------------------------------------------
+// The boss duel is no longer a flat ±140 corridor: it gets a dedicated arena
+// world — flat ground (the duel reads clearly), shadow-pillar cover spread over
+// the depth so both fighters circle in 3D, and the damage-relevant power-ups /
+// the respawn checkpoint seated in the space. Pure data → headless-testable;
+// render3d draws it through the same terrain + obstacle path as #285 worlds.
+export const ARENA_POWERUP_HOVER = 46; // power-up centre above the arena floor
+
+/**
+ * Build the 3D simulation world for the boss arena (level.arena === true).
+ * Returns the same shape buildWorldFromSpec produces (obstacles/terrainHeight/
+ * leukocytes/powerups/checkpoints/goal/spawn/bounds + terrain), with goal null —
+ * victory comes from the boss HP bar, never a goal zone (#269).
+ */
+export function buildArenaWorld3d(arena) {
+  const worldW = arena.worldW || 1800;
+  const worldD = ARENA_Z_HALF * 2;
+  const terrainHeight = () => 0; // one flat floor — the duel reads clearly
+  // Shadow pillars: jumpable/cover boxes spread across the depth so the fight
+  // uses all of it. Symmetric pairs keep the arena fair for a 6-year-old.
+  const pillar = (x, z, h) => makeBoxObstacle(x, h / 2, z, 46, h / 2, 46);
+  const obstacles = [
+    pillar(560, -170, 110),
+    pillar(560, 170, 110),
+    pillar(900, 0, 150),
+    pillar(1240, -170, 110),
+    pillar(1240, 170, 110),
+  ];
+  // The two damage-relevant power-ups (#269) seated in the arena depth — one
+  // per flank, clear of the pillars, so neither side of the duel owns them.
+  const powerups = [
+    { type: "szczepionka", x: 760, y: ARENA_POWERUP_HOVER, z: -230 },
+    { type: "tarcza", x: 1040, y: ARENA_POWERUP_HOVER, z: 230 },
+  ];
+  // The single arena checkpoint sits at the spawn side: a defeat respawns
+  // Franek right back into the fight (#269 AC2).
+  const checkpoints = [{ x: arena.spawn.x + 40, y: 0, z: ITEM_Z }];
+  const spawn = { x: arena.spawn.x, y: 0, z: ITEM_Z };
+  const bounds = {
+    minX: PLAYER_RADIUS,
+    maxX: worldW - PLAYER_RADIUS,
+    minZ: -ARENA_Z_HALF + PLAYER_RADIUS,
+    maxZ: ARENA_Z_HALF - PLAYER_RADIUS,
+  };
+  return {
+    id: arena.id,
+    name: arena.name,
+    arena: true,
+    obstacles,
+    terrainHeight,
+    leukocytes: [], // the arena is a duel, not a collect-a-thon (#269)
+    powerups,
+    checkpoints,
+    goal: null,
+    spawn,
+    bounds,
+    gates: [],
+    zones: [],
+    enemySpawns: [], // the boss summons its own minions in phase 2+
+    terrain: { worldW, worldD, height: terrainHeight },
+  };
 }

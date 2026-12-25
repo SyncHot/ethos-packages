@@ -236,7 +236,11 @@ export function createGame(canvas, opts = {}) {
   // lost), so the promise below only ever resolves with "victory".
   async function runBossFinale({ withIntro = true } = {}) {
     if (storyUI && withIntro) await storyUI.showBossIntro();
-    if (campaignAborted) return false;
+    // Abort guard: only meaningful for the campaign-driven finale (an abort
+    // during the intro dialog). The enterBossArena test hook (#269 AC3) sets
+    // campaignAborted itself to stop the campaign loop — it must still run the
+    // duel, so the hook passes force.
+    if (campaignAborted && withIntro) return false;
     loadArena();
     start();
     await new Promise((resolve) => {
@@ -303,7 +307,9 @@ export function createGame(canvas, opts = {}) {
     levelIndex = levelCount() - 1;
     finished = false; // the last board's goal set it — the duel must run (#269)
     resetBoardState(BOSS_ARENA);
-    bossFight = { boss: createBoss({ x: BOSS_ARENA.worldW - 500 }), resolver: null };
+    // In 3D (#289) the boss starts off the centre line so the duel reads as a
+    // space fight from the first second; the 2D fallback keeps him on the rail.
+    bossFight = { boss: createBoss({ x: BOSS_ARENA.worldW - 500, z: use3D() ? 140 : 0 }), resolver: null };
     if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH, scene3d: true, world: world3d });
   }
 
@@ -557,9 +563,10 @@ export function createGame(canvas, opts = {}) {
   }
 
   // The boss floats above the arena floor in the 2D data (y-down); in 3D its
-  // centre sits at the same height above the ground plane, on the z = 0 line.
+  // centre sits at the same height above the ground plane and roams the depth
+  // axis with it (#289).
   function bossPoint3d(boss) {
-    return { x: boss.x, y: GROUND_Y - boss.y, z: 0 };
+    return { x: boss.x, y: GROUND_Y - boss.y, z: boss.z || 0 };
   }
 
   // Damage variant of hurtFranek for the y-up 3D state (knockback hop is +vy).
@@ -683,23 +690,30 @@ export function createGame(canvas, opts = {}) {
       }
     }
 
-    // Boss finale (#269): the same HP/phase machine as 2D — stepBoss only reads
-    // Franek's x for hover/dash direction, so a minimal proxy keeps the state
-    // cycle (telegraph → attack → vulnerable) alive in 3D. Full boss behaviour
-    // in the 3D world is the #289 ticket; contact follows the stomp/damage rules.
+    // Boss finale (#269, 3D rebuild #289): the same HP/phase machine as 2D —
+    // but now in the full 3D space. Franek's depth feeds the hover/dash so the
+    // boss circles and strikes on both horizontal axes; the arena bounds keep it
+    // inside the duel space; summons land near the boss at his own depth.
     if (bossFight && bossFight.boss.alive) {
       const boss = bossFight.boss;
       const bossEvents = stepBoss(boss, dt, {
-        franek: { x: franek.x },
-        bounds: { minX: 120, maxX: level.worldW - 120 },
+        franek: { x: franek.x, z: franek.z },
+        bounds: {
+          minX: 120,
+          maxX: level.worldW - 120,
+          minZ: b.minZ + 50,
+          maxZ: b.maxZ - 50,
+        },
         minionsAlive: () => enemies.reduce((n, e) => n + (e.alive ? 1 : 0), 0),
         spawnMinion: (bo) => {
           const side = franek.x < bo.x ? -1 : 1;
           const x = Math.min(Math.max(160, bo.x + side * 180), level.worldW - 160);
+          const zSide = franek.z < (bo.z || 0) ? -1 : 1;
+          const z = Math.min(Math.max(b.minZ + 60, (bo.z || 0) + zSide * 120), b.maxZ - 60);
           enemies.push(
-            createEnemy3d("small", x, 0, 0, [
-              { x: 140, z: 0 },
-              { x: level.worldW - 140, z: 0 },
+            createEnemy3d("small", x, 0, z, [
+              { x: 140, z },
+              { x: level.worldW - 140, z },
             ])
           );
         },
@@ -1458,6 +1472,19 @@ export function createGame(canvas, opts = {}) {
         if (!bossFight || !bossFight.boss.alive) return null;
         hurtBoss(amount, "test");
         return bossFight.boss.hp;
+      },
+      // Test hook (#289 AC3): force the defeat → respawn path in the arena —
+      // drains the hearts and starts the death sequence exactly like a real hit,
+      // so the smoke can pin "porażka wraca do checkpointu, boss trzyma HP".
+      killFranek() {
+        health.invuln = 0;
+        health.hp = 1;
+        if (takeDamage(health) && isDead(health)) {
+          setAnimation(franek, "death");
+          deathTimer = 1.0;
+          return true;
+        }
+        return false;
       },
     },
     is3D: () => use3D(), // true while the WebGL renderer drives the board (#266 smoke evidence)

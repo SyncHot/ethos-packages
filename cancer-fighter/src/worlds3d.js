@@ -29,9 +29,10 @@
 // never float: their y is derived from terrainHeight(x, z) at build time.
 //
 // Decision (#285, recorded in the ticket): the boss arena (BOSS_ARENA, id
-// "płuca" for theme carry-over) stays a FLAT duel floor — world3d.js skips the
-// world spec for levels flagged `arena: true`. The 2D fallback path keeps using
-// the classic boards in levels.js untouched.
+// "płuca" for theme carry-over) stays OUT of the explorable world specs. #289
+// later gave it a dedicated flat 3D duel world instead (world3d.js
+// buildArenaWorld3d) — still no WORLDS3D spec for `arena: true` levels. The 2D
+// fallback path keeps using the classic boards in levels.js untouched.
 
 import { makeBoxObstacle, PLAYER_RADIUS } from "./controller3d.js";
 

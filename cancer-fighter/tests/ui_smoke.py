@@ -369,9 +369,13 @@ def main():
             assert clear_story(), "boss intro should dismiss with Enter"
             page.wait_for_function("() => window.__franekGame.getBoss() !== null", timeout=5000)
             boss0 = page.evaluate(
-                "() => { const b = window.__franekGame.getBoss(); return {hp: b.hp, maxHp: b.maxHp, phase: b.phase, name: b.name}; }"
+                "() => { const b = window.__franekGame.getBoss(); return {hp: b.hp, maxHp: b.maxHp, phase: b.phase, name: b.name, z: b.z}; }"
             )
             assert boss0["hp"] == boss0["maxHp"] and boss0["phase"] == 1, f"boss starts fresh in phase 1: {boss0}"
+            # AC1 (#289): the duel is 3D — the boss spawns off the centre line
+            # (read immediately: it starts roaming his depth right away).
+            z_spawn = boss0["z"]
+            assert abs(z_spawn) > 50, f"the 3D boss should spawn off the centre line, got z={z_spawn}"
             arena_name = page.evaluate("() => window.__franekGame.getRun().level.name")
             assert "Arena" in arena_name, f"expected the boss arena board, got {arena_name!r}"
             # The boss acts on its own: within a few seconds it telegraphs/strikes.
@@ -384,6 +388,36 @@ def main():
             assert hp_mid is not None and hp_mid < boss0["maxHp"], f"damage should drain the boss HP: {hp_mid}"
             phase_mid = page.evaluate("() => window.__franekGame.getBoss().phase")
             assert phase_mid >= 2, f"40 damage should push the boss into phase 2+, got {phase_mid}"
+            # AC1 (#289): the boss roams the depth axis, closing on Franek's z.
+            page.wait_for_function(
+                "() => Math.abs(window.__franekGame.getBoss().z - window.__franekGame.getFranek().z) < 60",
+                timeout=10000,
+            )
+            # AC2 (#289): defeat in the arena — Franek respawns at the arena
+            # checkpoint with full hearts, the boss keeps its HP, the duel goes on.
+            hp_before_defeat = page.evaluate("() => window.__franekGame.getBoss().hp")
+            assert page.evaluate("() => window.__franekGame.testHooks.killFranek()"), \
+                "killFranek hook should start the death sequence"
+            page.wait_for_function("() => window.__franekGame.getRun().deathTimer <= 0", timeout=8000)
+            page.wait_for_timeout(300)  # let the respawn frame settle
+            after_defeat = page.evaluate(
+                """() => {
+                    const r = window.__franekGame.getRun();
+                    const b = window.__franekGame.getBoss();
+                    const f = window.__franekGame.getFranek();
+                    return {hp: r.health.hp, bossHp: b ? b.hp : null, bossAlive: b ? b.alive : false,
+                            x: f.x, z: f.z};
+                }"""
+            )
+            assert after_defeat["hp"] == 3, f"respawn restores full hearts: {after_defeat}"
+            assert after_defeat["bossAlive"] and after_defeat["bossHp"] == hp_before_defeat, \
+                f"the boss keeps its HP across a defeat — no progress is lost: {after_defeat}"
+            assert after_defeat["x"] < 900, f"respawn lands at the arena checkpoint side: {after_defeat}"
+            # AC2 (#289): the fight continues — the boss acts again after the breather.
+            page.wait_for_function(
+                "() => ['telegraph','attack','vulnerable'].includes(window.__franekGame.getBoss().state)",
+                timeout=10000,
+            )
             # AC2: the killing blow triggers the victory dialogue…
             page.evaluate("() => window.__franekGame.testHooks.damageBoss(999)")
             page.wait_for_function(
@@ -455,6 +489,7 @@ def main():
             f"3D active, moved {start['x']:.0f}->{moved['x']:.0f}, "
             f"jump airborne={not air['onGround']}, collected {score0}->{score1}, tumour defeated by attack, shield={shield:.1f}s, "
             f"all 3 levels traversed, boss duel entered after board 3 (hp {boss0['maxHp']}→{hp_mid}, phase {phase_mid}), "
+            f"3D boss roams depth (spawn z {z_spawn:.0f} → closes on Franek), defeat→respawn at checkpoint with boss HP kept ({hp_before_defeat}), "
             f"victory dialogue → ending, progress persisted, resize board={board['w']}x{board['h']}, "
             f"no JS errors (screenshot: {shot})"
         )

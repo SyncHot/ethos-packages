@@ -141,8 +141,12 @@ export const ORGAN_THEMES = {
 };
 
 // Theme lookup by level id (LEVELS[i].id); unknown ids get the neutral default.
+// The finale arena carries the id "płuca" (boss.js BOSS_ARENA) while the theme
+// table is keyed by the ASCII level id — map it so the duel keeps the lungs mood
+// (#289; before this the arena silently fell back to DEFAULT_THEME).
+const THEME_ID_ALIASES = { "płuca": "pluca" };
 export function getTheme(levelId) {
-  return ORGAN_THEMES[levelId] || DEFAULT_THEME;
+  return ORGAN_THEMES[THEME_ID_ALIASES[levelId] || levelId] || DEFAULT_THEME;
 }
 
 // --- material helpers ---------------------------------------------------------

@@ -3,7 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildWorld3d, enemies3d, heightOf, CORRIDOR_HALF, PLATFORM_DEPTH } from "../src/world3d.js";
+import { buildWorld3d, enemies3d, heightOf, CORRIDOR_HALF, PLATFORM_DEPTH, buildArenaWorld3d, ARENA_Z_HALF } from "../src/world3d.js";
+import { BOSS_ARENA } from "../src/boss.js";
 import { LEVELS, GROUND_Y, WORLD_H } from "../src/levels.js";
 import { createController3d, stepController3d, PLAYER_RADIUS } from "../src/controller3d.js";
 import {
@@ -194,4 +195,48 @@ test("stepEnemies3d patrols the waypoints in space", () => {
   const player = { x: 5000, y: 0, z: 0 }; // far away — no chase
   for (let i = 0; i < 300; i += 1) stepEnemies3d([e], 1 / 60, player); // 5 s of patrol
   assert.ok(e.x > 400 && e.x <= 560, `the tumour should patrol towards its waypoint: ${e.x}`);
+});
+
+// --- the finale arena in 3D (#289) ---------------------------------------------
+
+test("buildWorld3d routes the boss arena to the dedicated 3D duel world", () => {
+  const world = buildWorld3d(BOSS_ARENA);
+  assert.equal(world.arena, true);
+  assert.ok(world.terrain, "the arena renders through the terrain + obstacle path");
+  assert.equal(world.terrain.worldD, ARENA_Z_HALF * 2, "the duel space is wider than the corridor");
+  assert.equal(world.goal, null, "victory comes from the boss HP bar, never a goal zone");
+  // Flat floor — the duel reads clearly (no 2D platform rails in 3D).
+  assert.equal(world.terrainHeight(400, -100), 0);
+  // Cover pillars exist and are seated on the floor.
+  assert.ok(world.obstacles.length >= 3, "the arena needs pillar cover");
+  for (const o of world.obstacles) {
+    assert.ok(o.minY <= 0.001, `pillar must sit on the floor: ${o.minY}`);
+  }
+});
+
+test("the arena keeps Franek and the boss inside the duel bounds", () => {
+  const world = buildArenaWorld3d(BOSS_ARENA);
+  const b = world.bounds;
+  assert.ok(b.maxZ - b.minZ > CORRIDOR_HALF * 2, "the arena is wider than the ±140 corridor");
+  // Spawn stands on the floor inside the bounds, at the spawn side.
+  assert.equal(world.spawn.y, 0);
+  assert.ok(world.spawn.x >= b.minX && world.spawn.x <= b.maxX);
+  assert.ok(world.spawn.z >= b.minZ && world.spawn.z <= b.maxZ);
+  // The single checkpoint sits at the spawn side: a defeat respawns into the fight.
+  assert.equal(world.checkpoints.length, 1);
+  assert.ok(world.checkpoints[0].x < world.terrain.worldW / 2);
+});
+
+test("the arena carries both damage-relevant power-ups clear of the pillars", () => {
+  const world = buildArenaWorld3d(BOSS_ARENA);
+  const types = world.powerups.map((p) => p.type).sort();
+  assert.deepEqual(types, ["szczepionka", "tarcza"]);
+  for (const p of world.powerups) {
+    assert.ok(p.y > 0, "power-ups hover above the floor");
+    for (const o of world.obstacles) {
+      const insideX = p.x > o.minX - 30 && p.x < o.maxX + 30;
+      const insideZ = p.z > o.minZ - 30 && p.z < o.maxZ + 30;
+      assert.ok(!(insideX && insideZ), `power-up ${p.type} must not sit inside a pillar`);
+    }
+  }
 });

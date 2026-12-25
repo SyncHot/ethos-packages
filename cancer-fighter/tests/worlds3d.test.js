@@ -34,14 +34,19 @@ test("the three explorable worlds keep the campaign order naczynia → serce →
   assert.equal(getWorldSpec("nieznane"), null); // unknown ids fall back to the flat adapter
 });
 
-test("buildWorld3d dispatches campaign levels to their explorable world and keeps the arena flat", () => {
+test("buildWorld3d dispatches campaign levels to their explorable world and the arena to its 3D duel world", () => {
   for (const level of LEVELS) {
     const w = buildWorld3d(level);
     assert.ok(w.terrain, `${level.id}: campaign level builds a terrain world`);
     assert.equal(w.id, level.id);
   }
+  // #289 supersedes the #285 "arena stays flat adapter" decision: the finale
+  // duel gets a dedicated 3D arena world — still a FLAT floor (the duel reads
+  // clearly), but with real depth, pillar cover and seated entities.
   const arena = buildWorld3d(BOSS_ARENA);
-  assert.equal(arena.terrain, undefined, "the boss arena stays the flat duel floor");
+  assert.equal(arena.arena, true);
+  assert.ok(arena.terrain, "the arena builds through the terrain + obstacle path");
+  assert.equal(arena.terrainHeight(500, -100), 0, "the arena floor stays flat");
   assert.ok(arena.obstacles.length > 0);
 });
 

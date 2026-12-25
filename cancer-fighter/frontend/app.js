@@ -793,10 +793,13 @@ function aabbOverlap(a2, b2) {
 }
 function createBoss(opts = {}) {
   const x2 = opts.x != null ? opts.x : 1200;
+  const z2 = opts.z != null ? opts.z : 0;
   return {
     name: "Cie\u0144 / Nokturn",
     x: x2,
     homeX: x2,
+    z: z2,
+    homeZ: z2,
     y: GROUND_Y - BOSS_HH - 70,
     // floats above the arena floor
     hw: BOSS_HW,
@@ -850,6 +853,10 @@ function stepBoss(boss, dt2, ctx = {}) {
         const dx = franek.x - boss.x;
         if (dx !== 0) boss.dir = dx >= 0 ? 1 : -1;
         boss.x += Math.sign(dx) * Math.min(Math.abs(dx), HOVER_SPEED[phase] * dt2);
+        if (franek.z != null) {
+          const dz = franek.z - boss.z;
+          boss.z += Math.sign(dz) * Math.min(Math.abs(dz), HOVER_SPEED[phase] * dt2);
+        }
       }
       if (boss.stateT <= 0) {
         boss.state = "telegraph";
@@ -869,8 +876,10 @@ function stepBoss(boss, dt2, ctx = {}) {
     case "attack": {
       if (franek) {
         const dx = franek.x - boss.x;
+        const dz = franek.z != null ? franek.z - boss.z : 0;
         if (dx !== 0) boss.dir = dx >= 0 ? 1 : -1;
         boss.x += Math.sign(dx) * Math.min(Math.abs(dx), DASH_SPEED[phase] * dt2);
+        boss.z += Math.sign(dz) * Math.min(Math.abs(dz), DASH_SPEED[phase] * dt2);
       }
       if (boss.stateT <= 0) {
         if (phase === 3) {
@@ -910,6 +919,9 @@ function stepBoss(boss, dt2, ctx = {}) {
   const bounds = ctx.bounds;
   if (bounds) {
     boss.x = Math.min(bounds.maxX - boss.hw, Math.max(bounds.minX + boss.hw, boss.x));
+    if (bounds.minZ != null && bounds.maxZ != null) {
+      boss.z = Math.min(bounds.maxZ - boss.hw, Math.max(bounds.minZ + boss.hw, boss.z));
+    }
   }
   return events;
 }
@@ -11994,11 +12006,13 @@ function buildWorldFromSpec(spec) {
 var CORRIDOR_HALF = 140;
 var PLATFORM_DEPTH = 120;
 var ITEM_Z = 0;
+var ARENA_Z_HALF = 300;
 function heightOf(y2d) {
   return GROUND_Y - y2d;
 }
 function buildWorld3d(level) {
-  const spec = level.arena ? null : getWorldSpec(level.id);
+  if (level.arena) return buildArenaWorld3d(level);
+  const spec = getWorldSpec(level.id);
   if (spec) return buildWorldFromSpec(spec);
   const worldW = level.worldW || 2400;
   const obstacles = (level.platforms || []).map((p2) => {
@@ -12068,6 +12082,51 @@ function enemies3d(level, world = null) {
     ] : null;
     return createEnemy3d(e2.type, e2.x, heightOf(e2.groundY), ITEM_Z, waypoints);
   });
+}
+var ARENA_POWERUP_HOVER = 46;
+function buildArenaWorld3d(arena) {
+  const worldW = arena.worldW || 1800;
+  const worldD = ARENA_Z_HALF * 2;
+  const terrainHeight = () => 0;
+  const pillar = (x2, z2, h2) => makeBoxObstacle(x2, h2 / 2, z2, 46, h2 / 2, 46);
+  const obstacles = [
+    pillar(560, -170, 110),
+    pillar(560, 170, 110),
+    pillar(900, 0, 150),
+    pillar(1240, -170, 110),
+    pillar(1240, 170, 110)
+  ];
+  const powerups = [
+    { type: "szczepionka", x: 760, y: ARENA_POWERUP_HOVER, z: -230 },
+    { type: "tarcza", x: 1040, y: ARENA_POWERUP_HOVER, z: 230 }
+  ];
+  const checkpoints = [{ x: arena.spawn.x + 40, y: 0, z: ITEM_Z }];
+  const spawn = { x: arena.spawn.x, y: 0, z: ITEM_Z };
+  const bounds = {
+    minX: PLAYER_RADIUS,
+    maxX: worldW - PLAYER_RADIUS,
+    minZ: -ARENA_Z_HALF + PLAYER_RADIUS,
+    maxZ: ARENA_Z_HALF - PLAYER_RADIUS
+  };
+  return {
+    id: arena.id,
+    name: arena.name,
+    arena: true,
+    obstacles,
+    terrainHeight,
+    leukocytes: [],
+    // the arena is a duel, not a collect-a-thon (#269)
+    powerups,
+    checkpoints,
+    goal: null,
+    spawn,
+    bounds,
+    gates: [],
+    zones: [],
+    enemySpawns: [],
+    // the boss summons its own minions in phase 2+
+    terrain: { worldW, worldD, height: terrainHeight }
+  };
 }
 
 // src/effects3d.js
@@ -12945,8 +13004,9 @@ var ORGAN_THEMES = {
     }
   }
 };
+var THEME_ID_ALIASES = { "p\u0142uca": "pluca" };
 function getTheme(levelId) {
-  return ORGAN_THEMES[levelId] || DEFAULT_THEME;
+  return ORGAN_THEMES[THEME_ID_ALIASES[levelId] || levelId] || DEFAULT_THEME;
 }
 function stdMat2(color, opts = {}) {
   return new Ql({ color, roughness: 0.75, ...opts });
@@ -13367,6 +13427,7 @@ function createRender3D(glCanvas) {
   let checkpointFlags = [];
   let goalMesh = null;
   let bossMesh = null;
+  let bossRingMesh = null;
   let lastActiveCheckpoint = -2;
   let boardW = 1;
   let boardH = 1;
@@ -13400,6 +13461,7 @@ function createRender3D(glCanvas) {
     checkpointFlags = [];
     goalMesh = null;
     bossMesh = null;
+    bossRingMesh = null;
     lastActiveCheckpoint = -2;
     if (organWorld) {
       levelGroup.remove(organWorld.group);
@@ -13613,15 +13675,34 @@ function createRender3D(glCanvas) {
         })
       );
       levelGroup.add(bossMesh);
+      bossRingMesh = new ea(
+        new ql(1, 0.06, 10, 48),
+        new fn({ color: 16731469, transparent: true, opacity: 0.85 })
+      );
+      bossRingMesh.rotation.x = -Math.PI / 2;
+      levelGroup.add(bossRingMesh);
     }
     if (bossMesh) {
       if (!boss || !boss.alive) {
         bossMesh.visible = false;
+        if (bossRingMesh) bossRingMesh.visible = false;
       } else {
         bossMesh.visible = true;
-        bossMesh.position.set(boss.x, scene3d ? heightOf(boss.y) : -boss.y, 0);
+        const bossZ = scene3d ? boss.z || 0 : 0;
+        bossMesh.position.set(boss.x, scene3d ? heightOf(boss.y) : -boss.y, bossZ);
         const pulse = 1 + Math.sin(elapsed * 3) * 0.05;
         bossMesh.scale.set(boss.hw * pulse, boss.hh * pulse, boss.hw * pulse);
+        if (bossRingMesh) {
+          const winding = boss.state === "telegraph" || boss.state === "attack";
+          bossRingMesh.visible = winding;
+          if (winding) {
+            const grow = boss.state === "telegraph" ? 1 - Math.max(0, boss.stateT) / 1.3 : 1;
+            const ringR = boss.hw * (1.4 + 2.2 * grow);
+            bossRingMesh.position.set(boss.x, 2, bossZ);
+            bossRingMesh.scale.set(ringR, ringR, 1);
+            bossRingMesh.material.opacity = 0.5 + 0.4 * Math.abs(Math.sin(elapsed * 16));
+          }
+        }
         const mat = bossMesh.material;
         if (boss.state === "telegraph") {
           mat.emissive.set(16731469);
@@ -14635,7 +14716,7 @@ function createGame(canvas, opts = {}) {
   }
   async function runBossFinale({ withIntro = true } = {}) {
     if (storyUI && withIntro) await storyUI.showBossIntro();
-    if (campaignAborted) return false;
+    if (campaignAborted && withIntro) return false;
     loadArena();
     start();
     await new Promise((resolve) => {
@@ -14692,7 +14773,7 @@ function createGame(canvas, opts = {}) {
     levelIndex = levelCount() - 1;
     finished = false;
     resetBoardState(BOSS_ARENA);
-    bossFight = { boss: createBoss({ x: BOSS_ARENA.worldW - 500 }), resolver: null };
+    bossFight = { boss: createBoss({ x: BOSS_ARENA.worldW - 500, z: use3D() ? 140 : 0 }), resolver: null };
     if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH, scene3d: true, world: world3d });
   }
   loadLevel(0);
@@ -14897,7 +14978,7 @@ function createGame(canvas, opts = {}) {
     return { x: franek.x, y: franek.y + PLAYER_HEIGHT / 2, z: franek.z };
   }
   function bossPoint3d(boss) {
-    return { x: boss.x, y: GROUND_Y - boss.y, z: 0 };
+    return { x: boss.x, y: GROUND_Y - boss.y, z: boss.z || 0 };
   }
   function hurtFranek3d() {
     if (!takeDamage(health)) return;
@@ -15003,16 +15084,23 @@ function createGame(canvas, opts = {}) {
     if (bossFight && bossFight.boss.alive) {
       const boss = bossFight.boss;
       const bossEvents = stepBoss(boss, dt2, {
-        franek: { x: franek.x },
-        bounds: { minX: 120, maxX: level.worldW - 120 },
+        franek: { x: franek.x, z: franek.z },
+        bounds: {
+          minX: 120,
+          maxX: level.worldW - 120,
+          minZ: b2.minZ + 50,
+          maxZ: b2.maxZ - 50
+        },
         minionsAlive: () => enemies.reduce((n2, e2) => n2 + (e2.alive ? 1 : 0), 0),
         spawnMinion: (bo2) => {
           const side = franek.x < bo2.x ? -1 : 1;
           const x2 = Math.min(Math.max(160, bo2.x + side * 180), level.worldW - 160);
+          const zSide = franek.z < (bo2.z || 0) ? -1 : 1;
+          const z2 = Math.min(Math.max(b2.minZ + 60, (bo2.z || 0) + zSide * 120), b2.maxZ - 60);
           enemies.push(
-            createEnemy3d("small", x2, 0, 0, [
-              { x: 140, z: 0 },
-              { x: level.worldW - 140, z: 0 }
+            createEnemy3d("small", x2, 0, z2, [
+              { x: 140, z: z2 },
+              { x: level.worldW - 140, z: z2 }
             ])
           );
         }
@@ -15652,6 +15740,19 @@ function createGame(canvas, opts = {}) {
         if (!bossFight || !bossFight.boss.alive) return null;
         hurtBoss(amount, "test");
         return bossFight.boss.hp;
+      },
+      // Test hook (#289 AC3): force the defeat → respawn path in the arena —
+      // drains the hearts and starts the death sequence exactly like a real hit,
+      // so the smoke can pin "porażka wraca do checkpointu, boss trzyma HP".
+      killFranek() {
+        health.invuln = 0;
+        health.hp = 1;
+        if (takeDamage(health) && isDead(health)) {
+          setAnimation(franek, "death");
+          deathTimer = 1;
+          return true;
+        }
+        return false;
       }
     },
     is3D: () => use3D(),

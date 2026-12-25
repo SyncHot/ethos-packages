@@ -31,6 +31,7 @@ import {
   Group,
   HemisphereLight,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   PCFSoftShadowMap,
@@ -216,6 +217,7 @@ export function createRender3D(glCanvas) {
   let checkpointFlags = [];
   let goalMesh = null;
   let bossMesh = null; // Cień/Nokturn body (#269) — created lazily on first sync with a boss
+  let bossRingMesh = null; // ground telegraph ring under the boss (#289) — same lazy lifecycle
   let lastActiveCheckpoint = -2;
 
   let boardW = 1;
@@ -266,6 +268,7 @@ export function createRender3D(glCanvas) {
     checkpointFlags = [];
     goalMesh = null;
     bossMesh = null; // the arena rebuilds its own boss mesh on the next sync (#269)
+    bossRingMesh = null; // …and its telegraph ring (#289)
     lastActiveCheckpoint = -2;
 
     // Organ theme + world (#265): palette/fog/light mood per organ, themed
@@ -520,8 +523,10 @@ export function createRender3D(glCanvas) {
       fx3d.burst(franek.x, scene3d ? franek.y : -franek.y, "hurt");
     }
 
-    // Boss finale (#269): one dark emissive body whose colour tells the phase —
-    // violet idle, red pulsing telegraph, gold vulnerable window, white hit flash.
+    // Boss finale (#269, 3D #289): one dark emissive body whose colour tells the
+    // phase — violet idle, red pulsing telegraph, gold vulnerable window, white
+    // hit flash — plus a ground ring that spreads under the boss while it winds
+    // up an attack, so the telegraph reads in depth too, not just as a colour.
     // Created lazily (normal boards never pass a boss) and hidden once defeated.
     if (boss && !bossMesh) {
       bossMesh = new Mesh(
@@ -534,19 +539,44 @@ export function createRender3D(glCanvas) {
         })
       );
       levelGroup.add(bossMesh);
+      bossRingMesh = new Mesh(
+        new TorusGeometry(1, 0.06, 10, 48),
+        new MeshBasicMaterial({ color: 0xff4d4d, transparent: true, opacity: 0.85 })
+      );
+      bossRingMesh.rotation.x = -Math.PI / 2; // lie flat on the arena floor
+      levelGroup.add(bossRingMesh);
     }
     if (bossMesh) {
       if (!boss || !boss.alive) {
         bossMesh.visible = false;
+        if (bossRingMesh) bossRingMesh.visible = false;
       } else {
         bossMesh.visible = true;
         // #294: the boss body lives in 2D board data (y-down, floating above the
         // arena floor) while the simulation tracks it through game.js
         // bossPoint3d = heightOf(boss.y) — render at the same scene height so
         // the duel reads where it actually collides (same fix as the level).
-        bossMesh.position.set(boss.x, scene3d ? heightOf(boss.y) : -boss.y, 0);
+        // #289: in 3D the body also carries its depth (boss.z) with it.
+        const bossZ = scene3d ? boss.z || 0 : 0;
+        bossMesh.position.set(boss.x, scene3d ? heightOf(boss.y) : -boss.y, bossZ);
         const pulse = 1 + Math.sin(elapsed * 3) * 0.05;
         bossMesh.scale.set(boss.hw * pulse, boss.hh * pulse, boss.hw * pulse);
+        // Telegraph ring: grows under the boss while it winds up (telegraph →
+        // attack), then vanishes — a readable "strike coming" cue in 3D (#289).
+        if (bossRingMesh) {
+          const winding = boss.state === "telegraph" || boss.state === "attack";
+          bossRingMesh.visible = winding;
+          if (winding) {
+            const grow =
+              boss.state === "telegraph"
+                ? 1 - Math.max(0, boss.stateT) / 1.3 // shrinks as the wind-up completes
+                : 1;
+            const ringR = boss.hw * (1.4 + 2.2 * grow);
+            bossRingMesh.position.set(boss.x, 2, bossZ);
+            bossRingMesh.scale.set(ringR, ringR, 1);
+            bossRingMesh.material.opacity = 0.5 + 0.4 * Math.abs(Math.sin(elapsed * 16));
+          }
+        }
         const mat = bossMesh.material;
         if (boss.state === "telegraph") {
           mat.emissive.set(0xff4d4d);
