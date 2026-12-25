@@ -365,6 +365,9 @@ Update runbook:
 
 ## Workflow
 
+- **Rollback of a broken package release is fully manual** — there is no
+  downgrade path in Package Center (updates are offered only when the catalog
+  version is strictly newer). Step-by-step runbook: `docs/rollback.md`.
 - One package change per commit: `feat(<package-id>): …` or `fix(<package-id>): …`.
 - After editing: bump version, rebuild/sign/verify, commit `manifest.json`, `icon.svg`, `index.json`
   and `index.json.sig` together.
