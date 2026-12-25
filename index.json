@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-25T18:08:29+00:00",
+  "generated_at": "2026-12-25T18:38:04+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -497,6 +497,28 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music-engine/manifest.json",
       "manifest_sha256": "ebdbaaa801e1e600c1c74425835c5dc65248fed9a6da5775c337cfb527d30de9",
       "size_bytes": 15960
+    },
+    {
+      "id": "ethos-nzb-engine",
+      "name": "NZB Engine",
+      "version": "1.0.0",
+      "description": "NNTP segment fetching for EthOS Download Manager NZB downloads: a dependency-free loopback engine that fetches article bodies by message-id from news servers (host/port/credentials passed per request by the core) and decodes single yEnc segments with CRC32 verification. The core owns NZB parsing, server configuration and multi-segment reassembly; NNTP I/O stays out of the core.",
+      "icon": "📰",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-nzb-engine/icon.svg",
+      "category": "media",
+      "author": "SyncHot",
+      "homepage": "https://github.com/SyncHot/ethos-packages",
+      "license": "MIT",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "venv",
+      "capabilities": [],
+      "system_requires": [],
+      "screenshots": [],
+      "changelog": "1.0.0: first release. NZB/NNTP engine (pure stdlib — nntplib is gone from Python 3.13+, so NNTP runs directly on sockets) behind a loopback HTTP API: /health, /fetch (article body by message-id with per-request host/port/credentials, dot-stuffing undone, command-injection guarded), /decode-yenc (single-segment yEnc decode with size/CRC32 verification).",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-nzb-engine/manifest.json",
+      "manifest_sha256": "a1a6b5a3a23ecb07463ee1acbf0df389571ce129e6c2328a5b13846224abb05a",
+      "size_bytes": 19906
     },
     {
       "id": "ethos-photos",

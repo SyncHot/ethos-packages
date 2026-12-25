@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "ethos-nzb-engine",
+  "name": "NZB Engine",
+  "version": "1.0.0",
+  "description": "NNTP segment fetching for EthOS Download Manager NZB downloads: a dependency-free loopback engine that fetches article bodies by message-id from news servers (host/port/credentials passed per request by the core) and decodes single yEnc segments with CRC32 verification. The core owns NZB parsing, server configuration and multi-segment reassembly; NNTP I/O stays out of the core.",
+  "icon": "📰",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-nzb-engine/icon.svg",
+  "category": "media",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.0.0",
+  "runtime": "venv",
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8110,
+    "path": "/health"
+  },
+  "changelog": "1.0.0: first release. NZB/NNTP engine (pure stdlib — nntplib is gone from Python 3.13+, so NNTP runs directly on sockets) behind a loopback HTTP API: /health, /fetch (article body by message-id with per-request host/port/credentials, dot-stuffing undone, command-injection guarded), /decode-yenc (single-segment yEnc decode with size/CRC32 verification).",
+  "compose": null,
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-nzb-engine/server/engine.py",
+      "sha256": "8df0a3661272bc0ea4cc6fbca588fa14617b06809492b44d0b9bfdf4d7fce00c",
+      "path": "server/engine.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-nzb-engine/icon.svg",
+      "sha256": "59b01ea90b82505ac1b7b7efba4ede4b88ff4807d75013b84aaaa4385eec5405",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ],
+  "python": {
+    "entry": "server/engine.py",
+    "port": 8110,
+    "requirements": [],
+    "requires_python": "3.14",
+    "wheels": []
+  }
+}
