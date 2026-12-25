@@ -11514,9 +11514,17 @@ function createEffects3D(scene) {
 var DEFEAT_SQUASH_TIME = 0.12;
 var DEFEAT_POOF_TIME = 0.3;
 var DEFEAT_FX_DURATION = DEFEAT_SQUASH_TIME + DEFEAT_POOF_TIME;
+var POWERUP_POP_TIME = 0.22;
 function stdMat(color, opts = {}) {
   return new Ql({ color, roughness: 0.6, ...opts });
 }
+var UP = new ws(0, 1, 0);
+var SHARED_GEO = {
+  tumourSpike: new zh(3, 7, 6),
+  tumourSpikeSmall: new zh(2, 4.5, 5),
+  nodule: new Ul(1, 8, 8),
+  bleb: new Ul(1, 8, 8)
+};
 function createFranekModel() {
   const group = new xa();
   group.name = "franek";
@@ -11525,56 +11533,124 @@ function createFranekModel() {
   group.add(body);
   const skinMat = stdMat("#ffd9b3", { roughness: 0.7 });
   const shirtMat = stdMat("#4fc3f7", { roughness: 0.55, emissive: "#000000" });
+  const collarMat = stdMat("#e1f5fe", { roughness: 0.6 });
   const shortsMat = stdMat("#2c3e70", { roughness: 0.8 });
   const capMat = stdMat("#e74c3c", { roughness: 0.6 });
-  const eyeMat = stdMat("#1f2430", { roughness: 0.3 });
+  const darkMat = stdMat("#1f2430", { roughness: 0.3 });
+  const hairMat = stdMat("#5d4037", { roughness: 0.85 });
+  const whiteMat = stdMat("#ffffff", { roughness: 0.35 });
+  const soleMat = stdMat("#f5f5f5", { roughness: 0.5 });
+  const badgeMat = stdMat("#ffd93b", { roughness: 0.4, emissive: "#3d2e00" });
+  const packMat = stdMat("#e67e22", { roughness: 0.75 });
+  const strapMat = stdMat("#c0611f", { roughness: 0.8 });
   function makeLeg(sideX) {
     const pivot = new xa();
-    pivot.position.set(sideX, -5, 0);
-    const leg = new ea(new _h(2.6, 7, 3, 8), shortsMat);
-    leg.position.y = -5;
+    pivot.name = sideX < 0 ? "leg-L" : "leg-R";
+    pivot.position.set(sideX, 10, 0);
+    const leg = new ea(new _h(2.3, 5.6, 3, 8), skinMat);
+    leg.position.y = -4.6;
     leg.castShadow = true;
     pivot.add(leg);
-    const shoe = new ea(new sa(4.6, 2.6, 6.4), eyeMat);
-    shoe.position.set(0, -9.6, 1);
+    const cuff = new ea(new Th(3.05, 3.25, 3.4, 10), shortsMat);
+    cuff.position.y = -1.4;
+    pivot.add(cuff);
+    const shoe = new ea(new sa(4.6, 2.4, 6.4), darkMat);
+    shoe.position.set(0, -8, 1);
+    shoe.castShadow = true;
     pivot.add(shoe);
+    const sole = new ea(new sa(4.9, 1.2, 6.8), soleMat);
+    sole.position.set(0, -9.4, 1);
+    pivot.add(sole);
     body.add(pivot);
     return pivot;
   }
   const legL = makeLeg(-3.6);
   const legR = makeLeg(3.6);
-  const torso = new ea(new _h(6.4, 7, 4, 12), shirtMat);
-  torso.position.y = 1;
+  const torso = new ea(new _h(6.2, 7, 4, 12), shirtMat);
+  torso.position.y = 16;
   torso.castShadow = true;
   body.add(torso);
+  const collar = new ea(new Th(4.3, 4.7, 1.5, 12), collarMat);
+  collar.position.y = 25.1;
+  body.add(collar);
+  const badge = new ea(new Th(1.8, 1.8, 0.8, 10), badgeMat);
+  badge.rotation.x = Math.PI / 2;
+  badge.position.set(3.1, 20.5, 5.7);
+  body.add(badge);
+  const pack = new ea(new sa(7.5, 8.5, 4.5), packMat);
+  pack.position.set(0, 17, -6.9);
+  pack.castShadow = true;
+  body.add(pack);
+  const strap = new ea(new sa(1.6, 13, 0.7), strapMat);
+  strap.rotation.z = 0.5;
+  strap.position.set(-1.8, 18, 5.9);
+  body.add(strap);
+  const headGroup = new xa();
+  headGroup.name = "franek-head";
+  headGroup.position.set(0, 24.4, 0);
+  body.add(headGroup);
   const head = new ea(new Ul(6.2, 18, 14), skinMat);
-  head.position.y = 9.4;
   head.castShadow = true;
-  body.add(head);
-  const cap = new ea(new Ul(6.6, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
-  cap.position.y = 10.2;
-  body.add(cap);
+  headGroup.add(head);
+  const hair = new ea(new Ul(6.35, 16, 12), hairMat);
+  hair.scale.set(1, 0.82, 1);
+  hair.position.set(0, -1.2, -1.4);
+  headGroup.add(hair);
+  for (const side of [-1, 1]) {
+    const ear = new ea(new Ul(1.3, 8, 8), skinMat);
+    ear.position.set(side * 6, -0.4, 0);
+    headGroup.add(ear);
+  }
+  const nose = new ea(new Ul(1.15, 8, 8), skinMat);
+  nose.position.set(0, -0.6, 6);
+  headGroup.add(nose);
+  const mouth = new ea(new sa(2.6, 0.7, 0.6), stdMat("#d84343", { roughness: 0.6 }));
+  mouth.position.set(0, -3.1, 5.5);
+  mouth.rotation.x = 0.2;
+  headGroup.add(mouth);
+  function makeEye(sideX) {
+    const eye = new xa();
+    eye.name = sideX < 0 ? "eye-L" : "eye-R";
+    eye.position.set(sideX, 0.8, 0);
+    const sclera = new ea(new Ul(1.5, 10, 10), whiteMat);
+    sclera.position.z = 5.3;
+    eye.add(sclera);
+    const pupil = new ea(new Ul(0.75, 8, 8), darkMat);
+    pupil.position.z = 6.5;
+    eye.add(pupil);
+    headGroup.add(eye);
+    return eye;
+  }
+  const eyeL = makeEye(-2.3);
+  const eyeR = makeEye(2.3);
+  const cap = new ea(new Ul(6.7, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+  cap.position.set(0, 1, -0.3);
+  headGroup.add(cap);
   const brim = new ea(new sa(7.5, 1.2, 4.5), capMat);
-  brim.position.set(0, 10.4, 4.6);
-  body.add(brim);
-  const eyeL = new ea(new Ul(0.9, 8, 8), eyeMat);
-  eyeL.position.set(-2.2, 9.6, 5.6);
-  body.add(eyeL);
-  const eyeR = eyeL.clone();
-  eyeR.position.x = 2.2;
-  body.add(eyeR);
+  brim.position.set(0, 1.2, 4.6);
+  headGroup.add(brim);
+  const capButton = new ea(new Ul(0.9, 8, 8), capMat);
+  capButton.position.set(0, 7.5, -0.3);
+  headGroup.add(capButton);
   function makeArm(sideX) {
     const pivot = new xa();
-    pivot.position.set(sideX, 4.5, 0);
-    const arm = new ea(new _h(2.1, 6.5, 3, 8), skinMat);
-    arm.position.y = -4.5;
+    pivot.name = sideX < 0 ? "arm-L" : "arm-R";
+    pivot.position.set(sideX, 21.5, 0);
+    const sleeve = new ea(new Th(2.9, 3.1, 3.4, 10), shirtMat);
+    sleeve.position.y = -1.2;
+    pivot.add(sleeve);
+    const arm = new ea(new _h(2, 5.8, 3, 8), skinMat);
+    arm.position.y = -4.6;
     arm.castShadow = true;
     pivot.add(arm);
+    const hand = new ea(new Ul(2.3, 10, 10), skinMat);
+    hand.position.y = -9.3;
+    pivot.add(hand);
     body.add(pivot);
     return pivot;
   }
-  const armL = makeArm(-7.6);
-  const armR = makeArm(7.6);
+  const armL = makeArm(-7.4);
+  const armR = makeArm(7.4);
   const pose = {
     legL: 0,
     legR: 0,
@@ -11586,17 +11662,24 @@ function createFranekModel() {
     scaleXZ: 1,
     scaleY: 1,
     fall: 0,
-    // death: rotation about z toward the ground
+    // death: rotation toward the ground
     facingYaw: 0,
-    flash: 0
+    flash: 0,
     // damage: red emissive pulse on the shirt
+    headNod: 0,
+    // pitch of the head group
+    headTilt: 0,
+    // roll of the head group
+    headTurn: 0
+    // yaw of the head group (idle look-around / attack focus)
   };
-  function update(franek, dt2) {
+  function update(franek, dt2, opts = {}) {
     const a2 = franek.anim || { state: "idle", time: 0 };
     const t2 = a2.time || 0;
     const state = a2.state;
     let tLegL = 0, tLegR = 0, tArmL = 0, tArmR = 0, tLean = 0, tTwist = 0;
     let tBodyY = 0, tScaleXZ = 1, tScaleY = 1, tFall = 0, tFlash = 0;
+    let tHeadNod = 0, tHeadTilt = 0, tHeadTurn = 0;
     if (state === "run") {
       const swing = Math.sin(t2 * 10);
       tLegL = swing * 0.85;
@@ -11605,6 +11688,7 @@ function createFranekModel() {
       tArmR = swing * 0.65;
       tLean = 0.16;
       tBodyY = Math.abs(Math.cos(t2 * 10)) * 1.3;
+      tHeadNod = Math.sin(t2 * 10) * 0.07;
     } else if (state === "jump") {
       tLegL = -0.95;
       tLegR = -0.55;
@@ -11612,6 +11696,7 @@ function createFranekModel() {
       tArmR = -2.5;
       tLean = -0.08;
       tScaleY = 1.06;
+      tHeadNod = -0.12;
     } else if (state === "land") {
       const s2 = Math.max(0, 1 - t2 / 0.18);
       tScaleY = 1 - 0.28 * s2;
@@ -11620,6 +11705,7 @@ function createFranekModel() {
       tLegR = 0.25;
       tArmL = -0.6;
       tArmR = -0.6;
+      tHeadNod = 0.18 * s2;
     } else if (state === "attack") {
       const p2 = Math.min(1, t2 / 0.25);
       const swing = -2.6 + 3.6 * Math.min(1, p2 * 1.7);
@@ -11627,6 +11713,8 @@ function createFranekModel() {
       tArmL = -0.5;
       tTwist = 0.45 * (1 - p2);
       tLean = 0.12;
+      tLegL = -0.45 * p2;
+      tHeadTurn = (franek.facing >= 0 ? 1 : -1) * 0.25 * (1 - p2);
     } else if (state === "damage") {
       tLean = -0.38;
       tArmL = -1.9;
@@ -11634,6 +11722,7 @@ function createFranekModel() {
       tLegL = 0.4;
       tLegR = -0.2;
       tFlash = Math.max(0, 1 - t2 / 0.35);
+      tHeadNod = -0.3 * tFlash;
     } else if (state === "death") {
       const p2 = Math.min(1, t2 / 0.55);
       tFall = p2 * (Math.PI / 2) * 0.94;
@@ -11642,10 +11731,12 @@ function createFranekModel() {
       tArmR = -1.4;
       tLegL = 0.3;
       tLegR = 0.3;
+      tHeadTilt = 0.3 * p2;
     } else {
       tBodyY = Math.sin(t2 * 2.2) * 0.55;
       tArmL = Math.sin(t2 * 2.2) * 0.09;
       tArmR = -Math.sin(t2 * 2.2) * 0.09;
+      tHeadTurn = Math.sin(t2 * 0.6) * 0.14;
     }
     const k2 = dt2 > 0 ? 1 - Math.exp(-14 * dt2) : 1;
     pose.legL += (tLegL - pose.legL) * k2;
@@ -11659,7 +11750,10 @@ function createFranekModel() {
     pose.scaleY += (tScaleY - pose.scaleY) * k2;
     pose.fall += (tFall - pose.fall) * Math.min(1, k2 * 0.8);
     pose.flash += (tFlash - pose.flash) * k2;
-    const targetYaw = (franek.facing >= 0 ? 1 : -1) * 0.55;
+    pose.headNod += (tHeadNod - pose.headNod) * k2;
+    pose.headTilt += (tHeadTilt - pose.headTilt) * k2;
+    pose.headTurn += (tHeadTurn - pose.headTurn) * k2;
+    const targetYaw = opts.scene3d ? Number.isFinite(franek.facing) ? franek.facing : 0 : (franek.facing >= 0 ? 1 : -1) * 0.55;
     pose.facingYaw += (targetYaw - pose.facingYaw) * k2;
     legL.rotation.x = pose.legL;
     legR.rotation.x = pose.legR;
@@ -11667,14 +11761,21 @@ function createFranekModel() {
     armR.rotation.x = pose.armR;
     torso.rotation.x = pose.lean;
     torso.rotation.y = pose.twist;
-    head.position.y = 9.4 + pose.bodyY * 0.6;
-    cap.position.y = 10.2 + pose.bodyY * 0.6;
-    brim.position.y = 10.4 + pose.bodyY * 0.6;
-    eyeL.position.y = 9.6 + pose.bodyY * 0.6;
-    eyeR.position.y = 9.6 + pose.bodyY * 0.6;
+    headGroup.position.y = 24.4 + pose.bodyY * 0.6;
+    headGroup.rotation.x = pose.headNod;
+    headGroup.rotation.z = pose.headTilt;
+    headGroup.rotation.y = pose.headTurn;
+    let eyeScaleY = 1;
+    if (state === "idle" || state === "run") {
+      const ph2 = t2 % 3.1;
+      if (ph2 < 0.13) eyeScaleY = 1 - 0.85 * Math.sin(ph2 / 0.13 * Math.PI);
+    }
+    eyeL.scale.y = eyeScaleY;
+    eyeR.scale.y = eyeScaleY;
     body.position.y = pose.bodyY * 0.35;
     group.scale.set(pose.scaleXZ, pose.scaleY, pose.scaleXZ);
-    group.rotation.z = -pose.fall * (franek.facing >= 0 ? 1 : -1);
+    const fallSign = opts.scene3d ? Math.cos(franek.facing || 0) >= 0 ? 1 : -1 : franek.facing >= 0 ? 1 : -1;
+    group.rotation.z = -pose.fall * fallSign;
     group.rotation.y = pose.facingYaw;
     const f2 = pose.flash;
     shirtMat.emissive.setRGB(f2 * 0.9, 0, 0);
@@ -11682,7 +11783,7 @@ function createFranekModel() {
   return { group, update };
 }
 var TUMOUR_COLORS = { small: "#b06ab3", medium: "#c2559f", big: "#8e44ad" };
-function addEyes(group, r2, mat) {
+function addEyes(group, r2) {
   const white = stdMat("#ffffff", { roughness: 0.25 });
   const pupil = stdMat("#1f2430", { roughness: 0.3 });
   for (const side of [-1, 1]) {
@@ -11693,8 +11794,21 @@ function addEyes(group, r2, mat) {
     pup.position.set(side * r2 * 0.38, r2 * 0.25, r2 * 0.98);
     group.add(pup);
   }
-  return mat;
 }
+var MEDIUM_SPIKE_DIRS = [
+  [1, 0, 0],
+  [-1, 0, 0],
+  [0, 1, 0],
+  [0, -1, 0],
+  [0, 0, 1],
+  [0, 0, -1],
+  [1, 1, 0],
+  [-1, 1, 0],
+  [0, 1, 1],
+  [0, -1, -1],
+  [1, 0, 1],
+  [-1, 0, -1]
+];
 function createTumourModel(type) {
   const group = new xa();
   group.name = `tumour-${type}`;
@@ -11708,35 +11822,53 @@ function createTumourModel(type) {
     // needed for the defeat poof fade
     opacity: 1
   });
+  const spikes = [];
+  const tentacles = [];
+  const veins = [];
   let r2 = 12;
   if (type === "small") {
     r2 = 11;
     const blob = new ea(new Vl(r2, 1), bodyMat);
     blob.castShadow = true;
     group.add(blob);
-    const bump = new ea(new Ul(r2 * 0.45, 12, 10), bodyMat);
-    bump.position.set(r2 * 0.55, r2 * 0.4, -r2 * 0.2);
-    group.add(bump);
+    const noduleSpots = [
+      [r2 * 0.55, r2 * 0.4, -r2 * 0.2, r2 * 0.45],
+      [-r2 * 0.5, r2 * 0.28, r2 * 0.42, r2 * 0.3],
+      [r2 * 0.1, -r2 * 0.55, r2 * 0.45, r2 * 0.26]
+    ];
+    for (const [nx, ny, nz, ns2] of noduleSpots) {
+      const nodule = new ea(SHARED_GEO.nodule, bodyMat);
+      nodule.position.set(nx, ny, nz);
+      nodule.scale.setScalar(ns2);
+      group.add(nodule);
+    }
+    const mouth = new ea(new sa(3.4, 1, 0.8), stdMat("#4a1440", { roughness: 0.7 }));
+    mouth.position.set(0, -r2 * 0.25, r2 * 0.92);
+    mouth.rotation.x = 0.15;
+    group.add(mouth);
   } else if (type === "medium") {
     r2 = 15;
     const core = new ea(new Vl(r2, 0), bodyMat);
     core.castShadow = true;
     group.add(core);
-    const spikeGeo = new zh(3, 7, 6);
-    const dirs = [
-      [1, 0, 0, 0, 0, -Math.PI / 2],
-      [-1, 0, 0, 0, 0, Math.PI / 2],
-      [0, 1, 0, 0, 0, 0],
-      [0, -1, 0, 0, 0, Math.PI],
-      [0, 0, 1, Math.PI / 2, 0, 0],
-      [0, 0, -1, -Math.PI / 2, 0, 0]
-    ];
-    for (const [dx, dy, dz, rx, ry, rz] of dirs) {
-      const spike = new ea(spikeGeo, bodyMat);
-      spike.position.set(dx * (r2 + 1.5), dy * (r2 + 1.5), dz * (r2 + 1.5));
-      spike.rotation.set(rx, ry, rz);
+    MEDIUM_SPIKE_DIRS.forEach((d2, i2) => {
+      const len = Math.hypot(d2[0], d2[1], d2[2]);
+      const dir = [d2[0] / len, d2[1] / len, d2[2] / len];
+      const diagonal = len > 1.01;
+      const spike = new ea(
+        diagonal ? SHARED_GEO.tumourSpikeSmall : SHARED_GEO.tumourSpike,
+        bodyMat
+      );
+      spike.name = `spike-${i2}`;
+      const base = r2 + (diagonal ? 0.5 : 1.5);
+      spike.position.set(dir[0] * base, dir[1] * base, dir[2] * base);
+      spike.quaternion.setFromUnitVectors(
+        UP,
+        new ws(dir[0], dir[1], dir[2])
+      );
       group.add(spike);
-    }
+      spikes.push({ mesh: spike, dir, base });
+    });
   } else {
     r2 = 20;
     const main = new ea(new Vl(r2, 1), bodyMat);
@@ -11748,9 +11880,37 @@ function createTumourModel(type) {
     const lumpB = new ea(new Vl(r2 * 0.38, 1), bodyMat);
     lumpB.position.set(-r2 * 0.55, -r2 * 0.3, r2 * 0.3);
     group.add(lumpB);
+    const tentacleMat = stdMat("#6d2f79", { roughness: 0.8 });
+    const tentacleGeo = new Th(1.6, 3.2, 13, 7);
+    for (let i2 = 0; i2 < 4; i2++) {
+      const angle = 0.6 + i2 * 1.6;
+      const pivot = new xa();
+      pivot.name = `tentacle-${i2}`;
+      pivot.position.set(Math.cos(angle) * r2 * 0.65, -r2 * 0.7, Math.sin(angle) * r2 * 0.65);
+      const arm = new ea(tentacleGeo, tentacleMat);
+      arm.position.y = -5.5;
+      arm.castShadow = true;
+      pivot.add(arm);
+      group.add(pivot);
+      tentacles.push(pivot);
+    }
+    const veinMat = stdMat("#e040fb", { roughness: 0.4, emissive: "#e040fb", emissiveIntensity: 0.4 });
+    const veinSpots = [
+      [r2 * 0.4, r2 * 0.55, r2 * 0.5],
+      [-r2 * 0.6, r2 * 0.1, r2 * 0.45],
+      [r2 * 0.15, -r2 * 0.35, r2 * 0.8]
+    ];
+    for (const [vx, vy, vz] of veinSpots) {
+      const vein = new ea(SHARED_GEO.nodule, veinMat.clone());
+      vein.position.set(vx, vy, vz);
+      vein.scale.setScalar(2.2);
+      group.add(vein);
+      veins.push(vein);
+    }
   }
-  addEyes(group, r2, bodyMat);
+  addEyes(group, r2);
   let wobble = 0;
+  let telegraph = 0;
   function update(e2, dt2, opts = {}) {
     const chasing = !!opts.chasing;
     const fx = opts.fx || null;
@@ -11773,12 +11933,51 @@ function createTumourModel(type) {
       }
       return;
     }
-    group.scale.set(1 - wobble * 0.5, 1 + wobble, 1 - wobble * 0.5);
-    const dir = e2.dir >= 0 ? 1 : -1;
-    group.rotation.z = -dir * (chasing ? 0.18 : 0.07) + wobble * 0.4;
-    group.rotation.y = 0;
+    let sxz = 1 - wobble * 0.5;
+    let sy = 1 + wobble;
+    if (type === "small") {
+      const pulse = 1 + Math.sin((e2.animTime || 0) * 3.2) * 0.05;
+      sxz *= pulse;
+      sy *= pulse;
+    } else if (type === "medium") {
+      const tTarget = chasing ? 1 : 0;
+      telegraph += (tTarget - telegraph) * Math.min(1, (dt2 || 0.016) * 2.8);
+      const windup = 1 - telegraph * 0.05;
+      sxz *= windup;
+      sy *= windup;
+      for (const s2 of spikes) {
+        const dist = s2.base + telegraph * 4;
+        s2.mesh.position.set(s2.dir[0] * dist, s2.dir[1] * dist, s2.dir[2] * dist);
+      }
+    } else {
+      const pulse = 1 + Math.sin((e2.animTime || 0) * 1.8) * 0.04;
+      sxz *= pulse;
+      sy *= pulse;
+      const at2 = e2.animTime || 0;
+      tentacles.forEach((pivot, i2) => {
+        pivot.rotation.x = Math.sin(at2 * 2.4 + i2 * 1.7) * 0.3;
+        pivot.rotation.z = Math.cos(at2 * 2 + i2) * 0.25;
+      });
+      veins.forEach((vein, i2) => {
+        vein.material.emissiveIntensity = 0.35 + 0.3 * Math.sin(at2 * 3 + i2 * 2);
+      });
+    }
+    group.scale.set(sxz, sy, sxz);
+    const hasYaw = typeof e2.yaw === "number" && Number.isFinite(e2.yaw);
+    if (hasYaw) {
+      const targetYaw = e2.yaw;
+      let delta = targetYaw - group.rotation.y;
+      while (delta > Math.PI) delta -= Math.PI * 2;
+      while (delta < -Math.PI) delta += Math.PI * 2;
+      group.rotation.y += delta * Math.min(1, (dt2 || 0.016) * 8);
+      group.rotation.z = wobble * 0.4;
+    } else {
+      const dir = e2.dir >= 0 ? 1 : -1;
+      group.rotation.z = -dir * (chasing ? 0.18 : 0.07) + wobble * 0.4;
+      group.rotation.y = 0;
+    }
     bodyMat.opacity = 1;
-    const glow = chasing ? 0.35 + Math.sin((e2.animTime || 0) * 10) * 0.15 : 0;
+    const glow = chasing ? (0.35 + Math.sin((e2.animTime || 0) * 10) * 0.15) * (0.5 + telegraph * 0.5) : 0;
     bodyMat.emissive.setRGB(glow * 0.55, 0, glow * 0.55);
   }
   return { group, update };
@@ -11795,50 +11994,157 @@ function createPowerupModel(type) {
   const glowMat = stdMat(color, {
     roughness: 0.35,
     emissive: color,
-    emissiveIntensity: 0.55
+    emissiveIntensity: 0.55,
+    transparent: true
+    // pickup pop fades every material
   });
+  let liquid = null;
   if (type === "szczepionka") {
-    const barrel = new ea(new Th(4.4, 4.4, 13, 14), stdMat("#eafff0", {
-      roughness: 0.25,
-      emissive: color,
-      emissiveIntensity: 0.35
-    }));
+    const barrel = new ea(
+      new Th(4.4, 4.4, 13, 14),
+      stdMat("#eafff0", {
+        roughness: 0.15,
+        emissive: color,
+        emissiveIntensity: 0.2,
+        transparent: true,
+        opacity: 0.5
+      })
+    );
+    barrel.name = "barrel";
     group.add(barrel);
-    const needle = new ea(new Th(0.9, 0.15, 7, 8), stdMat("#cfd8dc", { roughness: 0.2, metalness: 0.6 }));
+    liquid = new ea(
+      new Th(3.7, 3.7, 8, 12),
+      stdMat(color, { roughness: 0.3, emissive: color, emissiveIntensity: 0.5, transparent: true })
+    );
+    liquid.name = "liquid";
+    liquid.position.y = -2;
+    group.add(liquid);
+    const needle = new ea(
+      new Th(0.9, 0.15, 7, 8),
+      stdMat("#cfd8dc", { roughness: 0.2, metalness: 0.6, transparent: true })
+    );
+    needle.name = "needle";
     needle.position.y = 10;
     group.add(needle);
     const plunger = new ea(new Th(5.4, 5.4, 2.4, 14), glowMat);
+    plunger.name = "plunger";
     plunger.position.y = -7.6;
     group.add(plunger);
     const stem = new ea(new Th(1.4, 1.4, 4, 8), glowMat);
+    stem.name = "stem";
     stem.position.y = -5.4;
     group.add(stem);
+    const crossbar = new ea(new sa(9, 1.8, 1.8), glowMat);
+    crossbar.name = "crossbar";
+    crossbar.position.y = -9.6;
+    group.add(crossbar);
+    const ringMat = stdMat("#ffffff", { roughness: 0.3, transparent: true, opacity: 0.85 });
+    for (const [i2, y2] of [3, 5.2].entries()) {
+      const ring = new ea(new Th(4.55, 4.55, 0.5, 14), ringMat);
+      ring.name = `graduation-${i2}`;
+      ring.position.y = y2;
+      group.add(ring);
+    }
   } else if (type === "tarcza") {
     const outer = new ea(new Th(13, 13, 3.4, 6), glowMat);
+    outer.name = "outer";
     outer.rotation.x = Math.PI / 2;
     group.add(outer);
     const inner = new ea(
       new Th(8, 8, 4.4, 6),
-      stdMat("#d9f1ff", { roughness: 0.3, emissive: color, emissiveIntensity: 0.7 })
+      stdMat("#d9f1ff", { roughness: 0.3, emissive: color, emissiveIntensity: 0.7, transparent: true })
     );
+    inner.name = "inner";
     inner.rotation.x = Math.PI / 2;
     group.add(inner);
+    const rim = new ea(
+      new ql(13.4, 1.15, 6, 6),
+      stdMat("#bfe3ff", { roughness: 0.3, emissive: color, emissiveIntensity: 0.8, transparent: true })
+    );
+    rim.name = "rim";
+    rim.rotation.x = Math.PI / 2;
+    group.add(rim);
+    const emblem = new xa();
+    emblem.name = "emblem";
+    emblem.position.z = 2.8;
+    const emblemMat = stdMat("#ffffff", { roughness: 0.3, emissive: "#ffffff", emissiveIntensity: 0.7, transparent: true });
+    const barH = new ea(new sa(5.6, 1.9, 1), emblemMat);
+    const barV = new ea(new sa(1.9, 5.6, 1), emblemMat);
+    emblem.add(barH, barV);
+    group.add(emblem);
   } else {
-    const cell = new ea(new Ul(9, 18, 14), stdMat("#ffffff", {
-      roughness: 0.3,
-      emissive: color,
-      emissiveIntensity: 0.8
-    }));
+    const cell = new ea(
+      new Ul(9, 18, 14),
+      stdMat("#ffffff", {
+        roughness: 0.3,
+        emissive: color,
+        emissiveIntensity: 0.55,
+        transparent: true,
+        opacity: 0.88
+      })
+    );
+    cell.name = "cell";
     group.add(cell);
+    const nucleus = new ea(
+      new Ul(4.2, 12, 10),
+      stdMat("#b39ddb", { roughness: 0.4, emissive: "#7e57c2", emissiveIntensity: 0.6, transparent: true })
+    );
+    nucleus.name = "nucleus";
+    nucleus.position.set(1.8, 1.2, 1.5);
+    group.add(nucleus);
+    const blebSpots = [
+      [7.2, 3.1, 2.4],
+      [-5.8, -4.4, 3.6],
+      [1.2, 6.4, -5.2]
+    ];
+    blebSpots.forEach(([bx, by, bz], i2) => {
+      const bleb = new ea(SHARED_GEO.bleb, stdMat("#ffffff", { roughness: 0.35, emissive: color, emissiveIntensity: 0.4, transparent: true }));
+      bleb.name = `bleb-${i2}`;
+      bleb.position.set(bx, by, bz);
+      bleb.scale.setScalar(2.4);
+      group.add(bleb);
+    });
     const ring = new ea(new ql(13, 1.5, 10, 32), glowMat);
+    ring.name = "ring";
     ring.rotation.x = Math.PI / 2.6;
     group.add(ring);
   }
-  function update(elapsed) {
+  const faders = [];
+  group.traverse((o2) => {
+    if (o2.isMesh && o2.material && !faders.some((f2) => f2.mat === o2.material)) {
+      faders.push({ mat: o2.material, base: o2.material.opacity });
+    }
+  });
+  function update(elapsed, opts = {}) {
     const t2 = elapsed || 0;
+    if (opts && opts.pop != null) {
+      const s2 = Math.min(1, opts.pop / POWERUP_POP_TIME);
+      group.scale.setScalar(1 + 0.8 * s2);
+      for (const f2 of faders) f2.mat.opacity = f2.base * (1 - s2);
+      return;
+    }
     group.rotation.y = t2 * 1.6;
     const pulse = 0.55 + Math.sin(t2 * 4) * 0.25;
     glowMat.emissiveIntensity = pulse;
+    if (type === "szczepionka") {
+      liquid.scale.y = 1 + Math.sin(t2 * 3) * 0.06;
+      liquid.position.y = -2 + Math.sin(t2 * 3 + 1) * 0.3;
+    } else if (type === "tarcza") {
+      const emblemMat = group.getObjectByName("emblem");
+      if (emblemMat) emblemMat.scale.setScalar(1 + Math.sin(t2 * 4) * 0.06);
+      const inner = group.getObjectByName("inner");
+      if (inner) inner.scale.setScalar(1 + Math.sin(t2 * 3) * 0.04);
+    } else {
+      const ring = group.getObjectByName("ring");
+      if (ring) ring.rotation.z = Math.sin(t2 * 1.3) * 0.3;
+      const cell = group.getObjectByName("cell");
+      if (cell) cell.scale.setScalar(1 + Math.sin(t2 * 2.6) * 0.05);
+      const nucleus = group.getObjectByName("nucleus");
+      if (nucleus) {
+        nucleus.position.x = 1.8 + Math.sin(t2 * 1.5) * 0.8;
+        nucleus.position.y = 1.2 + Math.cos(t2 * 1.2) * 0.6;
+      }
+    }
   }
   return { group, update };
 }
@@ -12234,6 +12540,7 @@ function createRender3D(glCanvas) {
   let bgTo = new pn(BG_COLOR);
   let leukocyteMeshes = [];
   let powerupModels = [];
+  let powerupPopAt = [];
   let enemyModels = [];
   let enemyPrevAlive = [];
   let enemyDefeatAt = [];
@@ -12264,6 +12571,7 @@ function createRender3D(glCanvas) {
     worldW = level.worldW || 2400;
     leukocyteMeshes = [];
     powerupModels = [];
+    powerupPopAt = [];
     enemyModels = [];
     enemyPrevAlive = [];
     enemyDefeatAt = [];
@@ -12333,6 +12641,7 @@ function createRender3D(glCanvas) {
       model.group.userData.baseY = -p2.y;
       levelGroup.add(model.group);
       powerupModels.push(model);
+      powerupPopAt.push(-1);
     }
     for (const e2 of enemies) {
       const model = createTumourModel(e2.type);
@@ -12353,7 +12662,7 @@ function createRender3D(glCanvas) {
     const dt2 = Number.isFinite(state.dt) && state.dt > 0 ? Math.min(state.dt, 0.1) : 0.016;
     if (scene3d) franekMesh.position.set(franek.x, franek.y, franek.z || 0);
     else franekMesh.position.set(franek.x, -franek.y, 0);
-    franekModel.update(franek, dt2);
+    franekModel.update(franek, dt2, { scene3d });
     for (let i2 = 0; i2 < enemyModels.length; i2++) {
       const e2 = enemies[i2];
       const model = enemyModels[i2];
@@ -12388,14 +12697,23 @@ function createRender3D(glCanvas) {
     for (let i2 = 0; i2 < powerupModels.length; i2++) {
       const model = powerupModels[i2];
       const mesh = model.group;
-      mesh.visible = !collectedPowerups.has(i2);
-      if (mesh.visible) {
-        mesh.position.y = mesh.userData.baseY + Math.sin(elapsed * 3 + i2 * 2) * 4;
-        model.update(elapsed);
-      }
       if (!prevPowerups.has(i2) && collectedPowerups.has(i2)) {
         fx3d.burst(mesh.position.x, mesh.position.y, "powerup");
         prevPowerups.add(i2);
+        powerupPopAt[i2] = elapsed;
+      }
+      const popT = powerupPopAt[i2] >= 0 ? elapsed - powerupPopAt[i2] : -1;
+      if (popT >= 0 && popT < POWERUP_POP_TIME) {
+        mesh.visible = true;
+        mesh.position.y = mesh.userData.baseY + popT / POWERUP_POP_TIME * 8;
+        model.update(elapsed, { pop: popT });
+      } else {
+        if (popT >= POWERUP_POP_TIME) powerupPopAt[i2] = -1;
+        mesh.visible = !collectedPowerups.has(i2);
+        if (mesh.visible) {
+          mesh.position.y = mesh.userData.baseY + Math.sin(elapsed * 3 + i2 * 2) * 4;
+          model.update(elapsed);
+        }
       }
     }
     leukocyteMat.emissiveIntensity = 0.55 + 0.3 * Math.sin(elapsed * 4);

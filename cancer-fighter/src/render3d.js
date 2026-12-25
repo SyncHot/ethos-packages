@@ -43,6 +43,7 @@ import { WORLD_H } from "./levels.js";
 import { createEffects3D } from "./effects3d.js";
 import {
   DEFEAT_FX_DURATION,
+  POWERUP_POP_TIME,
   createFranekModel,
   createPowerupModel,
   createTumourModel,
@@ -193,6 +194,7 @@ export function createRender3D(glCanvas) {
   let bgTo = new Color(BG_COLOR);
   let leukocyteMeshes = [];
   let powerupModels = [];
+  let powerupPopAt = []; // elapsed-time of each power-up's pickup edge, -1 = none (#286)
   let enemyModels = [];
   let enemyPrevAlive = [];
   let enemyDefeatAt = []; // elapsed-time of the alive→dead transition, -1 = none
@@ -234,6 +236,7 @@ export function createRender3D(glCanvas) {
     worldW = level.worldW || 2400;
     leukocyteMeshes = [];
     powerupModels = [];
+    powerupPopAt = [];
     enemyModels = [];
     enemyPrevAlive = [];
     enemyDefeatAt = [];
@@ -321,6 +324,7 @@ export function createRender3D(glCanvas) {
       model.group.userData.baseY = -p.y;
       levelGroup.add(model.group);
       powerupModels.push(model);
+      powerupPopAt.push(-1);
     }
 
     // Tumours — one procedural creature per enemy (#266), sized to its type.
@@ -349,7 +353,7 @@ export function createRender3D(glCanvas) {
     const dt = Number.isFinite(state.dt) && state.dt > 0 ? Math.min(state.dt, 0.1) : 0.016;
     if (scene3d) franekMesh.position.set(franek.x, franek.y, franek.z || 0);
     else franekMesh.position.set(franek.x, -franek.y, 0);
-    franekModel.update(franek, dt); // 7-state animation, smoothed (#266)
+    franekModel.update(franek, dt, { scene3d }); // 7-state animation, smoothed (#266/#286)
 
     for (let i = 0; i < enemyModels.length; i++) {
       const e = enemies[i];
@@ -391,15 +395,25 @@ export function createRender3D(glCanvas) {
     for (let i = 0; i < powerupModels.length; i++) {
       const model = powerupModels[i];
       const mesh = model.group;
-      mesh.visible = !collectedPowerups.has(i);
-      if (mesh.visible) {
-        mesh.position.y = mesh.userData.baseY + Math.sin(elapsed * 3 + i * 2) * 4;
-        model.update(elapsed); // spin + glow pulse (#266)
-      }
-      // Pickup edge (#267): golden burst where the power-up was.
+      // Pickup edge (#267): golden burst where the power-up was; the pop timer
+      // (#286) starts the scale-up/fade so the pickup reads without the burst.
       if (!prevPowerups.has(i) && collectedPowerups.has(i)) {
         fx3d.burst(mesh.position.x, mesh.position.y, "powerup");
         prevPowerups.add(i);
+        powerupPopAt[i] = elapsed;
+      }
+      const popT = powerupPopAt[i] >= 0 ? elapsed - powerupPopAt[i] : -1;
+      if (popT >= 0 && popT < POWERUP_POP_TIME) {
+        mesh.visible = true;
+        mesh.position.y = mesh.userData.baseY + (popT / POWERUP_POP_TIME) * 8; // rise while popping
+        model.update(elapsed, { pop: popT });
+      } else {
+        if (popT >= POWERUP_POP_TIME) powerupPopAt[i] = -1;
+        mesh.visible = !collectedPowerups.has(i);
+        if (mesh.visible) {
+          mesh.position.y = mesh.userData.baseY + Math.sin(elapsed * 3 + i * 2) * 4;
+          model.update(elapsed); // spin + glow pulse (#266)
+        }
       }
     }
 
