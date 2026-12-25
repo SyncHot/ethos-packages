@@ -372,3 +372,22 @@ Update runbook:
 - After editing: bump version, rebuild/sign/verify, commit `manifest.json`, `icon.svg`, `index.json`
   and `index.json.sig` together.
 - Keep the README catalog table in sync (package, version, UI, description).
+
+## Tests — two styles, one normalized run (#215)
+
+The suite mixes two test styles; every `*/tests/test_*.py` must stay runnable through the
+normalized runner without loader errors:
+
+- **unittest style** (imports `unittest`) → `python3 -m unittest discover -s <dir>` from the repo
+  root (this is what CI does per package suite).
+- **script style** (module-level `check()` + exit code) → executed directly from the file's own
+  directory (`cd <dir> && python3 <file>.py`, rc=0 = pass). The runner in
+  `ethos-nas/scripts/qa-vm-run.sh` detects the style with `grep -qE '^(import unittest|from unittest)'`
+  and dispatches accordingly — CI coverage work (#213) must reuse that per-file pattern.
+
+Since #215 the `domains/tests` and `vmm/tests` suites are unittest style: their script bodies are
+wrapped in `_run_checks()` + a `TestCase` that re-runs the file in a **subprocess** (each file sets
+its own data-dir env and imports server modules once at import time, so discovery must not share
+that state between files). Direct execution keeps the old rc=0/rc=1 behavior. Remaining script-style
+files by design: `ethos-vpn/tests/test_vpn.py` and `tests/test_photos_browser_smoke.py` (the latter
+is the Playwright smoke run separately by `qa-vm-run.sh`).

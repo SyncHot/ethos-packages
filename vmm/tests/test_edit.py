@@ -10,6 +10,8 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+import subprocess
+import unittest
 
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parent / "server"
@@ -76,51 +78,77 @@ def rejects(payload, status="stopped"):
         return True
 
 
-print("port forwards")
-write_vms([record("vm-a"), record("vm-b")])
-item = ENGINE.update("vm-a", {"guest_ports": "9000, 8080"})
-check("two forwards are assigned", [f["guest"] for f in item["forwards"]] == [9000, 8080],
-      str(item["forwards"]))
-first_host = item["forwards"][0]["host"]
-check("host ports come from the published range", first_host == FIRST, str(item["forwards"]))
+def _run_checks():
+    print("port forwards")
+    write_vms([record("vm-a"), record("vm-b")])
+    item = ENGINE.update("vm-a", {"guest_ports": "9000, 8080"})
+    check("two forwards are assigned", [f["guest"] for f in item["forwards"]] == [9000, 8080],
+          str(item["forwards"]))
+    first_host = item["forwards"][0]["host"]
+    check("host ports come from the published range", first_host == FIRST, str(item["forwards"]))
 
-item = ENGINE.update("vm-a", {"guest_ports": "9000"})
-check("dropping a forward keeps the surviving host port",
-      item["forwards"] == [{"host": first_host, "guest": 9000}], str(item["forwards"]))
+    item = ENGINE.update("vm-a", {"guest_ports": "9000"})
+    check("dropping a forward keeps the surviving host port",
+          item["forwards"] == [{"host": first_host, "guest": 9000}], str(item["forwards"]))
 
-item = ENGINE.update("vm-a", {"guest_ports": "9000, 22"})
-hosts = {f["guest"]: f["host"] for f in item["forwards"]}
-check("existing port is not renumbered", hosts[9000] == first_host, str(item["forwards"]))
-check("new port gets a free one", hosts[22] not in (None, first_host), str(item["forwards"]))
+    item = ENGINE.update("vm-a", {"guest_ports": "9000, 22"})
+    hosts = {f["guest"]: f["host"] for f in item["forwards"]}
+    check("existing port is not renumbered", hosts[9000] == first_host, str(item["forwards"]))
+    check("new port gets a free one", hosts[22] not in (None, first_host), str(item["forwards"]))
 
-write_vms([record("vm-a"), record("vm-b", forwards=[{"host": FIRST + 1, "guest": 9000}])])
-item = ENGINE.update("vm-a", {"guest_ports": "9000"})
-check("another machine's host port is never reused",
-      item["forwards"][0]["host"] != FIRST + 1, str(item["forwards"]))
+    write_vms([record("vm-a"), record("vm-b", forwards=[{"host": FIRST + 1, "guest": 9000}])])
+    item = ENGINE.update("vm-a", {"guest_ports": "9000"})
+    check("another machine's host port is never reused",
+          item["forwards"][0]["host"] != FIRST + 1, str(item["forwards"]))
 
-print("resources")
-write_vms([record("vm-a")])
-item = ENGINE.update("vm-a", {"vcpu": 4, "memory_mb": 4096})
-check("vcpu and memory saved", (item["vcpu"], item["memory_mb"]) == (4, 4096), str(item))
+    print("resources")
+    write_vms([record("vm-a")])
+    item = ENGINE.update("vm-a", {"vcpu": 4, "memory_mb": 4096})
+    check("vcpu and memory saved", (item["vcpu"], item["memory_mb"]) == (4, 4096), str(item))
 
-check("bad vcpu refused", rejects({"vcpu": 0}))
-check("huge memory refused", rejects({"memory_mb": 10 ** 6}))
-check("bad guest port refused", rejects({"guest_ports": "http"}))
-check("empty name refused", rejects({"name": "   "}))
+    check("bad vcpu refused", rejects({"vcpu": 0}))
+    check("huge memory refused", rejects({"memory_mb": 10 ** 6}))
+    check("bad guest port refused", rejects({"guest_ports": "http"}))
+    check("empty name refused", rejects({"name": "   "}))
 
-print("running machine")
-STATUS["value"] = "running"
-check("resources refused while running", rejects({"vcpu": 8}, status="running"))
-check("forwards refused while running", rejects({"guest_ports": "9000"}, status="running"))
-STATUS["value"] = "running"
-item = ENGINE.update("vm-a", {"name": "renamed", "autostart": False})
-check("rename and autostart work while running",
-      item["name"] == "renamed" and item["autostart"] is False, str(item))
+    print("running machine")
+    STATUS["value"] = "running"
+    check("resources refused while running", rejects({"vcpu": 8}, status="running"))
+    check("forwards refused while running", rejects({"guest_ports": "9000"}, status="running"))
+    STATUS["value"] = "running"
+    item = ENGINE.update("vm-a", {"name": "renamed", "autostart": False})
+    check("rename and autostart work while running",
+          item["name"] == "renamed" and item["autostart"] is False, str(item))
 
-saved = load()[0]
-check("changes are persisted", saved["name"] == "renamed" and saved["autostart"] is False, str(saved))
-check("disks are untouched", saved["config"]["disks"][0]["path"] == "/tmp/disk0.qcow2", str(saved))
+    saved = load()[0]
+    check("changes are persisted", saved["name"] == "renamed" and saved["autostart"] is False, str(saved))
+    check("disks are untouched", saved["config"]["disks"][0]["path"] == "/tmp/disk0.qcow2", str(saved))
 
-failed = [name for name, ok, _ in results if not ok]
-print(f"\n{len(results) - len(failed)}/{len(results)} checks passed")
-sys.exit(1 if failed else 0)
+    failed = [name for name, ok, _ in results if not ok]
+    print(f"\n{len(results) - len(failed)}/{len(results)} checks passed")
+    return failed
+
+
+class TestEdit(unittest.TestCase):
+    """#215 — script-style checks wrapped for ``unittest discover``.
+
+    The body runs in a subprocess: each file sets its own data-dir env
+    and imports the server modules once at import time, so discovery
+    (one process, alphabetical imports) must not share that state
+    between files. Direct execution keeps the old rc=0/rc=1 behavior.
+    """
+
+    def test_script(self):
+        proc = subprocess.run(
+            [sys.executable, str(Path(__file__).resolve())],
+            capture_output=True, text=True, timeout=300,
+        )
+        self.assertEqual(
+            proc.returncode, 0,
+            f"script-style checks failed (rc={proc.returncode}):\n"
+            f"{proc.stdout}\n{proc.stderr}",
+        )
+
+
+if __name__ == "__main__":
+    sys.exit(1 if _run_checks() else 0)
