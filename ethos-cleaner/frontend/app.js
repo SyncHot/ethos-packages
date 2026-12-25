@@ -1518,7 +1518,9 @@ export async function render(container, ctx) {
                         detail: snap?.current || `${index + 1} / ${chunks.length}`,
                     });
                 });
-                freed += Number(started.estimated_bytes || 0);
+                // Prefer the actual op bytes_done; fall back to the server's du estimate.
+                const doneBytes = Number(snapshot?.bytes_done);
+                freed += Number.isFinite(doneBytes) ? doneBytes : Number(started.estimated_bytes || 0);
                 failed += Number(snapshot?.failed || 0);
             }
         } catch (error) {
