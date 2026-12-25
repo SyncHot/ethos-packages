@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-25T12:26:01+00:00",
+  "generated_at": "2026-12-25T12:37:41+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -261,7 +261,7 @@
     {
       "id": "ethos-editor",
       "name": "Code Editor",
-      "version": "1.8.14",
+      "version": "1.8.15",
       "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
       "icon": "⌨️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -278,6 +278,7 @@
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/screenshots/ethos-editor.png"
       ],
       "changelog": [
+        "1.8.15: assistant store hardened (#210) — load-modify-save under one lock (no lost updates from concurrent requests), unique temp file + os.replace on save, corrupt assistant.json quarantined as *.corrupt-<ts> instead of a silent reseed, save errors answer 500 {\"error\": ...} per the streaming contract.",
         "1.8.14: visible :focus-visible keyboard focus ring on the package accent token, light and dark (#189). ",
         "1.8.13: prefers-reduced-motion support (#186) — entry animations and transitions are disabled when the OS requests reduced motion; no functional change.",
         "1.8.12: Fix — the assistant chat dock no longer swallows narrow windows (#169, UI audit #163 F-2): below 780 px of window width the dock becomes an overlay drawer (container query on .ed-root, width capped at the window, resize grip hidden) and the restored localStorage width is skipped there, so a 400 px window keeps the editor fully usable instead of squeezing it to ~0 px.",
@@ -297,8 +298,8 @@
         "1.6.0: SCM auto-refresh (#56) — with the Source Control view open, git status now polls every ~15 s so changes made outside the panel (git in the integrated terminal, another client) appear automatically; polling stops when the view is hidden/collapsed or the window closes and is skipped while the tab is in the background."
       ],
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/manifest.json",
-      "manifest_sha256": "f5a3fbe4e7710af166c5d9b5533927bb277914238552a40e3f90f562f70fc72f",
-      "size_bytes": 422025
+      "manifest_sha256": "5488010be0df589e4290da7b902bfb12423894cf071e857ca8c67b3b20e972ed",
+      "size_bytes": 425066
     },
     {
       "id": "ethos-git",

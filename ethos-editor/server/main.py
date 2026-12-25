@@ -32,6 +32,8 @@ import json
 import os
 import re
 import sys
+import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -46,6 +48,12 @@ STORE_FILE = os.path.join(STATE_DIR, "assistant.json")
 MAX_BODY = 1024 * 1024
 HTTP_TIMEOUT = 600
 MAX_CONTEXT_CHARS = 200_000
+
+# ThreadingHTTPServer serves every request on its own thread; the store is a
+# single JSON file, so every load-modify-save sequence holds this lock (same
+# pattern as ethos-sticky-notes/server/main.py). Never hold it across the SSE
+# stream in `_chat` — only around the final merge-save.
+_LOCK = threading.RLock()
 
 KINDS = ("openai", "anthropic", "google", "ollama")
 
@@ -137,6 +145,25 @@ def _seed(state: dict) -> dict:
     return state
 
 
+def _quarantine_corrupt(reason: str) -> None:
+    """Move an unreadable store aside instead of silently discarding its data.
+
+    Pattern: ethos-books/server/main.py:_load, vmm/server/store.py:read — the
+    broken file is kept for inspection and the failure is reported, never
+    swallowed into a silent reseed.
+    """
+    broken = f"{STORE_FILE}.corrupt-{int(time.time())}-{uuid.uuid4().hex[:8]}"
+    try:
+        os.replace(STORE_FILE, broken)
+        print(
+            f"assistant: {os.path.basename(STORE_FILE)} quarantined as "
+            f"{os.path.basename(broken)} ({reason})",
+            flush=True,
+        )
+    except OSError as exc:
+        print(f"assistant: cannot quarantine {STORE_FILE} ({reason}): {exc}", flush=True)
+
+
 def load_state() -> dict:
     try:
         with open(STORE_FILE, encoding="utf-8") as fh:
@@ -144,9 +171,10 @@ def load_state() -> dict:
     except FileNotFoundError:
         return _seed(_empty_state())
     except (OSError, ValueError) as exc:
-        print(f"assistant: cannot read {STORE_FILE}: {exc}", flush=True)
+        _quarantine_corrupt(f"unreadable: {exc}")
         return _seed(_empty_state())
     if not isinstance(state, dict):
+        _quarantine_corrupt("not a JSON object")
         return _seed(_empty_state())
     state.setdefault("providers", {})
     state.setdefault("conversations", {})
@@ -155,13 +183,25 @@ def load_state() -> dict:
 
 
 def save_state(state: dict) -> None:
+    """Atomically persist the store.
+
+    The temp file name is unique per call (mkstemp, 0600) so concurrent writers
+    can never interleave into one shared `.tmp`; `os.replace` then swaps it in
+    atomically. OSError propagates — handlers turn it into a 500 JSON error.
+    """
     try:
         os.makedirs(STATE_DIR, exist_ok=True)
-        tmp = f"{STORE_FILE}.tmp"
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(state, fh, ensure_ascii=False)
-        os.replace(tmp, STORE_FILE)
+        fd, tmp = tempfile.mkstemp(dir=STATE_DIR, prefix=".assistant.json.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(state, fh, ensure_ascii=False)
+            os.replace(tmp, STORE_FILE)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
     except OSError as exc:
         print(f"assistant: cannot write {STORE_FILE}: {exc}", flush=True)
         raise
@@ -493,6 +533,18 @@ class Handler(BaseHTTPRequestHandler):
         sys.stdout.write("%s - %s\n" % (self.address_string(), format % args))
 
     # -- plumbing ----------------------------------------------------------
+    def _save(self, state: dict) -> bool:
+        """Persist state; an OSError becomes a 500 JSON error, never a broken
+        response (module docstring contract). Returns False when the client was
+        already answered with the error."""
+        try:
+            save_state(state)
+        except OSError as exc:
+            print(f"assistant: cannot save {STORE_FILE}: {exc}", flush=True)
+            self._json(500, {"error": f"cannot save state: {exc}"})
+            return False
+        return True
+
     def _json(self, status: int, payload: dict) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode()
         self.send_response(status)
@@ -549,9 +601,12 @@ class Handler(BaseHTTPRequestHandler):
                 return
             models = discover_models(provider) if query.get("refresh") else list(provider.get("models") or [])
             if models != provider.get("models") and query.get("refresh"):
-                provider["models"] = models
-                state["providers"][pid] = provider
-                save_state(state)
+                with _LOCK:
+                    fresh = load_state()
+                    fresh_provider = fresh["providers"].get(pid)
+                    if fresh_provider is not None:
+                        fresh_provider["models"] = models
+                        self._save(fresh)
             self._json(200, {"models": models})
             return
         if parts == ["conversations"]:
@@ -590,13 +645,16 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"detail": str(exc)})
             return
         if parts == ["providers"]:
-            state = load_state()
             try:
-                provider = upsert_provider(state, payload)
+                with _LOCK:
+                    state = load_state()
+                    provider = upsert_provider(state, payload)
+                    saved = self._save(state)
             except ValueError as exc:
                 self._json(400, {"detail": str(exc)})
                 return
-            save_state(state)
+            if not saved:
+                return
             self._json(200, {"provider": mask_provider(provider)})
             return
         if parts == ["chat"]:
@@ -611,43 +669,47 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc:
             self._json(400, {"detail": str(exc)})
             return
-        state = load_state()
-        if parts == ["settings"]:
-            settings = state.setdefault("settings", {})
-            if isinstance(payload.get("system"), str):
-                settings["system"] = payload["system"][:8000]
-            save_state(state)
-            self._json(200, {"settings": settings})
-            return
-        if len(parts) == 2 and parts[0] == "conversations":
-            convo = state["conversations"].get(parts[1])
-            if not convo:
-                self._json(404, {"detail": "conversation not found"})
+        with _LOCK:
+            state = load_state()
+            if parts == ["settings"]:
+                settings = state.setdefault("settings", {})
+                if isinstance(payload.get("system"), str):
+                    settings["system"] = payload["system"][:8000]
+                if self._save(state):
+                    self._json(200, {"settings": settings})
                 return
-            if isinstance(payload.get("title"), str) and payload["title"].strip():
-                convo["title"] = payload["title"].strip()[:120]
-                convo["updated"] = _now()
-                save_state(state)
-            self._json(200, {"conversation": convo})
-            return
+            if len(parts) == 2 and parts[0] == "conversations":
+                convo = state["conversations"].get(parts[1])
+                if not convo:
+                    self._json(404, {"detail": "conversation not found"})
+                    return
+                if isinstance(payload.get("title"), str) and payload["title"].strip():
+                    convo["title"] = payload["title"].strip()[:120]
+                    convo["updated"] = _now()
+                    if self._save(state):
+                        self._json(200, {"conversation": convo})
+                    return
+                self._json(200, {"conversation": convo})
+                return
         self._json(404, {"detail": "not found"})
 
     def do_DELETE(self):  # noqa: N802 - stdlib
         parts = self._parts()
-        state = load_state()
-        if len(parts) == 2 and parts[0] == "providers":
-            if parts[1] not in state["providers"]:
-                self._json(404, {"detail": f"unknown provider {parts[1]!r}"})
+        with _LOCK:
+            state = load_state()
+            if len(parts) == 2 and parts[0] == "providers":
+                if parts[1] not in state["providers"]:
+                    self._json(404, {"detail": f"unknown provider {parts[1]!r}"})
+                    return
+                state["providers"].pop(parts[1], None)
+                if self._save(state):
+                    self._json(200, {"ok": True})
                 return
-            state["providers"].pop(parts[1], None)
-            save_state(state)
-            self._json(200, {"ok": True})
-            return
-        if len(parts) == 2 and parts[0] == "conversations":
-            state["conversations"].pop(parts[1], None)
-            save_state(state)
-            self._json(200, {"ok": True})
-            return
+            if len(parts) == 2 and parts[0] == "conversations":
+                state["conversations"].pop(parts[1], None)
+                if self._save(state):
+                    self._json(200, {"ok": True})
+                return
         self._json(404, {"detail": "not found"})
 
     # -- the stream --------------------------------------------------------
@@ -721,22 +783,28 @@ class Handler(BaseHTTPRequestHandler):
                     usage = {k: v for k, v in (value or {}).items() if v is not None}
             answer = "".join(collected)
             elapsed = round(time.time() - started, 2)
-            convo["messages"] = (convo.get("messages") or []) + [
-                {"role": "user", "content": messages[-1]["content"], "ts": _now()},
-                {
-                    "role": "assistant",
-                    "content": answer,
-                    "ts": _now(),
-                    "usage": usage,
-                    "seconds": elapsed,
-                    "model": model,
-                    "provider": pid,
-                },
-            ]
-            convo["provider"] = pid
-            convo["model"] = model
-            convo["updated"] = _now()
-            save_state(state)
+            # Merge into a fresh snapshot under the lock: the stream above ran
+            # without holding it, so concurrent requests may have saved since.
+            with _LOCK:
+                fresh = load_state()
+                target = fresh["conversations"].get(convo_id) or convo
+                fresh["conversations"][convo_id] = target
+                target["messages"] = (target.get("messages") or []) + [
+                    {"role": "user", "content": messages[-1]["content"], "ts": _now()},
+                    {
+                        "role": "assistant",
+                        "content": answer,
+                        "ts": _now(),
+                        "usage": usage,
+                        "seconds": elapsed,
+                        "model": model,
+                        "provider": pid,
+                    },
+                ]
+                target["provider"] = pid
+                target["model"] = model
+                target["updated"] = _now()
+                save_state(fresh)
             self.wfile.write(
                 sse(
                     {
