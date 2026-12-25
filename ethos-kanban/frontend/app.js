@@ -155,14 +155,11 @@ export async function renderKanbanPage(body) {
                 <select id="kanbanBoardSelect" data-testid="kanban-board-select" aria-label="Select board"
                         data-kanban-act="switch-board"
                         style="padding:6px 10px;font-size:13px;border-radius:8px;border:1px solid var(--kb-border);background:var(--kb-surface-2);color:var(--kb-text-1);cursor:pointer;max-width:240px;"></select>
-                <button class="btn-ghost" data-testid="kanban-new-board-btn" data-kanban-act="new-board" title="Create a new board"
-                        style="padding:6px 12px;font-size:12px;border-radius:8px;background:var(--kb-accent);color:white;border:none;cursor:pointer;">+ New Board</button>
-                <button class="btn-ghost" data-testid="kanban-delete-board-btn" data-kanban-act="delete-board" title="Delete current board"
-                        style="padding:6px 10px;font-size:12px;border-radius:8px;background:none;color:var(--kb-text-3);border:1px solid var(--kb-border);cursor:pointer;">🗑</button>
+                <button class="kb-btn primary" data-testid="kanban-new-board-btn" data-kanban-act="new-board" title="Create a new board">+ New Board</button>
+                <button class="kb-btn danger" data-testid="kanban-delete-board-btn" data-kanban-act="delete-board" title="Delete current board">🗑</button>
                 <div style="flex:1;"></div>
                 <span id="kanbanBoardMeta" data-testid="kanban-board-meta" style="font-size:11px;color:var(--kb-text-3);"></span>
-                <button class="btn-ghost" data-testid="kanban-refresh-btn" data-kanban-act="refresh" title="Refresh"
-                        style="padding:6px 12px;font-size:12px;border-radius:8px;border:1px solid var(--kb-border);background:var(--kb-surface-2);color:var(--kb-text-2);cursor:pointer;">🔄</button>
+                <button class="kb-btn" data-testid="kanban-refresh-btn" data-kanban-act="refresh" title="Refresh">🔄</button>
             </div>
 
             <!-- Board area -->
@@ -209,8 +206,7 @@ function window_kanbanRender() {
             <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--kb-text-3);">
                 <div style="font-size:52px;">🗂️</div>
                 <div style="font-size:15px;font-weight:600;color:var(--kb-text-2);">No boards yet</div>
-                <button class="btn-ghost" data-testid="kanban-empty-new-board" data-kanban-act="new-board"
-                        style="padding:8px 18px;font-size:13px;border-radius:8px;background:var(--kb-accent);color:white;border:none;cursor:pointer;">+ Create your first board</button>
+                <button class="kb-btn primary" data-testid="kanban-empty-new-board" data-kanban-act="new-board">+ Create your first board</button>
             </div>`;
         return;
     }
@@ -221,8 +217,7 @@ function window_kanbanRender() {
     area.innerHTML = `
         <div id="kanbanColumns" data-testid="kanban-columns" style="display:flex;gap:12px;align-items:flex-start;height:100%;min-width:min-content;">
             ${board.columns.map((c, i) => _columnHtml(board, c, i)).join('')}
-            <button class="btn-ghost" data-testid="kanban-add-column-btn" data-kanban-act="add-column" title="Add a column"
-                    style="padding:10px 16px;font-size:12px;border-radius:10px;border:1px dashed var(--kb-border);background:transparent;color:var(--kb-text-3);cursor:pointer;white-space:nowrap;">+ Add Column</button>
+            <button class="kb-btn dashed" data-testid="kanban-add-column-btn" data-kanban-act="add-column" title="Add a column">+ Add Column</button>
         </div>`;
 
     _bindDragAndDrop();
@@ -246,20 +241,16 @@ function _columnHtml(board, col, index) {
                   data-kanban-act="rename-column" data-kanban-on="dblclick" data-kanban-arg="${escapeAttr(col.id)}"
                   style="font-size:13px;font-weight:700;cursor:default;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--kb-text-1);">${escapeHtml(col.title)}</span>
             <span data-testid="kanban-col-count-${escapeAttr(col.id)}" style="${countStyle}">${countText}</span>
-            <button class="btn-ghost" data-testid="kanban-col-wip-${escapeAttr(col.id)}" data-kanban-act="set-wip" data-kanban-arg="${escapeAttr(col.id)}" title="${wipTitle}"
-                    style="font-size:11px;padding:2px 5px;color:var(--kb-text-3);background:none;border:none;cursor:pointer;">${limit ? '🔒' : '∞'}</button>
-            <button class="btn-ghost" data-testid="kanban-col-rename-${escapeAttr(col.id)}" data-kanban-act="rename-column" data-kanban-arg="${escapeAttr(col.id)}" title="Rename column"
-                    style="font-size:11px;padding:2px 5px;color:var(--kb-text-3);background:none;border:none;cursor:pointer;">✏️</button>
-            <button class="btn-ghost" data-testid="kanban-col-delete-${escapeAttr(col.id)}" data-kanban-act="delete-column" data-kanban-arg="${escapeAttr(col.id)}" title="Delete column"
-                    style="font-size:11px;padding:2px 5px;color:var(--kb-text-3);background:none;border:none;cursor:pointer;">🗑</button>
+            <button class="kb-btn ghost small" data-testid="kanban-col-wip-${escapeAttr(col.id)}" data-kanban-act="set-wip" data-kanban-arg="${escapeAttr(col.id)}" title="${wipTitle}">${limit ? '🔒' : '∞'}</button>
+            <button class="kb-btn ghost small" data-testid="kanban-col-rename-${escapeAttr(col.id)}" data-kanban-act="rename-column" data-kanban-arg="${escapeAttr(col.id)}" title="Rename column">✏️</button>
+            <button class="kb-btn ghost small danger" data-testid="kanban-col-delete-${escapeAttr(col.id)}" data-kanban-act="delete-column" data-kanban-arg="${escapeAttr(col.id)}" title="Delete column">🗑</button>
         </div>
 
         <div class="kanban-col-cards" data-testid="kanban-col-cards-${escapeAttr(col.id)}" data-column-id="${escapeAttr(col.id)}"
              style="flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:8px;min-height:40px;">${col.cards.map(c => _cardHtml(board, col.id, c)).join('')}</div>
 
         <div style="padding:8px;border-top:1px solid var(--kb-border);">
-            <button class="btn-ghost" data-testid="kanban-add-card-btn-${escapeAttr(col.id)}" data-kanban-act="show-composer" data-kanban-arg="${escapeAttr(col.id)}"
-                    style="width:100%;padding:7px;font-size:12px;border-radius:8px;background:none;border:none;color:var(--kb-text-3);cursor:pointer;text-align:left;">+ Add a card</button>
+            <button class="kb-btn ghost block" data-testid="kanban-add-card-btn-${escapeAttr(col.id)}" data-kanban-act="show-composer" data-kanban-arg="${escapeAttr(col.id)}">+ Add a card</button>
             <div id="kanbanComposer${escapeAttr(col.id)}" data-testid="kanban-composer-${escapeAttr(col.id)}" style="display:none;margin-top:6px;"></div>
         </div>
     </div>`;
@@ -497,10 +488,8 @@ function window_kanbanShowComposer(colId) {
         <textarea data-testid="kanban-composer-input-${escapeAttr(colId)}" placeholder="What needs to be done?" rows="2"
                   style="width:100%;box-sizing:border-box;padding:8px;font-size:13px;border-radius:8px;border:1px solid var(--kb-border);background:var(--kb-surface-0);color:var(--kb-text-1);resize:none;"></textarea>
         <div style="display:flex;gap:6px;margin-top:6px;">
-            <button class="btn-ghost" data-testid="kanban-composer-save-${escapeAttr(colId)}" data-kanban-act="composer-save" data-kanban-arg="${escapeAttr(colId)}"
-                    style="padding:5px 12px;font-size:12px;border-radius:7px;background:var(--kb-accent);color:white;border:none;cursor:pointer;">Add card</button>
-            <button class="btn-ghost" data-testid="kanban-composer-cancel-${escapeAttr(colId)}" data-kanban-act="show-composer" data-kanban-arg="${escapeAttr(colId)}"
-                    style="padding:5px 12px;font-size:12px;border-radius:7px;background:none;color:var(--kb-text-3);border:1px solid var(--kb-border);cursor:pointer;">Cancel</button>
+            <button class="kb-btn primary" data-testid="kanban-composer-save-${escapeAttr(colId)}" data-kanban-act="composer-save" data-kanban-arg="${escapeAttr(colId)}">Add card</button>
+            <button class="kb-btn" data-testid="kanban-composer-cancel-${escapeAttr(colId)}" data-kanban-act="show-composer" data-kanban-arg="${escapeAttr(colId)}">Cancel</button>
         </div>`;
     host.style.display = 'block';
     const ta = host.querySelector('textarea');
@@ -588,8 +577,7 @@ function _openCardModal(card) {
                            style="flex:1;min-width:0;${inputStyle}">
                 </div>
                 <div>
-                    <button type="button" data-testid="kanban-modal-delete" class="btn-ghost"
-                            style="padding:7px 14px;font-size:12px;border-radius:8px;background:none;color:var(--kb-danger);border:1px solid var(--kb-danger-border);cursor:pointer;">🗑 Delete</button>
+                    <button type="button" data-testid="kanban-modal-delete" class="kb-btn danger">🗑 Delete</button>
                 </div>
             </div>`,
         validate: (values) => (String(values.title || '').trim() ? '' : 'Card title is required'),

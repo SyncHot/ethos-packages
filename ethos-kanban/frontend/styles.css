@@ -44,6 +44,65 @@
      * and inherited from the light block (ethos-packages#130). */
 }
 
+/* Buttons (ethos-packages#191, UI Audit #164 F-1): the package's own .kb-btn
+ * family per the package-ui "Required class inventory" (.btn + variants).
+ * Previously every button leaned on the host's .btn-ghost class plus inline
+ * styles — a rename in core would have broken the whole toolbar. All colours
+ * come from the --kb-* tokens above, so light and dark inherit; the rules are
+ * global (the card-editor modal renders outside .kb-root but inside .kb-modal,
+ * which carries the same token block). */
+.kb-btn {
+    padding: 6px 12px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    border-radius: 8px;
+    border: 1px solid var(--kb-border);
+    background: var(--kb-surface-2);
+    color: var(--kb-text-2);
+    cursor: pointer;
+}
+.kb-btn:hover { border-color: var(--kb-text-3); }
+
+/* Main action — "New board", "Create your first board", composer save. */
+.kb-btn.primary {
+    background: var(--kb-accent);
+    border-color: var(--kb-accent);
+    color: #fff;
+}
+.kb-btn.primary:hover { filter: brightness(1.08); }
+
+/* Destructive actions — delete board / column / card. */
+.kb-btn.danger {
+    background: none;
+    border-color: var(--kb-danger-border);
+    color: var(--kb-danger);
+}
+.kb-btn.danger:hover { border-color: var(--kb-danger); background: var(--kb-surface-1); }
+
+/* Compact icon buttons in the column header (WIP, rename, delete). */
+.kb-btn.small { padding: 3px 7px; font-size: 11px; }
+
+/* Borderless quiet button — column-header icons, "+ Add a card". */
+.kb-btn.ghost {
+    background: none;
+    border-color: transparent;
+    color: var(--kb-text-3);
+}
+.kb-btn.ghost:hover { color: var(--kb-text-1); background: var(--kb-surface-1); }
+
+/* "+ Add Column" — dashed placeholder tile at the end of the board. */
+.kb-btn.dashed {
+    border-style: dashed;
+    background: none;
+    color: var(--kb-text-3);
+    white-space: nowrap;
+}
+
+/* Full-width left-aligned button (column footer "+ Add a card"). */
+.kb-btn.block { width: 100%; text-align: left; }
+
 /* Typed keyboard focus ring (#189): --kb-accent is theme-independent (#130), so
  * the same ring renders in light and dark. */
 .kb-root :focus-visible, .kb-modal :focus-visible {

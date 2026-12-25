@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-25T11:52:48+00:00",
+  "generated_at": "2026-12-25T11:57:01+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -353,7 +353,7 @@
     {
       "id": "ethos-kanban",
       "name": "Kanban Board",
-      "version": "1.0.10",
+      "version": "1.0.11",
       "description": "Boards, columns and cards with drag and drop, labels, due dates and a card editor. Now a Packages app: the board lives in the package's own service and keeps working for every signed-in account. Boards from the built-in version are imported automatically on first start.",
       "icon": "🗂️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-kanban/icon.svg",
@@ -369,10 +369,10 @@
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-kanban/screenshots/ethos-kanban.png"
       ],
-      "changelog": "1.0.10: visible :focus-visible keyboard focus ring on the package accent token, light and dark (#189). 1.0.9: prefers-reduced-motion support (#186) — entry animations and transitions are disabled when the OS requests reduced motion; no functional change. 1.0.8: fix — /health and the Server header reported a hardcoded 1.0.0 while the manifest had moved on; the version is now resolved at startup from the installed manifest copy (ethos-packages#127). 1.0.7: task — internal refactor, no behavior change: hard-coded accent/danger/drag colors and the card shadow now come from --kb-* theme tokens (light + dark); label/column-dot palettes stay as data (ethos-packages#130). 1.0.6: fix — empty board/column names in prompts are no longer silently ignored: every prompt goes through the package's own validated dialog (\"Enter a value\") instead of the unvalidated shell global; clearing a WIP limit with an empty value still works (ethos-packages#129). 1.0.5: fix — reordering a column with a non-numeric position returned 500 internal error instead of 400; position is now validated and answered with a clear message (ethos-packages#128). 1.0.4: task — internal refactor, no behavior change: the Kanban UI moved to its own --kb-* palette tokens (light + dark) per the package-ui theme vocabulary (ethos-packages#64). 1.0.3: no inline onclick/onchange handlers — every action goes through one delegated listener and ids travel as plain attributes instead of JavaScript inside HTML. 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. The Kanban board moves out of the core install into Package Center, using a private Python environment with no third-party dependencies. Boards from the built-in app are imported on first start.",
+      "changelog": "1.0.11: task — buttons use the package's own .kb-btn family (primary/danger/small/ghost/dashed/block) on the existing --kb-* tokens instead of the host .btn-ghost class plus inline styles; destructive actions (delete board/column/card) get a danger variant and main actions primary, per the package-ui button contract (ethos-packages#191, UI Audit #164 F-1). 1.0.10: visible :focus-visible keyboard focus ring on the package accent token, light and dark (#189). 1.0.9: prefers-reduced-motion support (#186) — entry animations and transitions are disabled when the OS requests reduced motion; no functional change. 1.0.8: fix — /health and the Server header reported a hardcoded 1.0.0 while the manifest had moved on; the version is now resolved at startup from the installed manifest copy (ethos-packages#127). 1.0.7: task — internal refactor, no behavior change: hard-coded accent/danger/drag colors and the card shadow now come from --kb-* theme tokens (light + dark); label/column-dot palettes stay as data (ethos-packages#130). 1.0.6: fix — empty board/column names in prompts are no longer silently ignored: every prompt goes through the package's own validated dialog (\"Enter a value\") instead of the unvalidated shell global; clearing a WIP limit with an empty value still works (ethos-packages#129). 1.0.5: fix — reordering a column with a non-numeric position returned 500 internal error instead of 400; position is now validated and answered with a clear message (ethos-packages#128). 1.0.4: task — internal refactor, no behavior change: the Kanban UI moved to its own --kb-* palette tokens (light + dark) per the package-ui theme vocabulary (ethos-packages#64). 1.0.3: no inline onclick/onchange handlers — every action goes through one delegated listener and ids travel as plain attributes instead of JavaScript inside HTML. 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. The Kanban board moves out of the core install into Package Center, using a private Python environment with no third-party dependencies. Boards from the built-in app are imported on first start.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-kanban/manifest.json",
-      "manifest_sha256": "7500b5d9cc1d168a1974a250644cc736d818a643a6099eb9d90b5ead7a1bfd52",
-      "size_bytes": 59896
+      "manifest_sha256": "9dd6fd6e91d8b9bbc6ea24a7a007ec3cf6a165059dec5ffa9fb1fedcc518b88c",
+      "size_bytes": 60102
     },
     {
       "id": "ethos-media-enhance",
