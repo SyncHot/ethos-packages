@@ -19,6 +19,15 @@ repo.pub            publisher public key (private key never committed)
 
 ## Hard rules
 
+- **Self-contained package / thin core (mandatory).** Keep the UI, service/engine, private
+  venv/wheels, package-specific state, schedules/automation and icons inside `ethos-packages`;
+  EthOS core stays as thin as possible. Never ask core to grow a package-specific endpoint, state
+  store, dependency or core-baseline apt tool for one package. Talk to core only through documented
+  generic HTTP APIs with the caller's JWT (never import core Python, never modify the core venv or
+  core data stores); declare host software in `system_requires`. If an API is missing, prefer a
+  package-private service/UI; propose a generic shared core API only when it is truly
+  cross-package or security-owned. Core boundary policy: `ethos-nas/docs/app-store.md` →
+  “Thin core / self-contained packages”.
 - **Every package ships an icon.** `manifest.json` must contain an absolute `icon_url` pointing at
   `<package-id>/icon.svg` in this repository, and `"icon.svg"` must be listed in `files[]`. The
   emoji `icon` stays as the desktop-shortcut fallback. See
