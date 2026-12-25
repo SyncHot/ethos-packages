@@ -6,7 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildCampaignScenes } from "../src/story-ui.js";
+import { buildCampaignScenes, buildLandmarkScenes } from "../src/story-ui.js";
 import { CHAPTERS, INTRO, ENDING, createProgressStore } from "../src/story.js";
 import { LEVELS } from "../src/levels.js";
 
@@ -101,4 +101,34 @@ test("corrupted localStorage never breaks the campaign (fresh state fallback)", 
   const store = createProgressStore({ storage });
   assert.equal(store.currentChapter().id, CHAPTERS[0].id);
   assert.equal(store.isFinished(), false);
+});
+
+// --- Landmark dialogues & exploration goals (#288) -------------------------------
+
+test("chapter cards carry the exploration goal shown in the HUD", () => {
+  const scenes = buildCampaignScenes();
+  const cards = scenes.filter((s) => s.kind === "chapter");
+  assert.equal(cards.length, CHAPTERS.length);
+  CHAPTERS.forEach((ch, i) => {
+    assert.ok(ch.exploration && ch.exploration.label && ch.exploration.target > 0, `${ch.id}: goal data`);
+    assert.deepEqual(cards[i].exploration, ch.exploration);
+  });
+});
+
+test("buildLandmarkScenes renders every chapter landmark as a discovery scene", () => {
+  for (const ch of CHAPTERS) {
+    const scenes = buildLandmarkScenes(ch);
+    assert.equal(scenes.length, ch.landmarks.length, `${ch.id}: one scene per landmark`);
+    for (const [i, s] of scenes.entries()) {
+      assert.equal(s.kind, "landmark");
+      assert.equal(s.title, ch.landmarks[i].title);
+      assert.ok(Array.isArray(s.lines) && s.lines.length >= 2, `${ch.id}/${s.title}: lines`);
+      for (const line of s.lines) {
+        assert.ok(line.speaker && line.text, "each line needs speaker + text");
+      }
+    }
+  }
+  // A chapter without landmarks yields no scenes (defensive).
+  assert.deepEqual(buildLandmarkScenes({ id: "x" }), []);
+  assert.deepEqual(buildLandmarkScenes(null), []);
 });

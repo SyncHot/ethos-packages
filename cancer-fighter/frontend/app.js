@@ -13876,9 +13876,38 @@ var CHAPTERS = [
     organ: "naczynia",
     goal: "Odblokuj zator w rzece naczy\u0144 i odzyskaj pierwsz\u0105 iskr\u0119 z dnem rzeki.",
     stages: [
-      { id: "nurt", title: "Wyp\u0142y\u0144 nurtem rzeki", hint: "Trzymaj si\u0119 pr\u0105du \u2014 nurt niesie do przodu, skacz\u0105c mi\u0119dzy brzegami." },
+      { id: "nurt", title: "Wyp\u0142y\u0144 nurtem rzeki", hint: "Nurt niesie Franka przez krain\u0119 naczy\u0144 \u2014 trzymaj kierunek i odkrywaj jej zak\u0105tki." },
       { id: "zator", title: "Odblokuj zator", hint: "Gliniasty Zator trzyma wod\u0119. Rozkruszaj go odwa\u017Cnym krokiem po kroku." },
       { id: "iskra-naczynia", title: "Odzyskaj pierwsz\u0105 iskr\u0119", hint: "Pierwsza iskra \u015Bwieci na dnie rzeki \u2014 si\u0119gnij po ni\u0105." }
+    ],
+    // Cel eksploracji (#288): leukocyty to iskry Światła — ich postęp widoczny w HUD.
+    exploration: {
+      label: "Znajd\u017A iskry \u015Awiat\u0142a",
+      hint: "Zebrane leukocyty to iskry \u015Awiat\u0142a \u2014 ich blask rozgania ciemno\u015B\u0107 rzeki.",
+      kind: "leukocytes",
+      target: 6
+    },
+    // Dialogi przy landmarkach (#288): klucze `zone` matchują strefy świata 3D
+    // (src/worlds3d.js) dokładnie; `title` to czysta nazwa wyświetlana graczowi.
+    landmarks: [
+      {
+        zone: "K\u0119py krzep\xF3w",
+        title: "K\u0119py krzep\xF3w",
+        lines: [
+          { speaker: "Iskra", text: "To k\u0119py krzep\xF3w \u2014 resztki Zatora, kt\xF3ry zablokowa\u0142 rzek\u0119. Cho\u0107 woda ju\u017C p\u0142ynie, mu\u0142 wci\u0105\u017C trzyma some." },
+          { speaker: "Franek", text: "Wygl\u0105daj\u0105 jak g\xF3ry... Ale ju\u017C wiem: krok po kroku da si\u0119 je pokona\u0107." },
+          { speaker: "Iskra", text: "Dobrze zapami\u0119tane! Odwaga to spokojny ruch naprz\xF3d \u2014 nawet gdy \u015Bcie\u017Cka jest w\u0105ska." }
+        ]
+      },
+      {
+        zone: "Rozwidlenie t\u0119tnicy",
+        title: "Rozwidlenie t\u0119tnicy",
+        lines: [
+          { speaker: "Narrator", text: "Rzeka dzieli si\u0119 na dwa ramiona. Ka\u017Cde prowadzi inn\u0105 drog\u0105 przez krain\u0119 naczy\u0144." },
+          { speaker: "Franek", text: "Nie wiem, kt\xF3r\u0105 drog\u0105 i\u015B\u0107... Ale nawet z\u0142y wyb\xF3r lepiej ni\u017C stanie w miejscu." },
+          { speaker: "Iskra", text: "Wybierz i id\u017A, Franek. Nawet zagubiona iskra zawsze znajdzie drog\u0119 do domu." }
+        ]
+      }
     ],
     dialogue: [
       { speaker: "Iskra", text: "To rzeka naczy\u0144 krwiono\u015Bnych \u2014 drogi, kt\xF3rymi krew niesie tlen do ka\u017Cdego zak\u0105tka cia\u0142a." },
@@ -13904,6 +13933,34 @@ var CHAPTERS = [
       { id: "zebatki-bebna", title: "Napraw z\u0119batki b\u0119bna", hint: "Z\u0119batki zaklinowa\u0142o \u2014 dokr\u0119caj je dok\u0142adnie przy ka\u017Cdym uderzeniu." },
       { id: "prawdziwy-rytm", title: "Odnajd\u017A prawdziwy rytm", hint: "S\u0142uchaj: \u201Ebum-cam\u201D. Tam, gdzie rytm jest r\xF3wny, Obrona dostaje si\u0142y." },
       { id: "tajemnica-cienia", title: "Odkryj tajemnic\u0119 Cienia", hint: "Echo rytmu niesie g\u0142os. Pos\u0142uchaj, zanim zn\xF3w ruszysz w drog\u0119." }
+    ],
+    // Cel eksploracji (#288): odkrywanie komór i zastawek serca — postęp w HUD
+    // liczy odwiedzone strefy świata 3D.
+    exploration: {
+      label: "Odkryj komory i zastawki serca",
+      hint: "Odwied\u017A zak\u0105tki serca \u2014 ka\u017Cda komora i zastawka przywraca odrobin\u0119 prawdziwego rytmu.",
+      kind: "zones",
+      target: 4
+    },
+    landmarks: [
+      {
+        zone: "Komora lewa",
+        title: "Komora lewa",
+        lines: [
+          { speaker: "Iskra", text: "To lewa komora \u2014 pompuje krew do ca\u0142ego cia\u0142a. S\u0142yszysz? Bicie jest tu g\u0142\u0119bsze." },
+          { speaker: "Franek", text: "\u201EBum... bum-bum...\u201D Fa\u0142szywy Rytm nadal j\u0105 rozstraja!" },
+          { speaker: "Iskra", text: "Nas\u0142uchuj uwa\u017Cnie. W rytm naprawiamy z\u0119batki b\u0119bna \u2014 i serce odzyska si\u0142\u0119." }
+        ]
+      },
+      {
+        zone: "Septum",
+        title: "Septum",
+        lines: [
+          { speaker: "Narrator", text: "Septum dzieli komory serca na dwie strony. W jego cieniu echo niesie g\u0142os, kt\xF3rego tu wcze\u015Bniej nie by\u0142o." },
+          { speaker: "Cie\u0144", text: "S\u0142yszycie mnie? Mo\u017Ce wreszcie kto\u015B wys\u0142ucha prawdy..." },
+          { speaker: "Iskra", text: "Cie\u0144? M\xF3w! Skoro kiedy\u015B by\u0142e\u015B Stra\u017Cnikiem, na pewno wiesz, co si\u0119 sta\u0142o z iskrami!" }
+        ]
+      }
     ],
     dialogue: [
       { speaker: "Iskra", text: "To Serce \u2014 wielki b\u0119ben Obrony. Bije \u201Ebum-cam\u201D bez przerwy, od twoich urodzin do siwych w\u0142os\xF3w." },
@@ -13931,6 +13988,43 @@ var CHAPTERS = [
       { id: "tlen", title: "Napompuj balony-p\u0119cherzyki", hint: "P\u0119cherzyki to male\u0144kie balony, w kt\xF3rych k\u0142adzie si\u0119 tlen \u2014 napompuj trzy." },
       { id: "ciemno\u015B\u0107", title: "Staw czo\u0142a ciemno\u015Bci Cienia", hint: "Cie\u0144 atakuje najg\u0142\u0119biej. Nie uciekaj i nie w\u015Bciekaj si\u0119 \u2014 sta\u0144 odwa\u017Cnie." },
       { id: "podana-dlon", title: "Podaj Nokturnowi r\u0119k\u0119", hint: "Twist: Cienia nie da si\u0119 zniszczy\u0107 si\u0142\u0105. Podaj mu r\u0119k\u0119 i m\xF3w o strachu razem." }
+    ],
+    // Cel eksploracji (#288): oczyszczanie pęcherzyków leukocytami tlenu —
+    // postęp w HUD liczy zebrane leukocyty.
+    exploration: {
+      label: "Oczy\u015B\u0107 p\u0119cherzyki \u2014 zbierz leukocyty tlenu",
+      hint: "Ka\u017Cdy zebrany leukocyt rozprasza ciemno\u015B\u0107 w p\u0119cherzykach p\u0142uc.",
+      kind: "leukocytes",
+      target: 8
+    },
+    landmarks: [
+      {
+        zone: "P\u0142at lewy",
+        title: "P\u0142at lewy",
+        lines: [
+          { speaker: "Iskra", text: "To p\u0142at lewy \u2014 balony-p\u0119cherzyki tutaj p\u0119kaj\u0105 w ciemno\u015B\u0107." },
+          { speaker: "Franek", text: "Cie\u0144 wdycha j\u0105 do \u015Brodka... Ale ja te\u017C si\u0119 boj\u0119, wi\u0119c wiem, jak mu pom\xF3c." },
+          { speaker: "Iskra", text: "Strach mo\u017Cna pokona\u0107 razem \u2014 pami\u0119taj o tym, Franek, a\u017C dotrzesz do Nokturna." }
+        ]
+      },
+      {
+        zone: "Rozwidlenie oskrzeli",
+        title: "Rozwidlenie oskrzeli",
+        lines: [
+          { speaker: "Narrator", text: "Drzewo oskrzeli rozga\u0142\u0119zia si\u0119 na dwa p\u0142at. Cie\u0144 wybiera najg\u0142\u0119bszy z nich." },
+          { speaker: "Franek", text: "Id\u0119 za tob\u0105, Cieniu. Nie po to, \u017Ceby walczy\u0107 \u2014 po to, \u017Ceby powiedzie\u0107 do siebie." },
+          { speaker: "Cie\u0144", text: "...Odwa\u017Cny ch\u0142opiec. Mo\u017Ce naprawd\u0119 warto wys\u0142ucha\u0107, co ma do powiedzenia." }
+        ]
+      },
+      {
+        zone: "P\u0142at prawy",
+        title: "P\u0142at prawy",
+        lines: [
+          { speaker: "Iskra", text: "P\u0142at prawy \u2014 tutaj ciemno\u015B\u0107 jest najg\u0119stsza. Ale blask iskr wci\u0105\u017C tu jest." },
+          { speaker: "Franek", text: "Nokturn, chyba \u017Ce tutaj. Twoja ciemno\u015B\u0107 nie musi ju\u017C ci\u0119 chroni\u0107." },
+          { speaker: "Narrator", text: "Spo\u015Br\xF3d pni ciemno\u015Bci wy\u0142ania si\u0119 posta\u0107 \u2014 i po raz pierwszy nie ucieka." }
+        ]
+      }
     ],
     dialogue: [
       { speaker: "Iskra", text: "To p\u0142uca \u2014 setki balon\xF3w-p\u0119cherzyk\xF3w, w kt\xF3rych tlen wchodzi do krwi. Oddychanie to najwi\u0119kszy dar." },
@@ -13982,6 +14076,17 @@ var BOSS_FIGHT = {
 };
 function getChapter(id) {
   return CHAPTERS.find((c2) => c2.id === id) || null;
+}
+function explorationProgress(chapter, stats) {
+  if (!chapter || !chapter.exploration) return null;
+  const ex = chapter.exploration;
+  const have = ex.kind === "zones" ? stats && stats.zones || 0 : stats && stats.leukocytes || 0;
+  return { have: Math.min(have, ex.target), target: ex.target, complete: have >= ex.target };
+}
+function findLandmark(chapterId, zoneName) {
+  const ch2 = getChapter(chapterId);
+  if (!ch2 || !Array.isArray(ch2.landmarks)) return null;
+  return ch2.landmarks.find((l2) => l2.zone === zoneName) || null;
 }
 var STORAGE_KEY = "fighting-cancer.progress";
 function memoryStorage() {
@@ -14090,8 +14195,12 @@ function chapterScene(ch2) {
     title: `Rozdzia\u0142 ${ch2.order}: ${ch2.title}`,
     goal: ch2.goal,
     stages: ch2.stages,
+    exploration: ch2.exploration || null,
     lines: ch2.dialogue
   };
+}
+function landmarkScene(lm) {
+  return { kind: "landmark", title: lm.title, lines: lm.lines };
 }
 function afterBoardScene(ch2) {
   const last = ch2.order >= CHAPTERS.length;
@@ -14284,9 +14393,14 @@ function createStoryUI({ container }) {
     return node;
   }
   function renderHeader(scene) {
-    panel.append(el2("div", "cf-story-kicker", scene.kind === "intro" ? "Prolog" : scene.kind === "ending" ? "Fina\u0142" : scene.kind === "boss" ? "Wielka walka" : "Rozdzia\u0142"));
+    panel.append(el2("div", "cf-story-kicker", scene.kind === "intro" ? "Prolog" : scene.kind === "ending" ? "Fina\u0142" : scene.kind === "boss" ? "Wielka walka" : scene.kind === "landmark" ? "Odkrycie" : "Rozdzia\u0142"));
     panel.append(el2("h2", "cf-story-title", scene.title));
     if (scene.goal) panel.append(el2("p", "cf-story-goal", `Cel: ${scene.goal}`));
+    if (scene.exploration) {
+      panel.append(
+        el2("p", "cf-story-goal", `Cel eksploracji: ${scene.exploration.label} (${scene.exploration.target})`)
+      );
+    }
   }
   function renderStages(stages) {
     const list = el2("ul", "cf-story-stages");
@@ -14403,6 +14517,11 @@ function createStoryUI({ container }) {
     showAfterBoard(chapter) {
       return runScene(afterBoardScene(chapter));
     },
+    // Landmark discovery dialogue (#288): triggered by game.js when Franek enters
+    // a named zone of the current 3D world that carries a discovery dialogue.
+    showLandmark(landmark) {
+      return runScene(landmarkScene(landmark));
+    },
     // Boss finale (#269): shown before the arena duel and after the victory.
     showBossIntro() {
       return runScene(bossIntroScene());
@@ -14473,6 +14592,8 @@ function createGame(canvas, opts = {}) {
   let goalResolver = null;
   let bossFight = null;
   let campaignAborted = false;
+  let visitedZones = /* @__PURE__ */ new Set();
+  let shownLandmarks = /* @__PURE__ */ new Set();
   function completeChapter(ch2) {
     if (!ch2) return;
     for (const s2 of ch2.stages) progress.completeStage(ch2.id, s2.id);
@@ -14557,6 +14678,8 @@ function createGame(canvas, opts = {}) {
     deathTimer = 0;
     particles = [];
     toast = { t: 0, text: "" };
+    visitedZones = /* @__PURE__ */ new Set();
+    shownLandmarks = /* @__PURE__ */ new Set();
     fadeT = FADE_DURATION;
   }
   function loadLevel(index) {
@@ -14958,6 +15081,16 @@ function createGame(canvas, opts = {}) {
         respawn = { x: c2.x, y: c2.y, z: c2.z };
       }
     });
+    if (world3d.zones && world3d.zones.length && deathTimer <= 0) {
+      for (const z2 of world3d.zones) {
+        if (visitedZones.has(z2.name)) continue;
+        const dx = franek.x - z2.x;
+        const dz = franek.z - z2.z;
+        if (dx * dx + dz * dz > z2.r * z2.r) continue;
+        visitedZones.add(z2.name);
+        maybeShowLandmark(z2.name);
+      }
+    }
     if (world3d.goal && pickupHit(pp, world3d.goal)) {
       const next = nextLevelIndex(levelIndex);
       if (goalResolver) {
@@ -14973,6 +15106,20 @@ function createGame(canvas, opts = {}) {
       return;
     }
     updateCamera3d(cam3d, { x: franek.x, y: franek.y, z: franek.z }, dt2, world3d.terrainHeight);
+  }
+  function maybeShowLandmark(zoneName) {
+    if (!storyUI || storyUI.isActive() || campaignAborted || finished) return;
+    const ch2 = CHAPTERS[levelIndex];
+    const lm = ch2 ? findLandmark(ch2.id, zoneName) : null;
+    if (!lm || shownLandmarks.has(lm.zone)) return;
+    shownLandmarks.add(lm.zone);
+    queueMicrotask(() => {
+      if (campaignAborted || storyUI.isActive()) return;
+      pause();
+      storyUI.showLandmark(lm).then(() => {
+        if (!campaignAborted && !storyUI.isActive()) start();
+      });
+    });
   }
   function hurtBoss(amount, source) {
     if (!bossFight || !bossFight.boss.alive) return;
@@ -15313,6 +15460,15 @@ function createGame(canvas, opts = {}) {
     for (let i2 = 0; i2 < MAX_HP; i2++) hearts += i2 < health.hp ? "\u2665" : "\u2661";
     rows.push({ text: hearts, color: health.hp <= 1 ? "#ff6b6b" : t2.text, font: "600 18px system-ui, sans-serif" });
     rows.push({ text: `Leukocyty: ${collected.size}/${level.leukocytes.length}`, color: t2.text, font: "600 18px system-ui, sans-serif" });
+    const explCh = CHAPTERS[levelIndex];
+    if (explCh && explCh.exploration && !level.arena && !bossFight) {
+      const prog = explorationProgress(explCh, { leukocytes: collected.size, zones: visitedZones.size });
+      rows.push({
+        text: prog.complete ? `Cel: ${explCh.exploration.label} \u2713` : `Cel: ${explCh.exploration.label} ${prog.have}/${prog.target}`,
+        color: prog.complete ? "#7be38b" : t2.text,
+        font: "600 15px system-ui, sans-serif"
+      });
+    }
     if (score.combo > 1) {
       rows.push({ text: `Combo \xD7${score.combo}!`, color: "#ffd93b", font: "700 18px system-ui, sans-serif" });
     }
@@ -15507,8 +15663,16 @@ function createGame(canvas, opts = {}) {
     // SFX API (#8/#9) — play("powerup") fires on power-up pickups
     getProgress: () => progress,
     // story progress store (#270) — smoke/tests read saved stages
-    isStoryActive: () => !!(storyUI && storyUI.isActive())
+    isStoryActive: () => !!(storyUI && storyUI.isActive()),
     // overlay visible (#270)
+    // Exploration goal hook (#288): the active chapter's goal + live progress,
+    // or null outside a campaign chapter (boss arena / no story).
+    getExploration: () => {
+      const ch2 = CHAPTERS[levelIndex];
+      if (!ch2 || !ch2.exploration || level.arena) return null;
+      const prog = explorationProgress(ch2, { leukocytes: collected.size, zones: visitedZones.size });
+      return { chapterId: ch2.id, label: ch2.exploration.label, kind: ch2.exploration.kind, ...prog };
+    }
   };
 }
 if (typeof window !== "undefined" && typeof document !== "undefined") {

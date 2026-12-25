@@ -100,7 +100,7 @@ import {
 } from "./combat3d.js";
 import { buildWorld3d, enemies3d, PLATFORM_DEPTH } from "./world3d.js";
 import { createStoryUI } from "./story-ui.js";
-import { CHAPTERS, createProgressStore } from "./story.js";
+import { CHAPTERS, createProgressStore, explorationProgress, findLandmark } from "./story.js";
 
 const MAX_DT = 0.1; // s — clamp delta so a background tab cannot teleport Franek
 
@@ -179,6 +179,10 @@ export function createGame(canvas, opts = {}) {
   let goalResolver = null; // set while the story campaign waits for the current board's goal
   let bossFight = null; // {boss, resolver} — the active Cień/Nokturn arena (#269)
   let campaignAborted = false; // test hook stops the campaign loop (#269 AC3)
+  // Exploration tracking (#288): named zones visited in the current 3D world and
+  // landmark dialogues already shown this run — both reset on every level load.
+  let visitedZones = new Set();
+  let shownLandmarks = new Set();
 
   function completeChapter(ch) {
     if (!ch) return;
@@ -280,6 +284,8 @@ export function createGame(canvas, opts = {}) {
     deathTimer = 0;
     particles = [];
     toast = { t: 0, text: "" };
+    visitedZones = new Set(); // exploration tracking resets per world (#288)
+    shownLandmarks = new Set();
     fadeT = FADE_DURATION; // quick fade-in over the new board (#267)
   }
 
@@ -775,6 +781,19 @@ export function createGame(canvas, opts = {}) {
       }
     });
 
+    // Exploration zones (#288): entering a named zone marks it explored (HUD goal
+    // progress) and may trigger its landmark discovery dialogue — once per run.
+    if (world3d.zones && world3d.zones.length && deathTimer <= 0) {
+      for (const z of world3d.zones) {
+        if (visitedZones.has(z.name)) continue;
+        const dx = franek.x - z.x;
+        const dz = franek.z - z.z;
+        if (dx * dx + dz * dz > z.r * z.r) continue;
+        visitedZones.add(z.name);
+        maybeShowLandmark(z.name);
+      }
+    }
+
     // Goal — advance to the next level, or finish the run on the last one.
     // Same campaign hand-off as 2D (goalResolver → runCampaign, #270).
     if (world3d.goal && pickupHit(pp, world3d.goal)) {
@@ -794,6 +813,27 @@ export function createGame(canvas, opts = {}) {
 
     // TPP camera follow (#292): smooth orbit around Franek, terrain-aware.
     updateCamera3d(cam3d, { x: franek.x, y: franek.y, z: franek.z }, dt, world3d.terrainHeight);
+  }
+
+  // Landmark discovery dialogue (#288): pause the loop, show the scene, resume.
+  // Only during an active campaign — never behind another overlay, never after
+  // the campaign was aborted (test hooks) or the run finished. The pause is
+  // deferred to a microtask: calling pause() synchronously inside step() would
+  // be undone by frame()'s trailing requestAnimationFrame re-schedule, leaving
+  // a stale rafId that makes the later start() a no-op (Franek frozen forever).
+  function maybeShowLandmark(zoneName) {
+    if (!storyUI || storyUI.isActive() || campaignAborted || finished) return;
+    const ch = CHAPTERS[levelIndex];
+    const lm = ch ? findLandmark(ch.id, zoneName) : null;
+    if (!lm || shownLandmarks.has(lm.zone)) return;
+    shownLandmarks.add(lm.zone);
+    queueMicrotask(() => {
+      if (campaignAborted || storyUI.isActive()) return;
+      pause();
+      storyUI.showLandmark(lm).then(() => {
+        if (!campaignAborted && !storyUI.isActive()) start();
+      });
+    });
   }
 
   // --- combat helpers (#9) ---------------------------------------------------
@@ -1196,6 +1236,20 @@ export function createGame(canvas, opts = {}) {
     for (let i = 0; i < MAX_HP; i++) hearts += i < health.hp ? "♥" : "♡";
     rows.push({ text: hearts, color: health.hp <= 1 ? "#ff6b6b" : t.text, font: "600 18px system-ui, sans-serif" });
     rows.push({ text: `Leukocyty: ${collected.size}/${level.leukocytes.length}`, color: t.text, font: "600 18px system-ui, sans-serif" });
+    // Exploration goal (#288) — the active chapter's goal with live progress
+    // (leukocytes collected or zones visited). Hidden in the boss arena, which
+    // is a duel, not an exploration.
+    const explCh = CHAPTERS[levelIndex];
+    if (explCh && explCh.exploration && !level.arena && !bossFight) {
+      const prog = explorationProgress(explCh, { leukocytes: collected.size, zones: visitedZones.size });
+      rows.push({
+        text: prog.complete
+          ? `Cel: ${explCh.exploration.label} ✓`
+          : `Cel: ${explCh.exploration.label} ${prog.have}/${prog.target}`,
+        color: prog.complete ? "#7be38b" : t.text,
+        font: "600 15px system-ui, sans-serif",
+      });
+    }
     if (score.combo > 1) {
       rows.push({ text: `Combo ×${score.combo}!`, color: "#ffd93b", font: "700 18px system-ui, sans-serif" });
     }
@@ -1413,6 +1467,14 @@ export function createGame(canvas, opts = {}) {
     getAudio: () => audio, // SFX API (#8/#9) — play("powerup") fires on power-up pickups
     getProgress: () => progress, // story progress store (#270) — smoke/tests read saved stages
     isStoryActive: () => !!(storyUI && storyUI.isActive()), // overlay visible (#270)
+    // Exploration goal hook (#288): the active chapter's goal + live progress,
+    // or null outside a campaign chapter (boss arena / no story).
+    getExploration: () => {
+      const ch = CHAPTERS[levelIndex];
+      if (!ch || !ch.exploration || level.arena) return null;
+      const prog = explorationProgress(ch, { leukocytes: collected.size, zones: visitedZones.size });
+      return { chapterId: ch.id, label: ch.exploration.label, kind: ch.exploration.kind, ...prog };
+    },
   };
 }
 

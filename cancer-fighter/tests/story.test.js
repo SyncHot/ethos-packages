@@ -7,10 +7,14 @@ import {
   INTRO,
   CHAPTERS,
   ENDING,
+  BOSS_FIGHT,
   getStory,
   getChapter,
   createProgressStore,
+  explorationProgress,
+  findLandmark,
 } from "../src/story.js";
+import { WORLDS3D } from "../src/worlds3d.js";
 
 function fakeStorage() {
   const map = new Map();
@@ -179,4 +183,123 @@ test("finish and reset manage the finished flag", () => {
   assert.equal(store.isFinished(), false);
   assert.equal(storage.getItem("fighting-cancer.progress"), null);
   assert.equal(store.currentChapter().id, "naczynia");
+});
+
+// --- Exploration goals & landmarks (#288) ---------------------------------------
+// The chapters describe the explorable 3D worlds of src/worlds3d.js: every goal
+// must match real world data (targets achievable, landmark zones existing and
+// never swallowing the exit gate), and player-visible text must stay free of
+// flat-board/platformer vocabulary.
+
+const WORLD_KEY = { naczynia: "naczynia", serce: "serce", "płuca": "pluca" };
+
+function visibleStrings() {
+  const out = [];
+  const push = (v) => typeof v === "string" && out.push(v);
+  for (const part of [INTRO, ...CHAPTERS, ENDING]) {
+    push(part.title);
+    push(part.goal);
+    for (const s of part.stages || []) {
+      push(s.title);
+      push(s.hint);
+    }
+    if (part.boss) {
+      push(part.boss.name);
+      push(part.boss.description);
+      push(part.boss.defeatHint);
+    }
+    if (part.exploration) {
+      push(part.exploration.label);
+      push(part.exploration.hint);
+    }
+    for (const lm of part.landmarks || []) {
+      push(lm.title);
+      for (const l of lm.lines) push(l.text);
+    }
+    for (const l of part.dialogue) push(l.text);
+  }
+  push(BOSS_FIGHT.intro.title);
+  push(BOSS_FIGHT.victory.title);
+  for (const scene of [BOSS_FIGHT.intro, BOSS_FIGHT.victory]) {
+    for (const l of scene.lines) push(l.text);
+  }
+  return out;
+}
+
+test("every chapter carries an exploration goal achievable in its 3D world", () => {
+  for (const ch of CHAPTERS) {
+    assert.ok(ch.exploration, `${ch.id}: exploration goal required`);
+    const ex = ch.exploration;
+    assert.ok(ex.label.length > 0 && ex.hint.length > 0, `${ch.id}: label/hint`);
+    assert.ok(["leukocytes", "zones"].includes(ex.kind), `${ch.id}: kind ${ex.kind}`);
+    assert.ok(ex.target > 0, `${ch.id}: target`);
+    const world = WORLDS3D[WORLD_KEY[ch.id]];
+    assert.ok(world, `${ch.id}: maps onto a 3D world`);
+    const available = ex.kind === "zones" ? (world.zones || []).length : (world.leukocytes || []).length;
+    assert.ok(
+      ex.target <= available,
+      `${ch.id}: target ${ex.target} must be achievable (${available} available)`,
+    );
+  }
+});
+
+test("landmark dialogues reference real zones and never swallow the exit gate", () => {
+  for (const ch of CHAPTERS) {
+    assert.ok(Array.isArray(ch.landmarks) && ch.landmarks.length >= 2, `${ch.id}: needs ≥2 landmarks`);
+    const world = WORLDS3D[WORLD_KEY[ch.id]];
+    const zoneNames = new Set((world.zones || []).map((z) => z.name));
+    for (const lm of ch.landmarks) {
+      assert.ok(zoneNames.has(lm.zone), `${ch.id}: landmark zone "${lm.zone}" exists in the 3D world`);
+      assert.ok(lm.title.length > 0, `${ch.id}: landmark title`);
+      assert.ok(Array.isArray(lm.lines) && lm.lines.length >= 2, `${ch.id}: landmark lines`);
+      for (const l of lm.lines) {
+        assert.ok(SPEAKERS.includes(l.speaker), `${ch.id}/${lm.zone}: speaker ${l.speaker}`);
+        assert.ok(l.text.trim().length > 0, `${ch.id}/${lm.zone}: empty line`);
+      }
+      // The exit gate must stay dialogue-free: a landmark zone may not contain
+      // the goal point (the campaign hands over at the goal — no overlay there).
+      const zone = world.zones.find((z) => z.name === lm.zone);
+      if (world.goal) {
+        const dx = world.goal.x - zone.x;
+        const dz = world.goal.z - zone.z;
+        assert.ok(
+          dx * dx + dz * dz > zone.r * zone.r,
+          `${ch.id}: landmark ${lm.zone} must not contain the goal`,
+        );
+      }
+    }
+  }
+});
+
+test("player-visible text never refers to flat boards or platformers", () => {
+  const banned = /plansz|\bboard\b|platform/i;
+  for (const s of visibleStrings()) {
+    assert.ok(!banned.test(s), `board vocabulary in visible text: ${s}`);
+  }
+});
+
+test("explorationProgress turns run stats into HUD progress", () => {
+  const ch = CHAPTERS[0]; // naczynia — leukocytes, target 6
+  assert.deepEqual(explorationProgress(ch, { leukocytes: 0 }), { have: 0, target: 6, complete: false });
+  assert.deepEqual(explorationProgress(ch, { leukocytes: 3 }), { have: 3, target: 6, complete: false });
+  assert.deepEqual(explorationProgress(ch, { leukocytes: 9 }), { have: 6, target: 6, complete: true });
+  // Missing stats default to zero; a chapter without a goal yields null.
+  assert.deepEqual(explorationProgress(ch, {}), { have: 0, target: 6, complete: false });
+  assert.equal(explorationProgress({ id: "x" }, {}), null);
+  // Zone-kind chapters count visited zones (serce — target 4).
+  const heart = getChapter("serce");
+  assert.deepEqual(explorationProgress(heart, { zones: 4 }), { have: 4, target: 4, complete: true });
+});
+
+test("findLandmark resolves zone names of the chapter's world", () => {
+  const lm = findLandmark("naczynia", "Kępy krzepów");
+  assert.ok(lm && lm.title === "Kępy krzepów" && lm.lines.length >= 2);
+  assert.equal(findLandmark("naczynia", "Nieistnieje"), null);
+  assert.equal(findLandmark("nieistnieje", "Kępy krzepów"), null);
+  // Every landmark of every chapter resolves through findLandmark.
+  for (const ch of CHAPTERS) {
+    for (const lm of ch.landmarks) {
+      assert.equal(findLandmark(ch.id, lm.zone), lm);
+    }
+  }
 });

@@ -90,6 +90,18 @@ def main():
                     page.wait_for_timeout(60)
                 return not story_overlay()
 
+            def dismiss_story_if_any():
+                """Dismiss any story overlay that appeared mid-play (#288): running
+                through a landmark zone pauses the game for its discovery dialogue."""
+                for _ in range(30):
+                    if not story_overlay():
+                        page.wait_for_timeout(150)  # a scene may appear a tick later
+                        if not story_overlay():
+                            return True
+                    page.keyboard.press("Enter")
+                    page.wait_for_timeout(60)
+                return not story_overlay()
+
             page.wait_for_function(
                 "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }", timeout=8000
             )
@@ -120,6 +132,33 @@ def main():
             start = franek()
             assert start["onGround"], f"Franek should start grounded after the intro, got {start}"
             page.wait_for_timeout(250)
+
+            # Exploration goal (#288 AC1): the HUD carries the active chapter's
+            # goal with live progress — fresh at the start of world 1.
+            expl = page.evaluate("() => window.__franekGame.getExploration()")
+            assert expl and expl["target"] > 0 and expl["have"] == 0, (
+                f"chapter 1 should expose a fresh exploration goal: {expl}"
+            )
+
+            # Landmark dialogue (#288 AC1): entering a named zone of the 3D world
+            # triggers its discovery scene; dismissing it resumes play.
+            page.evaluate("""() => {
+                const g = window.__franekGame;
+                const f = g.getFranek();
+                const w3 = g.getRun().world3d;
+                const z = (w3.zones || []).find(z => z.name === "Kępy krzepów");
+                if (!z) throw new Error("naczynia world must expose the Kępy krzepów zone");
+                f.x = z.x; f.y = w3.terrainHeight(z.x, z.z); f.z = z.z;
+                f.vx = 0; f.vy = 0; f.vz = 0;
+            }""")
+            page.wait_for_function(
+                "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }", timeout=5000
+            )
+            lm_title = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
+            assert "Kępy krzepów" in lm_title, f"landmark dialogue expected at Kępy krzepów, got {lm_title!r}"
+            assert clear_story(), "landmark scene should dismiss with Enter"
+            page.wait_for_function("() => window.__franekGame.getFranek().onGround", timeout=5000)
+            start = franek()  # re-capture after the landmark teleport round-trip
 
             # #294 + #285: the rendered level geometry must sit exactly at the
             # simulation positions — every rendered obstacle box top equals its
@@ -157,6 +196,7 @@ def main():
             page.keyboard.down("ArrowRight")
             page.wait_for_timeout(600)
             page.keyboard.up("ArrowRight")
+            dismiss_story_if_any()  # a landmark zone may have paused the run (#288)
             moved = franek()
             assert moved["x"] > start["x"] + 40, f"Franek should move right: {start['x']} -> {moved['x']}"
 
@@ -173,12 +213,14 @@ def main():
             page.keyboard.down("ArrowRight")
             page.wait_for_timeout(1200)
             page.keyboard.up("ArrowRight")
+            dismiss_story_if_any()  # the fork zone carries a landmark dialogue (#288)
             score1 = page.evaluate("() => window.__franekGame.getRun().score.collected")
             assert score1 >= score0, f"collected should not decrease: {score0} -> {score1}"
 
             # Combat (#266/#293): park Franek beside the first tumour (facing it,
             # standing clear so contact cannot hurt us) and defeat it with the
             # action button — the 2D attack box or the 3D attack cone, per mode.
+            assert dismiss_story_if_any(), "no story overlay may block the combat step"
             placed = page.evaluate("""() => {
                 const g = window.__franekGame;
                 const e = g.getRun().enemies.find(en => en.alive);
@@ -230,6 +272,22 @@ def main():
             shield = page.evaluate("() => window.__franekGame.getRun().powerups.shield")
             assert shield > 0, f"tarcza pickup should raise the shield timer, got {shield}"
 
+            # Exploration progress (#288 AC1): collecting a leukocyte advances the
+            # HUD goal — teleport onto the next uncollected one and wait for it.
+            page.evaluate("""() => {
+                const g = window.__franekGame;
+                const f = g.getFranek();
+                const run = g.getRun();
+                const w3 = run.world3d;
+                const i = w3.leukocytes.findIndex((l, idx) => !run.collected.has(idx));
+                if (i < 0) throw new Error("no uncollected leukocyte left");
+                const l = w3.leukocytes[i];
+                f.x = l.x; f.y = Math.max(0, l.y - 32); f.z = l.z || 0;
+                f.vx = 0; f.vy = 0; f.vz = 0;
+            }""")
+            page.wait_for_function("() => (window.__franekGame.getExploration() || {}).have >= 1", timeout=5000)
+            dismiss_story_if_any()  # the pickup may sit inside a landmark zone (#288)
+
             # Level traversal (#265 + #270 + #269): teleport Franek onto each level's
             # goal — the after-board dialogue and the next chapter card appear (story
             # arc), dismissing them resumes play on the next board; the last goal leads
@@ -238,6 +296,7 @@ def main():
                 # Retry until the transition actually fires: a tumour hit can kill
                 # Franek right before the teleport, and the death sequence respawns
                 # him at the checkpoint (step() skips the goal check while dying).
+                assert dismiss_story_if_any(), "no story overlay may block the goal teleport"
                 before = page.evaluate("() => window.__franekGame.getRun().levelIndex")
                 for _ in range(8):
                     page.wait_for_function("() => window.__franekGame.getRun().deathTimer <= 0", timeout=5000)
@@ -392,7 +451,8 @@ def main():
             print("CONSOLE/PAGE ERRORS:", real_errors)
             return 1
         print(
-            f"UI OK — story intro/dialogues/ending driven via Enter + button, 3D active, moved {start['x']:.0f}->{moved['x']:.0f}, "
+            f"UI OK — story intro/dialogues/ending driven via Enter + button, exploration goal + landmark dialogue (#288), "
+            f"3D active, moved {start['x']:.0f}->{moved['x']:.0f}, "
             f"jump airborne={not air['onGround']}, collected {score0}->{score1}, tumour defeated by attack, shield={shield:.1f}s, "
             f"all 3 levels traversed, boss duel entered after board 3 (hp {boss0['maxHp']}→{hp_mid}, phase {phase_mid}), "
             f"victory dialogue → ending, progress persisted, resize board={board['w']}x{board['h']}, "

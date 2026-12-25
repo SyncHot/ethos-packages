@@ -1,6 +1,12 @@
-// Story layer (cancer-fighter 2.0): intro + 3 chapters (naczynia → serce → płuca)
-// with dialogues, goals, boss/finale and progress persistence through a clean
-// storage abstraction (headless-testable; defaults to localStorage when available).
+// Story layer (cancer-fighter 3.0): intro + 3 chapters (naczynia → serce → płuca)
+// with dialogues, exploration goals, landmark dialogues, boss/finale and progress
+// persistence through a clean storage abstraction (headless-testable; defaults to
+// localStorage when available).
+//
+// #288: the chapters describe the EXPLORABLE 3D worlds of src/worlds3d.js — every
+// chapter carries an `exploration` goal (HUD progress: collected leukocytes or
+// visited zones) and `landmarks` (dialogues triggered when Franek enters a named
+// zone). Player-visible text never refers to flat boards/platformers.
 //
 // Fabuła 2.0 — bohaterowie:
 //   Franek    — chłopiec, który budzi się w środku własnego ciała.
@@ -42,9 +48,38 @@ export const CHAPTERS = [
     organ: "naczynia",
     goal: "Odblokuj zator w rzece naczyń i odzyskaj pierwszą iskrę z dnem rzeki.",
     stages: [
-      { id: "nurt", title: "Wypłyń nurtem rzeki", hint: "Trzymaj się prądu — nurt niesie do przodu, skacząc między brzegami." },
+      { id: "nurt", title: "Wypłyń nurtem rzeki", hint: "Nurt niesie Franka przez krainę naczyń — trzymaj kierunek i odkrywaj jej zakątki." },
       { id: "zator", title: "Odblokuj zator", hint: "Gliniasty Zator trzyma wodę. Rozkruszaj go odważnym krokiem po kroku." },
       { id: "iskra-naczynia", title: "Odzyskaj pierwszą iskrę", hint: "Pierwsza iskra świeci na dnie rzeki — sięgnij po nią." },
+    ],
+    // Cel eksploracji (#288): leukocyty to iskry Światła — ich postęp widoczny w HUD.
+    exploration: {
+      label: "Znajdź iskry Światła",
+      hint: "Zebrane leukocyty to iskry Światła — ich blask rozgania ciemność rzeki.",
+      kind: "leukocytes",
+      target: 6,
+    },
+    // Dialogi przy landmarkach (#288): klucze `zone` matchują strefy świata 3D
+    // (src/worlds3d.js) dokładnie; `title` to czysta nazwa wyświetlana graczowi.
+    landmarks: [
+      {
+        zone: "Kępy krzepów",
+        title: "Kępy krzepów",
+        lines: [
+          { speaker: "Iskra", text: "To kępy krzepów — resztki Zatora, który zablokował rzekę. Choć woda już płynie, muł wciąż trzyma some." },
+          { speaker: "Franek", text: "Wyglądają jak góry... Ale już wiem: krok po kroku da się je pokonać." },
+          { speaker: "Iskra", text: "Dobrze zapamiętane! Odwaga to spokojny ruch naprzód — nawet gdy ścieżka jest wąska." },
+        ],
+      },
+      {
+        zone: "Rozwidlenie tętnicy",
+        title: "Rozwidlenie tętnicy",
+        lines: [
+          { speaker: "Narrator", text: "Rzeka dzieli się na dwa ramiona. Każde prowadzi inną drogą przez krainę naczyń." },
+          { speaker: "Franek", text: "Nie wiem, którą drogą iść... Ale nawet zły wybór lepiej niż stanie w miejscu." },
+          { speaker: "Iskra", text: "Wybierz i idź, Franek. Nawet zagubiona iskra zawsze znajdzie drogę do domu." },
+        ],
+      },
     ],
     dialogue: [
       { speaker: "Iskra", text: "To rzeka naczyń krwionośnych — drogi, którymi krew niesie tlen do każdego zakątka ciała." },
@@ -70,6 +105,34 @@ export const CHAPTERS = [
       { id: "zebatki-bebna", title: "Napraw zębatki bębna", hint: "Zębatki zaklinowało — dokręcaj je dokładnie przy każdym uderzeniu." },
       { id: "prawdziwy-rytm", title: "Odnajdź prawdziwy rytm", hint: "Słuchaj: „bum-cam”. Tam, gdzie rytm jest równy, Obrona dostaje siły." },
       { id: "tajemnica-cienia", title: "Odkryj tajemnicę Cienia", hint: "Echo rytmu niesie głos. Posłuchaj, zanim znów ruszysz w drogę." },
+    ],
+    // Cel eksploracji (#288): odkrywanie komór i zastawek serca — postęp w HUD
+    // liczy odwiedzone strefy świata 3D.
+    exploration: {
+      label: "Odkryj komory i zastawki serca",
+      hint: "Odwiedź zakątki serca — każda komora i zastawka przywraca odrobinę prawdziwego rytmu.",
+      kind: "zones",
+      target: 4,
+    },
+    landmarks: [
+      {
+        zone: "Komora lewa",
+        title: "Komora lewa",
+        lines: [
+          { speaker: "Iskra", text: "To lewa komora — pompuje krew do całego ciała. Słyszysz? Bicie jest tu głębsze." },
+          { speaker: "Franek", text: "„Bum... bum-bum...” Fałszywy Rytm nadal ją rozstraja!" },
+          { speaker: "Iskra", text: "Nasłuchuj uważnie. W rytm naprawiamy zębatki bębna — i serce odzyska siłę." },
+        ],
+      },
+      {
+        zone: "Septum",
+        title: "Septum",
+        lines: [
+          { speaker: "Narrator", text: "Septum dzieli komory serca na dwie strony. W jego cieniu echo niesie głos, którego tu wcześniej nie było." },
+          { speaker: "Cień", text: "Słyszycie mnie? Może wreszcie ktoś wysłucha prawdy..." },
+          { speaker: "Iskra", text: "Cień? Mów! Skoro kiedyś byłeś Strażnikiem, na pewno wiesz, co się stało z iskrami!" },
+        ],
+      },
     ],
     dialogue: [
       { speaker: "Iskra", text: "To Serce — wielki bęben Obrony. Bije „bum-cam” bez przerwy, od twoich urodzin do siwych włosów." },
@@ -97,6 +160,43 @@ export const CHAPTERS = [
       { id: "tlen", title: "Napompuj balony-pęcherzyki", hint: "Pęcherzyki to maleńkie balony, w których kładzie się tlen — napompuj trzy." },
       { id: "ciemność", title: "Staw czoła ciemności Cienia", hint: "Cień atakuje najgłębiej. Nie uciekaj i nie wściekaj się — stań odważnie." },
       { id: "podana-dlon", title: "Podaj Nokturnowi rękę", hint: "Twist: Cienia nie da się zniszczyć siłą. Podaj mu rękę i mów o strachu razem." },
+    ],
+    // Cel eksploracji (#288): oczyszczanie pęcherzyków leukocytami tlenu —
+    // postęp w HUD liczy zebrane leukocyty.
+    exploration: {
+      label: "Oczyść pęcherzyki — zbierz leukocyty tlenu",
+      hint: "Każdy zebrany leukocyt rozprasza ciemność w pęcherzykach płuc.",
+      kind: "leukocytes",
+      target: 8,
+    },
+    landmarks: [
+      {
+        zone: "Płat lewy",
+        title: "Płat lewy",
+        lines: [
+          { speaker: "Iskra", text: "To płat lewy — balony-pęcherzyki tutaj pękają w ciemność." },
+          { speaker: "Franek", text: "Cień wdycha ją do środka... Ale ja też się boję, więc wiem, jak mu pomóc." },
+          { speaker: "Iskra", text: "Strach można pokonać razem — pamiętaj o tym, Franek, aż dotrzesz do Nokturna." },
+        ],
+      },
+      {
+        zone: "Rozwidlenie oskrzeli",
+        title: "Rozwidlenie oskrzeli",
+        lines: [
+          { speaker: "Narrator", text: "Drzewo oskrzeli rozgałęzia się na dwa płat. Cień wybiera najgłębszy z nich." },
+          { speaker: "Franek", text: "Idę za tobą, Cieniu. Nie po to, żeby walczyć — po to, żeby powiedzieć do siebie." },
+          { speaker: "Cień", text: "...Odważny chłopiec. Może naprawdę warto wysłuchać, co ma do powiedzenia." },
+        ],
+      },
+      {
+        zone: "Płat prawy",
+        title: "Płat prawy",
+        lines: [
+          { speaker: "Iskra", text: "Płat prawy — tutaj ciemność jest najgęstsza. Ale blask iskr wciąż tu jest." },
+          { speaker: "Franek", text: "Nokturn, chyba że tutaj. Twoja ciemność nie musi już cię chronić." },
+          { speaker: "Narrator", text: "Spośród pni ciemności wyłania się postać — i po raz pierwszy nie ucieka." },
+        ],
+      },
     ],
     dialogue: [
       { speaker: "Iskra", text: "To płuca — setki balonów-pęcherzyków, w których tlen wchodzi do krwi. Oddychanie to największy dar." },
@@ -159,6 +259,31 @@ export function getStory() {
 
 export function getChapter(id) {
   return CHAPTERS.find((c) => c.id === id) || null;
+}
+
+// --- Exploration goals & landmarks (#288) --------------------------------------
+// Pure helpers shared by the HUD (game.js), the story overlay (story-ui.js) and
+// the tests: an exploration goal turns live run stats into HUD progress, and a
+// landmark resolves a zone name of the 3D world to its discovery dialogue.
+
+/**
+ * Progress of a chapter's exploration goal against live run stats.
+ * `stats.leukocytes` — leukocytes collected in the current world; `stats.zones`
+ * — named zones visited in the current world. Returns null when the chapter has
+ * no exploration goal.
+ */
+export function explorationProgress(chapter, stats) {
+  if (!chapter || !chapter.exploration) return null;
+  const ex = chapter.exploration;
+  const have = ex.kind === "zones" ? (stats && stats.zones) || 0 : (stats && stats.leukocytes) || 0;
+  return { have: Math.min(have, ex.target), target: ex.target, complete: have >= ex.target };
+}
+
+/** The landmark dialogue for a zone of the chapter's 3D world, or null. */
+export function findLandmark(chapterId, zoneName) {
+  const ch = getChapter(chapterId);
+  if (!ch || !Array.isArray(ch.landmarks)) return null;
+  return ch.landmarks.find((l) => l.zone === zoneName) || null;
 }
 
 // --- Progress store -----------------------------------------------------------

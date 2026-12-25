@@ -1,8 +1,8 @@
-// Story overlay UI (#270): intro screen, chapter cards, pre/post-board dialogues
-// and the finale — rendered inside the package window (the board wrapper) as a
-// themed light/dark overlay. The game loop is paused while an overlay is visible
-// (src/game.js calls pause()/start() around these promises), so Franek cannot be
-// driven by keyboard/touch during dialogues.
+// Story overlay UI (#270, #288): intro screen, chapter cards, in-world landmark
+// dialogues, post-chapter dialogues and the finale — rendered inside the package
+// window (the world wrapper) as a themed light/dark overlay. The game loop is
+// paused while an overlay is visible (src/game.js calls pause()/start() around
+// these promises), so Franek cannot be driven by keyboard/touch during dialogues.
 //
 // Controls: Enter / Space / click / tap — „Dalej" (next line or phase);
 // Esc / the „Pomiń" button — skip the whole scene and return to the game.
@@ -14,7 +14,8 @@
 import { INTRO, CHAPTERS, ENDING, BOSS_FIGHT } from "./story.js";
 
 // Pure: the ordered scene list for one campaign run. Chapters map 1:1 onto the
-// playable boards (LEVELS[i] ↔ CHAPTERS[i], both authored naczynia → serce → płuca).
+// explorable 3D worlds (naczynia → serce → płuca). Each chapter card carries its
+// exploration goal (#288) so the player sees the HUD target up front.
 // Scene builders — one source of truth shared by buildCampaignScenes() (tests)
 // and the live show* methods below.
 function introScene() {
@@ -28,8 +29,15 @@ function chapterScene(ch) {
     title: `Rozdział ${ch.order}: ${ch.title}`,
     goal: ch.goal,
     stages: ch.stages,
+    exploration: ch.exploration || null,
     lines: ch.dialogue,
   };
+}
+
+// Landmark discovery scene (#288): shown when Franek enters a named zone of the
+// chapter's 3D world that carries a discovery dialogue.
+function landmarkScene(lm) {
+  return { kind: "landmark", title: lm.title, lines: lm.lines };
 }
 
 function afterBoardScene(ch) {
@@ -43,6 +51,11 @@ function afterBoardScene(ch) {
       ...(last ? [] : [{ speaker: "Iskra", text: `Wracamy do drogi — przed nami kolejna iskra. ${CHAPTERS[ch.order].goal}` }]),
     ],
   };
+}
+
+// Pure: the landmark discovery scenes of one chapter, in world order (#288).
+export function buildLandmarkScenes(chapter) {
+  return (chapter && chapter.landmarks ? chapter.landmarks : []).map(landmarkScene);
 }
 
 function endingScene() {
@@ -67,7 +80,8 @@ export function buildBossFinaleScenes() {
 }
 
 // Pure: the ordered scene list for one campaign run. Chapters map 1:1 onto the
-// playable boards (LEVELS[i] ↔ CHAPTERS[i], both authored naczynia → serce → płuca).
+// explorable 3D worlds (naczynia → serce → płuca); landmark dialogues live in
+// buildLandmarkScenes and are triggered in-world by game.js (#288).
 export function buildCampaignScenes() {
   const scenes = [introScene()];
   for (const ch of CHAPTERS) {
@@ -269,9 +283,15 @@ export function createStoryUI({ container }) {
   }
 
   function renderHeader(scene) {
-    panel.append(el("div", "cf-story-kicker", scene.kind === "intro" ? "Prolog" : scene.kind === "ending" ? "Finał" : scene.kind === "boss" ? "Wielka walka" : "Rozdział"));
+    panel.append(el("div", "cf-story-kicker", scene.kind === "intro" ? "Prolog" : scene.kind === "ending" ? "Finał" : scene.kind === "boss" ? "Wielka walka" : scene.kind === "landmark" ? "Odkrycie" : "Rozdział"));
     panel.append(el("h2", "cf-story-title", scene.title));
     if (scene.goal) panel.append(el("p", "cf-story-goal", `Cel: ${scene.goal}`));
+    // Exploration goal (#288) — the same target the HUD tracks during play.
+    if (scene.exploration) {
+      panel.append(
+        el("p", "cf-story-goal", `Cel eksploracji: ${scene.exploration.label} (${scene.exploration.target})`)
+      );
+    }
   }
 
   function renderStages(stages) {
@@ -405,6 +425,11 @@ export function createStoryUI({ container }) {
     },
     showAfterBoard(chapter) {
       return runScene(afterBoardScene(chapter));
+    },
+    // Landmark discovery dialogue (#288): triggered by game.js when Franek enters
+    // a named zone of the current 3D world that carries a discovery dialogue.
+    showLandmark(landmark) {
+      return runScene(landmarkScene(landmark));
     },
     // Boss finale (#269): shown before the arena duel and after the victory.
     showBossIntro() {
