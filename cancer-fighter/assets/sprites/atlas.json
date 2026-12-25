@@ -1,0 +1,252 @@
+{
+  "version": 1,
+  "tile": 32,
+  "cols": 8,
+  "rows": 3,
+  "width": 256,
+  "height": 96,
+  "image": "atlas.png",
+  "frames": {
+    "franek_idle_0": {
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "franek_idle_1": {
+      "x": 32,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "franek_run_0": {
+      "x": 64,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "franek_run_1": {
+      "x": 96,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "franek_run_2": {
+      "x": 128,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "franek_run_3": {
+      "x": 160,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "franek_jump_0": {
+      "x": 192,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "franek_land_0": {
+      "x": 224,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "franek_attack_0": {
+      "x": 0,
+      "y": 32,
+      "w": 32,
+      "h": 32
+    },
+    "franek_attack_1": {
+      "x": 32,
+      "y": 32,
+      "w": 32,
+      "h": 32
+    },
+    "franek_damage_0": {
+      "x": 64,
+      "y": 32,
+      "w": 32,
+      "h": 32
+    },
+    "franek_death_0": {
+      "x": 96,
+      "y": 32,
+      "w": 32,
+      "h": 32
+    },
+    "franek_death_1": {
+      "x": 128,
+      "y": 32,
+      "w": 32,
+      "h": 32
+    },
+    "enemy_s_0": {
+      "x": 160,
+      "y": 32,
+      "w": 32,
+      "h": 32
+    },
+    "enemy_s_1": {
+      "x": 192,
+      "y": 32,
+      "w": 32,
+      "h": 32
+    },
+    "enemy_m_0": {
+      "x": 224,
+      "y": 32,
+      "w": 32,
+      "h": 32
+    },
+    "enemy_m_1": {
+      "x": 0,
+      "y": 64,
+      "w": 32,
+      "h": 32
+    },
+    "enemy_b_0": {
+      "x": 32,
+      "y": 64,
+      "w": 32,
+      "h": 32
+    },
+    "enemy_b_1": {
+      "x": 64,
+      "y": 64,
+      "w": 32,
+      "h": 32
+    },
+    "tile_wall": {
+      "x": 96,
+      "y": 64,
+      "w": 32,
+      "h": 32
+    },
+    "tile_platform": {
+      "x": 128,
+      "y": 64,
+      "w": 32,
+      "h": 32
+    },
+    "bg_tissue": {
+      "x": 160,
+      "y": 64,
+      "w": 32,
+      "h": 32
+    },
+    "bg_vessel": {
+      "x": 192,
+      "y": 64,
+      "w": 32,
+      "h": 32
+    },
+    "bg_heart": {
+      "x": 224,
+      "y": 64,
+      "w": 32,
+      "h": 32
+    }
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        "franek_idle_0",
+        "franek_idle_1"
+      ],
+      "fps": 3,
+      "loop": true
+    },
+    "run": {
+      "frames": [
+        "franek_run_0",
+        "franek_run_1",
+        "franek_run_2",
+        "franek_run_3"
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "jump": {
+      "frames": [
+        "franek_jump_0"
+      ],
+      "fps": 1,
+      "loop": false
+    },
+    "land": {
+      "frames": [
+        "franek_land_0"
+      ],
+      "fps": 1,
+      "loop": false
+    },
+    "attack": {
+      "frames": [
+        "franek_attack_0",
+        "franek_attack_1"
+      ],
+      "fps": 10,
+      "loop": false
+    },
+    "damage": {
+      "frames": [
+        "franek_damage_0"
+      ],
+      "fps": 1,
+      "loop": false
+    },
+    "death": {
+      "frames": [
+        "franek_death_0",
+        "franek_death_1"
+      ],
+      "fps": 4,
+      "loop": false
+    }
+  },
+  "enemies": {
+    "small": {
+      "frames": [
+        "enemy_s_0",
+        "enemy_s_1"
+      ],
+      "fps": 3
+    },
+    "medium": {
+      "frames": [
+        "enemy_m_0",
+        "enemy_m_1"
+      ],
+      "fps": 2.5
+    },
+    "big": {
+      "frames": [
+        "enemy_b_0",
+        "enemy_b_1"
+      ],
+      "fps": 2
+    }
+  },
+  "parallax": [
+    {
+      "frame": "bg_tissue",
+      "speed": 0.15,
+      "alpha": 1
+    },
+    {
+      "frame": "bg_vessel",
+      "speed": 0.4,
+      "alpha": 0.45
+    },
+    {
+      "frame": "bg_heart",
+      "speed": 0.7,
+      "alpha": 0.3
+    }
+  ]
+}

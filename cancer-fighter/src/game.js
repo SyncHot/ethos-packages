@@ -1,0 +1,695 @@
+// Game loop: requestAnimationFrame + delta-time, DPR-aware resize, pause on visibilitychange.
+// Graphics: 32×32 atlas renderer (src/render.js) with organ parallax; Franek animation states
+// come from src/franek.js. Platformer core (#7): gravity/jump physics, 3 levels with
+// leukocyte pickups, combo scoring, checkpoints and level transitions (src/levels.js).
+// Enemies + power-ups (#9): three tumour types with patrol/chase AI, Mario-style stomp
+// bounces, action-button attacks, damage/death hearts (src/enemies.js) and three
+// power-ups — szczepionka / tarcza / super leukocyt (src/powerups.js).
+// Audio (#8): procedural WebAudio SFX (src/audio.js) — jump/collect/checkpoint/fall
+// wired to physics events; mute via the M key. Until the atlas loads, the board stays
+// dark (no shape fallback).
+
+import { createInput } from "./input.js";
+import { createAudio } from "./audio.js";
+import {
+  createPlatformerFranek,
+  stepPhysics,
+  platformerAnimation,
+  updateAnimation,
+  setAnimation,
+} from "./franek.js";
+import {
+  WORLD_H,
+  getLevel,
+  nextLevelIndex,
+  createScoreTracker,
+  collectPoints,
+  breakCombo,
+  canCollect,
+  rectOverlap,
+} from "./levels.js";
+import {
+  ENEMY_BASE_POINTS,
+  ATTACK_DURATION,
+  MAX_HP,
+  createEnemy,
+  createHealth,
+  stepHealth,
+  takeDamage,
+  isDead,
+  reviveHealth,
+  stepEnemies,
+  enemyBox,
+  boxesOverlap,
+  resolveEnemyContact,
+  applyStomp,
+  attackBox,
+  enemyInAttackBox,
+  enemyFrameIndex,
+} from "./enemies.js";
+import {
+  createPowerupState,
+  stepPowerups,
+  isInvincible,
+  scoreMultiplier,
+  applyPowerup,
+  POWERUP_LABELS,
+} from "./powerups.js";
+import { loadAtlas, createRenderer, spriteScale, animFrameIndex } from "./render.js";
+
+const MAX_DT = 0.1; // s — clamp delta so a background tab cannot teleport Franek
+
+// Power-up icon glyphs (#9) — drawn as text so no extra atlas frames are needed.
+const POWERUP_ICONS = { szczepionka: "💉", tarcza: "🛡️", super_leukocyt: "⭐" };
+const POWERUP_GLOW = { szczepionka: "#78e68c", tarcza: "#6ec8ff", super_leukocyt: "#ffd93b" };
+
+// Pure: delta time in seconds between two rAF timestamps, clamped. Testable headless.
+export function computeDelta(lastTime, now, maxDt = MAX_DT) {
+  if (lastTime == null) return 0;
+  const dt = (now - lastTime) / 1000;
+  return Math.min(dt, maxDt);
+}
+
+export function createGame(canvas, opts = {}) {
+  // EthOS adaptation: the native-window wrapper (src/entry.js) sizes the board to its
+  // container via `opts.viewport()`; standalone browser use falls back to the full window.
+  const viewport = typeof opts.viewport === "function" ? opts.viewport : () => ({ width: window.innerWidth, height: window.innerHeight });
+  const ctx = canvas.getContext("2d");
+  const input = createInput(canvas);
+  const audio = createAudio(); // lazy AudioContext — silent until the first gesture (#8)
+  let boardW = 0;
+  let boardH = 0;
+  let rafId = null;
+  let lastTime = null;
+  let paused = false;
+  let gfx = null; // { atlas, image, renderer } once loaded
+
+  // --- platformer run state (#7) ---
+  let levelIndex = 0;
+  let level = getLevel(levelIndex);
+  let franek = createPlatformerFranek(level.spawn.x, level.spawn.y);
+  let collected = new Set(); // leukocyte indices picked up on the current level
+  let respawn = { x: level.spawn.x, y: level.spawn.y };
+  let activeCheckpoint = -1;
+  const score = createScoreTracker();
+  let jumpBuffer = 0; // seconds of buffered jump intent (forgiving for kids)
+  let elapsed = 0; // total run time — drives pickup bobbing only
+  let finished = false;
+
+  // --- combat / power-up state (#9) ---
+  let enemies = []; // live tumour instances for the current level
+  let collectedPowerups = new Set(); // power-up indices picked up on this level
+  const powerups = createPowerupState(); // {shield, super} timers
+  let health = createHealth(); // Franek's hearts + invulnerability clock
+  let attackTimer = 0; // s remaining of the current action-button swing
+  let hurtTimer = 0; // s remaining of the damage animation lock
+  let deathTimer = 0; // s remaining of the death animation before respawn
+  let flash = { t: 0, color: "255, 90, 90" }; // full-screen hit feedback
+  let particles = []; // {x, y, t, color} stomp/pickup poof rings
+  let toast = { t: 0, text: "" }; // kid-friendly power-up label under the HUD
+
+  function loadLevel(index) {
+    levelIndex = index;
+    level = getLevel(index);
+    collected = new Set();
+    collectedPowerups = new Set();
+    respawn = { x: level.spawn.x, y: level.spawn.y };
+    activeCheckpoint = -1;
+    franek = createPlatformerFranek(level.spawn.x, level.spawn.y);
+    jumpBuffer = 0;
+    enemies = (level.enemies || []).map((e) =>
+      createEnemy(e.type, e.x, e.groundY, e.patrol)
+    );
+    powerups.shield = 0;
+    powerups.super = 0;
+    health = createHealth();
+    attackTimer = 0;
+    hurtTimer = 0;
+    deathTimer = 0;
+    particles = [];
+    toast = { t: 0, text: "" };
+  }
+
+  loadLevel(0); // initialise level 0 (franek, enemies, power-ups, health)
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const size = viewport();
+    boardW = Math.max(1, Math.floor(size.width));
+    boardH = Math.max(1, Math.floor(size.height));
+    canvas.width = Math.round(boardW * dpr);
+    canvas.height = Math.round(boardH * dpr);
+    canvas.style.width = boardW + "px";
+    canvas.style.height = boardH + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  // Camera follows Franek, clamped to the world bounds.
+  function camera() {
+    const camX = Math.min(Math.max(0, franek.x - boardW / 2), Math.max(0, level.worldW - boardW));
+    const camY = Math.min(Math.max(0, franek.y - boardH / 2), Math.max(0, WORLD_H - boardH));
+    return { x: camX, y: camY };
+  }
+
+  // One simulation step — pure game logic, no drawing.
+  function step(dt) {
+    elapsed += dt;
+
+    // Death sequence (#9): play the death anim, then respawn at the checkpoint.
+    if (deathTimer > 0) {
+      deathTimer -= dt;
+      updateAnimation(franek, dt);
+      if (deathTimer <= 0) {
+        franek.x = respawn.x;
+        franek.y = respawn.y;
+        franek.vx = 0;
+        franek.vy = 0;
+        franek.onGround = false;
+        reviveHealth(health);
+        setAnimation(franek, "idle");
+      }
+      return;
+    }
+
+    if (input.consumeJump()) jumpBuffer = 0.12; // buffer so a slightly-early press still jumps
+    jumpBuffer = Math.max(0, jumpBuffer - dt);
+
+    const events = stepPhysics(
+      franek,
+      input.state.vector.x,
+      jumpBuffer > 0,
+      dt,
+      level.platforms,
+      level.worldW,
+      WORLD_H
+    );
+    if (events.jumped) {
+      jumpBuffer = 0;
+      audio.play("jump");
+    }
+    if (events.landed) breakCombo(score); // airborne chain ends on touchdown
+
+    platformerAnimation(franek, input.state.vector.x, events.landed);
+    updateAnimation(franek, dt);
+
+    // Action-button attack (#9): a short swing that defeats tumours in front.
+    if (input.consumeAction() && attackTimer <= 0) {
+      attackTimer = ATTACK_DURATION;
+      setAnimation(franek, "attack");
+      const box = attackBox(franek);
+      for (const e of enemies) {
+        if (enemyInAttackBox(e, box)) defeatEnemy(e);
+      }
+    }
+    if (attackTimer > 0) {
+      attackTimer -= dt;
+      if (attackTimer <= 0 && franek.anim.state === "attack") releaseCombatAnim();
+    }
+    if (hurtTimer > 0) {
+      hurtTimer -= dt;
+      if (hurtTimer <= 0 && franek.anim.state === "damage") releaseCombatAnim();
+    }
+
+    // Tumour AI + contact resolution (#9).
+    stepEnemies(enemies, dt, franek);
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      if (!boxesOverlap(franek, enemyBox(e))) continue;
+      if (resolveEnemyContact(franek, e) === "stomp") {
+        applyStomp(franek, e); // Mario-style bounce; the tumour is defeated
+        defeatFeedback(e, true);
+      } else if (!isInvincible(powerups) && health.invuln <= 0) {
+        hurtFranek();
+        if (isDead(health)) {
+          setAnimation(franek, "death");
+          deathTimer = 1.0; // let the death anim play before respawning
+          return;
+        }
+      }
+    }
+
+    // Leukocyte pickups (super leukocyt doubles the award).
+    level.leukocytes.forEach((l, i) => {
+      if (!collected.has(i) && canCollect(franek.x, franek.y, franek.hw, franek.hh, l)) {
+        collected.add(i);
+        collectPoints(score, scoreMultiplier(powerups));
+        audio.play("collect");
+      }
+    });
+
+    // Power-up pickups (#9).
+    (level.powerups || []).forEach((p, i) => {
+      if (collectedPowerups.has(i)) return;
+      if (!canCollect(franek.x, franek.y, franek.hw, franek.hh, p)) return;
+      collectedPowerups.add(i);
+      const effect = applyPowerup(powerups, p.type);
+      audio.play("powerup");
+      toast = { t: 1.6, text: POWERUP_LABELS[p.type] };
+      if (effect.kind === "vaccine") {
+        // Szczepionka cleanses every tumour on the board.
+        for (const e of enemies) {
+          if (!e.alive) continue;
+          e.alive = false;
+          score.score += ENEMY_BASE_POINTS[e.type] * scoreMultiplier(powerups);
+          defeatFeedback(e, false);
+        }
+        audio.play("hit");
+        flash = { t: 0.35, color: "120, 230, 140" };
+      } else if (effect.kind === "shield") {
+        flash = { t: 0.25, color: "110, 200, 255" };
+      } else {
+        flash = { t: 0.25, color: "255, 217, 59" };
+      }
+    });
+
+    // Timers (#9).
+    stepPowerups(powerups, dt);
+    stepHealth(health, dt);
+    for (const pt of particles) pt.t += dt;
+    particles = particles.filter((pt) => pt.t < 0.5);
+    if (toast.t > 0) toast.t -= dt;
+    if (flash.t > 0) flash.t -= dt;
+
+    // Checkpoints — touching one moves the respawn point there.
+    level.checkpoints.forEach((c, i) => {
+      if (rectOverlap(franek.x, franek.y, franek.hw, franek.hh, c)) {
+        if (i !== activeCheckpoint) audio.play("checkpoint"); // only on a new activation
+        activeCheckpoint = i;
+        respawn = { x: c.x + c.w / 2, y: c.y + c.h - franek.hh };
+      }
+    });
+
+    // Goal — advance to the next level, or finish the run on the last one.
+    if (rectOverlap(franek.x, franek.y, franek.hw, franek.hh, level.goal)) {
+      const next = nextLevelIndex(levelIndex);
+      if (next == null) finished = true;
+      else loadLevel(next);
+      return;
+    }
+
+    // Fell off the world — back to the last checkpoint, combo broken.
+    if (events.fell) {
+      franek.x = respawn.x;
+      franek.y = respawn.y;
+      franek.vx = 0;
+      franek.vy = 0;
+      franek.onGround = false;
+      breakCombo(score);
+      audio.play("hit"); // a fall costs a heart too (#9)
+      if (!isInvincible(powerups) && health.invuln <= 0 && takeDamage(health)) {
+        flash = { t: 0.3, color: "255, 90, 90" };
+        if (isDead(health)) {
+          setAnimation(franek, "death");
+          deathTimer = 1.0;
+        }
+      }
+    }
+  }
+
+  // --- combat helpers (#9) ---------------------------------------------------
+
+  // Award points for a defeated tumour and spawn its poof feedback.
+  function defeatEnemy(e) {
+    e.alive = false;
+    score.score += ENEMY_BASE_POINTS[e.type] * scoreMultiplier(powerups);
+    defeatFeedback(e, false);
+    audio.play("hit");
+  }
+
+  // Visual poof where a tumour was defeated; `stomp` also awards the points
+  // (applyStomp already handled the bounce and the defeat flag).
+  function defeatFeedback(e, stomp) {
+    if (stomp) {
+      score.score += ENEMY_BASE_POINTS[e.type] * scoreMultiplier(powerups);
+      audio.play("hit");
+    }
+    particles.push({ x: e.x, y: e.y, t: 0, color: "190, 120, 220" });
+  }
+
+  // Franek takes one heart of damage: knockback, damage anim, red flash.
+  function hurtFranek() {
+    if (!takeDamage(health)) return;
+    setAnimation(franek, "damage");
+    hurtTimer = 0.4;
+    franek.vy = -400; // small knockback hop
+    flash = { t: 0.3, color: "255, 90, 90" };
+    audio.play("hit");
+  }
+
+  // Leave a locked combat state (attack/damage) back to the ambient anim.
+  function releaseCombatAnim() {
+    const next = !franek.onGround ? "jump" : input.state.vector.x !== 0 ? "run" : "idle";
+    setAnimation(franek, next);
+  }
+
+  function draw() {
+    ctx.fillStyle = "#0b1020";
+    ctx.fillRect(0, 0, boardW, boardH);
+    const cam = camera();
+    if (gfx) {
+      const { atlas, renderer } = gfx;
+      renderer.drawParallax(cam.x, cam.y, boardW, boardH);
+      ctx.save();
+      ctx.translate(-cam.x, -cam.y);
+      drawLevelWorld(renderer);
+      drawFranekSprite(renderer, atlas);
+      ctx.restore();
+    }
+    drawHud();
+    drawJoystick();
+    drawActionButton();
+  }
+
+  // Platforms (tiled atlas cells), leukocytes, checkpoints and the goal, in world space.
+  function drawLevelWorld(renderer) {
+    const scale = spriteScale(boardW, boardH);
+    for (const p of level.platforms) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(p.x, p.y, p.w, p.h);
+      ctx.clip();
+      for (let tx = p.x; tx < p.x + p.w; tx += 32) {
+        for (let ty = p.y; ty < p.y + p.h; ty += 32) {
+          renderer.drawFrame("tile_platform", tx + 16, ty + 16, 1);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Leukocytes — friendly white blood cells with a soft violet nucleus.
+    level.leukocytes.forEach((l, i) => {
+      if (collected.has(i)) return;
+      const bob = Math.sin(elapsed * 3 + i) * 4;
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+      ctx.beginPath();
+      ctx.arc(l.x, l.y + bob, 11 * (scale / 3), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#8f6bb5";
+      ctx.beginPath();
+      ctx.arc(l.x, l.y + bob, 4.5 * (scale / 3), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Checkpoints — flag poles; gold once activated.
+    level.checkpoints.forEach((c, i) => {
+      const active = i <= activeCheckpoint;
+      ctx.save();
+      ctx.strokeStyle = active ? "#ffd93b" : "#8f6bb5";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(c.x + c.w / 2, c.y + c.h);
+      ctx.lineTo(c.x + c.w / 2, c.y);
+      ctx.stroke();
+      ctx.fillStyle = active ? "#ffd93b" : "#6b5a8e";
+      ctx.beginPath();
+      ctx.moveTo(c.x + c.w / 2, c.y);
+      ctx.lineTo(c.x + c.w / 2 + 26, c.y + 10);
+      ctx.lineTo(c.x + c.w / 2, c.y + 20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Goal — pulsing golden ring (the way to the next organ).
+    const gx = level.goal.x + level.goal.w / 2;
+    const gy = level.goal.y + level.goal.h / 2;
+    const pulse = 1 + Math.sin(elapsed * 4) * 0.12;
+    ctx.save();
+    ctx.strokeStyle = "#ffd93b";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 34 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = "#ffd93b";
+    ctx.beginPath();
+    ctx.arc(gx, gy, 26 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    drawEnemies(renderer);
+    drawPowerups();
+    drawParticles();
+  }
+
+  // Tumours (#9) — wobbly atlas sprites; a shielded Franek gets a cyan ring.
+  function drawEnemies(renderer) {
+    const scale = spriteScale(boardW, boardH);
+    const enemyAnims = gfx ? gfx.atlas.enemies : null;
+    if (!enemyAnims) return;
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      const anim = enemyAnims[e.type];
+      const idx = enemyFrameIndex(e, anim.fps);
+      renderer.drawFrame(
+        anim.frames[idx],
+        e.x,
+        e.y,
+        scale * (e.type === "big" ? 1.3 : e.type === "medium" ? 1.1 : 1),
+        e.dir < 0
+      );
+    }
+  }
+
+  // Power-ups (#9) — floating icons with a soft glow, bobbing like leukocytes.
+  function drawPowerups() {
+    const scale = spriteScale(boardW, boardH);
+    (level.powerups || []).forEach((p, i) => {
+      if (collectedPowerups.has(i)) return;
+      const bob = Math.sin(elapsed * 3 + i * 2) * 4;
+      ctx.save();
+      ctx.translate(p.x, p.y + bob);
+      // glow
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = POWERUP_GLOW[p.type];
+      ctx.beginPath();
+      ctx.arc(0, 0, 20 * (scale / 3), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.font = `${Math.round(18 * (scale / 3))}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(POWERUP_ICONS[p.type], 0, 1);
+      ctx.restore();
+    });
+  }
+
+  // Poof rings where tumours were defeated (#9).
+  function drawParticles() {
+    for (const pt of particles) {
+      const k = pt.t / 0.5;
+      ctx.save();
+      ctx.globalAlpha = 1 - k;
+      ctx.strokeStyle = `rgb(${pt.color})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 10 + k * 46, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawFranekSprite(renderer, atlas) {
+    const anim = atlas.animations[franek.anim.state];
+    const idx = animFrameIndex(franek.anim.time, anim.fps, anim.frames.length, anim.loop);
+    renderer.drawFrame(
+      anim.frames[idx],
+      franek.x,
+      franek.y - 16 * (spriteScale(boardW, boardH) / 3), // sprite sits on the hitbox feet
+      spriteScale(boardW, boardH),
+      franek.facing < 0
+    );
+    // Shield ring (#9) while a tarcza is active.
+    if (isInvincible(powerups)) {
+      ctx.save();
+      ctx.strokeStyle = "#6ec8ff";
+      ctx.globalAlpha = 0.55 + Math.sin(elapsed * 8) * 0.2;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(franek.x, franek.y - 10, 34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawHud() {
+    ctx.save();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "600 18px system-ui, sans-serif";
+    ctx.textBaseline = "top";
+    ctx.fillText(`Punkty: ${score.score}`, 16, 12);
+    // Hearts (#9) — Franek's remaining HP.
+    let hearts = "";
+    for (let i = 0; i < MAX_HP; i++) hearts += i < health.hp ? "♥" : "♡";
+    ctx.fillStyle = health.hp <= 1 ? "#ff6b6b" : "#ffffff";
+    ctx.fillText(hearts, 16, 36);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(`Leukocyty: ${collected.size}/${level.leukocytes.length}`, 16, 60);
+    if (score.combo > 1) {
+      ctx.fillStyle = "#ffd93b";
+      ctx.fillText(`Combo ×${score.combo}!`, 16, 84);
+    }
+    // Active power-up timers (#9).
+    let py = 84 + (score.combo > 1 ? 24 : 0);
+    if (isInvincible(powerups)) {
+      ctx.fillStyle = "#6ec8ff";
+      ctx.fillText(`🛡 tarcza ${Math.ceil(powerups.shield)}s`, 16, py);
+      py += 24;
+    }
+    if (powerups.super > 0) {
+      ctx.fillStyle = "#ffd93b";
+      ctx.fillText(`⭐ super leukocyt ×2 · ${Math.ceil(powerups.super)}s`, 16, py);
+    }
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.fillText(level.name, boardW / 2, 12);
+    if (toast.t > 0) {
+      // Kid-friendly power-up label (#9).
+      ctx.globalAlpha = Math.min(1, toast.t);
+      ctx.fillStyle = "#ffd93b";
+      ctx.font = "700 28px system-ui, sans-serif";
+      ctx.fillText(toast.text, boardW / 2, 60);
+      ctx.globalAlpha = 1;
+      ctx.font = "600 18px system-ui, sans-serif";
+    }
+    if (audio.isMuted()) { // mute indicator (#8) — toggled with the M key
+      ctx.textAlign = "right";
+      ctx.fillText("🔇 (M)", boardW - 16, 12);
+    }
+    if (finished) {
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffd93b";
+      ctx.font = "700 34px system-ui, sans-serif";
+      ctx.fillText("Brawo, Franek! Całe ciało jest zdrowe!", boardW / 2, boardH / 2 - 40);
+      ctx.font = "600 20px system-ui, sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(`Konkowe punkty: ${score.score} · Najdłuższe combo: ×${score.bestCombo}`, boardW / 2, boardH / 2 + 10);
+    }
+    ctx.restore();
+
+    // Full-screen hit/power-up flash (#9).
+    if (flash.t > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.35, flash.t);
+      ctx.fillStyle = `rgb(${flash.color})`;
+      ctx.fillRect(0, 0, boardW, boardH);
+      ctx.restore();
+    }
+  }
+
+  // Faint action-button hint on touch devices (the hit zone lives in src/input.js).
+  function drawActionButton() {
+    if (!("ontouchstart" in window)) return;
+    const cx = boardW - 90;
+    const cy = boardH - 110;
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    ctx.strokeStyle = "#4fc3f7";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 64, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawJoystick() {
+    const t = input.state.touch;
+    if (!t) return;
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    ctx.strokeStyle = "#4fc3f7";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(t.originX, t.originY, 60, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#4fc3f7";
+    ctx.beginPath();
+    ctx.arc(t.originX + t.dx, t.originY + t.dy, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function frame(now) {
+    if (paused) return;
+    const dt = computeDelta(lastTime, now);
+    lastTime = now;
+    input.update();
+    if (!finished) step(dt);
+    draw();
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function start() {
+    if (rafId != null) return;
+    paused = false;
+    lastTime = null; // avoid a huge dt on resume
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function pause() {
+    paused = true;
+    if (rafId != null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function onVisibility() {
+    if (document.hidden) pause();
+    else start();
+  }
+
+  // Autoplay policy: the AudioContext may only start after a user gesture (#8).
+  function onFirstGesture() {
+    audio.unlock();
+    window.removeEventListener("pointerdown", onFirstGesture);
+    window.removeEventListener("keydown", onFirstGesture);
+  }
+
+  function onKeyDown(e) {
+    if (e.code === "KeyM") audio.toggleMute(); // mute toggle (#8)
+  }
+
+  async function boot() {
+    resize();
+    input.attach();
+    window.addEventListener("resize", resize);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pointerdown", onFirstGesture);
+    window.addEventListener("keydown", onFirstGesture);
+    window.addEventListener("keydown", onKeyDown);
+    try {
+      const { atlas, image } = await loadAtlas();
+      gfx = { atlas, image, renderer: createRenderer(ctx, atlas, image) };
+      console.info(`[gfx] atlas loaded: ${atlas.width}×${atlas.height}, ${Object.keys(atlas.frames).length} frames`);
+    } catch (err) {
+      // Serve over http(s) (npm run serve); file:// cannot fetch the atlas.
+      console.error("[gfx] atlas load failed — running without graphics:", err);
+    }
+    start();
+  }
+
+  return {
+    boot,
+    resize,
+    pause,
+    start,
+    getBoard: () => ({ w: boardW, h: boardH }),
+    getFranek: () => franek,
+    getRun: () => ({ levelIndex, level, score, collected, finished, enemies, powerups, health }),
+    getAudio: () => audio, // SFX API (#8/#9) — play("powerup") fires on power-up pickups
+  };
+}
+
+// Browser entry point only — never runs under Node (tests import the pure parts).
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  const canvas = document.getElementById("game");
+  if (canvas) {
+    const game = createGame(canvas);
+    window.__franekGame = game; // test hook for Playwright UI verification
+    game.boot();
+  }
+}

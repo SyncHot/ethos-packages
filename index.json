@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-25T20:11:09+00:00",
+  "generated_at": "2026-12-25T20:16:56+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -77,8 +77,8 @@
       "screenshots": [],
       "changelog": "1.1.0: rebuilt from marcin/fighting-cancer @ 3d98402 — pixel-art atlas renderer with organ parallax, three-organ platformer levels (physics, jump, checkpoints, combo), three tumour enemy types with stomp/attack combat and hearts, three power-ups (szczepionka, tarcza, super leukocyt), procedural WebAudio SFX with mute (M), keyboard + touch controls. 1.0.0: initial release as a native EthOS window.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/cancer-fighter/manifest.json",
-      "manifest_sha256": "343a48dc63057412ea84d78baa60a3aa1a30ad7b46d888d377a563e6796c0937",
-      "size_bytes": 51564
+      "manifest_sha256": "bb468dc8b88b276c5743231cc196a7f83b5742e80aff371cea4efce7b7ff9806",
+      "size_bytes": 51537
     },
     {
       "id": "domains",

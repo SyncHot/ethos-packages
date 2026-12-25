@@ -1,4 +1,4 @@
-// ../../../../../tmp/cf-bundle/src/input.js
+// src/input.js
 var KEY_MAP = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
@@ -156,7 +156,7 @@ function createInput(canvas) {
   return { state, update, attach, detach, keyboardVector, touchVector, consumeJump, consumeAction };
 }
 
-// ../../../../../tmp/cf-bundle/src/audio.js
+// src/audio.js
 var WAVES = /* @__PURE__ */ new Set(["sine", "square", "sawtooth", "triangle"]);
 var SFX_DEFS = {
   jump: { wave: "square", from: 320, to: 660, duration: 0.18, gain: 0.22 },
@@ -266,7 +266,7 @@ function createAudio() {
   };
 }
 
-// ../../../../../tmp/cf-bundle/src/franek.js
+// src/franek.js
 var FRANEK_SPEED = 240;
 var ANIMATIONS = ["idle", "run", "jump", "land", "attack", "damage", "death"];
 var ANIM_FPS = { idle: 3, run: 8, jump: 1, land: 1, attack: 10, damage: 1, death: 4 };
@@ -350,7 +350,7 @@ function platformerAnimation(franek, moveX, justLanded) {
   return franek.anim.state;
 }
 
-// ../../../../../tmp/cf-bundle/src/levels.js
+// src/levels.js
 var WORLD_H = 800;
 var GROUND_Y = 720;
 var LEUKOCYTE_R = 26;
@@ -554,7 +554,7 @@ function nextLevelIndex(index) {
   return index + 1 < LEVELS.length ? index + 1 : null;
 }
 
-// ../../../../../tmp/cf-bundle/src/enemies.js
+// src/enemies.js
 var ENEMY_DEFS = {
   small: { hw: 12, hh: 12, speed: 60, chaseRange: 0 },
   medium: { hw: 16, hh: 16, speed: 95, chaseRange: 260 },
@@ -650,7 +650,7 @@ function enemyFrameIndex(e, fps) {
   return Math.floor(e.animTime * fps) % 2;
 }
 
-// ../../../../../tmp/cf-bundle/src/powerups.js
+// src/powerups.js
 var SHIELD_DURATION = 8;
 var SUPER_DURATION = 10;
 var SUPER_MULTIPLIER = 2;
@@ -687,7 +687,7 @@ var POWERUP_LABELS = {
   super_leukocyt: "Super leukocyt \xD72!"
 };
 
-// ../../../../../tmp/cf-bundle/src/render.js
+// src/render.js
 function frameRect(atlas, name) {
   const f = atlas.frames[name];
   if (!f) throw new Error(`unknown atlas frame: ${name}`);
@@ -1008,7 +1008,7 @@ function createRenderer(ctx, atlasData, image) {
   return { drawFrame, drawParallax };
 }
 
-// ../../../../../tmp/cf-bundle/src/game.js
+// src/game.js
 var MAX_DT = 0.1;
 var POWERUP_ICONS = { szczepionka: "\u{1F489}", tarcza: "\u{1F6E1}\uFE0F", super_leukocyt: "\u2B50" };
 var POWERUP_GLOW = { szczepionka: "#78e68c", tarcza: "#6ec8ff", super_leukocyt: "#ffd93b" };
@@ -1548,8 +1548,16 @@ function createGame(canvas, opts = {}) {
     // SFX API (#8/#9) — play("powerup") fires on power-up pickups
   };
 }
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  const canvas = document.getElementById("game");
+  if (canvas) {
+    const game = createGame(canvas);
+    window.__franekGame = game;
+    game.boot();
+  }
+}
 
-// ../../../../../tmp/cf-bundle/entry.js
+// src/entry.js
 var STYLE = `
 .cf-root {
     color-scheme: light;
