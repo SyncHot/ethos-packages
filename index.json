@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-25T20:16:56+00:00",
+  "generated_at": "2026-12-25T20:23:56+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -61,7 +61,7 @@
     {
       "id": "cancer-fighter",
       "name": "Franek Cancer Killer",
-      "version": "1.1.0",
+      "version": "2.0.0",
       "description": "Canvas platformer: help Franek travel through three organs, collect leukocytes, stomp or attack tumours and grab power-ups. Opens directly in an EthOS window. No container, no port.",
       "icon": "🎮",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/cancer-fighter/icon.svg",
@@ -75,10 +75,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.1.0: rebuilt from marcin/fighting-cancer @ 3d98402 — pixel-art atlas renderer with organ parallax, three-organ platformer levels (physics, jump, checkpoints, combo), three tumour enemy types with stomp/attack combat and hearts, three power-ups (szczepionka, tarcza, super leukocyt), procedural WebAudio SFX with mute (M), keyboard + touch controls. 1.0.0: initial release as a native EthOS window.",
+      "changelog": "2.0.0: Three.js WebGL 3D renderer (vendored locally, MIT) — the native window now draws the world in 3D (platform boxes, Franek capsule, tumour spheres, leukocytes, checkpoint poles, pulsing goal torus) with shadows, DPR-aware resize and pause on visibilitychange; missing WebGL or a lost context falls back to the readable 2D renderer instead of a white screen. Game logic (physics, combat, 3 levels) unchanged. 1.1.0: rebuilt from marcin/fighting-cancer @ 3d98402 — pixel-art atlas renderer with organ parallax, three-organ platformer levels (physics, jump, checkpoints, combo), three tumour enemy types with stomp/attack combat and hearts, three power-ups (szczepionka, tarcza, super leukocyt), procedural WebAudio SFX with mute (M), keyboard + touch controls. 1.0.0: initial release as a native EthOS window.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/cancer-fighter/manifest.json",
-      "manifest_sha256": "bb468dc8b88b276c5743231cc196a7f83b5742e80aff371cea4efce7b7ff9806",
-      "size_bytes": 51537
+      "manifest_sha256": "57e7220e16da52c15dbdbd2cbce65ff7c8b9b3c03ace6dbc5510f7bc88d9b5a2",
+      "size_bytes": 771038
     },
     {
       "id": "domains",

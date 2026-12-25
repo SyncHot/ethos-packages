@@ -79,11 +79,23 @@ const result = await build({
 });
 
 // --- Post-build guards: the bundle must be self-contained ----------------------
+// The bundle may never touch the network at runtime. The vendored three.js
+// (#264) embeds two inert *string* URLs — the w3.org XML namespace required by
+// createElementNS and a citation inside a shader comment — which are not
+// requests, so instead of banning every http(s):// occurrence we ban the
+// network primitives that could actually phone home.
 const out = readFileSync(resolve(root, "frontend/app.js"), "utf8");
 const problems = [];
-if (/\bfetch\s*\(/.test(out)) problems.push("bundle still contains a fetch() call");
-if (/https?:\/\//.test(out.replace(/\/\/[^\n]*/g, ""))) {
-  problems.push("bundle contains an http(s):// URL outside comments");
+const NET_PRIMITIVES = [
+  [/\bfetch\s*\(/, "a fetch() call"],
+  [/\bXMLHttpRequest\b/, "an XMLHttpRequest"],
+  [/\bWebSocket\s*\(/, "a WebSocket"],
+  [/\bEventSource\b/, "an EventSource"],
+  [/sendBeacon\s*\(/, "navigator.sendBeacon"],
+  [/\bimportScripts\s*\(/, "importScripts()"],
+];
+for (const [re, label] of NET_PRIMITIVES) {
+  if (re.test(out)) problems.push(`bundle still contains ${label}`);
 }
 if (!out.includes("export {")) problems.push("bundle does not export the render() entry");
 if (problems.length) {

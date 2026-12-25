@@ -19,6 +19,9 @@ src/                  editable game sources (ported from marcin/fighting-cancer 
   audio.js            procedural WebAudio SFX + theme, mute (M)
   story.js            story data (not part of the game bundle; covered by node --test)
 assets/sprites/       atlas.json + atlas.png — embedded into the bundle at build time
+vendor/               three.module.min.js + three.core.min.js (three@0.182.0, MIT —
+                      THREE-LICENSE.txt): the local 3D engine (#264), bundled verbatim
+                      by esbuild; zero runtime fetch/CDN
 tools/build.mjs       esbuild bundler with the embed-atlas plugin
 tests/                node --test sources tests + Playwright smoke for the built bundle
 ```
@@ -34,9 +37,16 @@ npm run build        # writes frontend/app.js (+ prints its sha256)
 `tools/build.mjs` bundles `src/entry.js` with esbuild (`format=esm`, `charset=ascii`, no
 minify) and embeds the sprite atlas: a plugin replaces the fetch-based `loadAtlas()` in
 `src/render.js` with `EMBEDDED_ATLAS` (atlas.json as an object literal) +
-`EMBEDDED_ATLAS_IMAGE` (atlas.png as a base64 data URL). Post-build guards fail the build if
-the output still contains `fetch(`, an http(s) URL or no `render` export. The build is
-deterministic: same sources + same esbuild version ⇒ byte-identical bundle.
+`EMBEDDED_ATLAS_IMAGE` (atlas.png as a base64 data URL). The 3D engine (#264) is vendored
+in `vendor/` (three@0.182.0 minified module build — `three.module.min.js` imports
+`three.core.min.js`; both are committed, so the build stays deterministic and offline).
+Post-build guards fail the build if the output contains a runtime network primitive
+(`fetch(`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, `importScripts`)
+or no `render` export. The old blanket "no http(s):// URL" ban was replaced by that
+primitive list because the vendored three.js embeds two inert *string* URLs (the w3.org
+XML namespace required by `createElementNS`, and a citation inside a shader comment) —
+neither is a request. The build is deterministic: same sources + same esbuild version ⇒
+byte-identical bundle.
 
 ## Verify
 
@@ -83,3 +93,13 @@ Bump `version` + prepend `changelog` in `manifest.json` only when the change is 
 - The archived v1.1.0 bundle was built from a throwaway `/tmp/cf-bundle` tree, so its esbuild
   path comments reference that tree; rebuilds from this directory produce different (cleaner)
   comment paths — functionally identical output.
+- **3D renderer (#264):** `src/render3d.js` renders the existing game state with placeholder
+  geometry (platform boxes, Franek capsule, tumour spheres, leukocyte spheres, checkpoint
+  poles, goal torus) — all physics/collision logic stays in `game.js` untouched. The board
+  wrapper stacks two canvases: the WebGL canvas behind draws the world, the 2D canvas stays
+  transparent on top for HUD/joystick/input. No WebGL (or a lost context) shows a readable
+  notice and falls back to the original 2D rendering — never a white screen. three.js is
+  pinned at **0.182.0** because it is the latest release that still ships a minified module
+  build (`three.module.min.js` was dropped in later versions); upgrade by re-vendoring both
+  files + the LICENSE and re-running the guards. The bundle grows to ~770 KB (three.js is
+  barely tree-shakeable from the min build) — accepted for #264 as the 3D foundation.

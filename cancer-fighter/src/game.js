@@ -56,6 +56,7 @@ import {
   POWERUP_LABELS,
 } from "./powerups.js";
 import { loadAtlas, createRenderer, spriteScale, animFrameIndex } from "./render.js";
+import { createRender3D } from "./render3d.js";
 
 const MAX_DT = 0.1; // s — clamp delta so a background tab cannot teleport Franek
 
@@ -77,6 +78,10 @@ export function createGame(canvas, opts = {}) {
   const ctx = canvas.getContext("2d");
   const input = createInput(canvas);
   const audio = createAudio(); // lazy AudioContext — silent until the first gesture (#8)
+  // 3D renderer (#264): the native-window wrapper passes its WebGL canvas via
+  // opts.glCanvas; when absent (standalone dev / tests) the game stays 2D.
+  const r3d = opts.glCanvas ? createRender3D(opts.glCanvas) : null;
+  const use3D = () => !!(r3d && r3d.ok);
   let boardW = 0;
   let boardH = 0;
   let rafId = null;
@@ -128,6 +133,7 @@ export function createGame(canvas, opts = {}) {
     deathTimer = 0;
     particles = [];
     toast = { t: 0, text: "" };
+    if (use3D()) r3d.setLevel(level, enemies);
   }
 
   loadLevel(0); // initialise level 0 (franek, enemies, power-ups, health)
@@ -143,6 +149,7 @@ export function createGame(canvas, opts = {}) {
     canvas.style.height = boardH + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
+    if (use3D()) r3d.resize(boardW, boardH, dpr);
   }
 
   // Camera follows Franek, clamped to the world bounds.
@@ -344,17 +351,32 @@ export function createGame(canvas, opts = {}) {
   }
 
   function draw() {
-    ctx.fillStyle = "#0b1020";
-    ctx.fillRect(0, 0, boardW, boardH);
-    const cam = camera();
-    if (gfx) {
-      const { atlas, renderer } = gfx;
-      renderer.drawParallax(cam.x, cam.y, boardW, boardH);
-      ctx.save();
-      ctx.translate(-cam.x, -cam.y);
-      drawLevelWorld(renderer);
-      drawFranekSprite(renderer, atlas);
-      ctx.restore();
+    // 3D mode (#264): the WebGL canvas behind draws the world; this 2D canvas
+    // stays transparent on top for the HUD, joystick and hit flash only.
+    if (use3D()) {
+      ctx.clearRect(0, 0, boardW, boardH);
+      r3d.sync({
+        franek,
+        enemies,
+        collected,
+        collectedPowerups,
+        activeCheckpoint,
+        elapsed,
+      });
+      r3d.render();
+    } else {
+      ctx.fillStyle = "#0b1020";
+      ctx.fillRect(0, 0, boardW, boardH);
+      const cam = camera();
+      if (gfx) {
+        const { atlas, renderer } = gfx;
+        renderer.drawParallax(cam.x, cam.y, boardW, boardH);
+        ctx.save();
+        ctx.translate(-cam.x, -cam.y);
+        drawLevelWorld(renderer);
+        drawFranekSprite(renderer, atlas);
+        ctx.restore();
+      }
     }
     drawHud();
     drawJoystick();

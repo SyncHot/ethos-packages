@@ -58,12 +58,22 @@ const STYLE = `
 .cf-board-wrap {
     flex: 1;
     min-height: 0;
+    position: relative;
     border: 1px solid var(--cf-border);
     border-radius: 14px;
     overflow: hidden;
     background: var(--cf-board);
 }
+.cf-gl-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
 .cf-canvas {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
@@ -94,15 +104,20 @@ export function render(container, ctx) {
 
   const boardWrap = document.createElement("div");
   boardWrap.className = "cf-board-wrap";
+  // Two stacked layers (#264): the WebGL canvas renders the 3D world behind,
+  // the 2D canvas stays on top (transparent) for HUD / joystick / input.
+  const glCanvas = document.createElement("canvas");
+  glCanvas.className = "cf-gl-canvas";
   const canvas = document.createElement("canvas");
   canvas.className = "cf-canvas";
-  boardWrap.append(canvas);
+  boardWrap.append(glCanvas, canvas);
 
   root.append(head, boardWrap);
   container.append(style, root);
 
   const game = createGame(canvas, {
     viewport: () => ({ width: boardWrap.clientWidth, height: boardWrap.clientHeight }),
+    glCanvas, // 3D renderer (#264); falls back to 2D when WebGL is unavailable
   });
   window.__franekGame = game; // smoke-test / debug hook (same contract as fighting-cancer)
 
