@@ -200,6 +200,8 @@ const STYLE = `
 :root.dark .ms-btn.primary { color: #08111d; }
 .ms-btn.primary:hover { filter: brightness(1.08); }
 .ms-btn.small { padding: 4px 9px; font-size: 10px; }
+.ms-btn.danger { border-color: var(--ms-red-border); color: var(--ms-red); }
+.ms-btn.danger:hover { background: var(--ms-red-soft); }
 .ms-tag {
     display: inline-block;
     padding: 3px 8px;
@@ -698,7 +700,7 @@ export function render(container, ctx) {
                 <td>${item.kind === 'nas' ? esc(item.nas_user || '—') : '—'}</td>
                 <td class="num">
                     ${item.managed ? `<button class="ms-btn small" type="button" data-testid="ms-account-pw" data-action="pw" data-address="${esc(item.address)}">${item.has_password === false ? 'Ustaw hasło' : 'Zmień hasło'}</button>` : ''}
-                    ${item.managed ? ` <button class="ms-btn small" type="button" data-testid="ms-account-delete" data-action="delete-account" data-address="${esc(item.address)}">Usuń</button>` : ''}
+                    ${item.managed ? ` <button class="ms-btn small danger" type="button" data-testid="ms-account-delete" data-action="delete-account" data-address="${esc(item.address)}">Usuń</button>` : ''}
                     ${!item.managed ? '<span class="ms-muted">tylko podgląd</span>' : ''}
                 </td>
             </tr>`).join('');
@@ -707,7 +709,7 @@ export function render(container, ctx) {
             <tr>
                 <td class="path" data-testid="ms-alias-source">${esc(item.source)}</td>
                 <td class="path">${(item.destinations || []).map(esc).join(', ')}</td>
-                <td class="num"><button class="ms-btn small" type="button" data-testid="ms-alias-delete" data-action="delete-alias" data-source="${esc(item.source)}">Usuń</button></td>
+                <td class="num"><button class="ms-btn small danger" type="button" data-testid="ms-alias-delete" data-action="delete-alias" data-source="${esc(item.source)}">Usuń</button></td>
             </tr>`).join('');
 
         const catchRows = sortCatchallRows(domains, catchall, state.catchallSort).map((domain) => `
@@ -715,7 +717,7 @@ export function render(container, ctx) {
                 <td class="path" data-testid="ms-catchall-domain">${esc(domain)}</td>
                 <td class="path">${catchall[domain] ? esc(catchall[domain]) : '<span class="ms-muted">—</span>'}</td>
                 <td class="num">
-                    ${catchall[domain] ? `<button class="ms-btn small" type="button" data-testid="ms-catchall-remove" data-action="remove-catchall" data-domain="${esc(domain)}">Wyłącz</button>` : ''}
+                    ${catchall[domain] ? `<button class="ms-btn small danger" type="button" data-testid="ms-catchall-remove" data-action="remove-catchall" data-domain="${esc(domain)}">Wyłącz</button>` : ''}
                 </td>
             </tr>`).join('');
 
