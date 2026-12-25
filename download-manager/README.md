@@ -14,3 +14,66 @@ Native Package Center window for the EthOS Download Station engine.
 
 The window talks to the core Download Station API (`/api/downloads/*`); no container
 is shipped and no port is exposed. Sign-in and permissions are EthOS's own.
+
+## Web API — queue control (parity: QTS/DSM CGI API)
+
+The same endpoints the window uses are a documented integration surface for scripts
+and other packages. There is no separate `/api/jobs` route — the Download Station
+task API below **is** the queue-control API.
+
+All routes live under `/api/downloads`, require an EthOS JWT
+(`Authorization: Bearer <token>`, obtained from `POST /api/auth/login`; a missing or
+expired token answers **401**), and every non-admin account only sees its own tasks.
+
+### List tasks — `GET /api/downloads/tasks`
+
+Query params: `status` (exact match, e.g. `downloading`, `paused`, `waiting`, `error`,
+`completed`), `limit` (0–5000, 0 = all), `offset`. Most recent first.
+
+```json
+{
+  "tasks": [
+    {
+      "id": "t-123", "name": "ubuntu.iso", "url": "https://…",
+      "status": "downloading", "kind": "http", "source": "auto",
+      "size": 1073741824, "downloaded": 268435456, "speed": 5242880,
+      "progress": 0.25, "queue_position": 2, "priority": 0,
+      "category": "linux", "path": "/srv/downloads/ubuntu.iso",
+      "error": "", "created_at": 1735075200, "started_at": 1735075260,
+      "finished_at": 0
+    }
+  ],
+  "total": 42, "limit": 0, "offset": 0,
+  "active": 2, "max_concurrent": 3
+}
+```
+
+`GET /api/downloads/tasks/{id}` returns a single task object (same shape) or **404**.
+
+### Control actions (per task id)
+
+| Action | Route | Notes |
+|---|---|---|
+| Pause | `POST /api/downloads/tasks/{id}/pause` | no-op (200, current state) unless downloading/waiting/debrid |
+| Resume | `POST /api/downloads/tasks/{id}/resume` | re-queues a paused/errored task |
+| Reset | `POST /api/downloads/tasks/{id}/reset` | restarts from byte 0 |
+| Cancel/remove | `POST /api/downloads/tasks/{id}/cancel?delete_file=true` or `DELETE /api/downloads/tasks/{id}` | removes the record; `delete_file=true` also deletes the downloaded file |
+
+Bulk: `POST …/tasks/pause-all`, `…/resume-all`, `…/clear-completed`, `…/clear-failed`,
+`…/retry-failed`. State changes are persisted and visible in the window immediately
+(it polls the same endpoints).
+
+### Error format
+
+Every failure is non-2xx with a human-readable string:
+
+```json
+{"detail": "Task not found"}
+```
+
+| Status | Meaning |
+|---|---|
+| 401 | missing/expired JWT |
+| 403 | not allowed (e.g. admin-only routes for non-admins) |
+| 404 | unknown task id |
+| 422 | invalid query/body (`detail` is FastAPI's field-error list) |
