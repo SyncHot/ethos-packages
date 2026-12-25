@@ -7,11 +7,12 @@
 // Contract with render3d.js:
 // - getTheme(levelId) returns the theme the renderer applies to scene
 //   background/fog/lights/platform material; unknown ids fall back to DEFAULT_THEME.
-// - createOrganWorld(level, theme) returns { group, far, mid, update, dispose }:
+// - createOrganWorld(level, theme) returns { group, far, mid, near, update, dispose }:
 //   `group` is added to the level group (world coordinates, y already flipped by
-//   the caller), `far`/`mid` are depth sub-layers the renderer shifts against the
-//   camera for parallax, `update(elapsed)` animates the landmarks each frame and
-//   `dispose()` frees the per-level geometries/materials.
+//   the caller), `far`/`mid`/`near` are depth sub-layers the renderer shifts against
+//   the camera for parallax (`near` = closest decoration band, #287),
+//   `update(elapsed)` animates the landmarks each frame and `dispose()` frees the
+//   per-level geometries/materials.
 // - Collision/platform logic stays in game.js + levels.js untouched — this module
 //   only decorates; platforms themselves are still built from LEVELS by render3d.
 //
@@ -21,6 +22,7 @@ import {
   BoxGeometry,
   ConeGeometry,
   CylinderGeometry,
+  DoubleSide,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -150,9 +152,10 @@ function stdMat(color, opts = {}) {
 }
 
 // --- organ world builders ------------------------------------------------------
-// Every builder fills `far` (deep layer, z ≤ -260) and/or `mid` (near-depth
-// layer, -40 ≥ z ≥ -260) and registers per-frame updaters. Landmarks never sit
-// in front of the play plane (z > -40 stays clear for platforms/Franek).
+// Every builder fills `far` (deep layer, z ≤ -260), `mid` (near-depth layer,
+// -40 ≥ z ≥ -260) and/or `near` (closest decoration band, -40 ≥ z ≥ -95, #287)
+// and registers per-frame updaters. Landmarks never sit in front of the play
+// plane (z > -40 stays clear for platforms/Franek).
 
 function addBackdrop(far, theme, worldW) {
   const backdrop = new Mesh(
@@ -164,8 +167,9 @@ function addBackdrop(far, theme, worldW) {
   far.add(backdrop);
 }
 
-// Naczynia: vessel ring segments in the depth + drifting red blood cells.
-function buildNaczynia(far, mid, worldW, rnd, updaters) {
+// Naczynia: vessel ring segments in the depth + drifting red blood cells +
+// suspended plasma motes (#287) + near-depth wall ridges framing the board.
+function buildNaczynia(far, mid, near, worldW, rnd, updaters) {
   const ringMat = stdMat("#5a1220", { roughness: 0.95 });
   for (let i = 0; i < 7; i++) {
     const ring = new Mesh(
@@ -207,11 +211,50 @@ function buildNaczynia(far, mid, worldW, rnd, updaters) {
     });
     mid.add(cell);
   }
+
+  // Plasma motes (#287) — tiny pale specks suspended in the blood plasma,
+  // drifting slower than the red cells and wrapping around the vessel.
+  const plasmaMat = stdMat("#f2e3c2", {
+    roughness: 0.4,
+    emissive: "#40351a",
+    transparent: true,
+    opacity: 0.7,
+  });
+  for (let i = 0; i < 18; i++) {
+    const mote = new Mesh(new SphereGeometry(2.5 + rnd() * 2.5, 8, 6), plasmaMat);
+    const baseX = rnd() * span;
+    const baseY = -140 - rnd() * (WORLD_H - 280);
+    const z = -60 - rnd() * 180;
+    const speed = 6 + rnd() * 10;
+    mote.position.set(baseX, baseY, z);
+    mote.name = `plasma-${i}`;
+    updaters.push((elapsed) => {
+      mote.position.x = ((((baseX + elapsed * speed) % span) + span) % span) - 250;
+      mote.position.y = baseY + Math.sin(elapsed * 0.6 + i * 1.3) * 9;
+    });
+    mid.add(mote);
+  }
+
+  // Near-depth vessel wall ridges (#287) — dark bulges hugging the closest
+  // allowed decoration band, framing the play plane without crossing it.
+  const ridgeMat = stdMat("#4a0e1c", { roughness: 0.95 });
+  for (let i = 0; i < 4; i++) {
+    const ridge = new Mesh(new BoxGeometry(180 + rnd() * 120, 60 + rnd() * 40, 26), ridgeMat);
+    ridge.position.set(
+      ((i + 0.5) / 4) * worldW + (rnd() - 0.5) * 200,
+      i % 2 === 0 ? -WORLD_H + 40 + rnd() * 30 : -60 - rnd() * 40,
+      -50 - rnd() * 40
+    );
+    ridge.rotation.z = (rnd() - 0.5) * 0.4;
+    ridge.name = `vessel-ridge-${i}`;
+    near.add(ridge);
+  }
 }
 
 // Serce: chamber bulges in the depth + myocardial fibre ridges + valve rings
-// pulsing with the heartbeat.
-function buildSerce(far, mid, worldW, rnd, updaters) {
+// pulsing with the heartbeat + chordae tendineae anchoring the low valves (#287)
+// + near-depth tissue folds framing the board.
+function buildSerce(far, mid, near, worldW, rnd, updaters) {
   const chamberMat = stdMat("#4a0f26", { roughness: 0.92 });
   for (let i = 0; i < 4; i++) {
     const chamber = new Mesh(new SphereGeometry(250 + rnd() * 190, 20, 16), chamberMat);
@@ -240,13 +283,14 @@ function buildSerce(far, mid, worldW, rnd, updaters) {
   }
 
   const valveMat = stdMat("#c2405e", { roughness: 0.55, emissive: "#3d0a18" });
+  const chordaMat = stdMat("#d9a0b4", { roughness: 0.6 });
   for (let i = 0; i < 3; i++) {
-    const valve = new Mesh(new TorusGeometry(92 + rnd() * 48, 15 + rnd() * 6, 10, 30), valveMat);
-    valve.position.set(
-      ((i + 0.5) / 3) * worldW + (rnd() - 0.5) * 140,
-      i % 2 === 0 ? -WORLD_H + 90 + rnd() * 80 : -140 - rnd() * 90,
-      -90 - rnd() * 130
-    );
+    const vx = ((i + 0.5) / 3) * worldW + (rnd() - 0.5) * 140;
+    const vy = i % 2 === 0 ? -WORLD_H + 90 + rnd() * 80 : -140 - rnd() * 90;
+    const vz = -90 - rnd() * 130;
+    const valveR = 92 + rnd() * 48;
+    const valve = new Mesh(new TorusGeometry(valveR, 15 + rnd() * 6, 10, 30), valveMat);
+    valve.position.set(vx, vy, vz);
     valve.name = `valve-${i}`;
     const phase = i * 0.31;
     updaters.push((elapsed) => {
@@ -256,6 +300,27 @@ function buildSerce(far, mid, worldW, rnd, updaters) {
       valveMat.emissiveIntensity = 0.35 + 0.95 * beat;
     });
     mid.add(valve);
+
+    // Chordae tendineae (#287) — thin cords anchoring the low (AV) valves down
+    // toward the papillary muscles; they sway gently with each heartbeat.
+    if (i % 2 === 0) {
+      const floorY = -WORLD_H + 30;
+      const topY = vy - valveR * 0.7;
+      const len = Math.max(40, topY - floorY);
+      for (let c = 0; c < 3; c++) {
+        const chord = new Mesh(new CylinderGeometry(1.6, 2.6, len, 6), chordaMat);
+        const dx = (c - 1) * (valveR * 0.45);
+        chord.position.set(vx + dx, floorY + len / 2, vz + (rnd() - 0.5) * 20);
+        const tilt = (rnd() - 0.5) * 0.16;
+        chord.rotation.z = tilt;
+        chord.name = `chorda-${i}-${c}`;
+        updaters.push((elapsed) => {
+          const sway = Math.sin(elapsed * 1.7 + i + c) * 0.05 * (0.4 + heartbeat(elapsed + phase));
+          chord.rotation.z = tilt + sway;
+        });
+        mid.add(chord);
+      }
+    }
   }
 
   // Papillary muscles — small cones anchoring the valves in the near depth.
@@ -271,11 +336,27 @@ function buildSerce(far, mid, worldW, rnd, updaters) {
     muscle.name = `papillary-${i}`;
     mid.add(muscle);
   }
+
+  // Near-depth myocardial folds (#287) — soft tissue bulges in the closest
+  // allowed band, framing the chambers without crossing the play plane.
+  const foldMat = stdMat("#5a1230", { roughness: 0.9 });
+  for (let i = 0; i < 3; i++) {
+    const fold = new Mesh(new SphereGeometry(60 + rnd() * 40, 12, 10), foldMat);
+    fold.scale.set(1.5, 0.8, 0.45);
+    fold.position.set(
+      ((i + 0.5) / 3) * worldW + (rnd() - 0.5) * 220,
+      i % 2 === 0 ? -WORLD_H + 60 + rnd() * 40 : -80 - rnd() * 60,
+      -50 - rnd() * 40
+    );
+    fold.name = `tissue-fold-${i}`;
+    near.add(fold);
+  }
 }
 
-// Płuca: a branching bronchus tree in the depth, breathing alveoli clusters and
-// rising oxygen bubbles in the near layer.
-function buildPluca(far, mid, worldW, rnd, updaters) {
+// Płuca: a branching bronchus tree in the depth, breathing alveoli clusters,
+// rising oxygen bubbles, pleural membranes deep behind the bronchi (#287) and
+// near-depth tissue wisps framing the board.
+function buildPluca(far, mid, near, worldW, rnd, updaters) {
   const bronchusMat = stdMat("#d98aa0", { roughness: 0.8 });
 
   // Recursive branch: one cylinder per segment, two children per node.
@@ -347,6 +428,56 @@ function buildPluca(far, mid, worldW, rnd, updaters) {
     });
     mid.add(bubble);
   }
+
+  // Pleural membranes (#287) — large translucent sheets deep behind the bronchi
+  // that breathe with the tissue (shared opacity swell + per-sheet scale).
+  const membraneMat = stdMat("#8fd4e6", {
+    roughness: 0.9,
+    transparent: true,
+    opacity: 0.16,
+    side: DoubleSide,
+  });
+  const membranes = [];
+  for (let i = 0; i < 3; i++) {
+    const membrane = new Mesh(
+      new PlaneGeometry(640 + rnd() * 320, 460 + rnd() * 220),
+      membraneMat
+    );
+    membrane.position.set(
+      ((i + 0.5) / 3) * worldW + (rnd() - 0.5) * 200,
+      -WORLD_H / 2 + (rnd() - 0.5) * 200,
+      -540 - rnd() * 160
+    );
+    membrane.rotation.z = (rnd() - 0.5) * 0.3;
+    membrane.name = `membrane-${i}`;
+    membranes.push(membrane);
+    far.add(membrane);
+  }
+  updaters.push((elapsed) => {
+    const b = Math.sin(elapsed * 0.9);
+    membraneMat.opacity = 0.13 + 0.05 * (0.5 + 0.5 * b);
+    for (let i = 0; i < membranes.length; i++) {
+      const s = 1 + 0.03 * Math.sin(elapsed * 0.9 + i * 0.7);
+      membranes[i].scale.set(s, s, 1);
+    }
+  });
+
+  // Near-depth tissue wisps (#287) — small pale motes drifting just behind the
+  // play plane (the closest allowed decoration band), giving foreground depth.
+  const wispMat = stdMat("#f6c9d8", { roughness: 0.5, transparent: true, opacity: 0.5 });
+  for (let i = 0; i < 4; i++) {
+    const wisp = new Mesh(new SphereGeometry(9 + rnd() * 7, 10, 8), wispMat);
+    wisp.scale.set(1.6, 0.7, 0.8);
+    const baseX = rnd() * worldW;
+    const baseY = -200 - rnd() * (WORLD_H - 380);
+    wisp.position.set(baseX, baseY, -45 - rnd() * 45);
+    wisp.name = `wisp-${i}`;
+    updaters.push((elapsed) => {
+      wisp.position.x = baseX + Math.sin(elapsed * 0.5 + i * 1.7) * 30;
+      wisp.position.y = baseY + Math.sin(elapsed * 0.8 + i) * 16;
+    });
+    near.add(wisp);
+  }
 }
 
 // --- world factory -------------------------------------------------------------
@@ -354,7 +485,7 @@ function buildPluca(far, mid, worldW, rnd, updaters) {
 /**
  * Build the decorative organ world for one level. Pure three.js + seeded RNG:
  * the same (level, theme) always yields the same layout. Returns
- * { group, far, mid, update(elapsed), dispose() }.
+ * { group, far, mid, near, update(elapsed), dispose() }.
  */
 export function createOrganWorld(level, theme = getTheme(level && level.id)) {
   const group = new Group();
@@ -363,22 +494,25 @@ export function createOrganWorld(level, theme = getTheme(level && level.id)) {
   far.name = "organ-far";
   const mid = new Group();
   mid.name = "organ-mid";
-  group.add(far, mid);
+  const near = new Group();
+  near.name = "organ-near"; // closest decoration band (#287)
+  group.add(far, mid, near);
 
   const worldW = (level && level.worldW) || 2400;
   const rnd = mulberry32(seedFrom(theme.id));
   const updaters = [];
 
   addBackdrop(far, theme, worldW);
-  if (theme.id === "naczynia") buildNaczynia(far, mid, worldW, rnd, updaters);
-  else if (theme.id === "serce") buildSerce(far, mid, worldW, rnd, updaters);
-  else if (theme.id === "pluca") buildPluca(far, mid, worldW, rnd, updaters);
+  if (theme.id === "naczynia") buildNaczynia(far, mid, near, worldW, rnd, updaters);
+  else if (theme.id === "serce") buildSerce(far, mid, near, worldW, rnd, updaters);
+  else if (theme.id === "pluca") buildPluca(far, mid, near, worldW, rnd, updaters);
   // Unknown themes keep just the tinted backdrop — never a white void.
 
   return {
     group,
     far,
     mid,
+    near,
     update(elapsed) {
       const t = Number.isFinite(elapsed) ? elapsed : 0;
       for (let i = 0; i < updaters.length; i++) updaters[i](t);

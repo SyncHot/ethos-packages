@@ -60,11 +60,13 @@ import {
 
 export const FOV_DEG = 50; // vertical field of view — framing matches the 2D board
 const BG_COLOR = "#0b1020"; // same dark board colour as the 2D renderer / CSS
-// Depth parallax (#265): the camera translates with Franek, so shifting the two
-// organ-world layers against it makes far/mid landmarks slide slower/faster than
-// the play plane — layered depth without touching any collision geometry.
+// Depth parallax (#265): the camera translates with Franek, so shifting the
+// organ-world layers against it makes far/mid/near landmarks slide slower/faster
+// than the play plane — layered depth without touching any collision geometry.
+// `near` (#287) is the closest decoration band and drifts slowest of the three.
 const PARALLAX_FAR = 0.1;
 const PARALLAX_MID = 0.045;
+const PARALLAX_NEAR = 0.02;
 // Camera dolly-in on level load (#265): start this much farther, ease to fit.
 const TRANSITION_DOLLY = 0.25;
 
@@ -582,6 +584,7 @@ export function createRender3D(glCanvas) {
         organWorld.update(elapsed);
         organWorld.far.position.x = cx * PARALLAX_FAR;
         organWorld.mid.position.x = cx * PARALLAX_MID;
+        if (organWorld.near) organWorld.near.position.x = cx * PARALLAX_NEAR;
       }
       dirLight.intensity = currentTheme.sun.intensity * (1 + 0.35 * currentTheme.pulse(elapsed));
       if (activeCheckpoint !== lastActiveCheckpoint) {
@@ -616,13 +619,14 @@ export function createRender3D(glCanvas) {
     fx3d.update(dt, elapsed); // particles + trauma decay (#267)
     const shake = fx3d.offset(elapsed);
 
-    // Organ world animation + depth parallax (#265): landmarks drift/pulse on
-    // their own, while the far/mid layers shift against the camera so they read
+    // Organ world animation + depth parallax (#265, #287): landmarks drift/pulse on
+    // their own, while the far/mid/near layers shift against the camera so they read
     // as depth behind the play plane.
     if (organWorld) {
       organWorld.update(elapsed);
       organWorld.far.position.x = cx * PARALLAX_FAR;
       organWorld.mid.position.x = cx * PARALLAX_MID;
+      if (organWorld.near) organWorld.near.position.x = cx * PARALLAX_NEAR;
     }
 
     // Heartbeat light modulation (#265): serce's theme pulses the sun intensity.

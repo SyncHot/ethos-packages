@@ -91,15 +91,16 @@ function namesWithPrefix(group, prefix) {
 
 test("each organ world builds a rich, named, layered scene for its level", () => {
   const expectations = {
-    naczynia: ["vessel-ring-", "rbc-"],
-    serce: ["chamber-", "fiber-", "valve-", "papillary-"],
-    pluca: ["bronchus-", "alveoli-", "bubble-"],
+    naczynia: ["vessel-ring-", "rbc-", "plasma-", "vessel-ridge-"],
+    serce: ["chamber-", "fiber-", "valve-", "papillary-", "chorda-", "tissue-fold-"],
+    pluca: ["bronchus-", "alveoli-", "bubble-", "membrane-", "wisp-"],
   };
   for (const level of LEVELS) {
     const world = createOrganWorld(level, getTheme(level.id));
     assert.ok(world.group.isObject3D);
     assert.equal(world.far.name, "organ-far");
     assert.equal(world.mid.name, "organ-mid");
+    assert.equal(world.near.name, "organ-near"); // #287 foreground band
     assert.ok(countMeshes(world.group) >= 10, `${level.id}: too few meshes`);
     for (const prefix of expectations[level.id]) {
       assert.ok(
@@ -109,7 +110,8 @@ test("each organ world builds a rich, named, layered scene for its level", () =>
     }
     // Landmarks stay behind the play plane — never in front of Franek/platforms.
     // (Check layer children: nested spheres carry local offsets inside clusters.)
-    for (const layer of [world.far, world.mid]) {
+    for (const layer of [world.far, world.mid, world.near]) {
+      assert.ok(layer.children.length > 0, `${level.id}: empty decoration layer`);
       for (const child of layer.children) {
         assert.ok(
           child.position.z <= -40,
@@ -131,6 +133,70 @@ test("organ worlds are deterministic — same level yields the same layout", () 
   assert.deepEqual(pa, pb);
   a.dispose();
   b.dispose();
+});
+
+// --- #287 environment-detail additions ----------------------------------------
+
+function meshesWithPrefix(group, prefix) {
+  const found = [];
+  group.traverse((o) => {
+    if (o.isMesh && o.name && o.name.startsWith(prefix)) found.push(o);
+  });
+  return found;
+}
+
+test("naczynia suspends a drifting plasma-mote field (#287)", () => {
+  const level = LEVELS.find((l) => l.id === "naczynia");
+  const world = createOrganWorld(level, getTheme("naczynia"));
+  const motes = meshesWithPrefix(world.group, "plasma-");
+  assert.ok(motes.length >= 12, "naczynia needs a visible plasma mote field");
+  const xs = motes.map((m) => m.position.x);
+  world.update(2.5);
+  assert.ok(
+    motes.some((m, i) => m.position.x !== xs[i]),
+    "plasma motes must drift while time passes"
+  );
+  for (const m of motes) {
+    assert.ok(Number.isFinite(m.position.x) && Number.isFinite(m.position.y));
+    assert.ok(m.material.transparent, "plasma motes read as suspended specks");
+  }
+  world.update(NaN); // odd elapsed must not throw
+  world.dispose();
+});
+
+test("serce anchors its low valves with swaying chordae tendineae (#287)", () => {
+  const level = LEVELS.find((l) => l.id === "serce");
+  const world = createOrganWorld(level, getTheme("serce"));
+  const chords = meshesWithPrefix(world.group, "chorda-");
+  assert.ok(chords.length >= 6, "each low valve needs several chordae");
+  const valves = meshesWithPrefix(world.group, "valve-");
+  const lowValves = valves.filter((v) => v.position.y < -400);
+  assert.ok(lowValves.length >= 1, "serce must keep at least one low (AV) valve");
+  const rot0 = chords.map((c) => c.rotation.z);
+  world.update(1.35);
+  assert.ok(
+    chords.some((c, i) => c.rotation.z !== rot0[i]),
+    "chordae sway with the heartbeat"
+  );
+  for (const c of chords) {
+    assert.ok(c.position.y > -800 && Number.isFinite(c.position.y), "chordae stay inside the chamber");
+  }
+  world.dispose();
+});
+
+test("pluca hangs translucent pleural membranes deep behind the bronchi (#287)", () => {
+  const level = LEVELS.find((l) => l.id === "pluca");
+  const world = createOrganWorld(level, getTheme("pluca"));
+  const membranes = meshesWithPrefix(world.group, "membrane-");
+  assert.ok(membranes.length >= 2, "pluca needs pleural membrane sheets");
+  for (const m of membranes) {
+    assert.ok(m.position.z < -450, "membranes stay in the deep layer");
+    assert.ok(m.material.transparent && m.material.opacity < 0.5, "membranes stay translucent");
+  }
+  const op0 = membranes[0].material.opacity;
+  world.update(1.9);
+  assert.notEqual(membranes[0].material.opacity, op0, "membranes breathe with the tissue");
+  world.dispose();
 });
 
 test("update animates landmarks over time and survives odd elapsed values", () => {
