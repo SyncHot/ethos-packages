@@ -24,7 +24,7 @@ Pins:
   • thresholds are clamped and persisted (save-alert-thresholds);
   • Copy status JSON exports the computed object (clipboard + fallback);
   • README documents the feature and maps panel fields to the monitor
-    endpoints; manifest carries the 1.0.8 bump with a #243 changelog entry.
+    endpoints; manifest carries the version bump with the #243 changelog entry.
 
 Run: python3 -m unittest discover -s backup-manager/tests -v
 """
@@ -123,7 +123,9 @@ class BackupManagerReplicationStatusStaticTests(unittest.TestCase):
         self.assertIn("verify.status", self.readme)
 
     def test_manifest_bumped_with_changelog(self):
-        self.assertEqual(self.manifest["version"], "1.0.8")
+        self.assertEqual(self.manifest["version"], "1.1.0")
+        self.assertIn("1.1.0: SSH snapshot replication (#241)", self.manifest["changelog"])
+        # the #243 changelog entry stays in the history
         self.assertIn("1.0.8: replication status & alerts (#243)", self.manifest["changelog"])
 
 

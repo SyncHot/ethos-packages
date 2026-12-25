@@ -2,8 +2,8 @@
   "schema": 2,
   "id": "backup-manager",
   "name": "EthOS Backup Manager",
-  "version": "1.0.8",
-  "description": "Versioned backups for folders and Docker Compose projects. Dated hardlink snapshots, GFS retention, quick/deep verify, a restore wizard and optional rclone offsite replication — in a native EthOS window.",
+  "version": "1.1.0",
+  "description": "Versioned backups for folders and Docker Compose projects. Dated hardlink snapshots, GFS retention, quick/deep verify, a restore wizard, SSH snapshot replication with sha256 verification and optional rclone offsite — in a native EthOS window.",
   "icon": "🔄",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/backup-manager/icon.svg",
   "category": "backup",
@@ -15,16 +15,29 @@
   "license": "MIT",
   "channel": "stable",
   "min_ethos_version": "2.0.0",
+  "runtime": "venv",
   "ui": {
     "mode": "native",
-    "entry": "frontend/app.js"
+    "entry": "frontend/app.js",
+    "port": 8109
   },
-  "changelog": "1.0.8: replication status & alerts (#243) — new Replication view: per-schedule freshness (age of the last generation), verify result, offsite replication result and target free space; alert thresholds (max age / min free) with a deduplicated alert history recorded in the panel and pushed to the Notification Center via ctx.notifications.emit; Copy status JSON export for monitors. Built entirely on the existing core endpoints GET /api/backup/overview, /schedules and /history — no core changes. 1.0.7: pre-update restore points (#244) — every package update now snapshots the old version's config/compose before the directory swap (hardlink copy of the app dir + installed record, capped at 5 per package, oldest pruned); the Overview gains a *Pre-update points* panel listing them with a Rollback action that stops the service, restores the selected point and starts it again (package data untouched). Backed by the core `GET /api/packages/preupdate-points` and `POST /api/packages/{id}/preupdate-points/{point}/rollback` endpoints. 1.0.6: sortable table headers (#195) — the Destinations, Schedules, Generations and Run-history tables get .bm-sort sortable headers per the package-ui standard (ethos-cleaner .dc-sort reference) with aria-sort on the <th> and a typed focus ring; pure module-scope comparators (sortTargets/sortSchedules/sortGenerations/sortHistory) sort client-side over the loaded rows — a sort click never round-trips to the API — same key toggles direction, new key starts ascending. The compact Overview recent-activity preview (≤5 rows) and the Settings remotes list stay unsorted by design (fixed small lists). 1.0.5: window-width responsiveness (#170) — the compact shell layout now keys on the window width via a container query (@container bm-window, declared on the mount element) instead of the browser viewport, so narrowing the package window on a wide desktop switches the 218 px rail to the horizontal strip; the short-viewport (landscape phone) @media rule is kept and both share one ruleset. 1.0.4: mobile/PWA polish (#171) — safe-area insets on the shell root (notch/home indicator), ≥32 px touch targets on buttons (44 px on touch devices), compact layout now also keys on height so landscape phones (e.g. 812×375) keep the horizontal nav strip, which is scrollable with a visible scrollbar. 1.0.3: requires EthOS 2.0. 1.0.2: legacy generations show their real size and file count after indexing; unknown sizes render as — instead of 0 B. 1.0.1: the window now uses the shared AntiVirus/Domains shell — 218 px rail, text-only nav, panels, summary tiles, tables, tag pills and the same light/dark tokens. 1.0.0: first release — dated rsync hardlink snapshots, 7/4/6 GFS retention, completion manifest, quick and deep verify, cancel and queued runs, restore in place or to another folder, Docker Compose project discovery with volume/image snapshots, and rclone mirror with 30-day remote history.",
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8109,
+    "path": "/health"
+  },
+  "changelog": "1.1.0: SSH snapshot replication (#241) — replicate any dated generation to a remote NAS over rsync/SSH (key-only auth, no passwords): configure SSH targets (host, port, user, remote path, private key stored 0600 in the package data dir), *Replicate…* a generation from the Restore view or the Replication panel; the target receives a directory named after the generation. Every run retries connection failures up to 3 times with backoff and records attempts + a sanitized error without ever touching the source; after a successful transfer sha256 manifests are compared local-vs-remote and the ok/mismatch result is stored in the replication status. New loopback service (port 8109, runtime venv, no third-party deps) reached through the authenticated package proxy — no core changes. 1.0.8: replication status & alerts (#243) — new Replication view: per-schedule freshness (age of the last generation), verify result, offsite replication result and target free space; alert thresholds (max age / min free) with a deduplicated alert history recorded in the panel and pushed to the Notification Center via ctx.notifications.emit; Copy status JSON export for monitors. Built entirely on the existing core endpoints GET /api/backup/overview, /schedules and /history — no core changes. 1.0.7: pre-update restore points (#244) — every package update now snapshots the old version's config/compose before the directory swap (hardlink copy of the app dir + installed record, capped at 5 per package, oldest pruned); the Overview gains a *Pre-update points* panel listing them with a Rollback action that stops the service, restores the selected point and starts it again (package data untouched). Backed by the core `GET /api/packages/preupdate-points` and `POST /api/packages/{id}/preupdate-points/{point}/rollback` endpoints. 1.0.6: sortable table headers (#195) — the Destinations, Schedules, Generations and Run-history tables get .bm-sort sortable headers per the package-ui standard (ethos-cleaner .dc-sort reference) with aria-sort on the <th> and a typed focus ring; pure module-scope comparators (sortTargets/sortSchedules/sortGenerations/sortHistory) sort client-side over the loaded rows — a sort click never round-trips to the API — same key toggles direction, new key starts ascending. The compact Overview recent-activity preview (≤5 rows) and the Settings remotes list stay unsorted by design (fixed small lists). 1.0.5: window-width responsiveness (#170) — the compact shell layout now keys on the window width via a container query (@container bm-window, declared on the mount element) instead of the browser viewport, so narrowing the package window on a wide desktop switches the 218 px rail to the horizontal strip; the short-viewport (landscape phone) @media rule is kept and both share one ruleset. 1.0.4: mobile/PWA polish (#171) — safe-area insets on the shell root (notch/home indicator), ≥32 px touch targets on buttons (44 px on touch devices), compact layout now also keys on height so landscape phones (e.g. 812×375) keep the horizontal nav strip, which is scrollable with a visible scrollbar. 1.0.3: requires EthOS 2.0. 1.0.2: legacy generations show their real size and file count after indexing; unknown sizes render as — instead of 0 B. 1.0.1: the window now uses the shared AntiVirus/Domains shell — 218 px rail, text-only nav, panels, summary tiles, tables, tag pills and the same light/dark tokens. 1.0.0: first release — dated rsync hardlink snapshots, 7/4/6 GFS retention, completion manifest, quick and deep verify, cancel and queued runs, restore in place or to another folder, Docker Compose project discovery with volume/image snapshots, and rclone mirror with 30-day remote history.",
   "compose": null,
   "files": [
     {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/backup-manager/server/main.py",
+      "sha256": "812bfdaa93c9e5a0452cb1a70d6b4e04510f49ecf19c43f189ed190ccb97f835",
+      "path": "server/main.py",
+      "mode": 420
+    },
+    {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/backup-manager/frontend/app.js",
-      "sha256": "80bf9eacda57bb95df781c493995f00b5b52ece78e22e0f2d7f15b93fb0d7099",
+      "sha256": "1d88c32b42e2a8c296ac58a5f7c4582956d8bfc4a82662da3accc95b5e9caf07",
       "path": "frontend/app.js",
       "mode": 420
     },
@@ -34,5 +47,12 @@
       "path": "icon.svg",
       "mode": 420
     }
-  ]
+  ],
+  "python": {
+    "entry": "server/main.py",
+    "port": 8109,
+    "requirements": [],
+    "requires_python": "3.14",
+    "wheels": []
+  }
 }

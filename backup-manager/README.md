@@ -33,6 +33,21 @@ EthOS Package Center app.
   and pushed to the global Notification Center (`ctx.notifications.emit`,
   `kind: backup-alert`). *Copy status JSON* exports the computed status object
   for monitors/debugging.
+- **SSH snapshot replication** — replicate any dated generation to a remote NAS
+  over `rsync`/SSH (the DSM *Snapshot Replication* / QNAP *HBS* offsite step).
+  Configure SSH targets under *Replication* → *SSH replication targets* (host,
+  port, user, remote path, private key) and press *Replicate…* on a generation
+  in the *Restore* view. The target receives a directory named after the
+  generation (`<remote_path>/<generation>/`); connection failures retry up to 3
+  times with backoff and are recorded as `failed` with the message and attempt
+  count — the source is never touched. After a successful transfer sha256
+  manifests are compared local-vs-remote and the `ok` / `mismatch` result is
+  stored in the run status (*SSH replication runs*). The service runs inside the
+  package (`server/main.py`, loopback `127.0.0.1:8109`, reached through the
+  authenticated package proxy — no core changes); the private key is stored with
+  mode `0600` under the package data directory, never returned by the API and
+  never passed on a command line. Password auth is not supported (key-only,
+  `BatchMode=yes`).
 
 ### Status JSON for monitors
 
@@ -83,6 +98,10 @@ up core state while the service runs is not crash-consistent; stop `ethos-nas`
   Configure remotes as the service user, for example
   `sudo -u ethos-nas rclone config`, or point `ETHOS_RCLONE_CONFIG` at a config
   file. Credentials never travel through the EthOS API.
+- `rsync` and the OpenSSH client (`ssh`) for SSH snapshot replication — present
+  on a standard EthOS/NAS install; `/health` of the replication service reports
+  `"rsync": false` / `"ssh": false` when one is missing. The target must accept
+  the stored key (public half in the account's `authorized_keys`).
 
 ## Uninstalling the app
 
@@ -96,3 +115,8 @@ the package to get the UI back.
 `render(container, ctx)`. It uses `ctx.apiFetch`, `ctx.pickFolder`,
 `ctx.modal`, `ctx.progress` and `ctx.escape`; there are no relative imports
 because EthOS loads the module from a blob URL.
+`server/main.py` is the SSH replication service (stdlib only, `runtime: venv`,
+loopback port 8109): targets + on-demand generation replication with sha256
+verification. It is reached through `/api/packages/backup-manager/proxy/api/
+replication/...` and tested offline (rsync/ssh mocked) with
+`python3 -m unittest tests.test_backup_manager_replication -v`.

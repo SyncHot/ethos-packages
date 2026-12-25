@@ -468,6 +468,11 @@ export async function render(container, ctx) {
         fatal: '',
         // #243 — replication alert thresholds + local alert history.
         alertStore: loadAlertStore(),
+        // #241 — SSH snapshot replication (package loopback service, port 8109).
+        sshTargets: [],
+        sshRuns: [],
+        sshError: '',
+        replicatePick: '',
     };
 
     const style = document.createElement('style');
@@ -544,6 +549,40 @@ export async function render(container, ctx) {
         } catch {
             // Older cores without the pre-update API keep the panel empty.
             state.points = [];
+        }
+    }
+
+    // ── SSH snapshot replication (#241) — package loopback service ─────────
+    // server/main.py listens on 127.0.0.1:8109; the core proxies it through
+    // the authenticated package endpoint (admin-only), same pattern as
+    // ethos-replication. A core without the proxy answers 404 — the panels
+    // then show a hint instead of breaking the whole window.
+    async function sshApi(path, options = {}) {
+        const response = await ctx.apiFetch(`/api/packages/${encodeURIComponent(ctx.pkg?.id || 'backup-manager')}/proxy/api/replication${path}`, options);
+        let body = null;
+        try { body = await response.json(); } catch { body = null; }
+        if (!response.ok) {
+            const detail = body?.detail || body?.error || `HTTP ${response.status}`;
+            const error = new Error(typeof detail === 'string' ? detail : 'Request failed');
+            error.status = response.status;
+            throw error;
+        }
+        return body;
+    }
+
+    async function loadSshReplication() {
+        try {
+            const [targets, runs] = await Promise.all([
+                sshApi('/targets'),
+                sshApi('/runs'),
+            ]);
+            state.sshTargets = targets.targets || [];
+            state.sshRuns = runs.runs || [];
+            state.sshError = '';
+        } catch (error) {
+            state.sshError = error?.status === 404
+                ? 'The replication service is not available — update EthOS and reinstall Backup Manager.'
+                : (error?.message || String(error));
         }
     }
 
@@ -711,6 +750,7 @@ export async function render(container, ctx) {
         // alert history + Notification Center before anything renders.
         recordNewAlerts(computeReplicationStatus(state.schedules, state.history, state.overview, state.alertStore.thresholds));
         await loadPoints();
+        await loadSshReplication();
     }
 
     async function boot() {
@@ -1123,6 +1163,7 @@ export async function render(container, ctx) {
                 <td>${generation.verified?.status ? `<span class="bm-tag ${generation.verified.status === 'ok' ? 'is-ok' : 'is-warn'}">${esc(generation.verified.status)}</span>` : '—'}${generation.remote?.status ? `<div class="bm-muted">remote: ${esc(generation.remote.status)}</div>` : ''}</td>
                 <td class="actions"><div class="bm-row" style="justify-content:flex-end">
                     <button class="bm-btn small" type="button" data-action="verify" data-id="${esc(state.restoreScheduleId)}" data-gen="${esc(generation.generation)}">Verify</button>
+                    <button class="bm-btn small" type="button" data-action="replicate-pick" data-gen="${esc(generation.generation)}" data-testid="bm-replicate-${esc(generation.generation)}">Replicate…</button>
                     <button class="bm-btn small" type="button" data-action="restore-pick" data-gen="${esc(generation.generation)}">Restore…</button>
                     <button class="bm-btn small" type="button" data-action="open-folder" data-path="${esc(state.genTarget)}">Open</button>
                 </div></td>
@@ -1146,6 +1187,22 @@ export async function render(container, ctx) {
             </div>
         </section>` : '';
 
+        // #241 — pick an SSH target for the chosen generation.
+        const sshPick = state.replicatePick;
+        const sshTargetOptions = state.sshTargets.map((target) => `<option value="${esc(target.id)}">${esc(target.name)} — ${esc(target.user)}@${esc(target.host)}</option>`).join('');
+        const replicatePanel = sshPick ? `<section class="bm-panel" data-testid="bm-replicate-panel">
+            <h2>Replicate generation ${esc(sshPick)}</h2>
+            <div class="bm-fields">
+                <div class="bm-field full"><label for="bm-ssh-rep-target">SSH target</label>
+                    <select class="bm-input" id="bm-ssh-rep-target">${sshTargetOptions || '<option value="">No targets configured</option>'}</select></div>
+            </div>
+            <p class="bm-hint">The generation is copied to the target with rsync over SSH (key-only) and verified with sha256. The source stays untouched; connection failures retry up to 3 times.</p>
+            <div class="bm-form-actions">
+                <button type="button" class="bm-btn" data-action="replicate-cancel">Cancel</button>
+                <button type="button" class="bm-btn primary" data-action="replicate-submit" data-gen="${esc(sshPick)}" ${state.sshTargets.length ? '' : 'disabled'}>Replicate</button>
+            </div>
+        </section>` : '';
+
         $('#bm-view').innerHTML = `
             <section class="bm-panel">
                 <div class="bm-toolbar">
@@ -1162,7 +1219,8 @@ export async function render(container, ctx) {
                     <tbody>${rows}</tbody></table></div>`
                     : '<div class="bm-empty"><strong>No generations yet</strong>Run the backup once, then it appears here.</div>'}
             </section>
-            ${restorePanel}`;
+            ${restorePanel}
+            ${replicatePanel}`;
         if (state.restoreScheduleId && state.genLoadedFor !== state.restoreScheduleId) {
             state.genLoadedFor = state.restoreScheduleId;
             window.setTimeout(() => loadGenerations(state.restoreScheduleId), 0);
@@ -1302,6 +1360,19 @@ export async function render(container, ctx) {
             const kind = value === 'success' ? 'is-ok' : value === 'failed' ? 'is-bad' : value === 'not recorded' ? 'is-warn' : '';
             return `<span class="bm-tag ${kind}">${esc(value || '—')}</span>`;
         };
+        // #241 — SSH replication run/verify tags.
+        const sshRunTag = (value) => {
+            const kind = value === 'ok' ? 'is-ok'
+                : value === 'failed' || value === 'verify_mismatch' ? 'is-bad'
+                    : value === 'running' ? '' : 'is-warn';
+            return `<span class="bm-tag ${kind}">${esc(String(value || '—').replace(/_/g, ' '))}</span>`;
+        };
+        const sshVerifyTag = (verify) => {
+            if (!verify) return '—';
+            if (verify.status === 'ok') return `<span class="bm-tag is-ok">ok · ${verify.checked} file(s)</span>`;
+            if (verify.status === 'mismatch') return `<span class="bm-tag is-bad">mismatch · ${verify.mismatched}/${verify.checked}</span>`;
+            return `<span class="bm-tag is-warn">${esc(verify.status)}</span>`;
+        };
         const rows = status.schedules.map((row) => {
             const stale = row.enabled && (row.age_days === null || row.age_days > thresholds.max_age_days);
             const lowSpace = row.target_online && row.target_free_bytes !== null
@@ -1347,6 +1418,47 @@ export async function render(container, ctx) {
             <section class="bm-panel">
                 <h2>Alert history</h2>
                 ${events.length ? `<ul class="bm-alert-list">${eventRows}</ul>` : '<div class="bm-empty"><strong>No alerts recorded</strong>Threshold breaches — stale generation, failed run or replication, low target space — appear here and in the Notification Center.</div>'}
+            </section>
+            <section class="bm-panel">
+                <div class="bm-toolbar">
+                    <div><h2>SSH replication targets</h2><p class="bm-muted">Remote NASes a generation can be replicated to (rsync over SSH, key-only auth). The private key is stored with mode 0600 in the package data directory and never leaves it.</p></div>
+                </div>
+                ${state.sshError ? `<div class="bm-empty" data-testid="bm-ssh-unavailable"><strong>Replication service unavailable</strong>${esc(state.sshError)}</div>` : `
+                ${state.sshTargets.length ? `<div class="bm-scroll"><table class="bm-table">
+                    <thead><tr><th>Name</th><th>Target</th><th>Remote path</th><th>Key</th><th></th></tr></thead>
+                    <tbody>${state.sshTargets.map((target) => `<tr data-testid="bm-ssh-target-row-${esc(target.id)}">
+                        <td><strong>${esc(target.name)}</strong></td>
+                        <td>${esc(target.user)}@${esc(target.host)}:${esc(String(target.port || 22))}</td>
+                        <td class="path">${esc(target.remote_path)}</td>
+                        <td>${target.has_key ? '<span class="bm-tag is-ok">stored</span>' : '<span class="bm-tag is-bad">missing</span>'}</td>
+                        <td class="actions"><div class="bm-row" style="justify-content:flex-end"><button class="bm-btn small" type="button" data-action="ssh-delete-target" data-id="${esc(target.id)}">Delete</button></div></td>
+                    </tr>`).join('')}</tbody></table></div>` : '<div class="bm-empty"><strong>No SSH targets yet</strong>Add a target below to replicate generations offsite.</div>'}
+                <div class="bm-fields">
+                    <div class="bm-field"><label for="bm-ssh-name">Name</label><input class="bm-input" id="bm-ssh-name" placeholder="offsite-nas"></div>
+                    <div class="bm-field"><label for="bm-ssh-host">Host</label><input class="bm-input" id="bm-ssh-host" placeholder="192.168.1.10"></div>
+                    <div class="bm-field"><label for="bm-ssh-port">Port</label><input class="bm-input" id="bm-ssh-port" type="number" min="1" max="65535" value="22"></div>
+                    <div class="bm-field"><label for="bm-ssh-user">User</label><input class="bm-input" id="bm-ssh-user" placeholder="backup"></div>
+                    <div class="bm-field full"><label for="bm-ssh-path">Remote path</label><input class="bm-input" id="bm-ssh-path" placeholder="/backups/ethos"></div>
+                    <div class="bm-field full"><label for="bm-ssh-key">Private key (PEM)</label><textarea class="bm-input" id="bm-ssh-key" rows="4" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea></div>
+                </div>
+                <div class="bm-form-actions"><button type="button" class="bm-btn primary" data-action="ssh-save-target" data-testid="bm-ssh-add-target">Add target</button></div>`}
+            </section>
+            <section class="bm-panel">
+                <div class="bm-toolbar">
+                    <div><h2>SSH replication runs</h2><p class="bm-muted">On-demand generation replications with sha256 verification. A failed run never touches the source and records the attempts + error.</p></div>
+                    <div class="bm-row"><button class="bm-btn" type="button" data-action="refresh-ssh">Refresh</button></div>
+                </div>
+                ${state.sshRuns.length ? `<div class="bm-scroll"><table class="bm-table">
+                    <thead><tr><th>Generation</th><th>Target</th><th>Status</th><th>Attempts</th><th>sha256 verify</th><th>Finished</th><th>Details</th></tr></thead>
+                    <tbody>${state.sshRuns.map((run) => `<tr data-testid="bm-ssh-run-row-${esc(run.id)}">
+                        <td><strong>${esc(run.generation)}</strong><div class="bm-muted">${esc(run.remote || '')}</div></td>
+                        <td>${esc(run.target_name || run.target_id || '')}</td>
+                        <td>${sshRunTag(run.status)}</td>
+                        <td class="num">${run.attempts ?? '—'}</td>
+                        <td>${sshVerifyTag(run.verify)}</td>
+                        <td>${relTime(run.finished_at)}<div class="bm-muted">${fmtTime(run.finished_at || run.started_at)}</div></td>
+                        <td class="path">${esc(run.error || (run.verify?.detail || ''))}</td>
+                    </tr>`).join('')}</tbody></table></div>` : '<div class="bm-empty"><strong>No replications yet</strong>Use *Replicate…* on a generation in the Restore view.</div>'}
             </section>`;
     }
 
@@ -1580,6 +1692,76 @@ export async function render(container, ctx) {
                 return;
             }
             if (action === 'open-folder') { openFolder(button.dataset.path || state.genTarget); return; }
+            // #241 — SSH snapshot replication.
+            if (action === 'refresh-ssh') { await loadSshReplication(); renderView(); return; }
+            if (action === 'ssh-save-target') {
+                const payload = {
+                    name: $('#bm-ssh-name')?.value.trim() || '',
+                    host: $('#bm-ssh-host')?.value.trim() || '',
+                    port: Number($('#bm-ssh-port')?.value || 22),
+                    user: $('#bm-ssh-user')?.value.trim() || '',
+                    remote_path: $('#bm-ssh-path')?.value.trim() || '',
+                    key_pem: $('#bm-ssh-key')?.value || '',
+                };
+                if (!payload.name || !payload.host || !payload.user || !payload.remote_path) {
+                    throw new Error('Name, host, user and remote path are required');
+                }
+                if (!payload.key_pem.trim()) throw new Error('Paste the SSH private key (PEM)');
+                await sshApi('/targets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                notify('SSH target added', 'success');
+                await loadSshReplication();
+                renderView();
+                return;
+            }
+            if (action === 'ssh-delete-target') {
+                const ok = await confirmDialog('Delete SSH target?',
+                    'The target and its stored private key are removed. Run history stays.', 'Delete');
+                if (!ok) return;
+                await sshApi(`/targets/${encodeURIComponent(scheduleId)}`, { method: 'DELETE' });
+                notify('SSH target deleted', 'success');
+                await loadSshReplication();
+                renderView();
+                return;
+            }
+            if (action === 'replicate-pick') {
+                state.replicatePick = button.dataset.gen || '';
+                renderView();
+                return;
+            }
+            if (action === 'replicate-cancel') {
+                state.replicatePick = '';
+                renderView();
+                return;
+            }
+            if (action === 'replicate-submit') {
+                const targetId = $('#bm-ssh-rep-target')?.value || '';
+                if (!targetId) throw new Error('Choose an SSH target');
+                const generation = button.dataset.gen;
+                // Generations live under <schedule target>/snapshots/<generation>
+                // (core layout: backup_target + "snapshots"), and the service
+                // re-validates that the folder is named after the generation.
+                const source = `${state.genTarget.replace(/\/+$/, '')}/snapshots/${generation}`;
+                await sshApi('/runs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ target_id: targetId, source, generation }),
+                });
+                state.replicatePick = '';
+                notify('Replication started', 'success');
+                // The run happens in the background — refresh the runs panel a
+                // few times so status/attempts/verify appear without a manual reload.
+                for (const delay of [2_000, 8_000, 20_000]) {
+                    window.setTimeout(async () => {
+                        await loadSshReplication();
+                        if (state.view === 'replication') renderView();
+                    }, delay);
+                }
+                return;
+            }
             if (action === 'test-remote') {
                 const remote = button.dataset.remote;
                 const result = await post('/remotes/test', { remote });
