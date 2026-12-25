@@ -716,7 +716,7 @@ def delete_account(payload: dict) -> dict:
                 if match and match.group(1).lower() == address:
                     continue
                 kept.append(line)
-            other.write_text("".join(f"{line}\n" for line in kept), encoding="utf-8")
+            _atomic_write(other, "".join(f"{line}\n" for line in kept))
             print(f"mail account {address} deleted from {other.name}", flush=True)
             return {"ok": True, "address": address, "restart_required": True}
         del meta["accounts"][address]

@@ -262,6 +262,22 @@ class MailServerAccountsTest(unittest.TestCase):
         self.assertNotIn("legacy@example.com", content)
         self.assertIn("keep@example.com", content)
 
+    def test_delete_unmanaged_account_writes_atomically(self) -> None:
+        # ethos-packages#219: the non-managed .cf path must use tmp + os.replace
+        # with mode 0600 like every other .cf write — no truncated file and no
+        # leftover .tmp after a successful delete.
+        external = self.config_dir / "setup-created.cf"
+        external.write_text(
+            "gone@example.com:{PLAIN}secret\na@example.com:{PLAIN}x\nb@example.com:{PLAIN}y\n",
+            encoding="utf-8",
+        )
+        result = self.api.delete_account({"address": "gone@example.com"})
+        self.assertTrue(result["ok"])
+        lines = external.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(lines, ["a@example.com:{PLAIN}x", "b@example.com:{PLAIN}y"])
+        self.assertFalse(external.with_suffix(external.suffix + ".tmp").exists())
+        self.assertEqual(external.stat().st_mode & 0o777, 0o600)
+
     def test_delete_unknown_account_404(self) -> None:
         with self.assertRaises(self.api.MailApiError) as caught:
             self.api.delete_account({"address": "ghost@example.com"})
