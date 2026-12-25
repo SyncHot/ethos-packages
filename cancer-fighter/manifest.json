@@ -1,0 +1,35 @@
+{
+  "schema": 2,
+  "id": "cancer-fighter",
+  "name": "Franek Cancer Killer",
+  "version": "1.0.0",
+  "description": "A tiny canvas arcade game: steer Franek around the board with arrow keys, WASD or a touch joystick. Opens directly in an EthOS window. No container, no port.",
+  "icon": "🎮",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/cancer-fighter/icon.svg",
+  "category": "games",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.0.0",
+  "ui": {
+    "mode": "native",
+    "entry": "frontend/app.js"
+  },
+  "changelog": "1.0.0: initial release — Franek cancer killer as a native EthOS window (built snapshot of marcin/fighting-cancer); keyboard, WASD and touch joystick input.",
+  "compose": null,
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/cancer-fighter/frontend/app.js",
+      "sha256": "cfc507961a525babfebcee2fffd19f19d4b7df540a8129a3be202283350e5773",
+      "path": "frontend/app.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/cancer-fighter/icon.svg",
+      "sha256": "22e8d205be9e8439e71e93f58049e704b10753471217494c8bdd4c21edc5af67",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
+}
