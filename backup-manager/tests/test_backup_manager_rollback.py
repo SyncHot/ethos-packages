@@ -88,7 +88,11 @@ class BackupManagerPreupdateStaticTests(unittest.TestCase):
         self.assertIn("up to 5 per package", self.readme)
 
     def test_manifest_bumped_with_changelog(self):
-        self.assertEqual(self.manifest["version"], "1.0.7")
+        # The manifest carries at least the release that introduced this
+        # feature; later tickets bump the version further (1.0.8 = #243, see
+        # test_backup_manager_status.py) — compare numerically, not exactly.
+        version = tuple(int(part) for part in self.manifest["version"].split("."))
+        self.assertGreaterEqual(version, (1, 0, 7))
         self.assertIn("1.0.7: pre-update restore points (#244)", self.manifest["changelog"])
 
 

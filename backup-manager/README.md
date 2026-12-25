@@ -23,6 +23,32 @@ EthOS Package Center app.
   back to any point: the service is stopped, the snapshotted app directory and
   record restored, then started again. Package data (`packages/data/<id>`) is
   never part of a point and never touched by a rollback.
+- **Replication status & alerts** — the *Replication* view answers “is the
+  backup current and does the target still have space?”: per schedule it shows
+  the age of the last generation, the verify result (`ok` / `failed` /
+  `differs` / `never`), the offsite replication result (`success` / `failed` /
+  `disabled`) and free space on the destination. Alert thresholds (max
+  generation age in days, min free space in GB) are configurable in the view;
+  a breach is recorded once per day per schedule in the panel's *Alert history*
+  and pushed to the global Notification Center (`ctx.notifications.emit`,
+  `kind: backup-alert`). *Copy status JSON* exports the computed status object
+  for monitors/debugging.
+
+### Status JSON for monitors
+
+The panel is a pure view over the core backup API — a monitor (for example the
+`:8090` health dashboard) can poll the identical fields without this package:
+
+| Panel field | Endpoint · field |
+|---|---|
+| Last generation / finished | `GET /api/backup/history` → newest `kind=backup` entry: `generation`, `finished_at` |
+| Age | derived from `finished_at` (or `GET /api/backup/schedules` → `last_run_at`) |
+| Verify result | history entry `verify.status` (`ok`/`failed`/`differs`; empty = never) |
+| Replication result | history entry `remote_status` (`success`/`failed`/`disabled`) |
+| Target free space / online | `GET /api/backup/overview` → `targets[].free_bytes`, `targets[].online` |
+| Last success (summary) | `GET /api/backup/overview` → `summary.last_success_at` |
+
+All endpoints are admin-only (`Authorization: Bearer <jwt>`), same as the app.
 
 ## Scope — what is not backed up
 

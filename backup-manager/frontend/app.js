@@ -198,6 +198,11 @@ const STYLE = `
 .bm-tag.is-bad { border-color: var(--bm-red-border); background: var(--bm-red-soft); color: var(--bm-red); }
 .bm-tag.is-warn { border-color: var(--bm-amber-border); background: var(--bm-amber-soft); color: var(--bm-amber); }
 .bm-tag.is-info { border-color: var(--bm-accent-border); background: var(--bm-accent-soft); color: var(--bm-accent); }
+/* #243 — alert history list (Replication view). */
+.bm-alert-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+.bm-alert-list li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--bm-border); border-radius: 10px; background: var(--bm-surface); font-size: 11px; }
+.bm-alert-list li .bm-tag { flex: none; margin-top: 1px; }
+.bm-alert-list li strong { display: block; font-size: 12px; }
 .bm-form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--bm-border); }
 .bm-def-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 9px; margin-top: 12px; }
 .bm-def-grid div { padding: 11px; border: 1px solid var(--bm-border); border-radius: 10px; background: var(--bm-surface); }
@@ -222,6 +227,7 @@ const VIEWS = {
     schedules: ['Schedules', 'What to protect, where it lands and when it runs.'],
     restore: ['Restore', 'Pick a generation and put the data back.'],
     activity: ['Activity', 'Completed, failed and skipped runs.'],
+    replication: ['Replication', 'How fresh the snapshots are, verify and offsite results, alert thresholds.'],
     settings: ['Settings', 'Defaults, offsite remotes and package info.'],
 };
 
@@ -236,6 +242,119 @@ const CRON_PRESETS = [
 ];
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+// ── Replication status & alerts (#243) ─────────────────────────────────────
+// DSM Snapshot Replication / QTS HBS style health view: how old the newest
+// generation is, whether verify passed, whether offsite replication succeeded
+// and whether the target still has free space. Threshold breaches are recorded
+// once per day per type+schedule in a package-local alert history
+// (localStorage) and pushed to the global Notification Center through
+// ctx.notifications.emit — never a second notification channel. Every field
+// the panel computes comes from the core endpoints GET /api/backup/overview,
+// /schedules and /history, so a monitor can poll the identical JSON (the
+// README maps the fields one for one).
+const ALERT_STORE_KEY = 'backup-manager.alerts.v1';
+const ALERT_DEFAULTS = { max_age_days: 7, min_free_gb: 5 };
+const ALERT_EVENT_CAP = 100;
+
+function clampThreshold(value, lo, hi, fallback) {
+    if (!Number.isFinite(value)) return fallback;
+    return Math.min(hi, Math.max(lo, Math.round(value)));
+}
+
+function loadAlertStore() {
+    try {
+        const raw = window.localStorage?.getItem(ALERT_STORE_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        const thresholds = parsed?.thresholds || {};
+        return {
+            thresholds: {
+                max_age_days: clampThreshold(Number(thresholds.max_age_days), 1, 3650, ALERT_DEFAULTS.max_age_days),
+                min_free_gb: clampThreshold(Number(thresholds.min_free_gb), 0, 100000, ALERT_DEFAULTS.min_free_gb),
+            },
+            events: Array.isArray(parsed?.events) ? parsed.events.slice(0, ALERT_EVENT_CAP) : [],
+        };
+    } catch {
+        return { thresholds: { ...ALERT_DEFAULTS }, events: [] };
+    }
+}
+
+function saveAlertStore(store) {
+    try {
+        window.localStorage?.setItem(ALERT_STORE_KEY, JSON.stringify({
+            thresholds: store.thresholds,
+            events: (store.events || []).slice(0, ALERT_EVENT_CAP),
+        }));
+    } catch { /* private mode / quota — the panel still shows live breaches */ }
+}
+
+// Pure derivation over the loaded core data (history is newest-first).
+function computeReplicationStatus(schedules, history, overview, thresholds) {
+    const now = Date.now();
+    const targets = overview?.targets || [];
+    const rows = (schedules || []).map((schedule) => {
+        const runs = (history || []).filter((entry) => entry.schedule_id === schedule.id && entry.kind === 'backup');
+        const latest = runs[0] || null;
+        const finishedAt = latest?.finished_at || schedule.last_run_at || null;
+        const finished = finishedAt ? new Date(finishedAt) : null;
+        const ageDays = finished && !Number.isNaN(finished.getTime())
+            ? Math.max(0, Math.round(((now - finished.getTime()) / 86_400_000) * 10) / 10)
+            : null;
+        const target = targets.find((item) => item.path === schedule.destination) || null;
+        return {
+            id: schedule.id,
+            name: schedule.name || schedule.id,
+            enabled: schedule.enabled !== false,
+            destination: schedule.destination || '',
+            generation: latest?.generation || schedule.last_generation || '',
+            finished_at: finishedAt,
+            age_days: ageDays,
+            run_status: latest?.status || schedule.last_status || '',
+            verify: latest?.verify?.status || 'never',
+            replication: latest?.remote_status || (schedule.remote?.enabled ? 'not recorded' : 'disabled'),
+            target_free_bytes: target ? Number(target.free_bytes || 0) : null,
+            target_online: target ? Boolean(target.online) : false,
+        };
+    });
+    const alerts = [];
+    for (const row of rows) {
+        if (row.enabled && (row.age_days === null || row.age_days > thresholds.max_age_days)) {
+            alerts.push({
+                type: 'stale', ref: row.id, schedule_id: row.id,
+                title: `Backup stale: ${row.name}`,
+                message: row.age_days === null
+                    ? 'No generation recorded yet — run the backup once.'
+                    : `Last generation is ${row.age_days} days old (limit ${thresholds.max_age_days}).`,
+            });
+        }
+        if (row.run_status === 'failed' || row.replication === 'failed') {
+            alerts.push({
+                type: 'failed', ref: row.id, schedule_id: row.id,
+                title: `Backup error: ${row.name}`,
+                message: row.replication === 'failed'
+                    ? 'Offsite replication failed on the latest run.'
+                    : 'The latest run failed — open Activity for details.',
+            });
+        }
+        if (row.target_online && row.target_free_bytes !== null && row.target_free_bytes < thresholds.min_free_gb * 1024 ** 3) {
+            alerts.push({
+                type: 'space', ref: row.destination || row.id, schedule_id: row.id,
+                title: `Low space: ${row.name}`,
+                message: `Destination has ${Math.round(row.target_free_bytes / 1024 ** 3)} GB free (limit ${thresholds.min_free_gb} GB).`,
+            });
+        }
+    }
+    return {
+        generated_at: new Date(now).toISOString(),
+        thresholds: { ...thresholds },
+        schedules: rows,
+        targets: targets.map((item) => ({
+            path: item.path, online: Boolean(item.online),
+            free_bytes: Number(item.free_bytes || 0), error: item.error || '',
+        })),
+        alerts,
+    };
+}
 
 // ── Table sorting (#195, package-ui standard) ─────────────────────────────
 // Pure client-side comparators over the loaded rows — a sort click never
@@ -347,6 +466,8 @@ export async function render(container, ctx) {
         timer: null,
         task: null,
         fatal: '',
+        // #243 — replication alert thresholds + local alert history.
+        alertStore: loadAlertStore(),
     };
 
     const style = document.createElement('style');
@@ -568,6 +689,7 @@ export async function render(container, ctx) {
         else if (state.view === 'schedules') renderSchedules();
         else if (state.view === 'restore') renderRestore();
         else if (state.view === 'activity') renderActivity();
+        else if (state.view === 'replication') renderReplication();
         else renderSettings();
     }
 
@@ -585,6 +707,9 @@ export async function render(container, ctx) {
         state.settings = settings;
         state.status = overview.status || null;
         state.fatal = '';
+        // #243 — record newly breached thresholds (deduped per day) into the
+        // alert history + Notification Center before anything renders.
+        recordNewAlerts(computeReplicationStatus(state.schedules, state.history, state.overview, state.alertStore.thresholds));
         await loadPoints();
     }
 
@@ -1094,6 +1219,137 @@ export async function render(container, ctx) {
             <tbody>${rows}</tbody></table></div>`;
     }
 
+    // ── replication status & alerts (#243) ─────────────────────────────────
+    function replicationStatus() {
+        return computeReplicationStatus(state.schedules, state.history, state.overview, state.alertStore.thresholds);
+    }
+
+    // A breach becomes an alert-history entry once per day per type+schedule
+    // (localStorage) and is pushed to the global Notification Center history
+    // via ctx.notifications.emit — the one allowed notification surface.
+    function recordNewAlerts(status) {
+        const store = state.alertStore;
+        const today = new Date().toISOString().slice(0, 10);
+        const seen = new Set(store.events.map((event) => event.key));
+        let added = 0;
+        for (const alert of status?.alerts || []) {
+            const key = `${alert.type}:${alert.ref}:${today}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            store.events.unshift({
+                key,
+                type: alert.type,
+                title: alert.title,
+                message: alert.message,
+                schedule_id: alert.schedule_id || '',
+                created_at: new Date().toISOString(),
+            });
+            added += 1;
+            try { ctx.notifications?.emit?.({ kind: 'backup-alert', title: alert.title, message: alert.message }); } catch { /* older cores without emit */ }
+            try { ctx.log?.('warn', `Backup alert recorded: ${alert.title} — ${alert.message}`); } catch { /* best effort */ }
+        }
+        if (added) {
+            store.events = store.events.slice(0, ALERT_EVENT_CAP);
+            saveAlertStore(store);
+        }
+        return added;
+    }
+
+    function saveAlertThresholds() {
+        const age = Number(document.getElementById('bm-alert-age')?.value);
+        const free = Number(document.getElementById('bm-alert-free')?.value);
+        state.alertStore.thresholds = {
+            max_age_days: clampThreshold(age, 1, 3650, ALERT_DEFAULTS.max_age_days),
+            min_free_gb: clampThreshold(free, 0, 100000, ALERT_DEFAULTS.min_free_gb),
+        };
+        saveAlertStore(state.alertStore);
+        recordNewAlerts(replicationStatus());
+        renderView();
+        notify('Alert thresholds saved', 'success');
+    }
+
+    async function copyStatusJson() {
+        const text = JSON.stringify(replicationStatus(), null, 2);
+        try {
+            await navigator.clipboard.writeText(text);
+            notify('Status JSON copied to clipboard', 'success');
+        } catch {
+            // Clipboard API unavailable (insecure context) — textarea fallback.
+            const area = document.createElement('textarea');
+            area.value = text;
+            document.body.appendChild(area);
+            area.select();
+            let copied = false;
+            try { copied = document.execCommand('copy'); } catch { /* fall through */ }
+            area.remove();
+            if (copied) notify('Status JSON copied to clipboard', 'success');
+            else {
+                try { ctx.log?.('info', `Backup status JSON export:\n${text}`); } catch { /* best effort */ }
+                notify('Clipboard unavailable — the status JSON was written to the log instead', 'error');
+            }
+        }
+    }
+
+    function renderReplication() {
+        notice('');
+        const thresholds = state.alertStore.thresholds;
+        const status = replicationStatus();
+        const verifyTag = (value) => {
+            const kind = value === 'ok' ? 'is-ok' : value === 'failed' || value === 'differs' ? 'is-bad' : '';
+            return `<span class="bm-tag ${kind}">${esc(value)}</span>`;
+        };
+        const replicationTag = (value) => {
+            const kind = value === 'success' ? 'is-ok' : value === 'failed' ? 'is-bad' : value === 'not recorded' ? 'is-warn' : '';
+            return `<span class="bm-tag ${kind}">${esc(value || '—')}</span>`;
+        };
+        const rows = status.schedules.map((row) => {
+            const stale = row.enabled && (row.age_days === null || row.age_days > thresholds.max_age_days);
+            const lowSpace = row.target_online && row.target_free_bytes !== null
+                && row.target_free_bytes < thresholds.min_free_gb * 1024 ** 3;
+            return `<tr data-testid="bm-rep-row-${esc(row.id)}">
+                <td><strong>${esc(row.name)}</strong>${row.enabled ? '' : '<div class="bm-muted">disabled</div>'}</td>
+                <td>${esc(row.generation || '—')}<div class="bm-muted">${relTime(row.finished_at)}</div></td>
+                <td>${row.age_days === null ? 'never' : `${row.age_days} d`}${stale ? ' <span class="bm-tag is-bad">stale</span>' : ''}</td>
+                <td>${verifyTag(row.verify)}</td>
+                <td>${replicationTag(row.replication)}</td>
+                <td class="num">${row.target_free_bytes === null ? '—' : fmtBytes(row.target_free_bytes)}${lowSpace ? ' <span class="bm-tag is-bad">low</span>' : ''}</td>
+            </tr>`;
+        }).join('');
+        const events = state.alertStore.events.slice(0, 25);
+        const eventRows = events.map((event) => `<li data-testid="bm-alert-${esc(event.key)}">
+            <span class="bm-tag ${event.type === 'space' ? 'is-warn' : 'is-bad'}">${esc(event.type)}</span>
+            <div><strong>${esc(event.title)}</strong><div class="bm-muted">${esc(event.message)} · ${fmtTime(event.created_at)}</div></div>
+        </li>`).join('');
+        $('#bm-view').innerHTML = `
+            <section class="bm-panel">
+                <div class="bm-toolbar">
+                    <div><h2>Replication status</h2><p class="bm-muted">Freshness, verify and offsite replication per schedule — the same fields a monitor reads from <code>GET /api/backup/overview</code>.</p></div>
+                    <div class="bm-row">
+                        <button class="bm-btn" type="button" data-action="refresh">Refresh</button>
+                        <button class="bm-btn" type="button" data-action="copy-status-json" data-testid="bm-copy-status-json">Copy status JSON</button>
+                    </div>
+                </div>
+                ${status.schedules.length ? `<div class="bm-scroll"><table class="bm-table">
+                    <thead><tr><th>Backup</th><th>Last generation</th><th>Age</th><th>Verify</th><th>Replication</th><th>Target free</th></tr></thead>
+                    <tbody>${rows}</tbody></table></div>`
+                    : '<div class="bm-empty"><strong>No schedules yet</strong>Create a backup to start tracking replication health.</div>'}
+            </section>
+            <section class="bm-panel">
+                <div class="bm-toolbar">
+                    <div><h2>Alert thresholds</h2><p class="bm-muted">A breach is recorded once per day per schedule in the alert history and pushed to the Notification Center.</p></div>
+                    <div class="bm-row"><button class="bm-btn primary" type="button" data-action="save-alert-thresholds" data-testid="bm-save-alert-thresholds">Save thresholds</button></div>
+                </div>
+                <div class="bm-fields">
+                    <div class="bm-field"><label for="bm-alert-age">Max generation age (days)</label><input class="bm-input" id="bm-alert-age" type="number" min="1" max="3650" value="${thresholds.max_age_days}"></div>
+                    <div class="bm-field"><label for="bm-alert-free">Min free space on target (GB)</label><input class="bm-input" id="bm-alert-free" type="number" min="0" max="100000" value="${thresholds.min_free_gb}"></div>
+                </div>
+            </section>
+            <section class="bm-panel">
+                <h2>Alert history</h2>
+                ${events.length ? `<ul class="bm-alert-list">${eventRows}</ul>` : '<div class="bm-empty"><strong>No alerts recorded</strong>Threshold breaches — stale generation, failed run or replication, low target space — appear here and in the Notification Center.</div>'}
+            </section>`;
+    }
+
     // ── settings ───────────────────────────────────────────────────────────
     function renderSettings() {
         notice('');
@@ -1227,6 +1483,8 @@ export async function render(container, ctx) {
             }
             if (action === 'refresh') { await loadAll(); renderView(); return; }
             if (action === 'rollback-point') { await rollbackPoint(button); return; }
+            if (action === 'save-alert-thresholds') { saveAlertThresholds(); return; }
+            if (action === 'copy-status-json') { await copyStatusJson(); return; }
             if (action === 'new-schedule') { state.form = { schedule: null }; setView('schedules'); return; }
             if (action === 'edit') {
                 const schedule = state.schedules.find((item) => item.id === scheduleId);
