@@ -1,0 +1,164 @@
+{
+ "steps": [
+  {
+   "step": "login",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "package-center-card",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "install-job",
+   "ok": true,
+   "detail": "polled 0s"
+  },
+  {
+   "step": "open-window",
+   "ok": true,
+   "detail": "pill=Starting scanner\u2026"
+  },
+  {
+   "step": "clamav-ready",
+   "ok": true,
+   "detail": "pill=Scanner ready after 30s"
+  },
+  {
+   "step": "custom-scan-eicar",
+   "ok": false,
+   "detail": "{\"results_visible\": true, \"clean\": \"1\", \"threats\": \"0\", \"threat_rows\": 0, \"status\": \"Custom scan finished: 1 clean file checked.\", \"toast_count\": 0}"
+  },
+  {
+   "step": "quick-scan",
+   "ok": false,
+   "detail": "{\"done\": false, \"status\": \"Ready.\", \"clean\": \"1\", \"threats\": \"0\"}"
+  },
+  {
+   "step": "views-light",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "settings-apply",
+   "ok": false,
+   "detail": "{\"whitelist_tags_before_apply\": 1, \"settings_status\": \"Ready.\"}"
+  },
+  {
+   "step": "schedule-add",
+   "ok": true,
+   "detail": "1 row(s)"
+  },
+  {
+   "step": "schedule-toggle-delete",
+   "ok": true,
+   "detail": "{\"schedule_toggle_status\": \"Schedule added.\", \"schedule_rows_after_delete\": 0}"
+  },
+  {
+   "step": "quarantine-single-delete",
+   "ok": true,
+   "detail": "1 \u2192 0"
+  },
+  {
+   "step": "native-confirms",
+   "ok": true,
+   "detail": "{\"quarantine_clear_native_confirm\": \"no items (already deleted)\", \"logs_clear_native_confirm\": true}"
+  },
+  {
+   "step": "definitions-reload",
+   "ok": true,
+   "detail": "{\"defs_engine\": \"1.5.5\", \"defs_signature\": \"28221\", \"reload_status\": \"Ready.\"}"
+  },
+  {
+   "step": "views-dark",
+   "ok": true,
+   "detail": "dark=True bg=rgb(8, 17, 29)"
+  },
+  {
+   "step": "error-state",
+   "ok": true,
+   "detail": "{\"pill\": \"Scanner offline\", \"status\": \"Waiting for the scanner: audit-injected outage\"}"
+  },
+  {
+   "step": "error-recovery",
+   "ok": true,
+   "detail": "pill=Scanner ready"
+  },
+  {
+   "step": "window-maximize",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "window-close",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "uninstall",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "console_errors": [
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "page_errors": [],
+ "dialogs": [
+  {
+   "type": "confirm",
+   "message": "Clear the scan log?"
+  }
+ ],
+ "boot_pill": "Starting scanner\u2026",
+ "ready_pill": "Scanner ready",
+ "ready_status": "Ready.",
+ "custom_scan": {
+  "results_visible": true,
+  "clean": "1",
+  "threats": "0",
+  "threat_rows": 0,
+  "status": "Custom scan finished: 1 clean file checked.",
+  "toast_count": 0
+ },
+ "quick_scan": {
+  "done": false,
+  "status": "Ready.",
+  "clean": "1",
+  "threats": "0"
+ },
+ "whitelist_tags_before_apply": 1,
+ "settings_status": "Ready.",
+ "settings_toast": 1,
+ "schedule_toggle_status": "Schedule added.",
+ "schedule_rows_after_delete": 0,
+ "quarantine_rows": 1,
+ "quarantine_rows_after_delete": 0,
+ "quarantine_clear_native_confirm": "no items (already deleted)",
+ "log_rows": 15,
+ "logs_clear_native_confirm": true,
+ "defs_engine": "1.5.5",
+ "defs_signature": "28221",
+ "reload_status": "Ready.",
+ "dark_class": true,
+ "av_root_bg_dark": "rgb(8, 17, 29)",
+ "av_root_bg_light": "rgb(238, 242, 247)",
+ "error_pill": "Scanner offline",
+ "error_status": "Waiting for the scanner: audit-injected outage",
+ "uninstall_checkboxes": 3
+}
