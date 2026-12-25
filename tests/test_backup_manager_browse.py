@@ -251,9 +251,10 @@ class StaticUiGuardsTest(unittest.TestCase):
         self.assertIn("/api/snapshots/restore-file", self.readme)
 
     def test_manifest_version_bumped_with_changelog(self):
-        self.assertEqual(MANIFEST["version"], "1.2.1")
-        self.assertIn("1.2.1:", MANIFEST["changelog"])
-        self.assertIn("#242", MANIFEST["changelog"].split("1.1.0:")[0])
+        self.assertEqual(MANIFEST["version"], "1.2.2")
+        self.assertIn("1.2.2:", MANIFEST["changelog"])
+        # the newest entry (rclone system_requires, #253) sits above the 1.2.1 history
+        self.assertIn("rclone", MANIFEST["changelog"].split("1.2.1:")[0])
 
 
 if __name__ == "__main__":
