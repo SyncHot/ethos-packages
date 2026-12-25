@@ -202,6 +202,7 @@ const STYLE = `
 .av-def-grid span { display: block; margin-bottom: 4px; font-size: 9px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--av-muted); }
 .av-def-grid strong { font-size: 12px; font-weight: 600; word-break: break-word; }
 .av-warn { color: var(--av-amber); }
+[data-whitelist-warning] { margin-top: 6px; font-size: 11px; line-height: 1.5; }
 @container av-window (max-width: 780px) {
     .av-root { flex-direction: column; }
     .av-side { width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--av-border); overflow-x: auto; }
@@ -319,6 +320,33 @@ function sortSchedules(items, sort) {
         return cmp * sort.dir;
     });
     return list;
+}
+
+// Mirror of the server's safe_host_path() so invalid whitelist entries are
+// rejected inline instead of vanishing silently on Apply (#278).
+export function normalizeHostPath(raw) {
+    const parts = [];
+    for (const part of String(raw || '').split('/')) {
+        if (!part || part === '.') continue;
+        if (part === '..') { parts.pop(); continue; }
+        parts.push(part);
+    }
+    return `/${parts.join('/')}`;
+}
+
+export function whitelistPathProblem(value, allowedRoots) {
+    const roots = Array.isArray(allowedRoots) && allowedRoots.length
+        ? allowedRoots : ['/home', '/mnt', '/media'];
+    if (!String(value || '').startsWith('/')) return 'Path must be absolute (start with /).';
+    const path = normalizeHostPath(value);
+    if (!roots.some((root) => path === root || path.startsWith(`${root}/`))) {
+        // Same wording as the server's safe_host_path() ValueError.
+        const label = roots.length > 1
+            ? `${roots.slice(0, -1).join(', ')} or ${roots[roots.length - 1]}`
+            : roots[0];
+        return `Path must be under ${label}.`;
+    }
+    return '';
 }
 
 export function render(container, ctx) {
@@ -488,6 +516,7 @@ export function render(container, ctx) {
                             <input id="av-whitelist" class="av-input" data-whitelist-input placeholder="/home/user/backup" spellcheck="false">
                             <button class="av-btn" type="button" data-whitelist-add>Add path</button>
                         </div>
+                        <div class="av-warn" data-whitelist-warning hidden></div>
                     </div>
                     <div class="av-field">
                         <label for="av-extensions">Only scan these file types</label>
@@ -636,6 +665,7 @@ export function render(container, ctx) {
     const settingsForm = $('[data-settings-form]');
     const whitelistTags = $('[data-whitelist-tags]');
     const whitelistInput = $('[data-whitelist-input]');
+    const whitelistWarning = $('[data-whitelist-warning]');
     const extensionsInput = $('[data-extensions]');
     const maxFileInput = $('[data-max-file]');
     const maxQuarantineInput = $('[data-max-quarantine]');
@@ -1076,8 +1106,14 @@ export function render(container, ctx) {
             });
             state.settings = data.settings;
             fillSettingsForm(state.settings);
-            setStatus('Settings applied.');
-            notify('AntiVirus: settings saved', 'success');
+            const dropped = Array.isArray(data.dropped_whitelist) ? data.dropped_whitelist : [];
+            if (dropped.length) {
+                setStatus(`Settings applied — the server rejected ${dropped.length} whitelist path(s): ${dropped.join(', ')}.`, 'warn');
+                notify('AntiVirus: some whitelist paths were rejected by the server', 'error');
+            } else {
+                setStatus('Settings applied.');
+                notify('AntiVirus: settings saved', 'success');
+            }
         } catch (err) {
             setStatus(`Could not save settings: ${errorText(err)}`, 'error');
         }
@@ -1313,11 +1349,23 @@ export function render(container, ctx) {
     $('[data-whitelist-add]').addEventListener('click', () => {
         const value = whitelistInput.value.trim();
         if (!value) return;
+        const problem = whitelistPathProblem(value, state.allowedRoots);
+        if (problem) {
+            whitelistWarning.textContent = problem;
+            whitelistWarning.hidden = false;
+            return;
+        }
+        whitelistWarning.hidden = true;
+        whitelistWarning.textContent = '';
         const current = state.settings || {};
         current.whitelist = Array.from(new Set([...(current.whitelist || []), value]));
         state.settings = current;
         whitelistInput.value = '';
         fillSettingsForm(current);
+    });
+    whitelistInput.addEventListener('input', () => {
+        whitelistWarning.hidden = true;
+        whitelistWarning.textContent = '';
     });
     schedFrequency.addEventListener('change', () => {
         schedWeekdayWrap.hidden = schedFrequency.value !== 'weekly';

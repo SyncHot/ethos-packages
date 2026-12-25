@@ -169,16 +169,25 @@ def default_state() -> dict:
     }
 
 
-def _clean_whitelist(raw) -> list[str]:
+def _clean_whitelist(raw) -> tuple[list[str], list[str]]:
+    """Return ``(accepted, rejected)`` whitelist paths.
+
+    Rejected entries are reported back so the UI can tell the user which
+    paths the server refused instead of dropping them silently (#278).
+    """
     cleaned: list[str] = []
+    dropped: list[str] = []
     for item in raw if isinstance(raw, list) else []:
+        value = str(item).strip()
         try:
-            path = safe_host_path(str(item))
+            path = safe_host_path(value)
         except ValueError:
+            if value and value not in dropped:
+                dropped.append(value)
             continue
         if path not in cleaned:
             cleaned.append(path)
-    return cleaned[:100]
+    return cleaned[:100], dropped[:100]
 
 
 def _clean_extensions(raw) -> list[str]:
@@ -197,7 +206,7 @@ def normalize_settings(raw) -> dict:
         return settings
     if raw.get("processing") in ("quarantine", "report"):
         settings["processing"] = raw["processing"]
-    settings["whitelist"] = _clean_whitelist(raw.get("whitelist"))
+    settings["whitelist"] = _clean_whitelist(raw.get("whitelist"))[0]
     settings["only_extensions"] = _clean_extensions(raw.get("only_extensions"))
     for key in ("max_file_mb", "max_quarantine_mb"):
         try:
@@ -661,8 +670,8 @@ def scheduler_loop() -> None:
 class Handler(BaseHTTPRequestHandler):
     server_version = "EthOS-AntiVirus/2.1"
 
-    def log_message(self, fmt: str, *args) -> None:
-        sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
+    def log_message(self, format: str, *args) -> None:  # noqa: A002 — match BaseHTTPRequestHandler
+        sys.stderr.write("%s - %s\n" % (self.address_string(), format % args))
 
     def _json(self, status: int, payload: dict) -> None:
         body = json.dumps(payload).encode("utf-8")
@@ -780,9 +789,14 @@ class Handler(BaseHTTPRequestHandler):
             elif route == "/api/settings":
                 if not payload:
                     raise ValueError("Missing settings payload")
-                settings = normalize_settings(payload.get("settings", payload))
+                raw_settings = payload.get("settings", payload)
+                settings = normalize_settings(raw_settings)
+                raw_whitelist = (raw_settings.get("whitelist")
+                                 if isinstance(raw_settings, dict) else None)
+                _, dropped_whitelist = _clean_whitelist(raw_whitelist)
                 update_state(lambda state: state.update(settings=settings))
-                self._json(200, {"settings": settings})
+                self._json(200, {"settings": settings,
+                                 "dropped_whitelist": dropped_whitelist})
             elif route == "/api/settings/reset":
                 settings = default_settings()
                 update_state(lambda state: state.update(settings=settings))
