@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "ethos-replication",
+  "name": "Shared Folder Sync",
+  "version": "1.0.0",
+  "description": "DSM Shared Folder Sync equivalent: one-way replication of a /mnt or /media folder to another NAS over rsync/SSH, on a cron schedule, with run history, dry-run and per-job locking. No versioning (that is backup-manager) and no two-way sync (that is ethos-sync).",
+  "icon": "🔁",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-replication/icon.svg",
+  "category": "storage",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.0.0",
+  "runtime": "venv",
+  "ui": {
+    "mode": "native",
+    "entry": "frontend/app.js",
+    "port": 8101
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8101,
+    "path": "/health"
+  },
+  "changelog": "1.0.0: first release — one-way folder mirror (/mnt, /media → remote NAS) via rsync -aHA --delete over SSH key auth (no password support by design), 5-field cron scheduler, Run now with dry-run, per-job run lock, bounded run history with sanitized errors, native light/dark UI (ethos-packages#250).",
+  "compose": null,
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-replication/server/main.py",
+      "sha256": "84a4511d9521c52f94d0e464492dc6098b6198bf6d7e74e6e7c73803585eb2de",
+      "path": "server/main.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-replication/frontend/app.js",
+      "sha256": "bf6e211cd48e15ea89c5bc7757ba6bea40f940552316aa915f8122dc0d5625c9",
+      "path": "frontend/app.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-replication/icon.svg",
+      "sha256": "af4e963e8289ef58fad9b57cb4e015d44006ab56a282c99cd5625d7396f73d28",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ],
+  "python": {
+    "entry": "server/main.py",
+    "port": 8101,
+    "requirements": [],
+    "requires_python": "3.14",
+    "wheels": []
+  }
+}
