@@ -17,6 +17,12 @@ EthOS Package Center app.
   folder and snapshots the project config, named volumes and images.
 - **Offsite** — optional `rclone` mirror of the newest generation with a
   30-day versioned history on the remote.
+- **Pre-update points** — every package update snapshots the old version's
+  config/compose before the swap (hardlink copy + record, up to 5 per package,
+  oldest pruned). Overview → *Pre-update points* lists them and rolls a package
+  back to any point: the service is stopped, the snapshotted app directory and
+  record restored, then started again. Package data (`packages/data/<id>`) is
+  never part of a point and never touched by a rollback.
 
 ## Scope — what is not backed up
 

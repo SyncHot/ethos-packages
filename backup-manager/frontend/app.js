@@ -329,6 +329,7 @@ export async function render(container, ctx) {
         schedules: [],
         overview: null,
         history: [],
+        points: [],
         settings: null,
         generations: [],
         genTarget: '',
@@ -399,6 +400,69 @@ export async function render(container, ctx) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body || {}),
     });
+
+    // ── pre-update points (#244) — package API, not the backup API ────────
+    async function pkgApi(path, options = {}) {
+        const response = await ctx.apiFetch(`/api/packages${path}`, options);
+        let body = null;
+        try { body = await response.json(); } catch { body = null; }
+        if (!response.ok) {
+            const detail = body?.detail || `HTTP ${response.status}`;
+            const error = new Error(typeof detail === 'string' ? detail : 'Request failed');
+            error.status = response.status;
+            error.detail = detail;
+            throw error;
+        }
+        return body;
+    }
+
+    async function loadPoints() {
+        try {
+            const data = await pkgApi('/preupdate-points');
+            state.points = data.points || [];
+        } catch {
+            // Older cores without the pre-update API keep the panel empty.
+            state.points = [];
+        }
+    }
+
+    async function waitForPackageJob(jobId) {
+        if (!jobId) return null;
+        for (let attempt = 0; attempt < 60; attempt += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            try {
+                const job = await pkgApi(`/jobs/${encodeURIComponent(jobId)}`);
+                if (job && ['success', 'failed', 'cancelled'].includes(job.status)) return job;
+            } catch { /* keep polling until the budget runs out */ }
+        }
+        return null;
+    }
+
+    async function rollbackPoint(button) {
+        const pkg = button.dataset.pkg || '';
+        const point = button.dataset.point || '';
+        const version = button.dataset.version || '';
+        const ok = await confirmDialog(
+            'Rollback package',
+            `Restore ${pkg} to v${version || '?'} from this pre-update point? The service is stopped, the config/compose restored and started again. Package data is not touched.`,
+            'Rollback'
+        );
+        if (!ok) return;
+        notice('');
+        try {
+            const started = await pkgApi(`/${encodeURIComponent(pkg)}/preupdate-points/${encodeURIComponent(point)}/rollback`, { method: 'POST' });
+            const job = await waitForPackageJob(started?.job_id);
+            if (job && job.status === 'success') {
+                notice(`Rolled back ${pkg} — Package Center now shows v${version || '?'}.`, 'info');
+            } else {
+                notice(`Rollback did not complete: ${(job && job.error) || 'timeout — check the job status in Package Center.'}`, 'bad');
+            }
+        } catch (error) {
+            notice(error.detail || error.message || String(error), 'bad');
+        }
+        await loadPoints();
+        renderView();
+    }
 
     // ── formatting ─────────────────────────────────────────────────────────
     function fmtBytes(value) {
@@ -521,6 +585,7 @@ export async function render(container, ctx) {
         state.settings = settings;
         state.status = overview.status || null;
         state.fatal = '';
+        await loadPoints();
     }
 
     async function boot() {
@@ -663,6 +728,15 @@ export async function render(container, ctx) {
         const summary = state.overview?.summary || {};
         const targets = sortTargets(state.overview?.targets || [], state.targetSort);
         const recent = state.overview?.recent || [];
+        const points = state.points || [];
+        const pointRows = points.map((point) => `<tr>
+                <td><strong>${esc(point.package_name || point.pkg_id)}</strong></td>
+                <td>v${esc(String(point.version ?? '—'))}</td>
+                <td>${relTime(point.created_at)}</td>
+                <td class="actions"><div class="bm-row" style="justify-content:flex-end">
+                    <button class="bm-btn small danger" type="button" data-action="rollback-point" data-pkg="${esc(point.pkg_id)}" data-point="${esc(point.name)}" data-version="${esc(String(point.version ?? ''))}" data-testid="bm-rollback-${esc(point.pkg_id)}">Rollback…</button>
+                </div></td>
+            </tr>`).join('');
         const hasProblem = summary.recent_failures || summary.recent_skips;
         const readyText = hasProblem
             ? `${summary.recent_failures || 0} failed · ${summary.recent_skips || 0} skipped in recent runs.`
@@ -703,6 +777,15 @@ export async function render(container, ctx) {
                     <thead><tr>${sortTh('targets', 'backups', 'Backups')}${sortTh('targets', 'destination', 'Destination')}${sortTh('targets', 'protected', 'Protected')}${sortTh('targets', 'free', 'Free')}${sortTh('targets', 'status', 'Status')}</tr></thead>
                     <tbody>${targetRows}</tbody></table></div>`
                     : '<div class="bm-empty"><strong>No destinations yet</strong>Create a backup to start protecting data.</div>'}
+            </div>
+            <div class="bm-panel">
+                <div class="bm-toolbar">
+                    <div><h2>Pre-update points</h2><p class="bm-muted">Config/compose snapshots taken before every package update — up to 5 per package, oldest pruned. Rollback restores the selected point and restarts the service; package data is not touched.</p></div>
+                </div>
+                ${pointRows ? `<div class="bm-scroll"><table class="bm-table">
+                    <thead><tr><th>Package</th><th>Version</th><th>Created</th><th class="actions">Actions</th></tr></thead>
+                    <tbody>${pointRows}</tbody></table></div>`
+                    : '<div class="bm-empty"><strong>No pre-update points yet</strong>They appear automatically when a package is updated.</div>'}
             </div>
             <div class="bm-panel">
                 <h2>Recent activity</h2>
@@ -1143,6 +1226,7 @@ export async function render(container, ctx) {
                 return;
             }
             if (action === 'refresh') { await loadAll(); renderView(); return; }
+            if (action === 'rollback-point') { await rollbackPoint(button); return; }
             if (action === 'new-schedule') { state.form = { schedule: null }; setView('schedules'); return; }
             if (action === 'edit') {
                 const schedule = state.schedules.find((item) => item.id === scheduleId);
