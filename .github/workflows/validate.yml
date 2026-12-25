@@ -18,22 +18,37 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install cryptography pyyaml
-      - name: Run package service tests
         run: |
-          python -m unittest discover -s ethos-sticky-notes/tests -v
-          python -m unittest discover -s ethos-velvet/tests -v
-          python -m unittest discover -s ethos-torrent-engine/tests -v
+          pip install cryptography pyyaml
+          # ethos-editor's resolver unit tests need node; installed here so the
+          # full package-suite loop below runs before the ES-module check.
+          sudo apt-get update -qq && sudo apt-get install -y -qq nodejs
+      # Every package test suite must gate pushes to main (#213, audit #153 F1).
+      # Two styles per AGENTS.md "Tests": unittest style (imports unittest —
+      # all suites since #215) runs through discovery; the script-style
+      # ethos-vpn suite runs directly from its own directory, mirroring the
+      # dispatch in ethos-nas/scripts/qa-vm-run.sh run_packages_gate.
+      - name: Run all package test suites
+        run: |
+          rc=0
+          for d in */tests; do
+            pkg="${d%/*}"
+            if [ "$pkg" = "ethos-vpn" ]; then
+              echo "== $pkg/tests (script-style, direct run)"
+              (cd "$d" && python test_vpn.py) || rc=1
+            else
+              echo "== $pkg/tests (unittest discover)"
+              python -m unittest discover -s "$d" -v || rc=1
+            fi
+          done
+          exit $rc
       - name: Run repo-level tests (compat archives)
         run: python -m unittest discover -s tests -v
       - name: Validate signed repository
         run: python .github/scripts/validate_repo.py
       - name: Check native modules parse as ES modules
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq nodejs
           for f in */frontend/*.js; do
             echo "→ $f"
             node --input-type=module --check < "$f"
           done
-      - name: Run Code Editor package tests (resolver unit tests need node)
-        run: python -m unittest discover -s ethos-editor/tests -v
