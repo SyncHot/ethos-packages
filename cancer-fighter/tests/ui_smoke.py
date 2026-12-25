@@ -56,6 +56,11 @@ def main():
     httpd, port = serve()
     errors = []
     shot = os.path.join(tempfile.gettempdir(), "cancer-fighter-smoke.png")
+    # Per-level + theme screenshots (#267 AC1/AC3 evidence). Set CF_SHOTS_DIR to
+    # collect before/after art-direction captures; empty = single screenshot only.
+    shots_dir = os.environ.get("CF_SHOTS_DIR", "")
+    if shots_dir:
+        os.makedirs(shots_dir, exist_ok=True)
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch()
@@ -148,10 +153,20 @@ def main():
                 }""")
                 page.wait_for_timeout(350)
 
+            # Art-direction evidence (#267 AC1): capture each organ board after
+            # its transition settles (dolly + cross-fade are ~0.7 s).
+            def capture(level_tag):
+                if not shots_dir:
+                    return
+                page.wait_for_timeout(900)
+                page.screenshot(path=os.path.join(shots_dir, f"level-{level_tag}.png"))
+
+            capture("naczynia")  # level 0 is already loaded at this point
             for expected_index in (1, 2):
                 teleport_to_goal()
                 idx = page.evaluate("() => window.__franekGame.getRun().levelIndex")
                 assert idx == expected_index, f"goal should advance to level {expected_index}, got {idx}"
+                capture(page.evaluate("() => window.__franekGame.getRun().level.id"))
             teleport_to_goal()
             finished = page.evaluate("() => window.__franekGame.getRun().finished")
             assert finished, "reaching the last goal should finish the run"
@@ -164,6 +179,16 @@ def main():
             page.wait_for_timeout(400)
             board = page.evaluate("() => window.__franekGame.getBoard()")
             assert board["w"] >= 1000 and board["h"] >= 500, f"board should follow the resize: {board}"
+
+            # Theme reactivity (#267 AC3): the HUD must stay readable when EthOS
+            # flips to the dark theme — capture both variants on the same scene.
+            if shots_dir:
+                page.evaluate("() => window.__franekGame.getRun().levelIndex")  # no-op keepalive
+                page.screenshot(path=os.path.join(shots_dir, "hud-light.png"))
+                page.evaluate("() => document.documentElement.classList.add('dark')")
+                page.wait_for_timeout(250)
+                page.screenshot(path=os.path.join(shots_dir, "hud-dark.png"))
+                page.evaluate("() => document.documentElement.classList.remove('dark')")
 
             page.screenshot(path=shot)
             browser.close()

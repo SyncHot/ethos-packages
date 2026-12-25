@@ -4873,10 +4873,63 @@ var Ko = new ws();
 var th = new ws();
 var sh = new ws();
 var rh = new ws();
+var oh = class extends gn {
+  constructor(t2) {
+    super(), this.isPointsMaterial = true, this.type = "PointsMaterial", this.color = new pn(16777215), this.map = null, this.alphaMap = null, this.size = 1, this.sizeAttenuation = true, this.fog = true, this.setValues(t2);
+  }
+  copy(t2) {
+    return super.copy(t2), this.color.copy(t2.color), this.map = t2.map, this.alphaMap = t2.alphaMap, this.size = t2.size, this.sizeAttenuation = t2.sizeAttenuation, this.fog = t2.fog, this;
+  }
+};
 var hh = new vr();
 var lh = new br();
 var ch = new ur();
 var uh = new ws();
+var dh = class extends Yr {
+  constructor(t2 = new Wn(), e2 = new oh()) {
+    super(), this.isPoints = true, this.type = "Points", this.geometry = t2, this.material = e2, this.morphTargetDictionary = void 0, this.morphTargetInfluences = void 0, this.updateMorphTargets();
+  }
+  copy(t2, e2) {
+    return super.copy(t2, e2), this.material = Array.isArray(t2.material) ? t2.material.slice() : t2.material, this.geometry = t2.geometry, this;
+  }
+  raycast(t2, e2) {
+    const i2 = this.geometry, s2 = this.matrixWorld, r2 = t2.params.Points.threshold, n2 = i2.drawRange;
+    if (null === i2.boundingSphere && i2.computeBoundingSphere(), ch.copy(i2.boundingSphere), ch.applyMatrix4(s2), ch.radius += r2, false === t2.ray.intersectsSphere(ch)) return;
+    hh.copy(s2).invert(), lh.copy(t2.ray).applyMatrix4(hh);
+    const a2 = r2 / ((this.scale.x + this.scale.y + this.scale.z) / 3), o2 = a2 * a2, h2 = i2.index, l2 = i2.attributes.position;
+    if (null !== h2) {
+      for (let i3 = Math.max(0, n2.start), r3 = Math.min(h2.count, n2.start + n2.count); i3 < r3; i3++) {
+        const r4 = h2.getX(i3);
+        uh.fromBufferAttribute(l2, r4), ph(uh, r4, o2, s2, t2, e2, this);
+      }
+    } else {
+      for (let i3 = Math.max(0, n2.start), r3 = Math.min(l2.count, n2.start + n2.count); i3 < r3; i3++) uh.fromBufferAttribute(l2, i3), ph(uh, i3, o2, s2, t2, e2, this);
+    }
+  }
+  updateMorphTargets() {
+    const t2 = this.geometry.morphAttributes, e2 = Object.keys(t2);
+    if (e2.length > 0) {
+      const i2 = t2[e2[0]];
+      if (void 0 !== i2) {
+        this.morphTargetInfluences = [], this.morphTargetDictionary = {};
+        for (let t3 = 0, e3 = i2.length; t3 < e3; t3++) {
+          const e4 = i2[t3].name || String(t3);
+          this.morphTargetInfluences.push(0), this.morphTargetDictionary[e4] = t3;
+        }
+      }
+    }
+  }
+};
+function ph(t2, e2, i2, s2, r2, n2, a2) {
+  const o2 = lh.distanceSqToPoint(t2);
+  if (o2 < i2) {
+    const i3 = new ws();
+    lh.closestPointToPoint(t2, i3), i3.applyMatrix4(s2);
+    const h2 = r2.ray.origin.distanceTo(i3);
+    if (h2 < r2.near || h2 > r2.far) return;
+    n2.push({ distance: h2, distanceToRay: Math.sqrt(o2), point: i3, index: e2, face: null, faceIndex: null, barycoord: null, object: a2 });
+  }
+}
 var wh = class extends Es {
   constructor(t2, e2, i2 = 1014, s2, r2, n2, a2 = 1003, o2 = 1003, h2, l2 = 1026, c2 = 1) {
     if (l2 !== Ut && 1027 !== l2) throw new Error("DepthTexture format must be either THREE.DepthFormat or THREE.DepthStencilFormat");
@@ -6957,6 +7010,18 @@ var Dc = class extends Yr {
   toJSON(t2) {
     const e2 = super.toJSON(t2);
     return e2.object.color = this.color.getHex(), e2.object.intensity = this.intensity, e2;
+  }
+};
+var Uc = class extends Dc {
+  constructor(t2, e2, i2) {
+    super(t2, i2), this.isHemisphereLight = true, this.type = "HemisphereLight", this.position.copy(Yr.DEFAULT_UP), this.updateMatrix(), this.groundColor = new pn(e2);
+  }
+  copy(t2, e2) {
+    return super.copy(t2, e2), this.groundColor.copy(t2.groundColor), this;
+  }
+  toJSON(t2) {
+    const e2 = super.toJSON(t2);
+    return e2.object.groundColor = this.groundColor.getHex(), e2;
   }
 };
 var Wc = new vr();
@@ -10974,6 +11039,151 @@ var Ua = class {
   }
 };
 
+// src/effects3d.js
+var PARTICLE_POOL_SIZE = 256;
+var SHAKE_DECAY_PER_SEC = 2.4;
+var SHAKE_MAX_OFFSET = 15;
+var BURST_PRESETS = {
+  leukocyte: { color: "#dff1ff", count: 16, speed: 150, life: 0.5, rise: 55 },
+  stomp: { color: "#c084fc", count: 22, speed: 215, life: 0.55, rise: 30 },
+  attack: { color: "#a78bfa", count: 16, speed: 175, life: 0.5, rise: 30 },
+  powerup: { color: "#ffd93b", count: 24, speed: 235, life: 0.65, rise: 70 },
+  hurt: { color: "#ff5a5a", count: 18, speed: 195, life: 0.5, rise: 20 }
+};
+var BURST_KINDS = Object.keys(BURST_PRESETS);
+function hexToRgb(hex) {
+  const m2 = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
+  if (!m2) return [1, 1, 1];
+  const n2 = parseInt(m2[1], 16);
+  return [(n2 >> 16 & 255) / 255, (n2 >> 8 & 255) / 255, (n2 & 255) / 255];
+}
+function createParticlePool(size = PARTICLE_POOL_SIZE) {
+  return {
+    size,
+    cursor: 0,
+    px: new Float32Array(size),
+    py: new Float32Array(size),
+    vx: new Float32Array(size),
+    vy: new Float32Array(size),
+    r: new Float32Array(size),
+    g: new Float32Array(size),
+    b: new Float32Array(size),
+    life: new Float32Array(size),
+    maxLife: new Float32Array(size)
+  };
+}
+function spawnBurst(pool, x2, y2, preset, rand = Math.random) {
+  const [r2, g2, b2] = hexToRgb(preset.color);
+  const n2 = Math.min(preset.count | 0, pool.size);
+  for (let i2 = 0; i2 < n2; i2++) {
+    const idx = pool.cursor;
+    pool.cursor = (pool.cursor + 1) % pool.size;
+    const ang = rand() * Math.PI * 2;
+    const spd = preset.speed * (0.4 + 0.6 * rand());
+    pool.px[idx] = x2;
+    pool.py[idx] = y2;
+    pool.vx[idx] = Math.cos(ang) * spd;
+    pool.vy[idx] = Math.sin(ang) * spd + (preset.rise || 0) * (0.5 + rand());
+    const j2 = 0.85 + 0.3 * rand();
+    pool.r[idx] = Math.min(1, r2 * j2);
+    pool.g[idx] = Math.min(1, g2 * j2);
+    pool.b[idx] = Math.min(1, b2 * j2);
+    const life = preset.life * (0.7 + 0.6 * rand());
+    pool.life[idx] = life;
+    pool.maxLife[idx] = life;
+  }
+}
+function stepPool(pool, dt2, gravity = -260) {
+  let alive = 0;
+  for (let i2 = 0; i2 < pool.size; i2++) {
+    if (pool.life[i2] <= 0) continue;
+    pool.life[i2] -= dt2;
+    if (pool.life[i2] <= 0) {
+      pool.life[i2] = 0;
+      continue;
+    }
+    pool.vy[i2] += gravity * dt2;
+    pool.px[i2] += pool.vx[i2] * dt2;
+    pool.py[i2] += pool.vy[i2] * dt2;
+    alive++;
+  }
+  return alive;
+}
+function addTrauma(trauma, amount) {
+  return Math.min(1, Math.max(0, trauma) + amount);
+}
+function decayTrauma(trauma, dt2) {
+  return Math.max(0, trauma - SHAKE_DECAY_PER_SEC * Math.max(0, dt2));
+}
+function shakeOffset(trauma, elapsed) {
+  const t2 = Math.min(1, Math.max(0, trauma));
+  if (t2 <= 0) return { x: 0, y: 0 };
+  const s2 = t2 * t2;
+  return {
+    x: Math.sin(elapsed * 61.7) * SHAKE_MAX_OFFSET * s2,
+    y: Math.cos(elapsed * 53.3 + 2.1) * SHAKE_MAX_OFFSET * 0.7 * s2
+  };
+}
+function createEffects3D(scene) {
+  const pool = createParticlePool();
+  const positions = new Float32Array(pool.size * 3);
+  const colors = new Float32Array(pool.size * 3);
+  const geometry = new Wn();
+  geometry.setAttribute("position", new Nn(positions, 3));
+  geometry.setAttribute("color", new Nn(colors, 3));
+  const material = new oh({
+    size: 9,
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    blending: g,
+    sizeAttenuation: true
+  });
+  const points = new dh(geometry, material);
+  points.frustumCulled = false;
+  scene.add(points);
+  let trauma = 0;
+  const tint = new pn();
+  function burst(x2, y2, kind) {
+    const preset = BURST_PRESETS[kind] || BURST_PRESETS.attack;
+    spawnBurst(pool, x2, y2, preset);
+  }
+  function update(dt2, elapsed) {
+    trauma = decayTrauma(trauma, dt2);
+    stepPool(pool, dt2);
+    for (let i2 = 0; i2 < pool.size; i2++) {
+      const i3 = i2 * 3;
+      if (pool.life[i2] <= 0) {
+        colors[i3] = 0;
+        colors[i3 + 1] = 0;
+        colors[i3 + 2] = 0;
+        continue;
+      }
+      positions[i3] = pool.px[i2];
+      positions[i3 + 1] = pool.py[i2];
+      positions[i3 + 2] = 14;
+      const fade = Math.min(1, pool.life[i2] / Math.max(1e-3, pool.maxLife[i2]));
+      tint.setRGB(pool.r[i2] * fade, pool.g[i2] * fade, pool.b[i2] * fade);
+      colors[i3] = tint.r;
+      colors[i3 + 1] = tint.g;
+      colors[i3 + 2] = tint.b;
+    }
+    geometry.attributes.position.needsUpdate = true;
+    geometry.attributes.color.needsUpdate = true;
+  }
+  function offset(elapsed) {
+    return shakeOffset(trauma, elapsed);
+  }
+  function dispose() {
+    scene.remove(points);
+    geometry.dispose();
+    material.dispose();
+  }
+  return { burst, addTrauma(amount) {
+    trauma = addTrauma(trauma, amount);
+  }, update, offset, dispose };
+}
+
 // src/models3d.js
 var DEFEAT_SQUASH_TIME = 0.12;
 var DEFEAT_POOF_TIME = 0.3;
@@ -11346,8 +11556,8 @@ var DEFAULT_THEME = {
 };
 function heartbeat(t2) {
   const period = 0.92;
-  const ph = (t2 % period + period) % period;
-  const thump = (center, width, amp) => amp * Math.exp(-((ph - center) * (ph - center)) / (2 * width * width));
+  const ph2 = (t2 % period + period) % period;
+  const thump = (center, width, amp) => amp * Math.exp(-((ph2 - center) * (ph2 - center)) / (2 * width * width));
   return Math.min(1, thump(0.1, 0.05, 1) + thump(0.34, 0.065, 0.55));
 }
 var ORGAN_THEMES = {
@@ -11652,12 +11862,16 @@ function createRender3D(glCanvas) {
   }
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = l;
+  renderer.toneMapping = et;
+  renderer.toneMappingExposure = 1.15;
   const scene = new Sa();
   scene.background = new pn(BG_COLOR);
   scene.fog = new Ma(DEFAULT_THEME.fog.color, DEFAULT_THEME.fog.near, DEFAULT_THEME.fog.far);
   const camera = new pa(FOV_DEG, 1, 1, 6e3);
   const ambient = new tu(12571903, 0.55);
   scene.add(ambient);
+  const hemi = new Uc(12571903, 7035534, 0.4);
+  scene.add(hemi);
   const dirLight = new Kc(16777215, 1.5);
   dirLight.castShadow = true;
   dirLight.shadow.mapSize.set(1024, 1024);
@@ -11669,7 +11883,9 @@ function createRender3D(glCanvas) {
   const leukocyteMat = new Ql({
     color: "#ffffff",
     roughness: 0.35,
-    emissive: "#3a3a55"
+    emissive: "#8fb8ff",
+    // cool inner glow (#267) — pulsing in sync() below
+    emissiveIntensity: 0.6
   });
   const goalMat = new Ql({
     color: "#ffd93b",
@@ -11682,6 +11898,7 @@ function createRender3D(glCanvas) {
   const franekModel = createFranekModel();
   const franekMesh = franekModel.group;
   scene.add(franekMesh);
+  const fx3d = createEffects3D(scene);
   let levelGroup = null;
   let worldW = 0;
   let organWorld = null;
@@ -11702,6 +11919,10 @@ function createRender3D(glCanvas) {
   let hidden = false;
   let lost = false;
   let disposed = false;
+  let prevCollected = /* @__PURE__ */ new Set();
+  let prevPowerups = /* @__PURE__ */ new Set();
+  let prevHurtSeq = 0;
+  let camSmooth = null;
   function disposeGroup(group) {
     if (!group) return;
     group.traverse((obj) => {
@@ -11734,12 +11955,18 @@ function createRender3D(glCanvas) {
     scene.fog.far = currentTheme.fog.far;
     ambient.color.set(currentTheme.ambient.color);
     ambient.intensity = currentTheme.ambient.intensity;
+    hemi.color.set(currentTheme.ambient.color);
+    hemi.groundColor.set(currentTheme.platform.color);
+    hemi.intensity = currentTheme.ambient.intensity * 0.7;
     dirLight.color.set(currentTheme.sun.color);
     platformMat.color.set(currentTheme.platform.color);
     platformMat.roughness = currentTheme.platform.roughness;
     organWorld = createOrganWorld(level, currentTheme);
     levelGroup.add(organWorld.group);
     transitionT = 0;
+    camSmooth = null;
+    prevCollected = /* @__PURE__ */ new Set();
+    prevPowerups = /* @__PURE__ */ new Set();
     for (const p2 of level.platforms) {
       const mesh = new ea(new sa(p2.w, p2.h, 26), platformMat);
       mesh.position.set(p2.x + p2.w / 2, -(p2.y + p2.h / 2), 0);
@@ -11799,7 +12026,10 @@ function createRender3D(glCanvas) {
         model.group.visible = false;
         continue;
       }
-      if (enemyPrevAlive[i2] && !e2.alive) enemyDefeatAt[i2] = elapsed;
+      if (enemyPrevAlive[i2] && !e2.alive) {
+        enemyDefeatAt[i2] = elapsed;
+        fx3d.burst(e2.x, -e2.y, e2.lastDefeat === "stomp" ? "stomp" : "attack");
+      }
       enemyPrevAlive[i2] = !!e2.alive;
       let fx = null;
       if (!e2.alive && enemyDefeatAt[i2] >= 0) {
@@ -11814,6 +12044,10 @@ function createRender3D(glCanvas) {
       const mesh = leukocyteMeshes[i2];
       mesh.visible = !collected.has(i2);
       if (mesh.visible) mesh.position.y = mesh.userData.baseY + Math.sin(elapsed * 3 + i2) * 4;
+      if (!prevCollected.has(i2) && collected.has(i2)) {
+        fx3d.burst(mesh.position.x, mesh.position.y, "leukocyte");
+        prevCollected.add(i2);
+      }
     }
     for (let i2 = 0; i2 < powerupModels.length; i2++) {
       const model = powerupModels[i2];
@@ -11823,6 +12057,17 @@ function createRender3D(glCanvas) {
         mesh.position.y = mesh.userData.baseY + Math.sin(elapsed * 3 + i2 * 2) * 4;
         model.update(elapsed);
       }
+      if (!prevPowerups.has(i2) && collectedPowerups.has(i2)) {
+        fx3d.burst(mesh.position.x, mesh.position.y, "powerup");
+        prevPowerups.add(i2);
+      }
+    }
+    leukocyteMat.emissiveIntensity = 0.55 + 0.3 * Math.sin(elapsed * 4);
+    const hurtSeq = Number(state.hurtSeq) || 0;
+    if (hurtSeq !== prevHurtSeq) {
+      prevHurtSeq = hurtSeq;
+      fx3d.addTrauma(0.85);
+      fx3d.burst(franek.x, -franek.y, "hurt");
     }
     if (goalMesh) {
       const pulse = 1 + Math.sin(elapsed * 4) * 0.12;
@@ -11833,6 +12078,14 @@ function createRender3D(glCanvas) {
     const camY = Math.min(Math.max(0, franek.y - boardH / 2), Math.max(0, WORLD_H - boardH));
     const cx = camX + boardW / 2;
     const cy = camY + boardH / 2;
+    if (!camSmooth) camSmooth = { x: cx, y: cy };
+    else {
+      const k2 = 1 - Math.exp(-dt2 * 9);
+      camSmooth.x += (cx - camSmooth.x) * k2;
+      camSmooth.y += (cy - camSmooth.y) * k2;
+    }
+    fx3d.update(dt2, elapsed);
+    const shake = fx3d.offset(elapsed);
     if (organWorld) {
       organWorld.update(elapsed);
       organWorld.far.position.x = cx * PARALLAX_FAR;
@@ -11850,8 +12103,8 @@ function createRender3D(glCanvas) {
     const dist = fitDistance(boardH) * (1 + TRANSITION_DOLLY * (1 - eased));
     if (eased < 1) scene.background.lerpColors(bgFrom, bgTo, eased);
     else scene.background.copy(bgTo);
-    camera.position.set(cx, -cy, dist);
-    camera.lookAt(cx, -cy, 0);
+    camera.position.set(camSmooth.x + shake.x, -(camSmooth.y + shake.y), dist);
+    camera.lookAt(camSmooth.x, -camSmooth.y, 0);
     dirLight.position.set(cx + 160, -cy + 260, 340);
     dirLight.target.position.set(cx, -cy, 0);
     dirLight.target.updateMatrixWorld();
@@ -11900,6 +12153,7 @@ function createRender3D(glCanvas) {
       organWorld.dispose();
       organWorld = null;
     }
+    fx3d.dispose();
     disposeGroup(levelGroup);
     renderer.dispose();
   }
@@ -11949,6 +12203,9 @@ function createGame(canvas, opts = {}) {
   let flash = { t: 0, color: "255, 90, 90" };
   let particles = [];
   let toast = { t: 0, text: "" };
+  let hurtSeq = 0;
+  let fadeT = 0;
+  const FADE_DURATION = 0.5;
   function loadLevel(index) {
     levelIndex = index;
     level = getLevel(index);
@@ -11969,6 +12226,7 @@ function createGame(canvas, opts = {}) {
     deathTimer = 0;
     particles = [];
     toast = { t: 0, text: "" };
+    fadeT = FADE_DURATION;
     if (use3D()) r3d.setLevel(level, enemies);
   }
   loadLevel(0);
@@ -12113,6 +12371,7 @@ function createGame(canvas, opts = {}) {
       breakCombo(score);
       audio.play("hit");
       if (!isInvincible(powerups) && health.invuln <= 0 && takeDamage(health)) {
+        hurtSeq++;
         flash = { t: 0.3, color: "255, 90, 90" };
         if (isDead(health)) {
           setAnimation(franek, "death");
@@ -12137,6 +12396,7 @@ function createGame(canvas, opts = {}) {
   }
   function hurtFranek() {
     if (!takeDamage(health)) return;
+    hurtSeq++;
     setAnimation(franek, "damage");
     hurtTimer = 0.4;
     franek.vy = -400;
@@ -12157,7 +12417,9 @@ function createGame(canvas, opts = {}) {
         collectedPowerups,
         activeCheckpoint,
         elapsed,
-        dt: lastDt
+        dt: lastDt,
+        hurtSeq
+        // drives the shake/burst edge in render3d (#267)
       });
       r3d.render();
     } else {
@@ -12315,48 +12577,84 @@ function createGame(canvas, opts = {}) {
       ctx.restore();
     }
   }
+  function hudTheme() {
+    const dark = typeof document !== "undefined" && document.documentElement && document.documentElement.classList.contains("dark");
+    return dark ? { panel: "rgba(2, 6, 23, 0.62)", border: "rgba(148, 163, 184, 0.28)", text: "#e2e8f0" } : { panel: "rgba(248, 250, 252, 0.85)", border: "rgba(100, 116, 139, 0.35)", text: "#1f2430" };
+  }
+  function hudPill(x2, y2, w2, h2, t2) {
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") ctx.roundRect(x2, y2, w2, h2, 9);
+    else ctx.rect(x2, y2, w2, h2);
+    ctx.fillStyle = t2.panel;
+    ctx.fill();
+    ctx.strokeStyle = t2.border;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
   function drawHud() {
+    const t2 = hudTheme();
     ctx.save();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "600 18px system-ui, sans-serif";
     ctx.textBaseline = "top";
-    ctx.fillText(`Punkty: ${score.score}`, 16, 12);
+    const rows = [];
+    rows.push({ text: `Punkty: ${score.score}`, color: t2.text, font: "700 18px system-ui, sans-serif" });
     let hearts = "";
     for (let i2 = 0; i2 < MAX_HP; i2++) hearts += i2 < health.hp ? "\u2665" : "\u2661";
-    ctx.fillStyle = health.hp <= 1 ? "#ff6b6b" : "#ffffff";
-    ctx.fillText(hearts, 16, 36);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(`Leukocyty: ${collected.size}/${level.leukocytes.length}`, 16, 60);
+    rows.push({ text: hearts, color: health.hp <= 1 ? "#ff6b6b" : t2.text, font: "600 18px system-ui, sans-serif" });
+    rows.push({ text: `Leukocyty: ${collected.size}/${level.leukocytes.length}`, color: t2.text, font: "600 18px system-ui, sans-serif" });
     if (score.combo > 1) {
-      ctx.fillStyle = "#ffd93b";
-      ctx.fillText(`Combo \xD7${score.combo}!`, 16, 84);
+      rows.push({ text: `Combo \xD7${score.combo}!`, color: "#ffd93b", font: "700 18px system-ui, sans-serif" });
     }
-    let py = 84 + (score.combo > 1 ? 24 : 0);
     if (isInvincible(powerups)) {
-      ctx.fillStyle = "#6ec8ff";
-      ctx.fillText(`\u{1F6E1} tarcza ${Math.ceil(powerups.shield)}s`, 16, py);
-      py += 24;
+      rows.push({ text: `\u{1F6E1} tarcza ${Math.ceil(powerups.shield)}s`, color: "#6ec8ff", font: "600 18px system-ui, sans-serif" });
     }
     if (powerups.super > 0) {
-      ctx.fillStyle = "#ffd93b";
-      ctx.fillText(`\u2B50 super leukocyt \xD72 \xB7 ${Math.ceil(powerups.super)}s`, 16, py);
+      rows.push({ text: `\u2B50 super leukocyt \xD72 \xB7 ${Math.ceil(powerups.super)}s`, color: "#ffd93b", font: "600 18px system-ui, sans-serif" });
     }
+    const padX = 12;
+    const rowH = 24;
+    let panelW = 0;
+    for (const row of rows) {
+      ctx.font = row.font;
+      panelW = Math.max(panelW, ctx.measureText(row.text).width);
+    }
+    const panelX = 12;
+    const panelY = 10;
+    hudPill(panelX, panelY, panelW + padX * 2, rows.length * rowH + 12, t2);
+    let ry = panelY + 7;
+    for (const row of rows) {
+      ctx.font = row.font;
+      ctx.fillStyle = row.color;
+      ctx.fillText(row.text, panelX + padX, ry);
+      ry += rowH;
+    }
+    ctx.font = "600 15px system-ui, sans-serif";
+    const nameW = ctx.measureText(level.name).width;
+    hudPill(boardW / 2 - nameW / 2 - 12, 10, nameW + 24, 27, t2);
     ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-    ctx.fillText(level.name, boardW / 2, 12);
+    ctx.fillStyle = t2.text;
+    ctx.fillText(level.name, boardW / 2, 16);
+    ctx.textAlign = "left";
+    if (audio.isMuted()) {
+      ctx.textAlign = "right";
+      ctx.fillStyle = t2.text;
+      ctx.fillText("\u{1F507} (M)", boardW - 16, 12);
+      ctx.textAlign = "left";
+    }
     if (toast.t > 0) {
+      ctx.textAlign = "center";
       ctx.globalAlpha = Math.min(1, toast.t);
+      ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+      ctx.shadowBlur = 8;
       ctx.fillStyle = "#ffd93b";
       ctx.font = "700 28px system-ui, sans-serif";
       ctx.fillText(toast.text, boardW / 2, 60);
+      ctx.shadowBlur = 0;
       ctx.globalAlpha = 1;
-      ctx.font = "600 18px system-ui, sans-serif";
-    }
-    if (audio.isMuted()) {
-      ctx.textAlign = "right";
-      ctx.fillText("\u{1F507} (M)", boardW - 16, 12);
+      ctx.textAlign = "left";
     }
     if (finished) {
+      ctx.fillStyle = "rgba(2, 6, 23, 0.55)";
+      ctx.fillRect(0, 0, boardW, boardH);
       ctx.textAlign = "center";
       ctx.fillStyle = "#ffd93b";
       ctx.font = "700 34px system-ui, sans-serif";
@@ -12372,6 +12670,14 @@ function createGame(canvas, opts = {}) {
       ctx.fillStyle = `rgb(${flash.color})`;
       ctx.fillRect(0, 0, boardW, boardH);
       ctx.restore();
+    }
+    if (fadeT > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, fadeT / FADE_DURATION);
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, boardW, boardH);
+      ctx.restore();
+      fadeT = Math.max(0, fadeT - lastDt);
     }
   }
   function drawActionButton() {

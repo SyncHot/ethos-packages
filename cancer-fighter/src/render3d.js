@@ -20,6 +20,7 @@
 // module top level only defines pure helpers, so `node --test` can import it.
 
 import {
+  ACESFilmicToneMapping,
   AmbientLight,
   BoxGeometry,
   Color,
@@ -28,6 +29,7 @@ import {
   DirectionalLight,
   Fog,
   Group,
+  HemisphereLight,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -38,6 +40,7 @@ import {
   WebGLRenderer,
 } from "../vendor/three.module.min.js";
 import { WORLD_H } from "./levels.js";
+import { createEffects3D } from "./effects3d.js";
 import {
   DEFEAT_FX_DURATION,
   createFranekModel,
@@ -124,6 +127,11 @@ export function createRender3D(glCanvas) {
 
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
+  // Filmic tone mapping + a touch of exposure (#267): gives every organ theme a
+  // coherent graded look — highlights roll off instead of clipping, shadows keep
+  // colour — without post-processing passes (cheap enough for the smoke FPS).
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
 
   const scene = new Scene();
   scene.background = new Color(BG_COLOR);
@@ -131,9 +139,13 @@ export function createRender3D(glCanvas) {
 
   const camera = new PerspectiveCamera(FOV_DEG, 1, 1, 6000);
 
-  // Lights: soft ambient + one shadow-casting directional that follows the camera.
+  // Lights: soft ambient + hemisphere fill + one shadow-casting directional that
+  // follows the camera (#267 art direction: the hemi light tints each organ world
+  // from sky/ground colours, so platforms read with depth instead of flat fill).
   const ambient = new AmbientLight(0xbfd4ff, 0.55);
   scene.add(ambient);
+  const hemi = new HemisphereLight(0xbfd4ff, 0x6b5a8e, 0.4);
+  scene.add(hemi);
   const dirLight = new DirectionalLight(0xffffff, 1.5);
   dirLight.castShadow = true;
   dirLight.shadow.mapSize.set(1024, 1024);
@@ -147,7 +159,8 @@ export function createRender3D(glCanvas) {
   const leukocyteMat = new MeshStandardMaterial({
     color: "#ffffff",
     roughness: 0.35,
-    emissive: "#3a3a55",
+    emissive: "#8fb8ff", // cool inner glow (#267) — pulsing in sync() below
+    emissiveIntensity: 0.6,
   });
   const goalMat = new MeshStandardMaterial({
     color: "#ffd93b",
@@ -163,6 +176,10 @@ export function createRender3D(glCanvas) {
   const franekModel = createFranekModel();
   const franekMesh = franekModel.group;
   scene.add(franekMesh);
+
+  // Juice layer (#267): particle bursts + screen shake, fired from the state
+  // transitions detected in sync() — game logic stays untouched.
+  const fx3d = createEffects3D(scene);
 
   // Per-level object groups (rebuilt by setLevel).
   let levelGroup = null;
@@ -188,6 +205,14 @@ export function createRender3D(glCanvas) {
   let hidden = false;
   let lost = false;
   let disposed = false;
+  // Event-edge trackers for the effects layer (#267): previous collected sets and
+  // hurt counter let sync() fire a burst exactly once per transition.
+  let prevCollected = new Set();
+  let prevPowerups = new Set();
+  let prevHurtSeq = 0;
+  // Smoothed camera follow (#267): eases toward the clamped target instead of
+  // snapping, so runs and knockbacks read as weight; null = snap on next frame.
+  let camSmooth = null;
 
   function disposeGroup(group) {
     if (!group) return;
@@ -227,12 +252,20 @@ export function createRender3D(glCanvas) {
     scene.fog.far = currentTheme.fog.far;
     ambient.color.set(currentTheme.ambient.color);
     ambient.intensity = currentTheme.ambient.intensity;
+    // Hemisphere fill follows the theme too (#267): sky = ambient tint, ground =
+    // platform tint — each organ gets its own coloured bounce light.
+    hemi.color.set(currentTheme.ambient.color);
+    hemi.groundColor.set(currentTheme.platform.color);
+    hemi.intensity = currentTheme.ambient.intensity * 0.7;
     dirLight.color.set(currentTheme.sun.color);
     platformMat.color.set(currentTheme.platform.color);
     platformMat.roughness = currentTheme.platform.roughness;
     organWorld = createOrganWorld(level, currentTheme);
     levelGroup.add(organWorld.group);
     transitionT = 0; // start the load dolly (#265 AC: smooth transitions)
+    camSmooth = null; // snap the camera to the new board — no cross-level glide
+    prevCollected = new Set();
+    prevPowerups = new Set();
 
     // Platforms — solid boxes with depth; they cast and receive shadows.
     for (const p of level.platforms) {
@@ -299,7 +332,6 @@ export function createRender3D(glCanvas) {
     if (!levelGroup) return;
     const { franek, enemies, collected, collectedPowerups, activeCheckpoint, elapsed } = state;
     const dt = Number.isFinite(state.dt) && state.dt > 0 ? Math.min(state.dt, 0.1) : 0.016;
-
     franekMesh.position.set(franek.x, -franek.y, 0);
     franekModel.update(franek, dt); // 7-state animation, smoothed (#266)
 
@@ -311,7 +343,12 @@ export function createRender3D(glCanvas) {
         continue;
       }
       // Detect the alive→dead transition and start the squash/poof feedback.
-      if (enemyPrevAlive[i] && !e.alive) enemyDefeatAt[i] = elapsed;
+      if (enemyPrevAlive[i] && !e.alive) {
+        enemyDefeatAt[i] = elapsed;
+        // Juice (#267): stylized burst at the defeat spot — stomp reads heavier
+        // (more particles, warmer colour) than a plain action-button hit.
+        fx3d.burst(e.x, -e.y, e.lastDefeat === "stomp" ? "stomp" : "attack");
+      }
       enemyPrevAlive[i] = !!e.alive;
       let fx = null;
       if (!e.alive && enemyDefeatAt[i] >= 0) {
@@ -328,6 +365,11 @@ export function createRender3D(glCanvas) {
       const mesh = leukocyteMeshes[i];
       mesh.visible = !collected.has(i);
       if (mesh.visible) mesh.position.y = mesh.userData.baseY + Math.sin(elapsed * 3 + i) * 4;
+      // Pickup edge (#267): one sparkle burst per newly collected leukocyte.
+      if (!prevCollected.has(i) && collected.has(i)) {
+        fx3d.burst(mesh.position.x, mesh.position.y, "leukocyte");
+        prevCollected.add(i);
+      }
     }
     for (let i = 0; i < powerupModels.length; i++) {
       const model = powerupModels[i];
@@ -337,6 +379,24 @@ export function createRender3D(glCanvas) {
         mesh.position.y = mesh.userData.baseY + Math.sin(elapsed * 3 + i * 2) * 4;
         model.update(elapsed); // spin + glow pulse (#266)
       }
+      // Pickup edge (#267): golden burst where the power-up was.
+      if (!prevPowerups.has(i) && collectedPowerups.has(i)) {
+        fx3d.burst(mesh.position.x, mesh.position.y, "powerup");
+        prevPowerups.add(i);
+      }
+    }
+
+    // Leukocyte glow pulse (#267): the shared material breathes so pickups read
+    // as living cells even on the brightest organ theme.
+    leukocyteMat.emissiveIntensity = 0.55 + 0.3 * Math.sin(elapsed * 4);
+
+    // Hurt edge (#267): game.js bumps hurtSeq on every heart lost — shake the
+    // camera and spray red sparks at Franek (the 2D canvas adds the red flash).
+    const hurtSeq = Number(state.hurtSeq) || 0;
+    if (hurtSeq !== prevHurtSeq) {
+      prevHurtSeq = hurtSeq;
+      fx3d.addTrauma(0.85);
+      fx3d.burst(franek.x, -franek.y, "hurt");
     }
 
     if (goalMesh) {
@@ -345,11 +405,21 @@ export function createRender3D(glCanvas) {
       goalMesh.rotation.z = elapsed * 0.8;
     }
 
-    // Camera follows Franek with the same clamping as the 2D camera (game.js).
+    // Camera follows Franek with the same clamping as the 2D camera (game.js),
+    // eased toward the target (#267) plus the hurt shake offset on top.
     const camX = Math.min(Math.max(0, franek.x - boardW / 2), Math.max(0, worldW - boardW));
     const camY = Math.min(Math.max(0, franek.y - boardH / 2), Math.max(0, WORLD_H - boardH));
     const cx = camX + boardW / 2;
     const cy = camY + boardH / 2;
+    if (!camSmooth) camSmooth = { x: cx, y: cy };
+    else {
+      // Frame-rate independent exponential ease (~120 ms to close most of it).
+      const k = 1 - Math.exp(-dt * 9);
+      camSmooth.x += (cx - camSmooth.x) * k;
+      camSmooth.y += (cy - camSmooth.y) * k;
+    }
+    fx3d.update(dt, elapsed); // particles + trauma decay (#267)
+    const shake = fx3d.offset(elapsed);
 
     // Organ world animation + depth parallax (#265): landmarks drift/pulse on
     // their own, while the far/mid layers shift against the camera so they read
@@ -377,8 +447,8 @@ export function createRender3D(glCanvas) {
     const dist = fitDistance(boardH) * (1 + TRANSITION_DOLLY * (1 - eased));
     if (eased < 1) scene.background.lerpColors(bgFrom, bgTo, eased);
     else scene.background.copy(bgTo);
-    camera.position.set(cx, -cy, dist);
-    camera.lookAt(cx, -cy, 0);
+    camera.position.set(camSmooth.x + shake.x, -(camSmooth.y + shake.y), dist);
+    camera.lookAt(camSmooth.x, -camSmooth.y, 0);
 
     // Shadow light rides along with the view so shadows stay crisp near Franek.
     dirLight.position.set(cx + 160, -cy + 260, 340);
@@ -437,6 +507,7 @@ export function createRender3D(glCanvas) {
       organWorld.dispose(); // per-level landmark geometries + materials (#265)
       organWorld = null;
     }
+    fx3d.dispose(); // particle cloud (#267)
     disposeGroup(levelGroup);
     renderer.dispose();
   }

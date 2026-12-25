@@ -113,6 +113,9 @@ export function createGame(canvas, opts = {}) {
   let flash = { t: 0, color: "255, 90, 90" }; // full-screen hit feedback
   let particles = []; // {x, y, t, color} stomp/pickup poof rings
   let toast = { t: 0, text: "" }; // kid-friendly power-up label under the HUD
+  let hurtSeq = 0; // bumped on every heart lost — 3D shake/burst edge trigger (#267)
+  let fadeT = 0; // s remaining of the level-transition fade-in (#267)
+  const FADE_DURATION = 0.5;
 
   function loadLevel(index) {
     levelIndex = index;
@@ -134,6 +137,7 @@ export function createGame(canvas, opts = {}) {
     deathTimer = 0;
     particles = [];
     toast = { t: 0, text: "" };
+    fadeT = FADE_DURATION; // quick fade-in over the new board (#267)
     if (use3D()) r3d.setLevel(level, enemies);
   }
 
@@ -306,6 +310,7 @@ export function createGame(canvas, opts = {}) {
       breakCombo(score);
       audio.play("hit"); // a fall costs a heart too (#9)
       if (!isInvincible(powerups) && health.invuln <= 0 && takeDamage(health)) {
+        hurtSeq++; // a fall costs a heart — shake the 3D camera too (#267)
         flash = { t: 0.3, color: "255, 90, 90" };
         if (isDead(health)) {
           setAnimation(franek, "death");
@@ -339,6 +344,7 @@ export function createGame(canvas, opts = {}) {
   // Franek takes one heart of damage: knockback, damage anim, red flash.
   function hurtFranek() {
     if (!takeDamage(health)) return;
+    hurtSeq++; // edge for the 3D screen shake + spark burst (#267)
     setAnimation(franek, "damage");
     hurtTimer = 0.4;
     franek.vy = -400; // small knockback hop
@@ -365,6 +371,7 @@ export function createGame(canvas, opts = {}) {
         activeCheckpoint,
         elapsed,
         dt: lastDt,
+        hurtSeq, // drives the shake/burst edge in render3d (#267)
       });
       r3d.render();
     } else {
@@ -540,51 +547,105 @@ export function createGame(canvas, opts = {}) {
     }
   }
 
+  // HUD palette follows the EthOS light/dark theme (#267 AC3): glass pills keep
+  // every row readable on any organ scene, in both themes.
+  function hudTheme() {
+    const dark =
+      typeof document !== "undefined" &&
+      document.documentElement &&
+      document.documentElement.classList.contains("dark");
+    return dark
+      ? { panel: "rgba(2, 6, 23, 0.62)", border: "rgba(148, 163, 184, 0.28)", text: "#e2e8f0" }
+      : { panel: "rgba(248, 250, 252, 0.85)", border: "rgba(100, 116, 139, 0.35)", text: "#1f2430" };
+  }
+
+  function hudPill(x, y, w, h, t) {
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, 9);
+    else ctx.rect(x, y, w, h);
+    ctx.fillStyle = t.panel;
+    ctx.fill();
+    ctx.strokeStyle = t.border;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
   function drawHud() {
+    const t = hudTheme();
     ctx.save();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "600 18px system-ui, sans-serif";
     ctx.textBaseline = "top";
-    ctx.fillText(`Punkty: ${score.score}`, 16, 12);
+
+    // Left stats column — one glass panel behind Punkty / hearts / leukocytes /
+    // combo / power-up timers so contrast holds on bright and dark scenes alike.
+    const rows = [];
+    rows.push({ text: `Punkty: ${score.score}`, color: t.text, font: "700 18px system-ui, sans-serif" });
     // Hearts (#9) — Franek's remaining HP.
     let hearts = "";
     for (let i = 0; i < MAX_HP; i++) hearts += i < health.hp ? "♥" : "♡";
-    ctx.fillStyle = health.hp <= 1 ? "#ff6b6b" : "#ffffff";
-    ctx.fillText(hearts, 16, 36);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(`Leukocyty: ${collected.size}/${level.leukocytes.length}`, 16, 60);
+    rows.push({ text: hearts, color: health.hp <= 1 ? "#ff6b6b" : t.text, font: "600 18px system-ui, sans-serif" });
+    rows.push({ text: `Leukocyty: ${collected.size}/${level.leukocytes.length}`, color: t.text, font: "600 18px system-ui, sans-serif" });
     if (score.combo > 1) {
-      ctx.fillStyle = "#ffd93b";
-      ctx.fillText(`Combo ×${score.combo}!`, 16, 84);
+      rows.push({ text: `Combo ×${score.combo}!`, color: "#ffd93b", font: "700 18px system-ui, sans-serif" });
     }
     // Active power-up timers (#9).
-    let py = 84 + (score.combo > 1 ? 24 : 0);
     if (isInvincible(powerups)) {
-      ctx.fillStyle = "#6ec8ff";
-      ctx.fillText(`🛡 tarcza ${Math.ceil(powerups.shield)}s`, 16, py);
-      py += 24;
+      rows.push({ text: `🛡 tarcza ${Math.ceil(powerups.shield)}s`, color: "#6ec8ff", font: "600 18px system-ui, sans-serif" });
     }
     if (powerups.super > 0) {
-      ctx.fillStyle = "#ffd93b";
-      ctx.fillText(`⭐ super leukocyt ×2 · ${Math.ceil(powerups.super)}s`, 16, py);
+      rows.push({ text: `⭐ super leukocyt ×2 · ${Math.ceil(powerups.super)}s`, color: "#ffd93b", font: "600 18px system-ui, sans-serif" });
     }
+
+    const padX = 12;
+    const rowH = 24;
+    let panelW = 0;
+    for (const row of rows) {
+      ctx.font = row.font;
+      panelW = Math.max(panelW, ctx.measureText(row.text).width);
+    }
+    const panelX = 12;
+    const panelY = 10;
+    hudPill(panelX, panelY, panelW + padX * 2, rows.length * rowH + 12, t);
+    let ry = panelY + 7;
+    for (const row of rows) {
+      ctx.font = row.font;
+      ctx.fillStyle = row.color;
+      ctx.fillText(row.text, panelX + padX, ry);
+      ry += rowH;
+    }
+
+    // Level name — centred pill, same theme treatment (#267).
+    ctx.font = "600 15px system-ui, sans-serif";
+    const nameW = ctx.measureText(level.name).width;
+    hudPill(boardW / 2 - nameW / 2 - 12, 10, nameW + 24, 27, t);
     ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-    ctx.fillText(level.name, boardW / 2, 12);
+    ctx.fillStyle = t.text;
+    ctx.fillText(level.name, boardW / 2, 16);
+    ctx.textAlign = "left";
+
+    if (audio.isMuted()) { // mute indicator (#8) — toggled with the M key
+      ctx.textAlign = "right";
+      ctx.fillStyle = t.text;
+      ctx.fillText("🔇 (M)", boardW - 16, 12);
+      ctx.textAlign = "left";
+    }
     if (toast.t > 0) {
-      // Kid-friendly power-up label (#9).
+      // Kid-friendly power-up label (#9) — gold with a dark halo stays readable
+      // on both themes and every organ scene.
+      ctx.textAlign = "center";
       ctx.globalAlpha = Math.min(1, toast.t);
+      ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+      ctx.shadowBlur = 8;
       ctx.fillStyle = "#ffd93b";
       ctx.font = "700 28px system-ui, sans-serif";
       ctx.fillText(toast.text, boardW / 2, 60);
+      ctx.shadowBlur = 0;
       ctx.globalAlpha = 1;
-      ctx.font = "600 18px system-ui, sans-serif";
-    }
-    if (audio.isMuted()) { // mute indicator (#8) — toggled with the M key
-      ctx.textAlign = "right";
-      ctx.fillText("🔇 (M)", boardW - 16, 12);
+      ctx.textAlign = "left";
     }
     if (finished) {
+      // Dim the whole board behind the finish text so it reads on any scene.
+      ctx.fillStyle = "rgba(2, 6, 23, 0.55)";
+      ctx.fillRect(0, 0, boardW, boardH);
       ctx.textAlign = "center";
       ctx.fillStyle = "#ffd93b";
       ctx.font = "700 34px system-ui, sans-serif";
@@ -602,6 +663,17 @@ export function createGame(canvas, opts = {}) {
       ctx.fillStyle = `rgb(${flash.color})`;
       ctx.fillRect(0, 0, boardW, boardH);
       ctx.restore();
+    }
+
+    // Level transition fade (#267): a quick black fade-in over the freshly
+    // loaded board — the 3D dolly/cross-fade lands underneath it.
+    if (fadeT > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, fadeT / FADE_DURATION);
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, boardW, boardH);
+      ctx.restore();
+      fadeT = Math.max(0, fadeT - lastDt);
     }
   }
 
