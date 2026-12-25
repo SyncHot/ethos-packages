@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-25T15:21:04+00:00",
+  "generated_at": "2026-12-25T15:28:26+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -137,6 +137,28 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-antivirus/manifest.json",
       "manifest_sha256": "bb55cdcafa87972a59ecdff1c2df6e7d739ac23abc079ce61cceb8415007c35e",
       "size_bytes": 104856
+    },
+    {
+      "id": "ethos-backup-vault",
+      "name": "Backup Vault",
+      "version": "1.0.0",
+      "description": "Hyper Backup Vault equivalent: the receiver side for backups sent by another EthOS. Indexes the generations backup-manager delivered into a vault directory, quick-verifies their completeness and restores a chosen generation into a folder under /mnt or /media (merge or exact). Admin-only; no credentials, no transport of its own.",
+      "icon": "🗄️",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-backup-vault/icon.svg",
+      "category": "storage",
+      "author": "SyncHot",
+      "homepage": "https://github.com/SyncHot/ethos-packages",
+      "license": "MIT",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "venv",
+      "capabilities": [],
+      "system_requires": [],
+      "screenshots": [],
+      "changelog": "1.0.0: first release — vault directory index of backup generations (complete/incomplete/corrupt verdicts), quick verify against manifest totals, rsync restore (merge/exact) into /mnt|/media with scope + symlink protection, bounded sanitized operation history, native light/dark UI (ethos-packages#249).",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-backup-vault/manifest.json",
+      "manifest_sha256": "ac429003de56ed1c611b1d9815071836c527a476519b1d0e1756c56653e364b8",
+      "size_bytes": 62275
     },
     {
       "id": "ethos-books",

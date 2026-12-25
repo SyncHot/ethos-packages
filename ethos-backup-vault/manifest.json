@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "ethos-backup-vault",
+  "name": "Backup Vault",
+  "version": "1.0.0",
+  "description": "Hyper Backup Vault equivalent: the receiver side for backups sent by another EthOS. Indexes the generations backup-manager delivered into a vault directory, quick-verifies their completeness and restores a chosen generation into a folder under /mnt or /media (merge or exact). Admin-only; no credentials, no transport of its own.",
+  "icon": "🗄️",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-backup-vault/icon.svg",
+  "category": "storage",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.0.0",
+  "runtime": "venv",
+  "ui": {
+    "mode": "native",
+    "entry": "frontend/app.js",
+    "port": 8106
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8106,
+    "path": "/health"
+  },
+  "changelog": "1.0.0: first release — vault directory index of backup generations (complete/incomplete/corrupt verdicts), quick verify against manifest totals, rsync restore (merge/exact) into /mnt|/media with scope + symlink protection, bounded sanitized operation history, native light/dark UI (ethos-packages#249).",
+  "compose": null,
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-backup-vault/server/main.py",
+      "sha256": "cd1ace82c2ce4e7143fa5dfa45f3a0473e0357272073c8664341e243fec09eca",
+      "path": "server/main.py",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-backup-vault/frontend/app.js",
+      "sha256": "7543f8441c4999bd76d025ac2d0783e2878b8dd78125b5a57dc1446007c0c670",
+      "path": "frontend/app.js",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-backup-vault/icon.svg",
+      "sha256": "6ae4b3247979298344552db6c6caa9c38e6f6ece3e2d9854f2cde866a874eb40",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ],
+  "python": {
+    "entry": "server/main.py",
+    "port": 8106,
+    "requirements": [],
+    "requires_python": "3.14",
+    "wheels": []
+  }
+}
