@@ -48,6 +48,10 @@ MAX_BODY = 64 * 1024
 LOG_LIMIT = 200
 QUARANTINE_LIMIT = 500
 BATCH_SIZE = 100
+# clamav/clamav:1.5.5 closes the TCP connection after servicing a single
+# command, so a sequential multi-command connection truncates directory scans
+# after the first file (#274). Every file gets its own bounded reconnect loop.
+SCAN_ATTEMPTS = 3
 SCHEDULER_INTERVAL = 30
 VERSION = "2.1.0"
 
@@ -368,28 +372,62 @@ def _classify(host_file: str, reply: str) -> tuple[str, str]:
 
 
 def scan_files(files: list[tuple[str, str]]) -> tuple[list[dict], int, list[str]]:
-    """Scan files in batches over a single ClamD connection per batch."""
+    """Scan files over ClamD, reconnecting whenever the server drops us.
+
+    clamav/clamav:1.5.5 closes the connection after a single command, so the
+    old one-connection-per-batch loop silently truncated every directory scan
+    after the first file (#274). Each file now gets a bounded attempt loop:
+    an empty reply or broken pipe reconnects and retries; a file that still
+    fails is recorded as an error. Every collected file ends up counted in
+    ``clean``, ``infected`` or ``errors`` — truncation can never be silent.
+    """
     infected: list[dict] = []
     errors: list[str] = []
     clean = 0
-    for start in range(0, len(files), BATCH_SIZE):
-        batch = files[start:start + BATCH_SIZE]
-        try:
-            with socket.create_connection((CLAMD_HOST, CLAMD_PORT),
-                                          timeout=SCAN_TIMEOUT) as sock:
-                sock.settimeout(SCAN_TIMEOUT)
-                for host_file, container_file in batch:
-                    sock.sendall(b"zSCAN " + container_file.encode("utf-8") + b"\0")
-                    kind, detail = _classify(host_file, _read_reply(sock).strip())
-                    if kind == "clean":
-                        clean += 1
-                    elif kind == "infected":
-                        infected.append({"file": host_file, "signature": detail})
-                    else:
-                        errors.append(detail)
-        except OSError as exc:
-            errors.append(f"scanner unavailable: {exc}")
-            break
+    sock: socket.socket | None = None
+    try:
+        for host_file, container_file in files:
+            payload = b"zSCAN " + container_file.encode("utf-8") + b"\0"
+            reply = ""
+            last_error: Exception | None = None
+            for attempt in range(SCAN_ATTEMPTS):
+                try:
+                    if sock is None:
+                        sock = socket.create_connection(
+                            (CLAMD_HOST, CLAMD_PORT), timeout=SCAN_TIMEOUT)
+                        sock.settimeout(SCAN_TIMEOUT)
+                    sock.sendall(payload)
+                    reply = _read_reply(sock).strip()
+                    if not reply:
+                        raise ConnectionError("empty scanner reply")
+                    last_error = None
+                    break
+                except (OSError, RuntimeError) as exc:
+                    last_error = exc
+                    if sock is not None:
+                        try:
+                            sock.close()
+                        except OSError:
+                            pass
+                        sock = None
+            if last_error is not None:
+                errors.append(
+                    f"{host_file}: scanner unavailable after "
+                    f"{SCAN_ATTEMPTS} attempts: {last_error}")
+                continue
+            kind, detail = _classify(host_file, reply)
+            if kind == "clean":
+                clean += 1
+            elif kind == "infected":
+                infected.append({"file": host_file, "signature": detail})
+            else:
+                errors.append(detail)
+    finally:
+        if sock is not None:
+            try:
+                sock.close()
+            except OSError:
+                pass
     return infected, clean, errors
 
 
