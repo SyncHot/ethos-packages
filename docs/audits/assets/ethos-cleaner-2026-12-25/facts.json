@@ -1,0 +1,91 @@
+{
+ "steps": [
+  {
+   "step": "login",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "package-center-card",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "install-job",
+   "ok": true,
+   "detail": "already installed from a previous run"
+  },
+  {
+   "step": "open-window",
+   "ok": true,
+   "detail": "pill=Ready"
+  },
+  {
+   "step": "views-light",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "scan-folders",
+   "ok": true,
+   "detail": "22 rows"
+  },
+  {
+   "step": "scan-files",
+   "ok": true,
+   "detail": "25 rows"
+  },
+  {
+   "step": "views-dark",
+   "ok": true,
+   "detail": "dark=True"
+  },
+  {
+   "step": "confirm-dialog",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "cache-clean",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "error-card",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "window-maximize",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "window-close",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "uninstall",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "console_errors": [
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+ ],
+ "page_errors": [],
+ "boot_pill": "Ready",
+ "cleanup_categories": 3,
+ "scan_rows": 22,
+ "map_cells": 2,
+ "files_rows": 25,
+ "dark_class": true,
+ "dc_root_bg_dark": "rgb(8, 17, 29)",
+ "dc_root_bg_light": "rgb(238, 242, 247)",
+ "bulk_info": "1 selected \u00b7 29 MB",
+ "docker_callout": 0,
+ "error_retry_btn": 1
+}
