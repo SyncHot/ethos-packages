@@ -59,6 +59,10 @@ services:
     depends_on:
       - clamav
     restart: unless-stopped
+    # Stateful control plane: settings, scan logs, quarantine copies and
+    # schedules live in the antivirus-data volume. Give Docker an explicit
+    # grace period so in-flight writes finish before SIGKILL (#207).
+    stop_grace_period: 30s
     # Small Python control plane; it only walks trees and forwards to clamd.
     mem_limit: 256m
     cpus: 0.5

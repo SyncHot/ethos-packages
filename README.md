@@ -11,12 +11,12 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `backup-manager` 🔄 | 1.0.6 | native | Versioned backups for folders and Docker Compose projects. Dated hardlink snapshots, GFS retention, quick/deep verify, a restore wizard and optional… |
 | `domains` 🌐 | 1.2.5 | native | Reverse proxy with free, automatically renewed HTTPS certificates. Point your own domains at this NAS and forward them to any host and port - another… |
 | `download-manager` ⬇️ | 1.2.1 | native | HTTP, magnet and debrid downloads with a priority queue, categories, a daily schedule, bandwidth limits and RSS rules — in a native EthOS window. |
-| `ethos-antivirus` 🛡️ | 2.1.9 | native | ClamAV antivirus with a native EthOS window: full, custom and scheduled scans, quarantine copies, scan logs and configurable scan options. Read-only… |
+| `ethos-antivirus` 🛡️ | 2.1.10 | native | ClamAV antivirus with a native EthOS window: full, custom and scheduled scans, quarantine copies, scan logs and configurable scan options. Read-only… |
 | `ethos-books` 📚 | 2.0.3 | native | Read EPUB and PDF books and listen to audiobooks that already live on your NAS. Folders are browsed through the EthOS file API, so nothing is copied… |
 | `ethos-cleaner` 🧹 | 2.0.1 | native | Find what is eating your disk — folder sizes, biggest files, junk cleanup, EthOS caches and Docker leftovers — with recoverable deletes. |
 | `ethos-dlna` 📺 | 1.1.0 | window 49494 | DLNA/UPnP media server for your LAN — streams the NAS media library to TVs, receivers and phone apps that only speak DLNA. Runs Gerbera (pinned 3.3.0… |
 | `ethos-docker` 🐳 | 1.0.15 | native | Engine status, containers, images, volumes and Compose projects in one place: start, stop, restart, inspect logs, prune and install Docker Engine on… |
-| `ethos-download-engine` 📥 | 1.0.2 | engine | Streaming and direct downloads for the EthOS Download Manager: a private yt-dlp engine on loopback that resolves page/stream URLs (YouTube, HLS/DASH,… |
+| `ethos-download-engine` 📥 | 1.0.3 | engine | Streaming and direct downloads for the EthOS Download Manager: a private yt-dlp engine on loopback that resolves page/stream URLs (YouTube, HLS/DASH,… |
 | `ethos-editor` ⌨️ | 1.8.14 | native | A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split… |
 | `ethos-git` 🦊 | 1.0.4 | window 3005 | Self-hosted Git for your NAS: repositories, issues, pull requests, releases and a web editor, reachable on your LAN or through the Domains package. G… |
 | `ethos-git-diff` ⎇ | 1.0.8 | native | Side-by-side diff with partial (hunk and line) staging, commit box, pull/push and recent history for any Git repository on your shares. Opening a dif… |
@@ -24,7 +24,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `ethos-media-enhance` 🎯 | 1.0.5 | engine | Face-aware video thumbnails for Files: picks the frame with the largest face and crops around it instead of using a random shot. OpenCV runs in a pri… |
 | `ethos-monitor` 📈 | 1.0.3 | window 3091 | Watch the things a NAS is supposed to keep alive: web apps, routers, printers, cameras and other servers. Uptime Kuma pings HTTP, TCP, DNS and ICMP e… |
 | `ethos-music` 🎵 | 1.20.4 | native | Spotify-style player for your NAS: search and stream from YouTube, a downloaded library, playlists, likes, radio stations and podcasts, all shared wi… |
-| `ethos-music-engine` 🎵 | 1.2.2 | engine | YouTube search, streaming and downloads for the Music app and the EthOS Music Android app. yt-dlp runs in a private environment that only this packag… |
+| `ethos-music-engine` 🎵 | 1.2.3 | engine | YouTube search, streaming and downloads for the Music app and the EthOS Music Android app. yt-dlp runs in a private environment that only this packag… |
 | `ethos-photos` 📷 | 1.5.5 | native | Photos for your NAS: a timeline of every photo and video on your shares, albums, favourites, a private PIN-protected section and a full-screen viewer… |
 | `ethos-photos-ml` 👥 | 1.3.1 | engine | Face clustering and AI tag suggestions for the Photos app: groups photos of the same person so Photos can offer people albums, and proposes searchabl… |
 | `ethos-rss` 📰 | 1.0.4 | window 8085 | A news reader that lives on the NAS and keeps your feeds, read state and stars in one place instead of in a phone app's silo. FreshRSS fetches RSS/At… |

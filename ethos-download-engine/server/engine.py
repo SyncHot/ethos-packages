@@ -489,6 +489,17 @@ class Handler(BaseHTTPRequestHandler):
             print(f"POST {route} failed: {exc}", file=sys.stderr, flush=True)
             self._reply(500, {"error": str(exc)[:300]})
 
+    def log_request(self, code='-', size='-'):  # noqa: A002 — base-class signature
+        # Access-log noise reduction (#207): successful requests (2xx/3xx) are
+        # not mirrored to the supervisor's unified log; 4xx/5xx lines and the
+        # exception prints below still reach stderr for diagnostics.
+        try:
+            if int(code) < 400:
+                return
+        except (TypeError, ValueError):
+            pass
+        super().log_request(code, size)
+
     def log_message(self, format: str, *args) -> None:  # noqa: A002 — base-class signature
         # stdout/stderr is captured by the EthOS package supervisor into the
         # unified log as `pkg:ethos-download-engine`.
@@ -496,7 +507,17 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> int:
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError as exc:
+        # A busy port is an operator misconfiguration (ETHOS_PACKAGE_PORT set
+        # by hand, or a stale process), not a crash: exit with a readable
+        # message instead of a traceback the supervisor would restart-loop on (#207).
+        print(f"download engine cannot bind 127.0.0.1:{PORT}: {exc}. "
+              f"Another process holds this port — set ETHOS_PACKAGE_PORT to a "
+              f"free one (the core remaps busy ports automatically) and restart "
+              f"the package.", file=sys.stderr, flush=True)
+        return 2
     server.daemon_threads = True
     print(f"download engine listening on 127.0.0.1:{PORT} (yt-dlp "
           f"{YT_DLP_VERSION or '?'}, ffmpeg="

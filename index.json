@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-25T12:04:49+00:00",
+  "generated_at": "2026-12-25T12:11:44+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -113,7 +113,7 @@
     {
       "id": "ethos-antivirus",
       "name": "EthOS AntiVirus",
-      "version": "2.1.9",
+      "version": "2.1.10",
       "description": "ClamAV antivirus with a native EthOS window: full, custom and scheduled scans, quarantine copies, scan logs and configurable scan options. Read-only scans of /home, /mnt and /media; signatures update automatically.",
       "icon": "🛡️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-antivirus/icon.svg",
@@ -133,10 +133,10 @@
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-antivirus/screenshots/ethos-antivirus.png"
       ],
-      "changelog": "2.1.9: sortable table headers (#196) — the Detected threats, Quarantine, Scan log and Scheduled scans tables now sort client-side from their column headers (aria-sort, focus ring), matching the package-ui sorting standard; same header toggles direction, a new key sorts ascending. 2.1.8: window-width responsiveness (#173) — the compact shell layout now keys on the window width via a container query (@container av-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 2.1.7: ClamAV and the control plane are now resource-capped (memory, CPU and PID limits plus rotated logs), so a runaway scan is OOM-killed inside its own container instead of exhausting the NAS; details in the README. 2.1.6: the ClamAV image is pinned to 1.5.5 instead of the floating :stable tag, and the control-plane container reports a healthcheck. 2.1.5: scans report progress in the shared task panel instead of only the status line; requires EthOS 2.0. 2.1.4: Browse… in the scan target and schedule forms uses the EthOS folder picker, restricted to /home, /mnt and /media. 2.1.3: health/status report which shares are visible in the scanner container and the UI warns instead of failing scans silently. 2.1.2: fix scans failing with 'not visible in the scanner container' — the UI container now mounts /home, /mnt and /media read-only at /scan. 2.1.1: light and dark themes follow the EthOS appearance toggle. 2.1.0: Synology-style options — quarantine copies, whitelist/file-type/size filters, smart scan, scan log, scheduled scans, definition info and a persistent package data volume. 2.0.1: Package Center icon. 2.0.0: native EthOS window UI; package service bound to loopback and reached through an authenticated proxy. 1.0.1: clearer first-start status and longer scan timeout.",
+      "changelog": "2.1.10: jawny stop_grace_period (30 s) dla usługi ui — zapisy settings, scan logs, quarantine i schedules kończą się przed SIGKILL przy restarcie kontenera (#207). 2.1.9: sortable table headers (#196) — the Detected threats, Quarantine, Scan log and Scheduled scans tables now sort client-side from their column headers (aria-sort, focus ring), matching the package-ui sorting standard; same header toggles direction, a new key sorts ascending. 2.1.8: window-width responsiveness (#173) — the compact shell layout now keys on the window width via a container query (@container av-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 2.1.7: ClamAV and the control plane are now resource-capped (memory, CPU and PID limits plus rotated logs), so a runaway scan is OOM-killed inside its own container instead of exhausting the NAS; details in the README. 2.1.6: the ClamAV image is pinned to 1.5.5 instead of the floating :stable tag, and the control-plane container reports a healthcheck. 2.1.5: scans report progress in the shared task panel instead of only the status line; requires EthOS 2.0. 2.1.4: Browse… in the scan target and schedule forms uses the EthOS folder picker, restricted to /home, /mnt and /media. 2.1.3: health/status report which shares are visible in the scanner container and the UI warns instead of failing scans silently. 2.1.2: fix scans failing with 'not visible in the scanner container' — the UI container now mounts /home, /mnt and /media read-only at /scan. 2.1.1: light and dark themes follow the EthOS appearance toggle. 2.1.0: Synology-style options — quarantine copies, whitelist/file-type/size filters, smart scan, scan log, scheduled scans, definition info and a persistent package data volume. 2.0.1: Package Center icon. 2.0.0: native EthOS window UI; package service bound to loopback and reached through an authenticated proxy. 1.0.1: clearer first-start status and longer scan timeout.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-antivirus/manifest.json",
-      "manifest_sha256": "746b11af2831f22eebab6ee3175c9281cc849d84d328f670b2001b420de25155",
-      "size_bytes": 104612
+      "manifest_sha256": "bb55cdcafa87972a59ecdff1c2df6e7d739ac23abc079ce61cceb8415007c35e",
+      "size_bytes": 104856
     },
     {
       "id": "ethos-books",
@@ -239,7 +239,7 @@
     {
       "id": "ethos-download-engine",
       "name": "Download Engine",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "description": "Streaming and direct downloads for the EthOS Download Manager: a private yt-dlp engine on loopback that resolves page/stream URLs (YouTube, HLS/DASH, generic media) to direct URLs or delegates the download with live progress. Files land in directories the core validated; ffmpeg is used when present. The heavy extractor stays out of the core.",
       "icon": "📥",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/icon.svg",
@@ -253,10 +253,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.0.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w /resolve i /download (#139). 1.0.1: yt-dlp 2026.10.26 -> 2026.12.12 — keeps the download engine on the same extractor as Music Engine (#135). 1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
+      "changelog": "1.0.3: hardening startu silnika — czytelny komunikat zamiast tracebacku przy zajętym porcie (podpowiedź ETHOS_PACKAGE_PORT) oraz wyciszenie access-logu dla żądań sukcesu 2xx/3xx; błędy 4xx/5xx nadal trafiają do logu (#207). 1.0.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w /resolve i /download (#139). 1.0.1: yt-dlp 2026.10.26 -> 2026.12.12 — keeps the download engine on the same extractor as Music Engine (#135). 1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/manifest.json",
-      "manifest_sha256": "f66cf72fb79ff5af5c78c3768f0c06643e7ef722a6f1596f96454e3f3fba67bd",
-      "size_bytes": 20809
+      "manifest_sha256": "a49855b3791cbfdcbfe7d45cf17db0d9c4d83df1b56ac54da54d93fdeda57cb1",
+      "size_bytes": 21877
     },
     {
       "id": "ethos-editor",
@@ -451,7 +451,7 @@
     {
       "id": "ethos-music-engine",
       "name": "Music Engine",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "description": "YouTube search, streaming and downloads for the Music app and the EthOS Music Android app. yt-dlp runs in a private environment that only this package installs, offline from a pinned wheelhouse; EthOS talks to it locally and the core install stays lean. Install it once and Music works exactly as before.",
       "icon": "🎵",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music-engine/icon.svg",
@@ -465,10 +465,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.2.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w resolve/download (#138). 1.2.1: yt-dlp 2026.10.26 -> 2026.12.12 — fixes YouTube \"Sign in to confirm you are not a bot\" when clicking searched tracks in /music PWA (#134). 1.2.0: odtwarzanie z YouTube przestaje losowo padać — szersza rotacja klientów yt-dlp i automatyczny retry z losową kolejnością klientów, gdy YouTube zgłosi bot-check (#210). 1.1.0: pliki audio są mniejsze — 128 kbps AAC, format zawsze audio (nigdy wideo), a pobrania powyżej 60 MB są przepakowywane do 96 kbps. 1.0.1: requires EthOS 2.0. 1.0.0: first release. yt-dlp moves out of the EthOS core into this package, so Music keeps working while the core install no longer carries the extractor. Updates ship through Package Center.",
+      "changelog": "1.2.3: hardening startu silnika — czytelny komunikat zamiast tracebacku przy zajętym porcie (podpowiedź ETHOS_PACKAGE_PORT) oraz wyciszenie access-logu dla żądań sukcesu 2xx/3xx; błędy 4xx/5xx nadal trafiają do logu (#207). 1.2.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w resolve/download (#138). 1.2.1: yt-dlp 2026.10.26 -> 2026.12.12 — fixes YouTube \"Sign in to confirm you are not a bot\" when clicking searched tracks in /music PWA (#134). 1.2.0: odtwarzanie z YouTube przestaje losowo padać — szersza rotacja klientów yt-dlp i automatyczny retry z losową kolejnością klientów, gdy YouTube zgłosi bot-check (#210). 1.1.0: pliki audio są mniejsze — 128 kbps AAC, format zawsze audio (nigdy wideo), a pobrania powyżej 60 MB są przepakowywane do 96 kbps. 1.0.1: requires EthOS 2.0. 1.0.0: first release. yt-dlp moves out of the EthOS core into this package, so Music keeps working while the core install no longer carries the extractor. Updates ship through Package Center.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music-engine/manifest.json",
-      "manifest_sha256": "27df12064f5cdc43dd7f17eea0a05d0a975263f17dcbb6fef2deb7a0b0e4ecd8",
-      "size_bytes": 14895
+      "manifest_sha256": "ebdbaaa801e1e600c1c74425835c5dc65248fed9a6da5775c337cfb527d30de9",
+      "size_bytes": 15960
     },
     {
       "id": "ethos-photos",
