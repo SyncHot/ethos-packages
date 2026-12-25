@@ -3,7 +3,9 @@
 // ALL physics/collision logic untouched) with procedural models (#266):
 // platforms as boxes, Franek as an animated character model, tumours as
 // distinct animated creatures, leukocytes as white spheres, checkpoints as flag
-// poles and the goal as a pulsing torus.
+// poles and the goal as a pulsing torus. Each organ board gets its own world —
+// palette/fog/light mood, background landmarks and depth parallax (#265,
+// src/levels3d.js) — plus a smooth camera dolly when a level loads.
 //
 // Hard rules honoured here:
 // - Three.js is vendored locally (vendor/three.module.min.js + three.core.min.js,
@@ -24,12 +26,11 @@ import {
   ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
+  Fog,
   Group,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
-  PlaneGeometry,
   PCFSoftShadowMap,
   Scene,
   SphereGeometry,
@@ -43,10 +44,23 @@ import {
   createPowerupModel,
   createTumourModel,
 } from "./models3d.js";
+import {
+  DEFAULT_THEME,
+  TRANSITION_DURATION,
+  createOrganWorld,
+  getTheme,
+  transitionEase,
+} from "./levels3d.js";
 
 export const FOV_DEG = 50; // vertical field of view — framing matches the 2D board
 const BG_COLOR = "#0b1020"; // same dark board colour as the 2D renderer / CSS
-const BACKDROP_Z = -140; // decorative backdrop plane depth (parallax feel)
+// Depth parallax (#265): the camera translates with Franek, so shifting the two
+// organ-world layers against it makes far/mid landmarks slide slower/faster than
+// the play plane — layered depth without touching any collision geometry.
+const PARALLAX_FAR = 0.1;
+const PARALLAX_MID = 0.045;
+// Camera dolly-in on level load (#265): start this much farther, ease to fit.
+const TRANSITION_DOLLY = 0.25;
 
 export const WEBGL_FALLBACK_MESSAGE =
   "WebGL jest niedostępny w tej przeglądarce — Franek działa w trybie 2D.";
@@ -113,6 +127,7 @@ export function createRender3D(glCanvas) {
 
   const scene = new Scene();
   scene.background = new Color(BG_COLOR);
+  scene.fog = new Fog(DEFAULT_THEME.fog.color, DEFAULT_THEME.fog.near, DEFAULT_THEME.fog.far);
 
   const camera = new PerspectiveCamera(FOV_DEG, 1, 1, 6000);
 
@@ -152,6 +167,13 @@ export function createRender3D(glCanvas) {
   // Per-level object groups (rebuilt by setLevel).
   let levelGroup = null;
   let worldW = 0;
+  // Organ world + transition state (#265): the themed landmark layer, the active
+  // theme and the level-load dolly timer (advanced by sync's dt, no wall clock).
+  let organWorld = null;
+  let currentTheme = DEFAULT_THEME;
+  let transitionT = TRANSITION_DURATION; // settled on first frame
+  let bgFrom = new Color(BG_COLOR);
+  let bgTo = new Color(BG_COLOR);
   let leukocyteMeshes = [];
   let powerupModels = [];
   let enemyModels = [];
@@ -189,13 +211,28 @@ export function createRender3D(glCanvas) {
     goalMesh = null;
     lastActiveCheckpoint = -2;
 
-    // Decorative backdrop far behind the play plane (depth, not a white void).
-    const backdrop = new Mesh(
-      new PlaneGeometry(worldW + 6000, WORLD_H + 2400),
-      new MeshBasicMaterial({ color: "#111c3a" })
-    );
-    backdrop.position.set(worldW / 2, -WORLD_H / 2, BACKDROP_Z);
-    levelGroup.add(backdrop);
+    // Organ theme + world (#265): palette/fog/light mood per organ, themed
+    // landmark layer (naczynia rings + blood cells, serce chambers + valves,
+    // płuca bronchi + alveoli + bubbles) and its own tinted backdrop.
+    if (organWorld) {
+      levelGroup.remove(organWorld.group);
+      organWorld.dispose();
+      organWorld = null;
+    }
+    bgFrom.copy(scene.background);
+    currentTheme = getTheme(level.id);
+    bgTo.set(currentTheme.bg);
+    scene.fog.color.set(currentTheme.fog.color);
+    scene.fog.near = currentTheme.fog.near;
+    scene.fog.far = currentTheme.fog.far;
+    ambient.color.set(currentTheme.ambient.color);
+    ambient.intensity = currentTheme.ambient.intensity;
+    dirLight.color.set(currentTheme.sun.color);
+    platformMat.color.set(currentTheme.platform.color);
+    platformMat.roughness = currentTheme.platform.roughness;
+    organWorld = createOrganWorld(level, currentTheme);
+    levelGroup.add(organWorld.group);
+    transitionT = 0; // start the load dolly (#265 AC: smooth transitions)
 
     // Platforms — solid boxes with depth; they cast and receive shadows.
     for (const p of level.platforms) {
@@ -308,6 +345,24 @@ export function createRender3D(glCanvas) {
       goalMesh.rotation.z = elapsed * 0.8;
     }
 
+    // Camera follows Franek with the same clamping as the 2D camera (game.js).
+    const camX = Math.min(Math.max(0, franek.x - boardW / 2), Math.max(0, worldW - boardW));
+    const camY = Math.min(Math.max(0, franek.y - boardH / 2), Math.max(0, WORLD_H - boardH));
+    const cx = camX + boardW / 2;
+    const cy = camY + boardH / 2;
+
+    // Organ world animation + depth parallax (#265): landmarks drift/pulse on
+    // their own, while the far/mid layers shift against the camera so they read
+    // as depth behind the play plane.
+    if (organWorld) {
+      organWorld.update(elapsed);
+      organWorld.far.position.x = cx * PARALLAX_FAR;
+      organWorld.mid.position.x = cx * PARALLAX_MID;
+    }
+
+    // Heartbeat light modulation (#265): serce's theme pulses the sun intensity.
+    dirLight.intensity = currentTheme.sun.intensity * (1 + 0.35 * currentTheme.pulse(elapsed));
+
     if (activeCheckpoint !== lastActiveCheckpoint) {
       lastActiveCheckpoint = activeCheckpoint;
       checkpointFlags.forEach((flag, i) => {
@@ -315,12 +370,13 @@ export function createRender3D(glCanvas) {
       });
     }
 
-    // Camera follows Franek with the same clamping as the 2D camera (game.js).
-    const camX = Math.min(Math.max(0, franek.x - boardW / 2), Math.max(0, worldW - boardW));
-    const camY = Math.min(Math.max(0, franek.y - boardH / 2), Math.max(0, WORLD_H - boardH));
-    const cx = camX + boardW / 2;
-    const cy = camY + boardH / 2;
-    const dist = fitDistance(boardH);
+    // Level-load transition (#265): dolly in from farther away and cross-fade
+    // the background colour — smooth without touching any geometry.
+    transitionT += dt;
+    const eased = transitionEase(Math.min(1, transitionT / TRANSITION_DURATION));
+    const dist = fitDistance(boardH) * (1 + TRANSITION_DOLLY * (1 - eased));
+    if (eased < 1) scene.background.lerpColors(bgFrom, bgTo, eased);
+    else scene.background.copy(bgTo);
     camera.position.set(cx, -cy, dist);
     camera.lookAt(cx, -cy, 0);
 
@@ -377,6 +433,10 @@ export function createRender3D(glCanvas) {
     document.removeEventListener("visibilitychange", onVisibility);
     glCanvas.removeEventListener("webglcontextlost", onContextLost);
     glCanvas.removeEventListener("webglcontextrestored", onContextRestored);
+    if (organWorld) {
+      organWorld.dispose(); // per-level landmark geometries + materials (#265)
+      organWorld = null;
+    }
     disposeGroup(levelGroup);
     renderer.dispose();
   }

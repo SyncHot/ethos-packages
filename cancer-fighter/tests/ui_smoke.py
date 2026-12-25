@@ -136,6 +136,35 @@ def main():
             shield = page.evaluate("() => window.__franekGame.getRun().powerups.shield")
             assert shield > 0, f"tarcza pickup should raise the shield timer, got {shield}"
 
+            # Level traversal (#265): teleport Franek onto each level's goal and
+            # confirm the game advances 0 -> 1 -> 2 -> finished while the 3D scene
+            # rebuilds (organ worlds + transition dolly) without JS errors.
+            def teleport_to_goal():
+                page.evaluate("""() => {
+                    const g = window.__franekGame;
+                    const goal = g.getRun().level.goal;
+                    const f = g.getFranek();
+                    f.x = goal.x + goal.w / 2; f.y = goal.y + goal.h / 2; f.vx = 0; f.vy = 0;
+                }""")
+                page.wait_for_timeout(350)
+
+            for expected_index in (1, 2):
+                teleport_to_goal()
+                idx = page.evaluate("() => window.__franekGame.getRun().levelIndex")
+                assert idx == expected_index, f"goal should advance to level {expected_index}, got {idx}"
+            teleport_to_goal()
+            finished = page.evaluate("() => window.__franekGame.getRun().finished")
+            assert finished, "reaching the last goal should finish the run"
+            assert page.evaluate("() => window.__franekGame.is3D()"), \
+                "the WebGL renderer must stay active across level transitions"
+
+            # Resize (#265 AC3): the scene keeps its geometry at a new viewport
+            # size — the board follows the resize and nothing throws.
+            page.set_viewport_size({"width": 1280, "height": 720})
+            page.wait_for_timeout(400)
+            board = page.evaluate("() => window.__franekGame.getBoard()")
+            assert board["w"] >= 1000 and board["h"] >= 500, f"board should follow the resize: {board}"
+
             page.screenshot(path=shot)
             browser.close()
 
@@ -146,6 +175,7 @@ def main():
         print(
             f"UI OK — 3D active, moved {start['x']:.0f}->{moved['x']:.0f}, jump airborne={not air['onGround']}, "
             f"collected {score0}->{score1}, tumour defeated by attack, shield={shield:.1f}s, "
+            f"all 3 levels traversed to the finish, resize board={board['w']}x{board['h']}, "
             f"no JS errors (screenshot: {shot})"
         )
         return 0

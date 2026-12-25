@@ -4594,6 +4594,17 @@ var va = class {
     return t2.joints[e2.jointName];
   }
 };
+var Ma = class _Ma {
+  constructor(t2, e2 = 1, i2 = 1e3) {
+    this.isFog = true, this.name = "", this.color = new pn(t2), this.near = e2, this.far = i2;
+  }
+  clone() {
+    return new _Ma(this.color, this.near, this.far);
+  }
+  toJSON() {
+    return { type: "Fog", name: this.name, color: this.color.getHex(), near: this.near, far: this.far };
+  }
+};
 var Sa = class extends Yr {
   constructor() {
     super(), this.isScene = true, this.type = "Scene", this.background = null, this.environment = null, this.fog = null, this.backgroundBlurriness = 0, this.backgroundIntensity = 1, this.backgroundRotation = new Br(), this.environmentIntensity = 1, this.environmentRotation = new Br(), this.overrideMaterial = null, "undefined" != typeof __THREE_DEVTOOLS__ && __THREE_DEVTOOLS__.dispatchEvent(new CustomEvent("observe", { detail: this }));
@@ -11296,10 +11307,315 @@ function createPowerupModel(type) {
   return { group, update };
 }
 
+// src/levels3d.js
+var TRANSITION_DURATION = 0.7;
+function transitionEase(t2) {
+  const x2 = Math.min(1, Math.max(0, t2));
+  return 1 - Math.pow(1 - x2, 3);
+}
+function seedFrom(str) {
+  let h2 = 2166136261;
+  for (let i2 = 0; i2 < str.length; i2++) {
+    h2 ^= str.charCodeAt(i2);
+    h2 = Math.imul(h2, 16777619);
+  }
+  return h2 >>> 0;
+}
+function mulberry32(seed) {
+  let a2 = seed >>> 0;
+  return function() {
+    a2 = a2 + 1831565813 | 0;
+    let t2 = Math.imul(a2 ^ a2 >>> 15, 1 | a2);
+    t2 = t2 + Math.imul(t2 ^ t2 >>> 7, 61 | t2) ^ t2;
+    return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
+  };
+}
+var DEFAULT_THEME = {
+  id: "default",
+  name: "\u2014",
+  bg: "#0b1020",
+  farBg: "#111c3a",
+  fog: { color: "#111c3a", near: 520, far: 2900 },
+  ambient: { color: "#bfd4ff", intensity: 0.55 },
+  sun: { color: "#ffffff", intensity: 1.5 },
+  platform: { color: "#6b5a8e", roughness: 0.92 },
+  accent: "#8f6bb5",
+  pulse() {
+    return 0;
+  }
+};
+function heartbeat(t2) {
+  const period = 0.92;
+  const ph = (t2 % period + period) % period;
+  const thump = (center, width, amp) => amp * Math.exp(-((ph - center) * (ph - center)) / (2 * width * width));
+  return Math.min(1, thump(0.1, 0.05, 1) + thump(0.34, 0.065, 0.55));
+}
+var ORGAN_THEMES = {
+  // Naczynia — the inside of a blood vessel: warm crimson tube, drifting red
+  // blood cells, segmented vessel rings in the depth.
+  naczynia: {
+    id: "naczynia",
+    name: "Naczynia",
+    bg: "#2a070d",
+    farBg: "#1a040a",
+    fog: { color: "#3d0a14", near: 480, far: 2600 },
+    ambient: { color: "#ff9d8a", intensity: 0.5 },
+    sun: { color: "#ffb08a", intensity: 1.35 },
+    platform: { color: "#94404f", roughness: 0.9 },
+    accent: "#ff5a5a",
+    pulse() {
+      return 0;
+    }
+  },
+  // Serce — heart chambers: dark maroon muscle, valve rings pulsing open/closed
+  // with a lub-dub beat that also modulates the scene light.
+  serce: {
+    id: "serce",
+    name: "Serce",
+    bg: "#1c0616",
+    farBg: "#120310",
+    fog: { color: "#33091f", near: 480, far: 2600 },
+    ambient: { color: "#e08ab0", intensity: 0.45 },
+    sun: { color: "#ff6b81", intensity: 1.5 },
+    platform: { color: "#8a2f55", roughness: 0.85 },
+    accent: "#ff2d55",
+    pulse: heartbeat
+  },
+  // Płuca — airy lung tissue: cool teal haze, branching bronchi, grape-like
+  // alveoli clusters breathing and oxygen bubbles rising.
+  pluca: {
+    id: "pluca",
+    name: "P\u0142uca",
+    bg: "#0d2130",
+    farBg: "#081724",
+    fog: { color: "#16405a", near: 560, far: 3100 },
+    ambient: { color: "#bfe8ff", intensity: 0.65 },
+    sun: { color: "#dff3ff", intensity: 1.2 },
+    platform: { color: "#4f8fa3", roughness: 0.88 },
+    accent: "#ff9ec4",
+    pulse() {
+      return 0;
+    }
+  }
+};
+function getTheme(levelId) {
+  return ORGAN_THEMES[levelId] || DEFAULT_THEME;
+}
+function stdMat2(color, opts = {}) {
+  return new Ql({ color, roughness: 0.75, ...opts });
+}
+function addBackdrop(far, theme, worldW) {
+  const backdrop = new ea(
+    new El(worldW + 6e3, WORLD_H + 2400),
+    new fn({ color: theme.farBg })
+  );
+  backdrop.position.set(worldW / 2, -WORLD_H / 2, -900);
+  backdrop.name = "organ-backdrop";
+  far.add(backdrop);
+}
+function buildNaczynia(far, mid, worldW, rnd, updaters) {
+  const ringMat = stdMat2("#5a1220", { roughness: 0.95 });
+  for (let i2 = 0; i2 < 7; i2++) {
+    const ring = new ea(
+      new ql(540 + rnd() * 180, 44 + rnd() * 18, 10, 26),
+      ringMat
+    );
+    ring.position.set(
+      (i2 + 0.5) / 7 * worldW + (rnd() - 0.5) * 160,
+      -WORLD_H / 2 + (rnd() - 0.5) * 260,
+      -320 - rnd() * 280
+    );
+    ring.rotation.z = rnd() * Math.PI;
+    ring.name = `vessel-ring-${i2}`;
+    const base = ring.rotation.z;
+    const spin = (rnd() - 0.5) * 0.12;
+    updaters.push((elapsed) => {
+      ring.rotation.z = base + elapsed * spin;
+    });
+    far.add(ring);
+  }
+  const rbcMat = stdMat2("#e04a3a", { roughness: 0.5, emissive: "#5a0f08" });
+  const span = worldW + 500;
+  for (let i2 = 0; i2 < 14; i2++) {
+    const cell = new ea(new Ul(13, 14, 10), rbcMat);
+    cell.scale.set(1, 0.38, 1);
+    const baseX = rnd() * span;
+    const baseY = -120 - rnd() * (WORLD_H - 240);
+    const z2 = -70 - rnd() * 200;
+    const speed = 14 + rnd() * 22;
+    cell.position.set(baseX, baseY, z2);
+    cell.name = `rbc-${i2}`;
+    updaters.push((elapsed) => {
+      cell.position.x = ((baseX + elapsed * speed) % span + span) % span - 250;
+      cell.position.y = baseY + Math.sin(elapsed * 0.9 + i2) * 12;
+      cell.rotation.y = elapsed * 0.8 + i2;
+      cell.rotation.x = 0.35 + Math.sin(elapsed * 0.6 + i2 * 2) * 0.2;
+    });
+    mid.add(cell);
+  }
+}
+function buildSerce(far, mid, worldW, rnd, updaters) {
+  const chamberMat = stdMat2("#4a0f26", { roughness: 0.92 });
+  for (let i2 = 0; i2 < 4; i2++) {
+    const chamber = new ea(new Ul(250 + rnd() * 190, 20, 16), chamberMat);
+    chamber.position.set(
+      (i2 + 0.5) / 4 * worldW + (rnd() - 0.5) * 220,
+      -WORLD_H / 2 + (rnd() - 0.5) * 300,
+      -380 - rnd() * 260
+    );
+    chamber.scale.z = 0.55;
+    chamber.name = `chamber-${i2}`;
+    far.add(chamber);
+  }
+  const fiberMat = stdMat2("#61183a", { roughness: 0.9 });
+  for (let i2 = 0; i2 < 5; i2++) {
+    const fiber = new ea(new sa(420 + rnd() * 260, 26 + rnd() * 16, 20), fiberMat);
+    fiber.position.set(
+      (i2 + 0.5) / 5 * worldW + (rnd() - 0.5) * 180,
+      -140 - rnd() * (WORLD_H - 260),
+      -300 - rnd() * 220
+    );
+    fiber.rotation.z = (rnd() - 0.5) * 0.7;
+    fiber.name = `fiber-${i2}`;
+    far.add(fiber);
+  }
+  const valveMat = stdMat2("#c2405e", { roughness: 0.55, emissive: "#3d0a18" });
+  for (let i2 = 0; i2 < 3; i2++) {
+    const valve = new ea(new ql(92 + rnd() * 48, 15 + rnd() * 6, 10, 30), valveMat);
+    valve.position.set(
+      (i2 + 0.5) / 3 * worldW + (rnd() - 0.5) * 140,
+      i2 % 2 === 0 ? -WORLD_H + 90 + rnd() * 80 : -140 - rnd() * 90,
+      -90 - rnd() * 130
+    );
+    valve.name = `valve-${i2}`;
+    const phase = i2 * 0.31;
+    updaters.push((elapsed) => {
+      const beat = heartbeat(elapsed + phase);
+      const s2 = 1 + 0.16 * beat;
+      valve.scale.set(s2, s2, 1);
+      valveMat.emissiveIntensity = 0.35 + 0.95 * beat;
+    });
+    mid.add(valve);
+  }
+  const papillaryMat = stdMat2("#7c2444", { roughness: 0.8 });
+  for (let i2 = 0; i2 < 3; i2++) {
+    const muscle = new ea(new zh(16 + rnd() * 8, 52 + rnd() * 20, 8), papillaryMat);
+    muscle.position.set(
+      (i2 + 0.5) / 3 * worldW + (rnd() - 0.5) * 120,
+      -WORLD_H + 60 + rnd() * 60,
+      -60 - rnd() * 90
+    );
+    muscle.rotation.z = Math.PI + (rnd() - 0.5) * 0.4;
+    muscle.name = `papillary-${i2}`;
+    mid.add(muscle);
+  }
+}
+function buildPluca(far, mid, worldW, rnd, updaters) {
+  const bronchusMat = stdMat2("#d98aa0", { roughness: 0.8 });
+  function branch(x2, y2, z2, len, angle, depth) {
+    const seg = new ea(new Th(len * 0.055, len * 0.085, len, 8), bronchusMat);
+    seg.position.set(x2 + Math.sin(angle) * len / 2, y2 + Math.cos(angle) * len / 2, z2);
+    seg.rotation.z = -angle;
+    seg.name = `bronchus-${depth}`;
+    far.add(seg);
+    if (depth <= 0) return;
+    const spread = 0.42 + rnd() * 0.3;
+    branch(x2 + Math.sin(angle) * len, y2 + Math.cos(angle) * len, z2, len * 0.62, angle - spread, depth - 1);
+    branch(x2 + Math.sin(angle) * len, y2 + Math.cos(angle) * len, z2, len * 0.62, angle + spread, depth - 1);
+  }
+  for (let i2 = 0; i2 < 3; i2++) {
+    branch(
+      (i2 + 0.5) / 3 * worldW + (rnd() - 0.5) * 160,
+      -WORLD_H + 40,
+      -330 - rnd() * 120,
+      300 + rnd() * 90,
+      (rnd() - 0.5) * 0.3,
+      3
+    );
+  }
+  const alveolusMat = stdMat2("#ff9ec4", { roughness: 0.55, emissive: "#4a1025" });
+  for (let c2 = 0; c2 < 6; c2++) {
+    const cluster = new xa();
+    cluster.name = `alveoli-${c2}`;
+    const cx = (c2 + 0.5) / 6 * worldW + (rnd() - 0.5) * 140;
+    const cy = -220 - rnd() * 380;
+    const cz = -90 - rnd() * 190;
+    const n2 = 6 + Math.floor(rnd() * 4);
+    for (let i2 = 0; i2 < n2; i2++) {
+      const sac = new ea(new Ul(10 + rnd() * 10, 12, 10), alveolusMat);
+      const a2 = i2 / n2 * Math.PI * 2;
+      sac.position.set(Math.cos(a2) * 16, Math.sin(a2) * 16, (rnd() - 0.5) * 14);
+      cluster.add(sac);
+    }
+    cluster.position.set(cx, cy, cz);
+    const phase = rnd() * Math.PI * 2;
+    updaters.push((elapsed) => {
+      const s2 = 1 + 0.06 * Math.sin(elapsed * 1.3 + phase);
+      cluster.scale.set(s2, s2, s2);
+    });
+    mid.add(cluster);
+  }
+  const bubbleMat = stdMat2("#bfe9ff", {
+    roughness: 0.2,
+    emissive: "#1a3a4a",
+    transparent: true,
+    opacity: 0.55
+  });
+  for (let i2 = 0; i2 < 16; i2++) {
+    const bubble = new ea(new Ul(4 + rnd() * 5, 10, 8), bubbleMat);
+    const baseX = rnd() * worldW;
+    const offset = rnd() * 800;
+    const speed = 26 + rnd() * 30;
+    bubble.position.set(baseX, -760, -50 - rnd() * 190);
+    bubble.name = `bubble-${i2}`;
+    updaters.push((elapsed) => {
+      bubble.position.y = -760 + ((elapsed * speed + offset) % 800 + 800) % 800;
+      bubble.position.x = baseX + Math.sin(elapsed * 0.7 + i2) * 14;
+    });
+    mid.add(bubble);
+  }
+}
+function createOrganWorld(level, theme = getTheme(level && level.id)) {
+  const group = new xa();
+  group.name = "organ-world";
+  const far = new xa();
+  far.name = "organ-far";
+  const mid = new xa();
+  mid.name = "organ-mid";
+  group.add(far, mid);
+  const worldW = level && level.worldW || 2400;
+  const rnd = mulberry32(seedFrom(theme.id));
+  const updaters = [];
+  addBackdrop(far, theme, worldW);
+  if (theme.id === "naczynia") buildNaczynia(far, mid, worldW, rnd, updaters);
+  else if (theme.id === "serce") buildSerce(far, mid, worldW, rnd, updaters);
+  else if (theme.id === "pluca") buildPluca(far, mid, worldW, rnd, updaters);
+  return {
+    group,
+    far,
+    mid,
+    update(elapsed) {
+      const t2 = Number.isFinite(elapsed) ? elapsed : 0;
+      for (let i2 = 0; i2 < updaters.length; i2++) updaters[i2](t2);
+    },
+    dispose() {
+      group.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m2) => m2.dispose());
+          else obj.material.dispose();
+        }
+      });
+    }
+  };
+}
+
 // src/render3d.js
 var FOV_DEG = 50;
 var BG_COLOR = "#0b1020";
-var BACKDROP_Z = -140;
+var PARALLAX_FAR = 0.1;
+var PARALLAX_MID = 0.045;
+var TRANSITION_DOLLY = 0.25;
 var WEBGL_FALLBACK_MESSAGE = "WebGL jest niedost\u0119pny w tej przegl\u0105darce \u2014 Franek dzia\u0142a w trybie 2D.";
 var CONTEXT_LOST_MESSAGE = "Utracono kontekst WebGL \u2014 gra wstrzymana do momentu przywr\xF3cenia\u2026";
 function fitDistance(boardH, fovDeg = FOV_DEG) {
@@ -11338,6 +11654,7 @@ function createRender3D(glCanvas) {
   renderer.shadowMap.type = l;
   const scene = new Sa();
   scene.background = new pn(BG_COLOR);
+  scene.fog = new Ma(DEFAULT_THEME.fog.color, DEFAULT_THEME.fog.near, DEFAULT_THEME.fog.far);
   const camera = new pa(FOV_DEG, 1, 1, 6e3);
   const ambient = new tu(12571903, 0.55);
   scene.add(ambient);
@@ -11367,6 +11684,11 @@ function createRender3D(glCanvas) {
   scene.add(franekMesh);
   let levelGroup = null;
   let worldW = 0;
+  let organWorld = null;
+  let currentTheme = DEFAULT_THEME;
+  let transitionT = TRANSITION_DURATION;
+  let bgFrom = new pn(BG_COLOR);
+  let bgTo = new pn(BG_COLOR);
   let leukocyteMeshes = [];
   let powerupModels = [];
   let enemyModels = [];
@@ -11399,12 +11721,25 @@ function createRender3D(glCanvas) {
     checkpointFlags = [];
     goalMesh = null;
     lastActiveCheckpoint = -2;
-    const backdrop = new ea(
-      new El(worldW + 6e3, WORLD_H + 2400),
-      new fn({ color: "#111c3a" })
-    );
-    backdrop.position.set(worldW / 2, -WORLD_H / 2, BACKDROP_Z);
-    levelGroup.add(backdrop);
+    if (organWorld) {
+      levelGroup.remove(organWorld.group);
+      organWorld.dispose();
+      organWorld = null;
+    }
+    bgFrom.copy(scene.background);
+    currentTheme = getTheme(level.id);
+    bgTo.set(currentTheme.bg);
+    scene.fog.color.set(currentTheme.fog.color);
+    scene.fog.near = currentTheme.fog.near;
+    scene.fog.far = currentTheme.fog.far;
+    ambient.color.set(currentTheme.ambient.color);
+    ambient.intensity = currentTheme.ambient.intensity;
+    dirLight.color.set(currentTheme.sun.color);
+    platformMat.color.set(currentTheme.platform.color);
+    platformMat.roughness = currentTheme.platform.roughness;
+    organWorld = createOrganWorld(level, currentTheme);
+    levelGroup.add(organWorld.group);
+    transitionT = 0;
     for (const p2 of level.platforms) {
       const mesh = new ea(new sa(p2.w, p2.h, 26), platformMat);
       mesh.position.set(p2.x + p2.w / 2, -(p2.y + p2.h / 2), 0);
@@ -11494,17 +11829,27 @@ function createRender3D(glCanvas) {
       goalMesh.scale.set(pulse, pulse, 1);
       goalMesh.rotation.z = elapsed * 0.8;
     }
+    const camX = Math.min(Math.max(0, franek.x - boardW / 2), Math.max(0, worldW - boardW));
+    const camY = Math.min(Math.max(0, franek.y - boardH / 2), Math.max(0, WORLD_H - boardH));
+    const cx = camX + boardW / 2;
+    const cy = camY + boardH / 2;
+    if (organWorld) {
+      organWorld.update(elapsed);
+      organWorld.far.position.x = cx * PARALLAX_FAR;
+      organWorld.mid.position.x = cx * PARALLAX_MID;
+    }
+    dirLight.intensity = currentTheme.sun.intensity * (1 + 0.35 * currentTheme.pulse(elapsed));
     if (activeCheckpoint !== lastActiveCheckpoint) {
       lastActiveCheckpoint = activeCheckpoint;
       checkpointFlags.forEach((flag, i2) => {
         flag.material = i2 <= activeCheckpoint ? flagActiveMat : flagIdleMat;
       });
     }
-    const camX = Math.min(Math.max(0, franek.x - boardW / 2), Math.max(0, worldW - boardW));
-    const camY = Math.min(Math.max(0, franek.y - boardH / 2), Math.max(0, WORLD_H - boardH));
-    const cx = camX + boardW / 2;
-    const cy = camY + boardH / 2;
-    const dist = fitDistance(boardH);
+    transitionT += dt2;
+    const eased = transitionEase(Math.min(1, transitionT / TRANSITION_DURATION));
+    const dist = fitDistance(boardH) * (1 + TRANSITION_DOLLY * (1 - eased));
+    if (eased < 1) scene.background.lerpColors(bgFrom, bgTo, eased);
+    else scene.background.copy(bgTo);
     camera.position.set(cx, -cy, dist);
     camera.lookAt(cx, -cy, 0);
     dirLight.position.set(cx + 160, -cy + 260, 340);
@@ -11551,6 +11896,10 @@ function createRender3D(glCanvas) {
     document.removeEventListener("visibilitychange", onVisibility);
     glCanvas.removeEventListener("webglcontextlost", onContextLost);
     glCanvas.removeEventListener("webglcontextrestored", onContextRestored);
+    if (organWorld) {
+      organWorld.dispose();
+      organWorld = null;
+    }
     disposeGroup(levelGroup);
     renderer.dispose();
   }
