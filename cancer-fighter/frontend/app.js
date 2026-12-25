@@ -550,6 +550,9 @@ var LEVELS = [
 function getLevel(index) {
   return LEVELS[index] || null;
 }
+function levelCount() {
+  return LEVELS.length;
+}
 function nextLevelIndex(index) {
   return index + 1 < LEVELS.length ? index + 1 : null;
 }
@@ -12160,6 +12163,540 @@ function createRender3D(glCanvas) {
   return { ok: true, setLevel, sync, render: render2, resize, dispose };
 }
 
+// src/story.js
+var STORY_VERSION = 2;
+var INTRO = {
+  id: "intro",
+  title: "Obudzenie si\u0119 w ciele",
+  goal: "Poznaj Iskr\u0119 i dowiedz si\u0119, gdzie zabrak\u0142o iskier Serca Cia\u0142a.",
+  dialogue: [
+    { speaker: "Narrator", text: "Franek zasn\u0105\u0142 w \u0142\xF3\u017Cku, a obudzi\u0142 si\u0119 w ciep\u0142ym, \u015Bwietlistym kraju o nazwie Obrona \u2014 w \u015Brodku w\u0142asnego cia\u0142a." },
+    { speaker: "Iskra", text: "O, wreszcie si\u0119 budzisz! Jestem Iskra, m\u0142oda czerwona krwinka. Zgubi\u0142a swoj\u0105 dru\u017Cyn\u0119 w ciemno\u015Bci i od tamtej pory boj\u0119 si\u0119 ruszy\u0107 st\u0105d." },
+    { speaker: "Franek", text: "Gdzie ja jestem? A twoja dru\u017Cyna \u2014 czy jej gdzie\u015B tam czeka\u0107?" },
+    { speaker: "Iskra", text: "Nie mog\u0119 teraz my\u015Ble\u0107 o sobie. Serce Cia\u0142a zgubi\u0142o trzy iskry \u2014 bez nich Stra\u017Cnicy organ\xF3w s\u0142abn\u0105, a Cie\u0144 rozlewa coraz g\u0119stsz\u0105 ciemno\u015B\u0107." },
+    { speaker: "Franek", text: "To znaczy, \u017Ce jestem chory? Ale ja chc\u0119 wr\xF3ci\u0107 do mamy i taty!" },
+    { speaker: "Iskra", text: "Wracisz \u2014 ale nie mog\u0119 ci\u0119 zostawi\u0107 samej w tej ciemno\u015Bci\u2026 czyli: ty nie zostawiasz mnie. Idziemy razem i odzyskujemy iskry." },
+    { speaker: "Narrator", text: "Odwaga nie znika strachu \u2014 odwaga idzie mimo strachu. Franek i Iskra ruszaj\u0105 w stron\u0119 rzeki naczy\u0144." }
+  ]
+};
+var CHAPTERS = [
+  {
+    id: "naczynia",
+    order: 1,
+    title: "Rzeka, Kt\xF3ra Nie P\u0142ynie",
+    organ: "naczynia",
+    goal: "Odblokuj zator w rzece naczy\u0144 i odzyskaj pierwsz\u0105 iskr\u0119 z dnem rzeki.",
+    stages: [
+      { id: "nurt", title: "Wyp\u0142y\u0144 nurtem rzeki", hint: "Trzymaj si\u0119 pr\u0105du \u2014 nurt niesie do przodu, skacz\u0105c mi\u0119dzy brzegami." },
+      { id: "zator", title: "Odblokuj zator", hint: "Gliniasty Zator trzyma wod\u0119. Rozkruszaj go odwa\u017Cnym krokiem po kroku." },
+      { id: "iskra-naczynia", title: "Odzyskaj pierwsz\u0105 iskr\u0119", hint: "Pierwsza iskra \u015Bwieci na dnie rzeki \u2014 si\u0119gnij po ni\u0105." }
+    ],
+    dialogue: [
+      { speaker: "Iskra", text: "To rzeka naczy\u0144 krwiono\u015Bnych \u2014 drogi, kt\xF3rymi krew niesie tlen do ka\u017Cdego zak\u0105tka cia\u0142a." },
+      { speaker: "Franek", text: "Woda stoi! Ca\u0142a rzeka jak zamarzni\u0119ta, a na \u015Brodku siedzi ogromny gliniasty potw\xF3r." },
+      { speaker: "Iskra", text: "To Zator. Ale pami\u0119taj: Cie\u0144 \u017Cywi si\u0119 strachem, nie z\u0142o\u015Bci\u0105. Im bardziej si\u0119 boisz, tym wi\u0119ksz\u0105 si\u0142\u0119 ma Cie\u0144." },
+      { speaker: "Franek", text: "Boj\u0119 si\u0119. Ale nie jestem zlany \u2014 po prostu trz\u0119s\u0105 mi si\u0119 kolana." },
+      { speaker: "Iskra", text: "Dobra odpowied\u017A! Nie walcz ze strachem z\u0142o\u015Bci\u0105. Oddychaj, sta\u0144 prosto i id\u017A krok po kroku. Ze mn\u0105." },
+      { speaker: "Narrator", text: "Franek i Iskra rozkruszaj\u0105 Zator razem. Rzeka zaczyna p\u0142yn\u0105\u0107, a na jej dnie zapala si\u0119 pierwsza iskra." }
+    ],
+    boss: {
+      name: "Zator",
+      description: "Gliniasty potw\xF3r z bloku mu\u0142u, kt\xF3ry zablokowa\u0142 rzek\u0119 naczy\u0144.",
+      defeatHint: "Spokojna odwaga \u2014 nie z\u0142o\u015B\u0107 \u2014 rozkrusza Zator. Rzeka p\u0142ynie dalej, a pierwsza iskra ja\u015Bnieje na dnie."
+    }
+  },
+  {
+    id: "serce",
+    order: 2,
+    title: "B\u0119ben i Fa\u0142szywy Rytm",
+    organ: "serce",
+    goal: "Napraw b\u0119ben serca, przywr\xF3\u0107 prawdziwy rytm i odkryj tajemnic\u0119 Cienia.",
+    stages: [
+      { id: "zebatki-bebna", title: "Napraw z\u0119batki b\u0119bna", hint: "Z\u0119batki zaklinowa\u0142o \u2014 dokr\u0119caj je dok\u0142adnie przy ka\u017Cdym uderzeniu." },
+      { id: "prawdziwy-rytm", title: "Odnajd\u017A prawdziwy rytm", hint: "S\u0142uchaj: \u201Ebum-cam\u201D. Tam, gdzie rytm jest r\xF3wny, Obrona dostaje si\u0142y." },
+      { id: "tajemnica-cienia", title: "Odkryj tajemnic\u0119 Cienia", hint: "Echo rytmu niesie g\u0142os. Pos\u0142uchaj, zanim zn\xF3w ruszysz w drog\u0119." }
+    ],
+    dialogue: [
+      { speaker: "Iskra", text: "To Serce \u2014 wielki b\u0119ben Obrony. Bije \u201Ebum-cam\u201D bez przerwy, od twoich urodzin do siwych w\u0142os\xF3w." },
+      { speaker: "Franek", text: "Ale teraz bije \u201Ebum\u2026 bum-bum\u2026\u201D \u2014 rozstrojone! Ca\u0142a kraina dr\u017Cy przy ka\u017Cdym uderzeniu." },
+      { speaker: "Narrator", text: "Fa\u0142szywy Rytm goni Franka i Iskr\u0119 po komorach serca i rozstraja b\u0119ben za ka\u017Cdym razem, gdy si\u0119 odwr\xF3c\u0105." },
+      { speaker: "Iskra", text: "S\u0142uchaj prawdziwego rytmu! Kiedy serce bije r\xF3wno, wszystkie Stra\u017Cniki zyskuj\u0105 si\u0142\u0119." },
+      { speaker: "Franek", text: "S\u0142ysz\u0119! \u201EBum-cam\u201D, \u201Ebum-cam\u201D\u2026 Dokr\u0119cam z\u0119batki dok\u0142adnie w rytm \u2014 i b\u0119ben zaczyna bi\u0107 r\xF3wno!" },
+      { speaker: "Narrator", text: "Serce bije r\xF3wno i dumnie. W echu rytmu rodzi si\u0119 g\u0142os, kt\xF3ry dot\u0105d maskowa\u0142 ciemno\u015B\u0107." },
+      { speaker: "Cie\u0144", text: "My\u015Blicie, \u017Ce wygrali\u015Bcie? By\u0142em tu pierwszy\u2026 By\u0142em Stra\u017Cnikiem tego cia\u0142a. Nazywali mnie Nokturnem." },
+      { speaker: "Iskra", text: "Stra\u017Cnikiem?! Cie\u0144 to\u2026 kiedy\u015B Nokturn? Skoro Stra\u017Cnik, to dlaczego dusi organy?" }
+    ],
+    boss: {
+      name: "Fa\u0142szywy Rytm",
+      description: "Rozstrojone bicie, kt\xF3re goni bohater\xF3w po komorach serca i rozstraja b\u0119ben Oblony.",
+      defeatHint: "Franek i Iskra przywracaj\u0105 r\xF3wny rytm \u2014 a w echu Cie\u0144 wydaje pierwsz\u0105 prawd\u0119: kiedy\u015B by\u0142 Nokturnem, Stra\u017Cnikiem Cia\u0142a."
+    }
+  },
+  {
+    id: "p\u0142uca",
+    order: 3,
+    title: "P\u0119cherzyki i Podana D\u0142o\u0144",
+    organ: "p\u0142uca",
+    goal: "Staw czo\u0142a Cieniowi w p\u0119cherzykach i zaoferuj mu przyja\u017A\u0144 zamiast walki.",
+    stages: [
+      { id: "tlen", title: "Napompuj balony-p\u0119cherzyki", hint: "P\u0119cherzyki to male\u0144kie balony, w kt\xF3rych k\u0142adzie si\u0119 tlen \u2014 napompuj trzy." },
+      { id: "ciemno\u015B\u0107", title: "Staw czo\u0142a ciemno\u015Bci Cienia", hint: "Cie\u0144 atakuje najg\u0142\u0119biej. Nie uciekaj i nie w\u015Bciekaj si\u0119 \u2014 sta\u0144 odwa\u017Cnie." },
+      { id: "podana-dlon", title: "Podaj Nokturnowi r\u0119k\u0119", hint: "Twist: Cienia nie da si\u0119 zniszczy\u0107 si\u0142\u0105. Podaj mu r\u0119k\u0119 i m\xF3w o strachu razem." }
+    ],
+    dialogue: [
+      { speaker: "Iskra", text: "To p\u0142uca \u2014 setki balon\xF3w-p\u0119cherzyk\xF3w, w kt\xF3rych tlen wchodzi do krwi. Oddychanie to najwi\u0119kszy dar." },
+      { speaker: "Franek", text: "Balony trac\u0105 powietrze\u2026 Cie\u0144 wdycha ciemno\u015B\u0107 prosto do nich!" },
+      { speaker: "Cie\u0144", text: "Ba\u0142em si\u0119, dobrze? Przeprowadzi\u0142em przez cia\u0142o tyle chor\xF3b, \u017Ce pewnego dnia pomy\u015Bla\u0142em: a jak nie zdo\u0142am ich ochroni\u0107? Schowa\u0142em si\u0119 w ciemno\u015Bci \u2014 a ciemno\u015B\u0107 nie wypu\u015Bci\u0142a mnie ju\u017C na zewn\u0105trz." },
+      { speaker: "Franek", text: "Rozumiem. Ja te\u017C si\u0119 boj\u0119 \u2014 przed ig\u0142ami, przed noc\u0105 w szpitalu. Ale mama m\xF3wi, \u017Ce strachu nie pokonuje si\u0119 samemu. Strach mo\u017Cna pokona\u0107 razem." },
+      { speaker: "Iskra", text: "Franek\u2026 ty naprawd\u0119 chcesz poda\u0107 r\u0119k\u0119 Cieniowi? On dusi trzy organy!" },
+      { speaker: "Franek", text: "Dusi\u0142, bo by\u0142 sam. Nokturn, podaj\u0119 ci r\u0119k\u0119. Nie zniszcz\u0119 ci\u0119 \u2014 poprowadz\u0119 ci\u0119 z powrotem do \u015Bwiat\u0142a. Nie jeste\u015B ju\u017C sam." },
+      { speaker: "Narrator", text: "Przez ciemno\u015B\u0107 przelewa si\u0119 promie\u0144. R\u0119ka Cienia zamyka si\u0119 na d\u0142oni Franka \u2014 a Nokturn prostuje si\u0119 powoli, jakby budzi\u0142 si\u0119 po d\u0142ugim \u015Bnie." },
+      { speaker: "Nokturn", text: "Dzi\u0119ki\u2026 pami\u0119tam ju\u017C, kim jestem. Jestem Stra\u017Cnikiem Cia\u0142a i b\u0119d\u0119 go strzec \u2014 tym razem na jasno." }
+    ],
+    boss: {
+      name: "Cie\u0144 / Nokturn",
+      description: "Najg\u0142\u0119bsza ciemno\u015B\u0107 wyprawy \u2014 Stra\u017Cnik Cia\u0142a, kt\xF3ry zgubi\u0142 odwag\u0119 i schowa\u0142 si\u0119 w p\u0119cherzykach p\u0142uc.",
+      defeatHint: "Twist: Cienia nie pokonuje si\u0119 si\u0142\u0105. Franek podaje mu r\u0119k\u0119 i m\xF3wi, \u017Ce strach mo\u017Cna pokona\u0107 razem \u2014 Nokturn wraca do roli Stra\u017Cnika, a trzy iskry wracaj\u0105 do Serca."
+    }
+  }
+];
+var ENDING = {
+  id: "ending",
+  title: "Powr\xF3t do domu",
+  dialogue: [
+    { speaker: "Narrator", text: "Trzy iskry p\u0142on\u0105 jasno w Serce Cia\u0142a, a Stra\u017Cnicy organ\xF3w staj\u0105 na swoich posterunkach \u2014 silni i czujni." },
+    { speaker: "Iskra", text: "Franek! Znalaz\u0142am swoj\u0105 dru\u017Cyn\u0119 \u2014 i zostaj\u0119 Stra\u017Cniczk\u0105 Naczynia. Odwaga okaza\u0142a si\u0119 bli\u017Cej, ni\u017C my\u015Bla\u0142am." },
+    { speaker: "Nokturn", text: "Dzi\u0119kuj\u0119, dzieci. Strach odwiedza ka\u017Cdego z nas. Najwa\u017Cniejsze, by nie pozwala\u0107 mu rz\u0105dzi\u0107 samemu \u2014 i by zawsze komu\u015B zaufa\u0107." },
+    { speaker: "Franek", text: "Wracam do domu \u2014 do mamy i taty! Wiem ju\u017C, \u017Ce leczenie jest jak wyprawa: straszna czasem, ale idzie si\u0119 przez ni\u0105 z przyjaci\xF3\u0142mi." },
+    { speaker: "Narrator", text: "Franek budzi si\u0119 z u\u015Bmiechem. W \u015Brodku niego Obrona \u015Bwi\u0119tuje \u2014 a odwaga, przyja\u017A\u0144 i leczenie zostaj\u0105 na zawsze w jego sercu." }
+  ]
+};
+function getChapter(id) {
+  return CHAPTERS.find((c2) => c2.id === id) || null;
+}
+var STORAGE_KEY = "fighting-cancer.progress";
+function memoryStorage() {
+  const map = /* @__PURE__ */ new Map();
+  return {
+    getItem: (k2) => map.has(k2) ? map.get(k2) : null,
+    setItem: (k2, v2) => map.set(k2, String(v2)),
+    removeItem: (k2) => map.delete(k2)
+  };
+}
+function defaultStorage() {
+  try {
+    if (typeof globalThis !== "undefined" && globalThis.localStorage) return globalThis.localStorage;
+  } catch {
+  }
+  return memoryStorage();
+}
+function freshState() {
+  const completedStages = {};
+  for (const ch2 of CHAPTERS) completedStages[ch2.id] = [];
+  return { version: STORY_VERSION, completedStages, finished: false };
+}
+function createProgressStore({ storage } = {}) {
+  const store = storage || defaultStorage();
+  function load() {
+    let raw;
+    try {
+      raw = store.getItem(STORAGE_KEY);
+    } catch {
+      return freshState();
+    }
+    if (!raw) return freshState();
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || parsed.version !== STORY_VERSION || typeof parsed.completedStages !== "object") {
+        return freshState();
+      }
+      const state2 = freshState();
+      for (const ch2 of CHAPTERS) {
+        const list = parsed.completedStages[ch2.id];
+        if (Array.isArray(list)) state2.completedStages[ch2.id] = [...list];
+      }
+      state2.finished = Boolean(parsed.finished);
+      return state2;
+    } catch {
+      return freshState();
+    }
+  }
+  function save(state2) {
+    try {
+      store.setItem(STORAGE_KEY, JSON.stringify(state2));
+    } catch {
+    }
+  }
+  let state = load();
+  return {
+    getState: () => ({ version: state.version, completedStages: { ...state.completedStages }, finished: state.finished }),
+    completeStage(chapterId, stageId) {
+      const list = state.completedStages[chapterId];
+      if (!list || list.includes(stageId)) return state;
+      list.push(stageId);
+      save(state);
+      return state;
+    },
+    isStageDone(chapterId, stageId) {
+      const list = state.completedStages[chapterId];
+      return Array.isArray(list) && list.includes(stageId);
+    },
+    isChapterDone(chapterId) {
+      const ch2 = getChapter(chapterId);
+      if (!ch2) return false;
+      return ch2.stages.every((s2) => state.completedStages[chapterId].includes(s2.id));
+    },
+    currentChapter() {
+      for (const ch2 of CHAPTERS) {
+        const done = state.completedStages[ch2.id];
+        if (done.length < ch2.stages.length) return ch2;
+      }
+      return null;
+    },
+    finish() {
+      state.finished = true;
+      save(state);
+      return state;
+    },
+    isFinished: () => state.finished,
+    reset() {
+      state = freshState();
+      try {
+        store.removeItem(STORAGE_KEY);
+      } catch {
+      }
+      return state;
+    }
+  };
+}
+
+// src/story-ui.js
+function introScene() {
+  return { kind: "intro", title: INTRO.title, goal: INTRO.goal, lines: INTRO.dialogue };
+}
+function chapterScene(ch2) {
+  return {
+    kind: "chapter",
+    chapterId: ch2.id,
+    title: `Rozdzia\u0142 ${ch2.order}: ${ch2.title}`,
+    goal: ch2.goal,
+    stages: ch2.stages,
+    lines: ch2.dialogue
+  };
+}
+function afterBoardScene(ch2) {
+  const last = ch2.order >= CHAPTERS.length;
+  return {
+    kind: "after",
+    chapterId: ch2.id,
+    title: `${ch2.boss.name} pokonany!`,
+    lines: [
+      { speaker: "Narrator", text: ch2.boss.defeatHint },
+      ...last ? [] : [{ speaker: "Iskra", text: `Wracamy do drogi \u2014 przed nami kolejna iskra. ${CHAPTERS[ch2.order].goal}` }]
+    ]
+  };
+}
+function endingScene() {
+  return { kind: "ending", title: ENDING.title, lines: ENDING.dialogue };
+}
+var STYLE = `
+.cf-story {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    box-sizing: border-box;
+    background: color-mix(in srgb, var(--cf-board, #0b1020) 72%, transparent);
+    backdrop-filter: blur(3px);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.cf-story[hidden] {
+    display: none; /* the hidden attribute must win over display:flex */
+}
+.cf-story-panel {
+    width: min(680px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px 24px;
+    border: 1px solid var(--cf-border, #e3e5e8);
+    border-radius: 15px;
+    background: var(--cf-panel, #ffffff);
+    color: var(--cf-text, #1f2430);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+}
+.cf-story-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cf-accent, #2563eb);
+}
+.cf-story-title {
+    margin: 0;
+    font-size: clamp(18px, 2.6vw, 24px);
+    font-weight: 700;
+}
+.cf-story-goal {
+    margin: 0;
+    font-size: 13px;
+    color: var(--cf-muted, #5b6472);
+}
+.cf-story-stages {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.cf-story-stage {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    font-size: 13px;
+    padding: 7px 10px;
+    border: 1px solid var(--cf-border, #e3e5e8);
+    border-radius: 10px;
+    background: var(--cf-accent-soft, rgba(37, 99, 235, 0.1));
+}
+.cf-story-stage b { flex: none; color: var(--cf-accent, #2563eb); }
+.cf-story-line {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 72px;
+}
+.cf-story-speaker {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--cf-accent, #2563eb);
+}
+.cf-story-text {
+    margin: 0;
+    font-size: clamp(14px, 2vw, 16px);
+    line-height: 1.55;
+}
+.cf-story-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+}
+.cf-story-progress { font-size: 11px; color: var(--cf-muted, #5b6472); }
+.cf-story-btn {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--cf-border, #e3e5e8);
+    background: transparent;
+    color: var(--cf-text, #1f2430);
+    cursor: pointer;
+}
+.cf-story-btn:hover { border-color: var(--cf-accent, #2563eb); }
+.cf-story-btn-primary {
+    background: var(--cf-accent, #2563eb);
+    border-color: var(--cf-accent, #2563eb);
+    color: #ffffff;
+}
+.cf-story-btn-primary:hover { filter: brightness(1.08); }
+@media (max-width: 560px) {
+    .cf-story { padding: 10px; }
+    .cf-story-panel { padding: 14px 16px; gap: 9px; }
+}
+`;
+var styleInjected = false;
+function injectStyle(doc) {
+  if (styleInjected) return;
+  const style = doc.createElement("style");
+  style.textContent = STYLE;
+  doc.head.append(style);
+  styleInjected = true;
+}
+var SPEAKER_COLORS = {
+  Franek: "#4fc3f7",
+  Iskra: "#ff6b6b",
+  Cie\u0144: "#9a8cff",
+  Nokturn: "#c3b6ff",
+  Narrator: "#8ea0b5"
+};
+function createStoryUI({ container }) {
+  injectStyle(container.ownerDocument || document);
+  const overlay = container.ownerDocument.createElement("div");
+  overlay.className = "cf-story";
+  overlay.hidden = true;
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  const panel = container.ownerDocument.createElement("div");
+  panel.className = "cf-story-panel";
+  overlay.append(panel);
+  container.append(overlay);
+  let active = false;
+  let resolveActive = null;
+  let keyHandler = null;
+  let clickHandler = null;
+  function teardown() {
+    active = false;
+    overlay.hidden = true;
+    panel.replaceChildren();
+    if (keyHandler) {
+      window.removeEventListener("keydown", keyHandler, true);
+      keyHandler = null;
+    }
+    if (clickHandler) {
+      overlay.removeEventListener("click", clickHandler);
+      clickHandler = null;
+    }
+  }
+  function finish(action) {
+    const resolve = resolveActive;
+    resolveActive = null;
+    teardown();
+    if (resolve) resolve(action);
+  }
+  function el2(tag, className, text) {
+    const node = container.ownerDocument.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function renderHeader(scene) {
+    panel.append(el2("div", "cf-story-kicker", scene.kind === "intro" ? "Prolog" : scene.kind === "ending" ? "Fina\u0142" : "Rozdzia\u0142"));
+    panel.append(el2("h2", "cf-story-title", scene.title));
+    if (scene.goal) panel.append(el2("p", "cf-story-goal", `Cel: ${scene.goal}`));
+  }
+  function renderStages(stages) {
+    const list = el2("ul", "cf-story-stages");
+    stages.forEach((s2, i2) => {
+      const item = el2("li", "cf-story-stage");
+      item.append(el2("b", null, `${i2 + 1}.`), el2("span", null, s2.title));
+      list.append(item);
+    });
+    panel.append(list);
+  }
+  function renderLine(line) {
+    const box = el2("div", "cf-story-line");
+    const speaker = el2("div", "cf-story-speaker", line.speaker);
+    speaker.style.color = SPEAKER_COLORS[line.speaker] || "";
+    box.append(speaker, el2("p", "cf-story-text", line.text));
+    panel.append(box);
+  }
+  function renderFooter({ nextLabel, onSkip, counter }) {
+    const foot = el2("div", "cf-story-foot");
+    if (counter) foot.append(el2("span", "cf-story-progress", counter));
+    const buttons = el2("div", null);
+    buttons.style.display = "flex";
+    buttons.style.gap = "8px";
+    if (onSkip) {
+      const skip = el2("button", "cf-story-btn", "Pomi\u0144 (Esc)");
+      skip.type = "button";
+      skip.addEventListener("click", (e2) => {
+        e2.stopPropagation();
+        onSkip();
+      });
+      buttons.append(skip);
+    }
+    const next = el2("button", "cf-story-btn cf-story-btn-primary", nextLabel);
+    next.type = "button";
+    next.dataset.action = "next";
+    buttons.append(next);
+    foot.append(buttons);
+    panel.append(foot);
+  }
+  function runScene(scene, { extraButtons = null } = {}) {
+    return new Promise((resolve) => {
+      resolveActive = resolve;
+      active = true;
+      overlay.hidden = false;
+      panel.replaceChildren();
+      const steps = [{ type: "card" }];
+      for (const line of scene.lines || []) steps.push({ type: "line", line });
+      let idx = 0;
+      function draw() {
+        panel.replaceChildren();
+        renderHeader(scene);
+        if (steps[idx].type === "card" && scene.stages) renderStages(scene.stages);
+        if (steps[idx].type === "line") renderLine(steps[idx].line);
+        const isLast = idx === steps.length - 1;
+        const nextLabel = isLast ? scene.kind === "chapter" ? "Start!" : scene.kind === "intro" ? "Ruszamy!" : "Dalej" : "Dalej";
+        if (extraButtons && isLast) {
+          renderFooter({
+            nextLabel,
+            onSkip: () => finish("skip"),
+            counter: `${idx + 1} / ${steps.length}`
+          });
+          const foot = panel.querySelector(".cf-story-foot > div");
+          for (const [label, action] of extraButtons) {
+            const btn = el2("button", "cf-story-btn", label);
+            btn.type = "button";
+            btn.addEventListener("click", (e2) => {
+              e2.stopPropagation();
+              finish(action);
+            });
+            foot.prepend(btn);
+          }
+        } else {
+          renderFooter({ nextLabel, onSkip: () => finish("skip"), counter: `${idx + 1} / ${steps.length}` });
+        }
+      }
+      function advance() {
+        if (idx < steps.length - 1) {
+          idx += 1;
+          draw();
+        } else {
+          finish("done");
+        }
+      }
+      keyHandler = (e2) => {
+        if (!active) return;
+        if (e2.key === "Enter" || e2.code === "Space" || e2.key === " ") {
+          e2.preventDefault();
+          e2.stopPropagation();
+          advance();
+        } else if (e2.key === "Escape") {
+          e2.preventDefault();
+          e2.stopPropagation();
+          finish("skip");
+        }
+      };
+      window.addEventListener("keydown", keyHandler, true);
+      clickHandler = (e2) => {
+        if (!active) return;
+        if (e2.target.closest("button")) return;
+        advance();
+      };
+      overlay.addEventListener("click", clickHandler);
+      draw();
+    });
+  }
+  return {
+    isActive: () => active,
+    showIntro() {
+      return runScene(introScene());
+    },
+    showChapter(chapter) {
+      return runScene(chapterScene(chapter));
+    },
+    showAfterBoard(chapter) {
+      return runScene(afterBoardScene(chapter));
+    },
+    showEnding() {
+      return runScene(endingScene(), { extraButtons: [["Zagraj jeszcze raz", "restart"], ["Zako\u0144cz", "close"]] });
+    },
+    destroy() {
+      finish("skip");
+    }
+  };
+}
+
 // src/game.js
 var MAX_DT = 0.1;
 var POWERUP_ICONS = { szczepionka: "\u{1F489}", tarcza: "\u{1F6E1}\uFE0F", super_leukocyt: "\u2B50" };
@@ -12206,6 +12743,42 @@ function createGame(canvas, opts = {}) {
   let hurtSeq = 0;
   let fadeT = 0;
   const FADE_DURATION = 0.5;
+  const progress = opts.progress || createProgressStore();
+  const storyUI = opts.storyContainer ? createStoryUI({ container: opts.storyContainer }) : null;
+  let goalResolver = null;
+  function completeChapter(ch2) {
+    if (!ch2) return;
+    for (const s2 of ch2.stages) progress.completeStage(ch2.id, s2.id);
+  }
+  async function runCampaign() {
+    if (!storyUI) return;
+    for (; ; ) {
+      pause();
+      await storyUI.showIntro();
+      for (let i2 = 0; i2 < levelCount(); i2++) {
+        const ch2 = CHAPTERS[i2] || null;
+        if (ch2) await storyUI.showChapter(ch2);
+        start();
+        await new Promise((resolve) => {
+          goalResolver = resolve;
+        });
+        pause();
+        completeChapter(ch2);
+        const next = nextLevelIndex(levelIndex);
+        if (next == null) progress.finish();
+        else loadLevel(next);
+        if (ch2) await storyUI.showAfterBoard(ch2);
+      }
+      const action = await storyUI.showEnding();
+      if (action !== "restart") {
+        start();
+        return;
+      }
+      progress.reset();
+      finished = false;
+      loadLevel(0);
+    }
+  }
   function loadLevel(index) {
     levelIndex = index;
     level = getLevel(index);
@@ -12358,8 +12931,16 @@ function createGame(canvas, opts = {}) {
     });
     if (rectOverlap(franek.x, franek.y, franek.hw, franek.hh, level.goal)) {
       const next = nextLevelIndex(levelIndex);
-      if (next == null) finished = true;
-      else loadLevel(next);
+      if (goalResolver) {
+        const resolve = goalResolver;
+        goalResolver = null;
+        if (next == null) finished = true;
+        resolve(next);
+      } else if (next == null) {
+        finished = true;
+      } else {
+        loadLevel(next);
+      }
       return;
     }
     if (events.fell) {
@@ -12734,7 +13315,7 @@ function createGame(canvas, opts = {}) {
   }
   function onVisibility() {
     if (document.hidden) pause();
-    else start();
+    else if (!storyUI || !storyUI.isActive()) start();
   }
   function onFirstGesture() {
     audio.unlock();
@@ -12760,6 +13341,7 @@ function createGame(canvas, opts = {}) {
       console.error("[gfx] atlas load failed \u2014 running without graphics:", err);
     }
     start();
+    if (storyUI) runCampaign();
   }
   return {
     boot,
@@ -12768,11 +13350,15 @@ function createGame(canvas, opts = {}) {
     start,
     getBoard: () => ({ w: boardW, h: boardH }),
     getFranek: () => franek,
-    getRun: () => ({ levelIndex, level, score, collected, finished, enemies, powerups, health }),
+    getRun: () => ({ levelIndex, level, score, collected, finished, enemies, powerups, health, deathTimer }),
     is3D: () => use3D(),
     // true while the WebGL renderer drives the board (#266 smoke evidence)
-    getAudio: () => audio
+    getAudio: () => audio,
     // SFX API (#8/#9) — play("powerup") fires on power-up pickups
+    getProgress: () => progress,
+    // story progress store (#270) — smoke/tests read saved stages
+    isStoryActive: () => !!(storyUI && storyUI.isActive())
+    // overlay visible (#270)
   };
 }
 if (typeof window !== "undefined" && typeof document !== "undefined") {
@@ -12785,7 +13371,7 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
 }
 
 // src/entry.js
-var STYLE = `
+var STYLE2 = `
 .cf-root {
     color-scheme: light;
     --cf-bg: #eef2f7;
@@ -12864,7 +13450,7 @@ var STYLE = `
 function render(container, ctx) {
   container.replaceChildren();
   const style = document.createElement("style");
-  style.textContent = STYLE;
+  style.textContent = STYLE2;
   const root = document.createElement("div");
   root.className = "cf-root";
   const head = document.createElement("div");
@@ -12886,8 +13472,10 @@ function render(container, ctx) {
   container.append(style, root);
   const game = createGame(canvas, {
     viewport: () => ({ width: boardWrap.clientWidth, height: boardWrap.clientHeight }),
-    glCanvas
+    glCanvas,
     // 3D renderer (#264); falls back to 2D when WebGL is unavailable
+    storyContainer: boardWrap
+    // story overlay host (#270) — intro/dialogues/ending inside the window
   });
   window.__franekGame = game;
   let observer = null;

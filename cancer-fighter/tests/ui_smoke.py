@@ -72,16 +72,54 @@ def main():
             # Let the embedded atlas decode + a few frames run.
             page.wait_for_timeout(600)
 
+            # --- Story overlay (#270 AC1/AC3): the intro appears before the first
+            # board and the game loop is paused while it is visible. -------------
+            def story_overlay():
+                return page.evaluate(
+                    "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }"
+                )
+
+            def clear_story(max_rounds=60):
+                """Press Enter through every visible scene until the board is playable."""
+                for _ in range(max_rounds):
+                    if not story_overlay():
+                        page.wait_for_timeout(150)  # a next scene may appear a tick later
+                        if not story_overlay():
+                            return True
+                    page.keyboard.press("Enter")
+                    page.wait_for_timeout(60)
+                return not story_overlay()
+
+            page.wait_for_function(
+                "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }", timeout=8000
+            )
+            assert page.evaluate("() => window.__franekGame.isStoryActive()"), "story overlay should report active"
+
             def franek():
                 return page.evaluate("() => { const f = window.__franekGame.getFranek(); return {x:f.x,y:f.y,vy:f.vy,onGround:f.onGround,anim:f.anim.state}; }")
 
             start = franek()
-            assert start["onGround"], f"Franek should start grounded, got {start}"
 
             # 3D renderer must be driving the board (#266): the procedural models
             # only exist on the WebGL path — a 2D fallback would fail this gate.
             is3d = page.evaluate("() => window.__franekGame.is3D()")
             assert is3d, "expected the WebGL 3D renderer to be active (no 2D fallback)"
+
+            # AC2: during the dialogue the game is paused — Franek ignores input.
+            page.keyboard.down("ArrowRight")
+            page.wait_for_timeout(350)
+            page.keyboard.up("ArrowRight")
+            frozen = franek()
+            assert abs(frozen["x"] - start["x"]) < 1, f"Franek must not move during the story overlay: {start['x']} -> {frozen['x']}"
+
+            # Dismiss intro + chapter-1 card/dialogue; the board becomes playable.
+            assert clear_story(), "story scenes should dismiss with Enter"
+            assert not page.evaluate("() => window.__franekGame.isStoryActive()"), "overlay must close before play"
+            # Physics only runs once resumed — wait for Franek to settle on the ground.
+            page.wait_for_function("() => window.__franekGame.getFranek().onGround", timeout=5000)
+            start = franek()
+            assert start["onGround"], f"Franek should start grounded after the intro, got {start}"
+            page.wait_for_timeout(250)
 
             # Run right for ~0.6s.
             page.keyboard.down("ArrowRight")
@@ -141,17 +179,32 @@ def main():
             shield = page.evaluate("() => window.__franekGame.getRun().powerups.shield")
             assert shield > 0, f"tarcza pickup should raise the shield timer, got {shield}"
 
-            # Level traversal (#265): teleport Franek onto each level's goal and
-            # confirm the game advances 0 -> 1 -> 2 -> finished while the 3D scene
-            # rebuilds (organ worlds + transition dolly) without JS errors.
+            # Level traversal (#265 + #270): teleport Franek onto each level's goal —
+            # the after-board dialogue and the next chapter card appear (story arc),
+            # dismissing them resumes play on the next board; the last goal finishes
+            # the run behind the ending overlay.
             def teleport_to_goal():
-                page.evaluate("""() => {
-                    const g = window.__franekGame;
-                    const goal = g.getRun().level.goal;
-                    const f = g.getFranek();
-                    f.x = goal.x + goal.w / 2; f.y = goal.y + goal.h / 2; f.vx = 0; f.vy = 0;
-                }""")
-                page.wait_for_timeout(350)
+                # Retry until the transition actually fires: a tumour hit can kill
+                # Franek right before the teleport, and the death sequence respawns
+                # him at the checkpoint (step() skips the goal check while dying).
+                before = page.evaluate("() => window.__franekGame.getRun().levelIndex")
+                for _ in range(8):
+                    page.wait_for_function("() => window.__franekGame.getRun().deathTimer <= 0", timeout=5000)
+                    page.evaluate("""() => {
+                        const g = window.__franekGame;
+                        const goal = g.getRun().level.goal;
+                        const f = g.getFranek();
+                        f.x = goal.x + goal.w / 2; f.y = goal.y + goal.h / 2; f.vx = 0; f.vy = 0;
+                    }""")
+                    page.wait_for_timeout(300)
+                    hit = page.evaluate(
+                        "(before) => { const g = window.__franekGame; const o = document.querySelector('.cf-story');" 
+                        " return !!(o && !o.hidden) || g.getRun().levelIndex !== before; }",
+                        before,
+                    )
+                    if hit:
+                        return
+                raise AssertionError("teleporting onto the goal never triggered a transition")
 
             # Art-direction evidence (#267 AC1): capture each organ board after
             # its transition settles (dolly + cross-fade are ~0.7 s).
@@ -164,12 +217,55 @@ def main():
             capture("naczynia")  # level 0 is already loaded at this point
             for expected_index in (1, 2):
                 teleport_to_goal()
+                # AC1: the after-board dialogue shows before the next chapter card.
+                page.wait_for_function(
+                    "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }", timeout=5000
+                )
+                title = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
+                assert "pokonany" in title, f"after-board dialogue should name the defeated boss, got {title!r}"
+                assert clear_story(), "after-board + chapter scenes should dismiss with Enter"
                 idx = page.evaluate("() => window.__franekGame.getRun().levelIndex")
                 assert idx == expected_index, f"goal should advance to level {expected_index}, got {idx}"
                 capture(page.evaluate("() => window.__franekGame.getRun().level.id"))
             teleport_to_goal()
+            # AC1: the final chapter's after-board dialogue comes first, then the finale.
+            page.wait_for_function(
+                "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }", timeout=5000
+            )
+            last_title = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
+            assert "pokonany" in last_title, f"final after-board dialogue expected, got {last_title!r}"
+            for _ in range(40):  # Enter through the after-board scene until the ending shows
+                if not story_overlay():
+                    break
+                t = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
+                if "Powrót do domu" in t:
+                    break
+                page.keyboard.press("Enter")
+                page.wait_for_timeout(60)
+            # AC1: the finale appears after the last board.
+            page.wait_for_function(
+                "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }", timeout=5000
+            )
+            ending_title = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
+            assert "Powrót do domu" in ending_title, f"ending overlay expected, got {ending_title!r}"
+            # Close via the explicit button (not Enter) — both dismissal paths work.
+            # The action buttons render on the ending's last step, so advance until
+            # they appear, then click "Zakończ".
+            for _ in range(40):
+                btn = page.locator("button.cf-story-btn", has_text="Zakończ")
+                if btn.count() > 0 and btn.first.is_visible():
+                    btn.first.click()
+                    break
+                page.keyboard.press("Enter")
+                page.wait_for_timeout(60)
+            else:
+                raise AssertionError("ending 'Zakończ' button never appeared")
+            page.wait_for_timeout(200)
             finished = page.evaluate("() => window.__franekGame.getRun().finished")
             assert finished, "reaching the last goal should finish the run"
+            # AC2: progress persisted through the store (all chapters complete).
+            prog = page.evaluate("() => { const p = window.__franekGame.getProgress(); return {finished: p.isFinished(), state: p.getState()}; }")
+            assert prog["finished"], "progress store should record the finished run"
             assert page.evaluate("() => window.__franekGame.is3D()"), \
                 "the WebGL renderer must stay active across level transitions"
 
@@ -198,9 +294,9 @@ def main():
             print("CONSOLE/PAGE ERRORS:", real_errors)
             return 1
         print(
-            f"UI OK — 3D active, moved {start['x']:.0f}->{moved['x']:.0f}, jump airborne={not air['onGround']}, "
-            f"collected {score0}->{score1}, tumour defeated by attack, shield={shield:.1f}s, "
-            f"all 3 levels traversed to the finish, resize board={board['w']}x{board['h']}, "
+            f"UI OK — story intro/dialogues/ending driven via Enter + button, 3D active, moved {start['x']:.0f}->{moved['x']:.0f}, "
+            f"jump airborne={not air['onGround']}, collected {score0}->{score1}, tumour defeated by attack, shield={shield:.1f}s, "
+            f"all 3 levels traversed to the finish, progress persisted, resize board={board['w']}x{board['h']}, "
             f"no JS errors (screenshot: {shot})"
         )
         return 0

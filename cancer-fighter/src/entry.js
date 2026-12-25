@@ -118,6 +118,7 @@ export function render(container, ctx) {
   const game = createGame(canvas, {
     viewport: () => ({ width: boardWrap.clientWidth, height: boardWrap.clientHeight }),
     glCanvas, // 3D renderer (#264); falls back to 2D when WebGL is unavailable
+    storyContainer: boardWrap, // story overlay host (#270) — intro/dialogues/ending inside the window
   });
   window.__franekGame = game; // smoke-test / debug hook (same contract as fighting-cancer)
 

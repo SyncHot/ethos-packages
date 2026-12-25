@@ -21,6 +21,7 @@ import {
 import {
   WORLD_H,
   getLevel,
+  levelCount,
   nextLevelIndex,
   createScoreTracker,
   collectPoints,
@@ -57,6 +58,8 @@ import {
 } from "./powerups.js";
 import { loadAtlas, createRenderer, spriteScale, animFrameIndex } from "./render.js";
 import { createRender3D } from "./render3d.js";
+import { createStoryUI } from "./story-ui.js";
+import { CHAPTERS, createProgressStore } from "./story.js";
 
 const MAX_DT = 0.1; // s — clamp delta so a background tab cannot teleport Franek
 
@@ -116,6 +119,53 @@ export function createGame(canvas, opts = {}) {
   let hurtSeq = 0; // bumped on every heart lost — 3D shake/burst edge trigger (#267)
   let fadeT = 0; // s remaining of the level-transition fade-in (#267)
   const FADE_DURATION = 0.5;
+
+  // --- story integration (#270) -------------------------------------------------
+  // The native-window wrapper passes opts.storyContainer (the board wrapper); the
+  // standalone browser entry does not, and the game then runs without overlays.
+  // Progress persists through createProgressStore (localStorage in the package
+  // window; corrupted/old-version saves reset to a fresh state — story.js).
+  const progress = opts.progress || createProgressStore();
+  const storyUI = opts.storyContainer ? createStoryUI({ container: opts.storyContainer }) : null;
+  let goalResolver = null; // set while the story campaign waits for the current board's goal
+
+  function completeChapter(ch) {
+    if (!ch) return;
+    for (const s of ch.stages) progress.completeStage(ch.id, s.id);
+  }
+
+  // One campaign run: intro → per board [chapter card + dialogue → play → after-board
+  // dialogue] → ending. The loop is paused around every overlay so Franek cannot be
+  // driven during dialogues; "Pomiń" (Esc) skips a scene without hanging the loop.
+  async function runCampaign() {
+    if (!storyUI) return;
+    for (;;) {
+      pause();
+      await storyUI.showIntro();
+      for (let i = 0; i < levelCount(); i++) {
+        const ch = CHAPTERS[i] || null;
+        if (ch) await storyUI.showChapter(ch);
+        start(); // resume — the board is playable until its goal
+        await new Promise((resolve) => {
+          goalResolver = resolve;
+        });
+        pause();
+        completeChapter(ch);
+        const next = nextLevelIndex(levelIndex);
+        if (next == null) progress.finish(); // last board done (#270)
+        else loadLevel(next); // the next board is ready behind the after-board dialogue
+        if (ch) await storyUI.showAfterBoard(ch);
+      }
+      const action = await storyUI.showEnding();
+      if (action !== "restart") {
+        start();
+        return;
+      }
+      progress.reset(); // safe restart: fresh state + storage cleared (story.js)
+      finished = false;
+      loadLevel(0);
+    }
+  }
 
   function loadLevel(index) {
     levelIndex = index;
@@ -293,10 +343,20 @@ export function createGame(canvas, opts = {}) {
     });
 
     // Goal — advance to the next level, or finish the run on the last one.
+    // With the story campaign active (#270) the transition is handed to runCampaign()
+    // via goalResolver instead of loading the next board directly.
     if (rectOverlap(franek.x, franek.y, franek.hw, franek.hh, level.goal)) {
       const next = nextLevelIndex(levelIndex);
-      if (next == null) finished = true;
-      else loadLevel(next);
+      if (goalResolver) {
+        const resolve = goalResolver;
+        goalResolver = null;
+        if (next == null) finished = true;
+        resolve(next);
+      } else if (next == null) {
+        finished = true;
+      } else {
+        loadLevel(next);
+      }
       return;
     }
 
@@ -737,7 +797,7 @@ export function createGame(canvas, opts = {}) {
 
   function onVisibility() {
     if (document.hidden) pause();
-    else start();
+    else if (!storyUI || !storyUI.isActive()) start(); // never resume behind a story overlay (#270)
   }
 
   // Autoplay policy: the AudioContext may only start after a user gesture (#8).
@@ -768,6 +828,7 @@ export function createGame(canvas, opts = {}) {
       console.error("[gfx] atlas load failed — running without graphics:", err);
     }
     start();
+    if (storyUI) runCampaign(); // pauses immediately and shows the intro (#270)
   }
 
   return {
@@ -777,9 +838,11 @@ export function createGame(canvas, opts = {}) {
     start,
     getBoard: () => ({ w: boardW, h: boardH }),
     getFranek: () => franek,
-    getRun: () => ({ levelIndex, level, score, collected, finished, enemies, powerups, health }),
+    getRun: () => ({ levelIndex, level, score, collected, finished, enemies, powerups, health, deathTimer }),
     is3D: () => use3D(), // true while the WebGL renderer drives the board (#266 smoke evidence)
     getAudio: () => audio, // SFX API (#8/#9) — play("powerup") fires on power-up pickups
+    getProgress: () => progress, // story progress store (#270) — smoke/tests read saved stages
+    isStoryActive: () => !!(storyUI && storyUI.isActive()), // overlay visible (#270)
   };
 }
 
