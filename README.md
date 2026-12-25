@@ -13,7 +13,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `download-manager` ⬇️ | 1.2.1 | native | HTTP, magnet and debrid downloads with a priority queue, categories, a daily schedule, bandwidth limits and RSS rules — in a native EthOS window. |
 | `ethos-antivirus` 🛡️ | 2.1.10 | native | ClamAV antivirus with a native EthOS window: full, custom and scheduled scans, quarantine copies, scan logs and configurable scan options. Read-only… |
 | `ethos-books` 📚 | 2.0.3 | native | Read EPUB and PDF books and listen to audiobooks that already live on your NAS. Folders are browsed through the EthOS file API, so nothing is copied… |
-| `ethos-cleaner` 🧹 | 2.0.1 | native | Find what is eating your disk — folder sizes, biggest files, junk cleanup, EthOS caches and Docker leftovers — with recoverable deletes. |
+| `ethos-cleaner` 🧹 | 2.0.2 | native | Find what is eating your disk — folder sizes, biggest files, junk cleanup, EthOS caches and Docker leftovers — with recoverable deletes. |
 | `ethos-dlna` 📺 | 1.1.0 | window 49494 | DLNA/UPnP media server for your LAN — streams the NAS media library to TVs, receivers and phone apps that only speak DLNA. Runs Gerbera (pinned 3.3.0… |
 | `ethos-docker` 🐳 | 1.0.15 | native | Engine status, containers, images, volumes and Compose projects in one place: start, stop, restart, inspect logs, prune and install Docker Engine on… |
 | `ethos-download-engine` 📥 | 1.0.4 | engine | Streaming and direct downloads for the EthOS Download Manager: a private yt-dlp engine on loopback that resolves page/stream URLs (YouTube, HLS/DASH,… |

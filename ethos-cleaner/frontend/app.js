@@ -560,6 +560,12 @@ export async function render(container, ctx) {
 
     // ── Overview ───────────────────────────────────────────────────────────
     function overviewHtml() {
+        if (state.overviewError) {
+            return `<section class="dc-panel"><div class="dc-callout error">${esc(state.overviewError)}</div>
+                <div class="dc-row" style="margin-top:10px">
+                    <button class="dc-btn" data-action="overview-retry" data-testid="cleaner-overview-retry">Try again</button>
+                </div></section>`;
+        }
         const parts = realPartitions();
         const totals = parts.reduce((acc, part) => {
             acc.used += Number(part.used || 0);
@@ -1135,10 +1141,13 @@ export async function render(container, ctx) {
     async function loadOverview() {
         setStatus('Reading volumes…');
         try {
+            // No per-call fallbacks: any failing endpoint must surface through
+            // the outer catch (#245) so Overview can offer a retry instead of
+            // silently rendering empty data.
             const [partitions, usage, history] = await Promise.all([
-                api('/api/storage/partitions').catch(() => ({ partitions: [] })),
-                api('/api/system/storage-usage').catch(() => null),
-                api('/api/disk-clean/history?limit=5').catch(() => ({ items: [] })),
+                api('/api/storage/partitions'),
+                api('/api/system/storage-usage'),
+                api('/api/disk-clean/history?limit=5'),
             ]);
             state.partitions = partitions.partitions || [];
             state.usage = usage;
@@ -1569,6 +1578,8 @@ export async function render(container, ctx) {
         const action = trigger.dataset.action;
         if (action === 'view') {
             setView(trigger.dataset.view);
+        } else if (action === 'overview-retry') {
+            await loadOverview();
         } else if (action === 'analyze-browse') {
             await browseFolder();
         } else if (action === 'analyze-scan') {
