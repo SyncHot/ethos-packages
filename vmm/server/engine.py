@@ -233,51 +233,58 @@ class Engine:
                     qemu.create_disk(disk_path, disk_gb)
             except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
                 raise EngineError(f"Could not prepare the disk: {exc}", 500) from exc
-            if system_image is not None:
-                info = qemu.image_info(disk_path)
-                disk_gb = max(1, math.ceil(info.get("virtual_size", 0) / 2 ** 30) or disk_gb)
+            # From here on a failure must not leave an orphan disk directory:
+            # the record is only in the store after _save(), so delete() could
+            # never clean the directory up later (audit #151 F-3, #221).
+            try:
+                if system_image is not None:
+                    info = qemu.image_info(disk_path)
+                    disk_gb = max(1, math.ceil(info.get("virtual_size", 0) / 2 ** 30) or disk_gb)
 
-            used = {self.runtime(vm)["vnc_port"] for vm in vms}
-            # Guest port forwards: the guest is behind QEMU user networking, so
-            # without hostfwd its web UI is unreachable from the NAS. Each one
-            # claims a container port that compose publishes 1:1.
-            guest_ports = _guest_ports(payload.get("guest_ports"))
-            used_hosts = {
-                int(item["host"])
-                for vm in vms for item in qemu.forwards_of((vm.get("config") or {}))
-            }
-            available = qemu.forward_hosts_available(used_hosts)
-            if len(available) < len(guest_ports):
-                raise EngineError(
-                    "No free host port left for guest port forwarding — remove a VM or "
-                    "drop a forward", 409)
-            forwards = [
-                {"host": host, "guest": guest}
-                for host, guest in zip(available, guest_ports)
-            ]
-            record = {
-                "id": vm_id,
-                "name": name,
-                "autostart": payload.get("autostart", True) is not False,
-                "created_at": _now(),
-                "updated_at": _now(),
-                "config": {
-                    "vcpu": vcpu,
-                    "memory_mb": memory_mb,
-                    "machine": "q35",
-                    "firmware": firmware,
-                    "disks": [{
-                        "id": "disk0", "path": str(disk_path), "format": "qcow2",
-                        "bus": "virtio", "size_gb": disk_gb,
-                    }],
-                    "media": media,
-                    "nics": [{"model": "virtio", "mac": _mac(), "forwards": forwards}],
-                    "display": {"type": "vnc", "port": _next_vnc(used)},
-                    "boot_order": ["disk", "cdrom"],
-                },
-            }
-            vms.append(record)
-            self._save(vms)
+                used = {self.runtime(vm)["vnc_port"] for vm in vms}
+                # Guest port forwards: the guest is behind QEMU user networking, so
+                # without hostfwd its web UI is unreachable from the NAS. Each one
+                # claims a container port that compose publishes 1:1.
+                guest_ports = _guest_ports(payload.get("guest_ports"))
+                used_hosts = {
+                    int(item["host"])
+                    for vm in vms for item in qemu.forwards_of((vm.get("config") or {}))
+                }
+                available = qemu.forward_hosts_available(used_hosts)
+                if len(available) < len(guest_ports):
+                    raise EngineError(
+                        "No free host port left for guest port forwarding — remove a VM or "
+                        "drop a forward", 409)
+                forwards = [
+                    {"host": host, "guest": guest}
+                    for host, guest in zip(available, guest_ports)
+                ]
+                record = {
+                    "id": vm_id,
+                    "name": name,
+                    "autostart": payload.get("autostart", True) is not False,
+                    "created_at": _now(),
+                    "updated_at": _now(),
+                    "config": {
+                        "vcpu": vcpu,
+                        "memory_mb": memory_mb,
+                        "machine": "q35",
+                        "firmware": firmware,
+                        "disks": [{
+                            "id": "disk0", "path": str(disk_path), "format": "qcow2",
+                            "bus": "virtio", "size_gb": disk_gb,
+                        }],
+                        "media": media,
+                        "nics": [{"model": "virtio", "mac": _mac(), "forwards": forwards}],
+                        "display": {"type": "vnc", "port": _next_vnc(used)},
+                        "boot_order": ["disk", "cdrom"],
+                    },
+                }
+                vms.append(record)
+                self._save(vms)
+            except Exception:
+                shutil.rmtree(directory, ignore_errors=True)
+                raise
             return self.describe(record)
 
     def update(self, vm_id: str, payload: dict) -> dict:
