@@ -851,16 +851,6 @@ export function render(container, ctx) {
         engineEl.textContent = data.engine || '';
     }
 
-    function mergeResults(target, data) {
-        target.clean += data.clean || 0;
-        target.skipped += data.skipped || 0;
-        target.infected.push(...(data.infected || []));
-        target.errors.push(...(data.errors || []));
-        target.quarantined.push(...(data.quarantined || []));
-        target.engine = data.engine || target.engine;
-        return target;
-    }
-
     async function chooseFolder(input, title) {
         if (typeof ctx.pickFolder !== 'function') {
             setStatus('The EthOS folder picker is unavailable in this version — type the path instead.', 'warn');
@@ -883,7 +873,7 @@ export function render(container, ctx) {
         }
     }
 
-    async function runScan(paths, label, options = {}) {
+    async function runScan(paths, label) {
         if (state.scanning) return;
         if (!state.ready) {
             setStatus('Scanner is not ready yet — wait for ClamAV to finish starting.', 'warn');
@@ -896,57 +886,77 @@ export function render(container, ctx) {
             setStatus('Enter a folder or file to scan.', 'warn');
             return;
         }
-        const groups = options.sequential ? targets.map((path) => [path]) : [targets];
-        const merged = { clean: 0, skipped: 0, infected: [], errors: [], quarantined: [], engine: '' };
         state.scanning = true;
         updateBusy();
-        setStatus(`${label}: scanning ${targets.join(', ')}… this can take a while.`);
-        // Long scans report through the shared progress panel (core/progress.js).
+        setStatus(`${label}: scanning ${targets.join(', ')}…`);
+        // Scans run as server-side jobs (#281): POST returns immediately, the
+        // progress panel shows real per-file percent and Cancel stops the scan
+        // between files.
+        let jobId = '';
         const task = ctx.progress?.startTask
             ? ctx.progress.startTask({
                 appId: 'pkg-ethos-antivirus',
                 title: label,
-                total: groups.length,
                 detail: `Scanning ${targets.join(', ')}…`,
                 testIdPrefix: 'av-scan',
+                onCancel: () => {
+                    if (jobId) {
+                        ctx.proxy(`api/scan/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' })
+                            .catch(() => { /* the job may have finished already */ });
+                    }
+                },
             })
             : null;
         try {
-            for (let index = 0; index < groups.length; index += 1) {
-                if (options.sequential) {
-                    setStatus(`${label}: scanning ${groups[index][0]}… (${index + 1}/${groups.length})`);
-                }
-                task?.update({
-                    index,
-                    percent: groups.length ? Math.round((index / groups.length) * 100) : null,
-                    detail: `Scanning ${groups[index].join(', ')} (${index + 1}/${groups.length})`,
-                });
-                const data = await ctx.proxy('api/scan', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ paths: groups[index], trigger: 'manual' }),
-                });
-                renderResults(mergeResults(merged, data));
-            }
-            const threats = merged.infected.length;
-            const errorCount = merged.errors.length;
-            // A scan that finished with errors is not a plain success: surface the
-            // error count in the status line (warn styling) and raise a toast (#275).
-            setStatus(threats
-                ? `${label} finished: ${threats} threat${threats === 1 ? '' : 's'} found.`
-                : `${label} finished: ${merged.clean} clean file${merged.clean === 1 ? '' : 's'} checked`
-                    + `${merged.skipped ? `, ${merged.skipped} skipped` : ''}`
-                    + `${errorCount ? `, ${errorCount} error${errorCount === 1 ? '' : 's'}` : ''}.`,
-                threats ? 'error' : (errorCount ? 'warn' : ''));
-            task?.finish('done', {
-                percent: 100,
-                detail: threats
-                    ? `${threats} threat${threats === 1 ? '' : 's'} found`
-                    : `${merged.clean} clean, ${merged.skipped} skipped${errorCount ? `, ${errorCount} error${errorCount === 1 ? '' : 's'}` : ''}`,
+            const started = await ctx.proxy('api/scan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ paths: targets, trigger: 'manual' }),
             });
-            if (threats) {
+            jobId = started.job_id || '';
+            let job = null;
+            while (jobId) {
+                await new Promise((resolve) => setTimeout(resolve, 400));
+                job = await ctx.proxy(`api/scan/${encodeURIComponent(jobId)}`);
+                const running = job.state === 'running';
+                task?.update({
+                    percent: running
+                        ? (job.total ? Math.min(99, Math.round((job.scanned / job.total) * 100)) : null)
+                        : (job.state === 'cancelled' ? null : 100),
+                    detail: job.current
+                        ? `Scanning ${job.current}… (${job.scanned}/${job.total || '?'})`
+                        : `Scanning ${targets.join(', ')}…`,
+                });
+                if (!running) break;
+            }
+            const data = (job && job.result) || {};
+            renderResults(data);
+            const threats = (data.infected || []).length;
+            const errorCount = (data.errors || []).length;
+            const wasCancelled = Boolean(job && job.state === 'cancelled');
+            if (wasCancelled) {
+                const checked = data.clean || 0;
+                setStatus(`${label} cancelled — ${checked} file${checked === 1 ? '' : 's'} checked before stopping.`, 'warn');
+                task?.finish('cancelled', { detail: 'Cancelled by the user' });
+            } else {
+                // A scan that finished with errors is not a plain success: surface the
+                // error count in the status line (warn styling) and raise a toast (#275).
+                setStatus(threats
+                    ? `${label} finished: ${threats} threat${threats === 1 ? '' : 's'} found.`
+                    : `${label} finished: ${data.clean || 0} clean file${(data.clean || 0) === 1 ? '' : 's'} checked`
+                        + `${data.skipped ? `, ${data.skipped} skipped` : ''}`
+                        + `${errorCount ? `, ${errorCount} error${errorCount === 1 ? '' : 's'}` : ''}.`,
+                    threats ? 'error' : (errorCount ? 'warn' : ''));
+                task?.finish('done', {
+                    percent: 100,
+                    detail: threats
+                        ? `${threats} threat${threats === 1 ? '' : 's'} found`
+                        : `${data.clean || 0} clean, ${data.skipped || 0} skipped${errorCount ? `, ${errorCount} error${errorCount === 1 ? '' : 's'}` : ''}`,
+                });
+            }
+            if (!wasCancelled && threats) {
                 notify(`AntiVirus: ${threats} threat${threats === 1 ? '' : 's'} found`, 'error');
-            } else if (errorCount) {
+            } else if (!wasCancelled && errorCount) {
                 notify(`AntiVirus: ${label.toLowerCase()} finished with ${errorCount} error${errorCount === 1 ? '' : 's'}`, 'warning');
             }
             await Promise.all([loadStatus(), loadLogs(), loadQuarantine()]);
@@ -1021,7 +1031,10 @@ export function render(container, ctx) {
             const started = document.createElement('td');
             started.textContent = formatTime(entry.started_at);
             const trigger = document.createElement('td');
-            trigger.textContent = entry.trigger === 'schedule' ? 'Scheduled' : 'Manual';
+            const triggerLabel = entry.trigger === 'schedule' ? 'Scheduled' : 'Manual';
+            // A cancelled job is recorded as cancelled, never as a clean run (#281).
+            trigger.textContent = entry.cancelled ? `${triggerLabel} · cancelled` : triggerLabel;
+            if (entry.cancelled) trigger.className = 'av-warn';
             const target = document.createElement('td');
             target.className = 'path';
             target.textContent = (entry.paths || []).join(', ') || '—';
@@ -1301,7 +1314,7 @@ export function render(container, ctx) {
                     setStatus('No shares are visible in the scanner container — update or reinstall the package.', 'warn');
                     return;
                 }
-                runScan(roots, 'Full scan', { sequential: true });
+                runScan(roots, 'Full scan');
             } else if (button.dataset.scan === 'quick') {
                 const home = state.allowedRoots.includes('/home') ? '/home' : state.allowedRoots[0];
                 if (state.mounts?.[home] === false) {

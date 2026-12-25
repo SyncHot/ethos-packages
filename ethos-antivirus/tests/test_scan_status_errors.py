@@ -10,7 +10,9 @@ line, switches it to warn styling, and raises a toast via ``ctx.notify``.
 
 Static pins on ``frontend/app.js`` (the repo's package-guard pattern): the
 completion-status template, the warn/error styling choice, the progress-panel
-detail and the errors>0 toast branch.
+detail and the errors>0 toast branch. Since #281 ``runScan()`` polls a scan
+job instead of merging sequential POST responses, so the pins read the job
+result (``data``) — the #275 behaviour itself is unchanged.
 """
 from __future__ import annotations
 
@@ -26,8 +28,9 @@ class ScanStatusErrorsTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.source = APP_JS.read_text(encoding="utf-8")
 
-    def test_error_count_is_derived_from_merged_errors(self):
-        self.assertIn("const errorCount = merged.errors.length;", self.source)
+    def test_error_count_is_derived_from_scan_result(self):
+        self.assertIn("const errorCount = (data.errors || []).length;",
+                      self.source)
 
     def test_status_line_includes_error_count_when_errors_present(self):
         # The completion template must append ", N error(s)" driven by errorCount.
@@ -47,21 +50,22 @@ class ScanStatusErrorsTests(unittest.TestCase):
         # Regression pin: the clean/skipped wording itself is unchanged.
         self.assertRegex(
             self.source,
-            r"\$\{label\} finished: \$\{merged\.clean\} clean file",
+            r"\$\{label\} finished: \$\{data\.clean \|\| 0\} clean file",
         )
 
     def test_progress_detail_includes_error_count(self):
         self.assertRegex(
             self.source,
-            r"clean, \$\{merged\.skipped\} skipped\$\{errorCount \? `, \$\{errorCount\} error",
+            r"clean, \$\{data\.skipped \|\| 0\} skipped\$\{errorCount \? `, \$\{errorCount\} error",
         )
 
     def test_toast_fires_for_scans_finished_with_errors(self):
         # Threats keep the 'error' toast; errors without threats get a 'warning'
-        # toast through the existing ctx.notify path.
+        # toast through the existing ctx.notify path. A cancelled scan never
+        # toasts as finished (#281).
         self.assertRegex(
             self.source,
-            r"else if \(errorCount\) \{\s*"
+            r"else if \(!wasCancelled && errorCount\) \{\s*"
             r"notify\(`AntiVirus: \$\{label\.toLowerCase\(\)\} finished with "
             r"\$\{errorCount\} error\$\{errorCount === 1 \? '' : 's'\}`, 'warning'\);",
         )
