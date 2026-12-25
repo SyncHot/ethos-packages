@@ -7,6 +7,7 @@ Native Package Center window for the EthOS Download Station engine.
 - Archives (`.zip`, `.tar.*`, `.rar`, `.7z`, …) unpack themselves into a folder next to the download and the source volumes are removed after a successful extraction — both switches are on by default and can be turned off in Settings.
 - Categories with their own destination, daily start window, global/per-task speed limits.
 - Seeding management for torrents (#252): per-task and per-category max share ratio / max seeding time with a pause-or-remove action when a limit is reached; queue rows show the live seeding ratio and uploaded bytes.
+- Per-category name pattern (#254): the categories editor takes an optional rename pattern (e.g. `{name}_[{category}]`, placeholders `{name}` `{ext}` `{category}` `{date}`); the core renames a completed download with it inside its destination folder — changing the pattern later never touches finished tasks (needs EthOS 2.63.0).
 - Debrid provider setup (AllDebrid / Real-Debrid / TorBox) with key verification.
 - Two independent provider slots — a torrent debrid **and** a hoster-link multihoster (AllDebrid / tb7.pl) can be active together.
 - tb7.pl username/password login with account status (premium until, transfer left) and its supported-hoster list.

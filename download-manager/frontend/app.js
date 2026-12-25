@@ -792,7 +792,7 @@ export async function render(container, ctx) {
                 <p class="dm-muted">A category destination wins over the default folder; an explicit folder wins over both.</p>
                 <div class="dm-field full"><label for="dm-add-category">Category</label>
                     <select class="dm-input" id="dm-add-category" name="category" data-testid="dm-add-category"><option value="">— None —</option>
-                        ${categories.map((c) => `<option value="${escAttr(c.name)}">${escHtml(c.name)}${c.save_path ? ` — ${escHtml(c.save_path)}` : ''}</option>`).join('')}
+                        ${categories.map((c) => `<option value="${escAttr(c.name)}">${escHtml(c.name)}${c.save_path ? ` — ${escHtml(c.save_path)}` : ''}${c.name_pattern ? ` · ${escHtml(c.name_pattern)}` : ''}</option>`).join('')}
                     </select>
                     <p class="dm-hint">Applies to the URL above and to every .torrent uploaded below.</p></div>
                 <div class="dm-field full"><label for="dm-add-folder">Folder (optional)</label>
@@ -834,6 +834,7 @@ export async function render(container, ctx) {
     const categoryRows = (categories) => categories.map((c, i) => `<tr data-cat-row="${i}">
         <td><input class="dm-input" data-cat-name value="${escAttr(c.name || '')}" placeholder="Name" aria-label="Category name"></td>
         <td><input class="dm-input" data-cat-path value="${escAttr(c.save_path || '')}" placeholder="Blank = download dir / name" aria-label="Category destination"></td>
+        <td><input class="dm-input" data-cat-pattern value="${escAttr(c.name_pattern || '')}" placeholder="{name}_[{category}]" aria-label="Completed file name pattern" data-testid="dm-cat-pattern"></td>
         <td><input class="dm-input" data-cat-max-ratio type="number" min="0" max="1000" step="0.1" value="${c.max_ratio ?? ''}" placeholder="0 = unlimited" aria-label="Max share ratio" data-testid="dm-cat-max-ratio"></td>
         <td><input class="dm-input" data-cat-max-seed type="number" min="0" max="43200" step="1" value="${c.max_seed_minutes ?? ''}" placeholder="Minutes" aria-label="Max seeding time in minutes" data-testid="dm-cat-max-seed"></td>
         <td><select class="dm-input" data-cat-seed-action aria-label="Action when a seeding limit is reached" data-testid="dm-cat-seed-action">
@@ -970,7 +971,7 @@ export async function render(container, ctx) {
                     <button class="dm-btn primary" type="button" data-action="save-cats" data-testid="dm-save-cats">Save categories</button></div>
             </div>
             <div class="dm-scroll"><table class="dm-table">
-                <thead><tr><th>Name</th><th>Destination</th><th>Max ratio</th><th>Max seed (min)</th><th>On limit</th><th></th></tr></thead>
+                <thead><tr><th>Name</th><th>Destination</th><th>Name pattern</th><th>Max ratio</th><th>Max seed (min)</th><th>On limit</th><th></th></tr></thead>
                 <tbody id="dm-cat-list">${categoryRows(cfg.categories || [])}</tbody></table></div>
         </section>
         <section class="dm-panel">
@@ -1252,6 +1253,11 @@ export async function render(container, ctx) {
                 name: row.querySelector('[data-cat-name]').value.trim(),
                 save_path: row.querySelector('[data-cat-path]').value.trim(),
             };
+            // Per-category name pattern (#254) — the core renames a completed
+            // download with it; blank keeps the downloaded file name, so only
+            // send what carries one.
+            const namePattern = (row.querySelector('[data-cat-pattern]')?.value || '').trim();
+            if (namePattern) cat.name_pattern = namePattern;
             // Seeding-limit defaults (#252) ride along per category; the core
             // drops unusable values, so only send what carries one.
             const maxRatio = (row.querySelector('[data-cat-max-ratio]')?.value || '').trim();
@@ -1502,7 +1508,7 @@ export async function render(container, ctx) {
             if (name === 'save-cats') { saveCategories(); return; }
             if (name === 'add-cat') {
                 const list = $('#dm-cat-list');
-                if (list) list.insertAdjacentHTML('beforeend', categoryRows([{ name: '', save_path: '' }]).replace('data-cat-row="0"', `data-cat-row="${list.children.length}"`));
+                if (list) list.insertAdjacentHTML('beforeend', categoryRows([{ name: '', save_path: '', name_pattern: '' }]).replace('data-cat-row="0"', `data-cat-row="${list.children.length}"`));
                 return;
             }
             if (name === 'remove-cat') { action.closest('[data-cat-row]')?.remove(); return; }
