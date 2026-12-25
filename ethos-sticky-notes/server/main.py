@@ -32,8 +32,10 @@ loses nothing. Store v1 notes are migrated in place to the v2 shape.
 import json
 import os
 import re
+import shutil
 import sys
 import threading
+import time
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -242,18 +244,40 @@ def _load_legacy() -> dict:
     return users
 
 
+def _quarantine(path: str):
+    """Move a corrupt store aside so the next save never overwrites it (#217).
+
+    Pattern: ethos-books ``_load`` / vmm ``store.read`` — a damaged file is
+    kept as ``<name>.corrupt-<stamp>`` instead of being silently replaced.
+    """
+    if not os.path.exists(path):
+        return None
+    broken = f"{path}.corrupt-{int(time.time())}"
+    try:
+        shutil.move(path, broken)
+        return os.path.basename(broken)
+    except OSError as exc:
+        print(f"could not quarantine {os.path.basename(path)}: {exc}",
+              file=sys.stderr, flush=True)
+        return None
+
+
 def _load() -> dict:
     if not os.path.exists(STORE_FILE):
         store = {"version": 2, "users": _load_legacy()}
         _save(store)
         return store
+    data = None
     try:
         with open(STORE_FILE, encoding="utf-8") as handle:
             data = json.load(handle)
     except (OSError, ValueError) as exc:
-        print(f"store unreadable, starting empty: {exc}", file=sys.stderr, flush=True)
-        data = {}
+        print(f"store unreadable: {exc}", file=sys.stderr, flush=True)
     if not isinstance(data, dict):
+        kept = _quarantine(STORE_FILE)
+        where = f", kept as {kept}" if kept else ""
+        print(f"notes store unusable{where}, starting empty",
+              file=sys.stderr, flush=True)
         data = {}
     try:
         version = int(data.get("version") or 1)

@@ -28,8 +28,10 @@ directory (`kanban_boards.json`) so an upgrade loses nothing.
 
 import json
 import os
+import shutil
 import sys
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -117,6 +119,24 @@ def _backfill(store: dict) -> dict:
     return store
 
 
+def _quarantine(path: str):
+    """Move a corrupt store aside so the next save never overwrites it (#217).
+
+    Pattern: ethos-books ``_load`` / vmm ``store.read`` — a damaged file is
+    kept as ``<name>.corrupt-<stamp>`` instead of being silently replaced.
+    """
+    if not os.path.exists(path):
+        return None
+    broken = f"{path}.corrupt-{int(time.time())}"
+    try:
+        shutil.move(path, broken)
+        return os.path.basename(broken)
+    except OSError as exc:
+        print(f"could not quarantine {os.path.basename(path)}: {exc}",
+              file=sys.stderr, flush=True)
+        return None
+
+
 def _load() -> dict:
     """Read the store, importing the built-in app's boards once."""
     if not os.path.exists(STORE_FILE):
@@ -136,13 +156,17 @@ def _load() -> dict:
         store = {"version": 1, "boards": [_seed_board()]}
         _save(store)
         return store
+    data = None
     try:
         with open(STORE_FILE, encoding="utf-8") as handle:
             data = json.load(handle)
     except (OSError, ValueError) as exc:
-        print(f"store unreadable, reseeding: {exc}", file=sys.stderr, flush=True)
-        data = {}
+        print(f"store unreadable: {exc}", file=sys.stderr, flush=True)
     if not isinstance(data, dict) or not isinstance(data.get("boards"), list):
+        kept = _quarantine(STORE_FILE)
+        where = f", kept as {kept}" if kept else ""
+        print(f"kanban store unusable{where}, reseeding",
+              file=sys.stderr, flush=True)
         data = {"version": 1, "boards": [_seed_board()]}
         _save(data)
     return _backfill(data)

@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-25T12:37:41+00:00",
+  "generated_at": "2026-12-25T13:30:00+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -354,7 +354,7 @@
     {
       "id": "ethos-kanban",
       "name": "Kanban Board",
-      "version": "1.0.11",
+      "version": "1.0.12",
       "description": "Boards, columns and cards with drag and drop, labels, due dates and a card editor. Now a Packages app: the board lives in the package's own service and keeps working for every signed-in account. Boards from the built-in version are imported automatically on first start.",
       "icon": "🗂️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-kanban/icon.svg",
@@ -370,10 +370,10 @@
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-kanban/screenshots/ethos-kanban.png"
       ],
-      "changelog": "1.0.11: task — buttons use the package's own .kb-btn family (primary/danger/small/ghost/dashed/block) on the existing --kb-* tokens instead of the host .btn-ghost class plus inline styles; destructive actions (delete board/column/card) get a danger variant and main actions primary, per the package-ui button contract (ethos-packages#191, UI Audit #164 F-1). 1.0.10: visible :focus-visible keyboard focus ring on the package accent token, light and dark (#189). 1.0.9: prefers-reduced-motion support (#186) — entry animations and transitions are disabled when the OS requests reduced motion; no functional change. 1.0.8: fix — /health and the Server header reported a hardcoded 1.0.0 while the manifest had moved on; the version is now resolved at startup from the installed manifest copy (ethos-packages#127). 1.0.7: task — internal refactor, no behavior change: hard-coded accent/danger/drag colors and the card shadow now come from --kb-* theme tokens (light + dark); label/column-dot palettes stay as data (ethos-packages#130). 1.0.6: fix — empty board/column names in prompts are no longer silently ignored: every prompt goes through the package's own validated dialog (\"Enter a value\") instead of the unvalidated shell global; clearing a WIP limit with an empty value still works (ethos-packages#129). 1.0.5: fix — reordering a column with a non-numeric position returned 500 internal error instead of 400; position is now validated and answered with a clear message (ethos-packages#128). 1.0.4: task — internal refactor, no behavior change: the Kanban UI moved to its own --kb-* palette tokens (light + dark) per the package-ui theme vocabulary (ethos-packages#64). 1.0.3: no inline onclick/onchange handlers — every action goes through one delegated listener and ids travel as plain attributes instead of JavaScript inside HTML. 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. The Kanban board moves out of the core install into Package Center, using a private Python environment with no third-party dependencies. Boards from the built-in app are imported on first start.",
+      "changelog": "1.0.12: fix — a corrupt boards.json is quarantined as boards.json.corrupt-<stamp> before reseeding instead of being silently overwritten, so damaged boards stay recoverable (ethos-packages#217, Audit #152 F-1). 1.0.11: task — buttons use the package's own .kb-btn family (primary/danger/small/ghost/dashed/block) on the existing --kb-* tokens instead of the host .btn-ghost class plus inline styles; destructive actions (delete board/column/card) get a danger variant and main actions primary, per the package-ui button contract (ethos-packages#191, UI Audit #164 F-1). 1.0.10: visible :focus-visible keyboard focus ring on the package accent token, light and dark (#189). 1.0.9: prefers-reduced-motion support (#186) — entry animations and transitions are disabled when the OS requests reduced motion; no functional change. 1.0.8: fix — /health and the Server header reported a hardcoded 1.0.0 while the manifest had moved on; the version is now resolved at startup from the installed manifest copy (ethos-packages#127). 1.0.7: task — internal refactor, no behavior change: hard-coded accent/danger/drag colors and the card shadow now come from --kb-* theme tokens (light + dark); label/column-dot palettes stay as data (ethos-packages#130). 1.0.6: fix — empty board/column names in prompts are no longer silently ignored: every prompt goes through the package's own validated dialog (\"Enter a value\") instead of the unvalidated shell global; clearing a WIP limit with an empty value still works (ethos-packages#129). 1.0.5: fix — reordering a column with a non-numeric position returned 500 internal error instead of 400; position is now validated and answered with a clear message (ethos-packages#128). 1.0.4: task — internal refactor, no behavior change: the Kanban UI moved to its own --kb-* palette tokens (light + dark) per the package-ui theme vocabulary (ethos-packages#64). 1.0.3: no inline onclick/onchange handlers — every action goes through one delegated listener and ids travel as plain attributes instead of JavaScript inside HTML. 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. The Kanban board moves out of the core install into Package Center, using a private Python environment with no third-party dependencies. Boards from the built-in app are imported on first start.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-kanban/manifest.json",
-      "manifest_sha256": "9dd6fd6e91d8b9bbc6ea24a7a007ec3cf6a165059dec5ffa9fb1fedcc518b88c",
-      "size_bytes": 60102
+      "manifest_sha256": "b600722fb2dadfbdc4f07858dd25035ec4c940f5aea386f01f4a134d557b7c8d",
+      "size_bytes": 60925
     },
     {
       "id": "ethos-media-enhance",
@@ -498,7 +498,7 @@
     {
       "id": "ethos-photos-ml",
       "name": "Photos ML",
-      "version": "1.3.1",
+      "version": "1.3.2",
       "description": "Face clustering and AI tag suggestions for the Photos app: groups photos of the same person so Photos can offer people albums, and proposes searchable tags per photo. Detection (YuNet), recognition (SFace) and tagging (MobileNetV2/ImageNet-1k) run as ONNX models inside a private environment that only this package installs — the heavy ML stack never enters the EthOS core. The core supplies explicit image paths (private items are excluded before the call) and gets back clusters with one representative photo per person plus tag suggestions; re-runs are incremental.",
       "icon": "👥",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/icon.svg",
@@ -512,10 +512,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.3.1: fix — state.json cache writes are batched (~25 new/changed entries or ~2 s, atomic tmp+replace outside the state lock) instead of rewriting the whole file on every sharpness request, with forced flushes at scan/tag-scan end and on SIGTERM shutdown; GET /status now also reports sharpness_cached, last_sharpness_at, models_loaded and tagger_loaded while keeping the existing fields. 1.3.0: fix — engine port moved 8101 → 8104: webbrowser publishes plain HTTP on 8101 and venv services cannot be remapped, so both collided at install (ethos-qa S06); the core reads the port from the install record. 1.2.0: feature — blur detection: GET /sharpness?path=... returns the Laplacian-variance sharpness of a downscaled grayscale photo with a `blurry` flag (threshold env-tunable via PHOTOS_ML_SHARPNESS_MIN, default 100), cached in package state (state.json v3, backward compatible with 1.0.0/1.1.0 state) so the core can filter unclear photos; missing files and undecodable inputs degrade with the same error contract as /tags. 1.1.0: feature — AI tag suggestions: MobileNetV2 (ImageNet-1k, ONNX over the same OpenCV DNN runtime, no new dependencies) proposes up to five tags per photo via GET /tags?path=... and an incremental batch job POST /tag-scan; tags are cached in package state (state.json v2, backward compatible with 1.0.0 state), re-runs skip unchanged photos and never duplicate tags, vanished files are evicted, /status reports tag-job progress. 1.0.0: first release. Face clustering engine for Photos: YuNet detection + SFace embeddings over ONNX models in a private venv (OpenCV stays out of the core), loopback REST API (scan trigger/status, clusters with a representative photo per person), incremental re-runs with a package-owned embedding cache.",
+      "changelog": "1.3.2: fix — a corrupt state.json is quarantined as state.json.corrupt-<stamp> before the fresh start instead of being silently overwritten, sparing a costly full rescan + re-embedding (ethos-packages#217, Audit #152 F-1). 1.3.1: fix — state.json cache writes are batched (~25 new/changed entries or ~2 s, atomic tmp+replace outside the state lock) instead of rewriting the whole file on every sharpness request, with forced flushes at scan/tag-scan end and on SIGTERM shutdown; GET /status now also reports sharpness_cached, last_sharpness_at, models_loaded and tagger_loaded while keeping the existing fields. 1.3.0: fix — engine port moved 8101 → 8104: webbrowser publishes plain HTTP on 8101 and venv services cannot be remapped, so both collided at install (ethos-qa S06); the core reads the port from the install record. 1.2.0: feature — blur detection: GET /sharpness?path=... returns the Laplacian-variance sharpness of a downscaled grayscale photo with a `blurry` flag (threshold env-tunable via PHOTOS_ML_SHARPNESS_MIN, default 100), cached in package state (state.json v3, backward compatible with 1.0.0/1.1.0 state) so the core can filter unclear photos; missing files and undecodable inputs degrade with the same error contract as /tags. 1.1.0: feature — AI tag suggestions: MobileNetV2 (ImageNet-1k, ONNX over the same OpenCV DNN runtime, no new dependencies) proposes up to five tags per photo via GET /tags?path=... and an incremental batch job POST /tag-scan; tags are cached in package state (state.json v2, backward compatible with 1.0.0 state), re-runs skip unchanged photos and never duplicate tags, vanished files are evicted, /status reports tag-job progress. 1.0.0: first release. Face clustering engine for Photos: YuNet detection + SFace embeddings over ONNX models in a private venv (OpenCV stays out of the core), loopback REST API (scan trigger/status, clusters with a representative photo per person), incremental re-runs with a package-owned embedding cache.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/manifest.json",
-      "manifest_sha256": "b34da2ae73a8ae9983836068b2326418725692e7d3f91142150d2cce2f453633",
-      "size_bytes": 52938310
+      "manifest_sha256": "f78b550cb1aef9df04facf4d1f47cfd02f0af5780d651fc98390380358cf24a9",
+      "size_bytes": 52939120
     },
     {
       "id": "ethos-rss",
@@ -573,7 +573,7 @@
     {
       "id": "ethos-sticky-notes",
       "name": "Sticky Notes",
-      "version": "2.0.5",
+      "version": "2.0.6",
       "description": "Per-account notes and checklist tasks: search, pin, archive, due dates, reminders with browser push, and a collapsible right-edge desktop ribbon.",
       "icon": "🗒️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/icon.svg",
@@ -589,10 +589,10 @@
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/screenshots/ethos-sticky-notes.png"
       ],
-      "changelog": "2.0.5: window-width responsiveness (#176) — the compact shell layout now keys on the window width via a container query (@container sn-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 2.0.4: theme token cleanup (UI audit #166 F-2) — hover/delete and the remaining component colours moved into the --sn-* token block with light/dark pairs; the delete-button hover is now readable in dark mode. 2.0.3: removing a note now requires confirmation via the shared EthOS modal (the × button no longer destroys content on one stray click) (#113). 2.0.2: /health and the Server header now report the installed manifest version instead of a stale hardcoded literal (#110). 2.0.1: ribbon tab clicks during settings load are no longer dropped — the open intent is queued and replayed once settings resolve. 2.0.0: checklist tasks, search, pin, archive, due dates and reminders with Web Push; a per-account right-edge desktop ribbon with quick capture; requires EthOS 2.14.1.",
+      "changelog": "2.0.6: fix — a corrupt notes.json is quarantined as notes.json.corrupt-<stamp> before the service starts empty instead of being silently overwritten, so damaged user notes stay recoverable (ethos-packages#217, Audit #152 F-1). 2.0.5: window-width responsiveness (#176) — the compact shell layout now keys on the window width via a container query (@container sn-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 2.0.4: theme token cleanup (UI audit #166 F-2) — hover/delete and the remaining component colours moved into the --sn-* token block with light/dark pairs; the delete-button hover is now readable in dark mode. 2.0.3: removing a note now requires confirmation via the shared EthOS modal (the × button no longer destroys content on one stray click) (#113). 2.0.2: /health and the Server header now report the installed manifest version instead of a stale hardcoded literal (#110). 2.0.1: ribbon tab clicks during settings load are no longer dropped — the open intent is queued and replayed once settings resolve. 2.0.0: checklist tasks, search, pin, archive, due dates and reminders with Web Push; a per-account right-edge desktop ribbon with quick capture; requires EthOS 2.14.1.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/manifest.json",
-      "manifest_sha256": "09b71c3622b9b5542604ef988f17b73b591ca251f5378dee6d3d361eb319fbe2",
-      "size_bytes": 138845
+      "manifest_sha256": "69b4acd1b1e46e04a22b17cd9c582038e85e2cb9d30f0ddc730dd57ef9a0cda5",
+      "size_bytes": 139667
     },
     {
       "id": "ethos-surveillance",

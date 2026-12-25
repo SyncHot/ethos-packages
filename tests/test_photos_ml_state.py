@@ -208,5 +208,73 @@ class PhotosMlStateTests(unittest.TestCase):
             self.main.time.sleep(0.01)
 
 
+class PhotosMlCorruptStateTests(unittest.TestCase):
+    """#217 — a corrupt state.json is quarantined before the fresh start.
+
+    The ML cache is rebuildable, but a full rescan + re-embedding is costly, so
+    a damaged file is kept as ``state.json.corrupt-<stamp>`` (pattern:
+    ethos-books ``_load`` / vmm ``store.read``) instead of being overwritten.
+    """
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory(prefix="photos-ml-corrupt-")
+        self.addCleanup(self.tmp.cleanup)
+        _install_import_stubs()
+        os.environ["ETHOS_PACKAGE_DATA_DIR"] = self.tmp.name
+        spec = importlib.util.spec_from_file_location("photos_ml_corrupt_test", ENGINE)
+        assert spec and spec.loader
+        self.main: Any = importlib.util.module_from_spec(spec)
+        sys.modules["photos_ml_corrupt_test"] = self.main
+        spec.loader.exec_module(self.main)
+        setattr(self.main, "DATA_DIR", self.tmp.name)
+        setattr(self.main, "STATE_PATH", os.path.join(self.tmp.name, "state.json"))
+        setattr(self.main, "_state", {"version": 3, "images": {}, "tags": {}, "sharpness": {}})
+
+    def _quarantined(self) -> list[str]:
+        return sorted(name for name in os.listdir(self.tmp.name) if ".corrupt-" in name)
+
+    def test_unreadable_state_is_quarantined_not_overwritten(self) -> None:
+        path = self.main.STATE_PATH
+        broken = "{not json at all"
+        Path(path).write_text(broken, encoding="utf-8")
+
+        self.main._load_state()
+
+        kept = self._quarantined()
+        self.assertEqual(len(kept), 1, "corrupt state must be quarantined once")
+        self.assertTrue(kept[0].startswith("state.json.corrupt-"))
+        self.assertEqual(Path(os.path.join(self.tmp.name, kept[0])).read_text(encoding="utf-8"), broken)
+        self.assertEqual(self.main._state,
+                         {"version": 3, "images": {}, "tags": {}, "sharpness": {}})
+
+        # A later save writes a fresh state.json and leaves the quarantine alone.
+        self.assertTrue(self.main._save_state())
+        with open(path, encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle), self.main._state)
+        self.assertEqual(Path(os.path.join(self.tmp.name, kept[0])).read_text(encoding="utf-8"), broken)
+
+    def test_wrong_shape_state_is_quarantined(self) -> None:
+        payload = json.dumps({"version": 3, "images": "nope"})
+        Path(self.main.STATE_PATH).write_text(payload, encoding="utf-8")
+
+        self.main._load_state()
+
+        kept = self._quarantined()
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(Path(os.path.join(self.tmp.name, kept[0])).read_text(encoding="utf-8"), payload)
+        self.assertEqual(self.main._state["images"], {})
+
+    def test_intact_state_loads_unchanged(self) -> None:
+        payload = {"version": 3, "images": {"a.jpg": {"faces": []}},
+                   "tags": {"a.jpg": ["cat"]}, "sharpness": {}}
+        Path(self.main.STATE_PATH).write_text(json.dumps(payload), encoding="utf-8")
+
+        self.main._load_state()
+
+        self.assertEqual(sorted(self.main._state["images"]), ["a.jpg"])
+        self.assertEqual(self.main._state["tags"], {"a.jpg": ["cat"]})
+        self.assertEqual(self._quarantined(), [], "intact state must not be quarantined")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -37,6 +37,7 @@ Environment
 
 import json
 import os
+import shutil
 import signal
 import sys
 import threading
@@ -261,24 +262,48 @@ def _build_clusters(images: dict):
 # state
 # ---------------------------------------------------------------------------
 
+def _quarantine(path: str):
+    """Move a corrupt state file aside so the next save never overwrites it (#217).
+
+    Pattern: ethos-books ``_load`` / vmm ``store.read`` — a damaged file is
+    kept as ``<name>.corrupt-<stamp>`` instead of being silently replaced.
+    The ML cache is rebuildable, but a full rescan + re-embedding is costly.
+    """
+    if not os.path.exists(path):
+        return None
+    broken = f"{path}.corrupt-{int(time.time())}"
+    try:
+        shutil.move(path, broken)
+        return os.path.basename(broken)
+    except OSError as exc:
+        _log("warning", f"could not quarantine {os.path.basename(path)}: {exc}")
+        return None
+
+
 def _load_state() -> None:
     global _state
+    loaded = None
     try:
         with open(STATE_PATH, encoding="utf-8") as handle:
             loaded = json.load(handle)
-        if isinstance(loaded, dict) and isinstance(loaded.get("images"), dict):
-            # v1 state files have no tags, v2 files have no sharpness yet
-            tags = loaded.get("tags")
-            sharp = loaded.get("sharpness")
-            _state = {"version": 3, "images": loaded["images"],
-                      "tags": tags if isinstance(tags, dict) else {},
-                      "sharpness": sharp if isinstance(sharp, dict) else {}}
-            _log("info", f"state loaded ({len(_state['images'])} images, "
-                         f"{len(_state['tags'])} tagged)")
     except FileNotFoundError:
         _log("info", "no state yet, starting fresh")
+        return
     except (ValueError, OSError) as exc:
-        _log("warning", f"state unreadable, starting fresh: {exc}")
+        _log("warning", f"state unreadable: {exc}")
+    if not isinstance(loaded, dict) or not isinstance(loaded.get("images"), dict):
+        kept = _quarantine(STATE_PATH)
+        where = f" (kept as {kept})" if kept else ""
+        _log("warning", f"state unusable{where}, starting fresh")
+        return
+    # v1 state files have no tags, v2 files have no sharpness yet
+    tags = loaded.get("tags")
+    sharp = loaded.get("sharpness")
+    _state = {"version": 3, "images": loaded["images"],
+              "tags": tags if isinstance(tags, dict) else {},
+              "sharpness": sharp if isinstance(sharp, dict) else {}}
+    _log("info", f"state loaded ({len(_state['images'])} images, "
+                 f"{len(_state['tags'])} tagged)")
 
 
 def _save_state() -> bool:
