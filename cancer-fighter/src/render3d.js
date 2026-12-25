@@ -198,6 +198,7 @@ export function createRender3D(glCanvas) {
   let enemyDefeatAt = []; // elapsed-time of the alive→dead transition, -1 = none
   let checkpointFlags = [];
   let goalMesh = null;
+  let bossMesh = null; // Cień/Nokturn body (#269) — created lazily on first sync with a boss
   let lastActiveCheckpoint = -2;
 
   let boardW = 1;
@@ -234,6 +235,7 @@ export function createRender3D(glCanvas) {
     enemyDefeatAt = [];
     checkpointFlags = [];
     goalMesh = null;
+    bossMesh = null; // the arena rebuilds its own boss mesh on the next sync (#269)
     lastActiveCheckpoint = -2;
 
     // Organ theme + world (#265): palette/fog/light mood per organ, themed
@@ -299,10 +301,13 @@ export function createRender3D(glCanvas) {
       checkpointFlags.push(flag);
     }
 
-    // Goal — pulsing golden torus at the level exit.
-    goalMesh = new Mesh(new TorusGeometry(34, 7, 12, 40), goalMat);
-    goalMesh.position.set(level.goal.x + level.goal.w / 2, -(level.goal.y + level.goal.h / 2), 6);
-    levelGroup.add(goalMesh);
+    // Goal — pulsing golden torus at the level exit. The boss arena has no goal
+    // (level.goal === null): its fight ends with the boss HP bar (#269).
+    if (level.goal) {
+      goalMesh = new Mesh(new TorusGeometry(34, 7, 12, 40), goalMat);
+      goalMesh.position.set(level.goal.x + level.goal.w / 2, -(level.goal.y + level.goal.h / 2), 6);
+      levelGroup.add(goalMesh);
+    }
 
     // Power-ups — distinct glowing solids per type (#266); the renderer owns the
     // float bob, each model owns its spin/pulse.
@@ -331,6 +336,7 @@ export function createRender3D(glCanvas) {
   function sync(state) {
     if (!levelGroup) return;
     const { franek, enemies, collected, collectedPowerups, activeCheckpoint, elapsed } = state;
+    const boss = state.boss || null; // Cień/Nokturn (#269) — null on every normal board
     const dt = Number.isFinite(state.dt) && state.dt > 0 ? Math.min(state.dt, 0.1) : 0.016;
     franekMesh.position.set(franek.x, -franek.y, 0);
     franekModel.update(franek, dt); // 7-state animation, smoothed (#266)
@@ -397,6 +403,46 @@ export function createRender3D(glCanvas) {
       prevHurtSeq = hurtSeq;
       fx3d.addTrauma(0.85);
       fx3d.burst(franek.x, -franek.y, "hurt");
+    }
+
+    // Boss finale (#269): one dark emissive body whose colour tells the phase —
+    // violet idle, red pulsing telegraph, gold vulnerable window, white hit flash.
+    // Created lazily (normal boards never pass a boss) and hidden once defeated.
+    if (boss && !bossMesh) {
+      bossMesh = new Mesh(
+        new SphereGeometry(1, 24, 18),
+        new MeshStandardMaterial({
+          color: 0x1a1430,
+          emissive: 0x9a8cff,
+          emissiveIntensity: 0.5,
+          roughness: 0.4,
+        })
+      );
+      levelGroup.add(bossMesh);
+    }
+    if (bossMesh) {
+      if (!boss || !boss.alive) {
+        bossMesh.visible = false;
+      } else {
+        bossMesh.visible = true;
+        bossMesh.position.set(boss.x, -boss.y, 0);
+        const pulse = 1 + Math.sin(elapsed * 3) * 0.05;
+        bossMesh.scale.set(boss.hw * pulse, boss.hh * pulse, boss.hw * pulse);
+        const mat = bossMesh.material;
+        if (boss.state === "telegraph") {
+          mat.emissive.set(0xff4d4d);
+          mat.emissiveIntensity = 0.8 + 0.6 * Math.sin(elapsed * 24);
+        } else if (boss.vulnerable) {
+          mat.emissive.set(0xffd93b);
+          mat.emissiveIntensity = 0.9;
+        } else if (boss.hitFlash > 0) {
+          mat.emissive.set(0xffffff);
+          mat.emissiveIntensity = 1.2;
+        } else {
+          mat.emissive.set(0x9a8cff);
+          mat.emissiveIntensity = 0.5;
+        }
+      }
     }
 
     if (goalMesh) {

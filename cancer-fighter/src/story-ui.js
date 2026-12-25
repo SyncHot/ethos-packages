@@ -11,7 +11,7 @@
 // full story arc (intro → chapter 1 → after-board → … → ending) is unit-testable
 // headless (tests/story-ui.test.js); only the rendering below touches the DOM.
 
-import { INTRO, CHAPTERS, ENDING } from "./story.js";
+import { INTRO, CHAPTERS, ENDING, BOSS_FIGHT } from "./story.js";
 
 // Pure: the ordered scene list for one campaign run. Chapters map 1:1 onto the
 // playable boards (LEVELS[i] ↔ CHAPTERS[i], both authored naczynia → serce → płuca).
@@ -47,6 +47,23 @@ function afterBoardScene(ch) {
 
 function endingScene() {
   return { kind: "ending", title: ENDING.title, lines: ENDING.dialogue };
+}
+
+// Boss finale scenes (#269): the duel intro before the arena and the victory
+// dialogue after the Cień's HP bar is empty — both frame the fight between the
+// chapter-3 after-board dialogue and the story ending.
+function bossIntroScene() {
+  return { kind: "boss", title: BOSS_FIGHT.intro.title, lines: BOSS_FIGHT.intro.lines };
+}
+
+function bossVictoryScene() {
+  return { kind: "boss", title: BOSS_FIGHT.victory.title, lines: BOSS_FIGHT.victory.lines };
+}
+
+// Pure: the ordered scene list of the finale (duel intro → victory → ending),
+// so the whole end-of-campaign arc is unit-testable headless.
+export function buildBossFinaleScenes() {
+  return [bossIntroScene(), bossVictoryScene(), endingScene()];
 }
 
 // Pure: the ordered scene list for one campaign run. Chapters map 1:1 onto the
@@ -252,7 +269,7 @@ export function createStoryUI({ container }) {
   }
 
   function renderHeader(scene) {
-    panel.append(el("div", "cf-story-kicker", scene.kind === "intro" ? "Prolog" : scene.kind === "ending" ? "Finał" : "Rozdział"));
+    panel.append(el("div", "cf-story-kicker", scene.kind === "intro" ? "Prolog" : scene.kind === "ending" ? "Finał" : scene.kind === "boss" ? "Wielka walka" : "Rozdział"));
     panel.append(el("h2", "cf-story-title", scene.title));
     if (scene.goal) panel.append(el("p", "cf-story-goal", `Cel: ${scene.goal}`));
   }
@@ -388,6 +405,13 @@ export function createStoryUI({ container }) {
     },
     showAfterBoard(chapter) {
       return runScene(afterBoardScene(chapter));
+    },
+    // Boss finale (#269): shown before the arena duel and after the victory.
+    showBossIntro() {
+      return runScene(bossIntroScene());
+    },
+    showBossVictory() {
+      return runScene(bossVictoryScene());
     },
     showEnding() {
       return runScene(endingScene(), { extraButtons: [["Zagraj jeszcze raz", "restart"], ["Zakończ", "close"]] });

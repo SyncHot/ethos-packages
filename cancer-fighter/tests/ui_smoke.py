@@ -179,10 +179,10 @@ def main():
             shield = page.evaluate("() => window.__franekGame.getRun().powerups.shield")
             assert shield > 0, f"tarcza pickup should raise the shield timer, got {shield}"
 
-            # Level traversal (#265 + #270): teleport Franek onto each level's goal —
-            # the after-board dialogue and the next chapter card appear (story arc),
-            # dismissing them resumes play on the next board; the last goal finishes
-            # the run behind the ending overlay.
+            # Level traversal (#265 + #270 + #269): teleport Franek onto each level's
+            # goal — the after-board dialogue and the next chapter card appear (story
+            # arc), dismissing them resumes play on the next board; the last goal leads
+            # into the Cień/Nokturn duel (#269) and its victory opens the ending.
             def teleport_to_goal():
                 # Retry until the transition actually fires: a tumour hit can kill
                 # Franek right before the teleport, and the death sequence respawns
@@ -228,13 +228,54 @@ def main():
                 assert idx == expected_index, f"goal should advance to level {expected_index}, got {idx}"
                 capture(page.evaluate("() => window.__franekGame.getRun().level.id"))
             teleport_to_goal()
-            # AC1: the final chapter's after-board dialogue comes first, then the finale.
+            # AC1 (#269): the final chapter's after-board dialogue comes first…
             page.wait_for_function(
                 "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }", timeout=5000
             )
             last_title = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
             assert "pokonany" in last_title, f"final after-board dialogue expected, got {last_title!r}"
-            for _ in range(40):  # Enter through the after-board scene until the ending shows
+            # …then the boss duel intro appears before the arena.
+            for _ in range(40):
+                if not story_overlay():
+                    break
+                t = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
+                if "Stawka czoła" in t:
+                    break
+                page.keyboard.press("Enter")
+                page.wait_for_timeout(60)
+            page.wait_for_function(
+                "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }", timeout=5000
+            )
+            boss_title = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
+            assert "Stawka czoła" in boss_title, f"boss duel intro expected after board 3, got {boss_title!r}"
+            # Dismiss the intro — the lungs arena loads and the duel begins (#269 AC1).
+            assert clear_story(), "boss intro should dismiss with Enter"
+            page.wait_for_function("() => window.__franekGame.getBoss() !== null", timeout=5000)
+            boss0 = page.evaluate(
+                "() => { const b = window.__franekGame.getBoss(); return {hp: b.hp, maxHp: b.maxHp, phase: b.phase, name: b.name}; }"
+            )
+            assert boss0["hp"] == boss0["maxHp"] and boss0["phase"] == 1, f"boss starts fresh in phase 1: {boss0}"
+            arena_name = page.evaluate("() => window.__franekGame.getRun().level.name")
+            assert "Arena" in arena_name, f"expected the boss arena board, got {arena_name!r}"
+            # The boss acts on its own: within a few seconds it telegraphs/strikes.
+            page.wait_for_function(
+                "() => ['telegraph','attack','vulnerable'].includes(window.__franekGame.getBoss().state)",
+                timeout=8000,
+            )
+            # AC1/AC3: damage drains the HP bar and walks the boss into phase 2+.
+            hp_mid = page.evaluate("() => window.__franekGame.testHooks.damageBoss(40)")
+            assert hp_mid is not None and hp_mid < boss0["maxHp"], f"damage should drain the boss HP: {hp_mid}"
+            phase_mid = page.evaluate("() => window.__franekGame.getBoss().phase")
+            assert phase_mid >= 2, f"40 damage should push the boss into phase 2+, got {phase_mid}"
+            # AC2: the killing blow triggers the victory dialogue…
+            page.evaluate("() => window.__franekGame.testHooks.damageBoss(999)")
+            page.wait_for_function(
+                "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }", timeout=5000
+            )
+            victory_title = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
+            assert "Ciemność ustępuje" in victory_title, f"victory dialogue expected, got {victory_title!r}"
+            # …and then the story ending (#269 AC2: victory → ending).
+            for _ in range(40):
                 if not story_overlay():
                     break
                 t = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
@@ -242,7 +283,6 @@ def main():
                     break
                 page.keyboard.press("Enter")
                 page.wait_for_timeout(60)
-            # AC1: the finale appears after the last board.
             page.wait_for_function(
                 "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }", timeout=5000
             )
@@ -296,7 +336,8 @@ def main():
         print(
             f"UI OK — story intro/dialogues/ending driven via Enter + button, 3D active, moved {start['x']:.0f}->{moved['x']:.0f}, "
             f"jump airborne={not air['onGround']}, collected {score0}->{score1}, tumour defeated by attack, shield={shield:.1f}s, "
-            f"all 3 levels traversed to the finish, progress persisted, resize board={board['w']}x{board['h']}, "
+            f"all 3 levels traversed, boss duel entered after board 3 (hp {boss0['maxHp']}→{hp_mid}, phase {phase_mid}), "
+            f"victory dialogue → ending, progress persisted, resize board={board['w']}x{board['h']}, "
             f"no JS errors (screenshot: {shot})"
         )
         return 0

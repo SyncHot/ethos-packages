@@ -128,8 +128,33 @@ export const ENDING = {
   ],
 };
 
+// Boss finale (#269): the Cień/Nokturn duel fought on the lungs arena after
+// board 3. The fight is the climax of the arc — Franek does not destroy the
+// Cień, he dispels the last of its darkness, and Nokturn wakes up. These two
+// scenes frame the duel: `intro` before it, `victory` after it (the story's
+// ENDING then plays as usual).
+export const BOSS_FIGHT = {
+  id: "boss-cien",
+  intro: {
+    title: "Stawka czoła z Cieniem",
+    lines: [
+      { speaker: "Narrator", text: "Płuca gasają one po drugiej. Cień rozlewa ciemność ostatni raz — tym razem nie żeby się schować, lecz żeby sprawdzić odwagę Franka." },
+      { speaker: "Iskra", text: "Franek, pamiętaj: Cień żywi się strachem, nie złością. Stań odważnie i nie walcz sam!" },
+      { speaker: "Franek", text: "Nie jestem sam — jesteś ze mną, Iskra. Nokturn, twoja ciemność kończy się tutaj!" },
+      { speaker: "Cień", text: "No to chodź, mała Iskrze… pokaż mi odwagę, o której mówisz!" },
+    ],
+  },
+  victory: {
+    title: "Ciemność ustępuje",
+    lines: [
+      { speaker: "Narrator", text: "Ostatnia plama ciemności rozpuszcza się jak mgła przed porannym słońcem. Tam, gdzie stał Cień, prostuje się Nokturn — jasny i spokojny." },
+      { speaker: "Franek", text: "Widzisz? Strachu można pokonać razem. Już nie musisz strzec ciała sam." },
+      { speaker: "Iskra", text: "Trzy iskry wołają cię do domu, Strażniku. Chodź z nami!" },
+    ],
+  },
+};
 export function getStory() {
-  return { intro: INTRO, chapters: CHAPTERS, ending: ENDING };
+  return { intro: INTRO, chapters: CHAPTERS, bossFight: BOSS_FIGHT, ending: ENDING };
 }
 
 export function getChapter(id) {

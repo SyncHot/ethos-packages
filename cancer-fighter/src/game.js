@@ -20,6 +20,7 @@ import {
 } from "./franek.js";
 import {
   WORLD_H,
+  GROUND_Y,
   getLevel,
   levelCount,
   nextLevelIndex,
@@ -47,7 +48,20 @@ import {
   attackBox,
   enemyInAttackBox,
   enemyFrameIndex,
+  STOMP_BOUNCE,
 } from "./enemies.js";
+import {
+  createBoss,
+  stepBoss,
+  bossBox,
+  resolveBossContact,
+  damageBoss,
+  resetBossForRespawn,
+  aabbOverlap,
+  BOSS_ARENA,
+  BOSS_DAMAGE,
+  PHASE_LABELS,
+} from "./boss.js";
 import {
   createPowerupState,
   stepPowerups,
@@ -128,6 +142,8 @@ export function createGame(canvas, opts = {}) {
   const progress = opts.progress || createProgressStore();
   const storyUI = opts.storyContainer ? createStoryUI({ container: opts.storyContainer }) : null;
   let goalResolver = null; // set while the story campaign waits for the current board's goal
+  let bossFight = null; // {boss, resolver} — the active Cień/Nokturn arena (#269)
+  let campaignAborted = false; // test hook stops the campaign loop (#269 AC3)
 
   function completeChapter(ch) {
     if (!ch) return;
@@ -135,13 +151,15 @@ export function createGame(canvas, opts = {}) {
   }
 
   // One campaign run: intro → per board [chapter card + dialogue → play → after-board
-  // dialogue] → ending. The loop is paused around every overlay so Franek cannot be
-  // driven during dialogues; "Pomiń" (Esc) skips a scene without hanging the loop.
+  // dialogue] → boss finale (Cień/Nokturn arena, #269) → ending. The loop is paused
+  // around every overlay so Franek cannot be driven during dialogues; "Pomiń" (Esc)
+  // skips a scene without hanging the loop.
   async function runCampaign() {
     if (!storyUI) return;
     for (;;) {
       pause();
       await storyUI.showIntro();
+      if (campaignAborted) return;
       for (let i = 0; i < levelCount(); i++) {
         const ch = CHAPTERS[i] || null;
         if (ch) await storyUI.showChapter(ch);
@@ -155,28 +173,51 @@ export function createGame(canvas, opts = {}) {
         if (next == null) progress.finish(); // last board done (#270)
         else loadLevel(next); // the next board is ready behind the after-board dialogue
         if (ch) await storyUI.showAfterBoard(ch);
+        if (campaignAborted) return;
       }
+      // Board 3 is behind us — the Cień/Nokturn duel decides the finale (#269).
+      const won = await runBossFinale();
+      if (campaignAborted || !won) return;
       const action = await storyUI.showEnding();
+      if (campaignAborted) return;
       if (action !== "restart") {
         start();
         return;
       }
       progress.reset(); // safe restart: fresh state + storage cleared (story.js)
       finished = false;
+      campaignAborted = false;
       loadLevel(0);
     }
   }
 
-  function loadLevel(index) {
-    levelIndex = index;
-    level = getLevel(index);
+  // The finale (#269): the Cień/Nokturn arena after board 3, the victory dialogue
+  // and then the story ending. Defeat never ends the run — Franek respawns at the
+  // arena checkpoint with full hearts and the boss keeps its HP (no progress is
+  // lost), so the promise below only ever resolves with "victory".
+  async function runBossFinale({ withIntro = true } = {}) {
+    if (storyUI && withIntro) await storyUI.showBossIntro();
+    if (campaignAborted) return false;
+    loadArena();
+    start();
+    await new Promise((resolve) => {
+      bossFight.resolver = resolve;
+    });
+    pause();
+    if (storyUI) await storyUI.showBossVictory();
+    return true;
+  }
+
+  // Shared board reset — used by loadLevel and the boss arena (#269).
+  function resetBoardState(lv) {
+    level = lv;
     collected = new Set();
     collectedPowerups = new Set();
-    respawn = { x: level.spawn.x, y: level.spawn.y };
+    respawn = { x: lv.spawn.x, y: lv.spawn.y };
     activeCheckpoint = -1;
-    franek = createPlatformerFranek(level.spawn.x, level.spawn.y);
+    franek = createPlatformerFranek(lv.spawn.x, lv.spawn.y);
     jumpBuffer = 0;
-    enemies = (level.enemies || []).map((e) =>
+    enemies = (lv.enemies || []).map((e) =>
       createEnemy(e.type, e.x, e.groundY, e.patrol)
     );
     powerups.shield = 0;
@@ -188,6 +229,23 @@ export function createGame(canvas, opts = {}) {
     particles = [];
     toast = { t: 0, text: "" };
     fadeT = FADE_DURATION; // quick fade-in over the new board (#267)
+  }
+
+  function loadLevel(index) {
+    levelIndex = index;
+    resetBoardState(getLevel(index));
+    bossFight = null;
+    if (use3D()) r3d.setLevel(level, enemies);
+  }
+
+  // The finale arena (#269): loaded after board 3 instead of going straight to
+  // the ending. There is no goal zone — victory comes from draining the boss HP
+  // bar; a defeat respawns Franek at the arena checkpoint and the fight continues.
+  function loadArena() {
+    levelIndex = levelCount() - 1;
+    finished = false; // the last board's goal set it — the duel must run (#269)
+    resetBoardState(BOSS_ARENA);
+    bossFight = { boss: createBoss({ x: BOSS_ARENA.worldW - 500 }), resolver: null };
     if (use3D()) r3d.setLevel(level, enemies);
   }
 
@@ -230,6 +288,9 @@ export function createGame(canvas, opts = {}) {
         franek.onGround = false;
         reviveHealth(health);
         setAnimation(franek, "idle");
+        // The arena fight continues after a defeat (#269): the boss catches its
+        // breath so Franek respawns into a readable moment — no progress is lost.
+        if (bossFight) resetBossForRespawn(bossFight.boss);
       }
       return;
     }
@@ -263,6 +324,10 @@ export function createGame(canvas, opts = {}) {
       for (const e of enemies) {
         if (enemyInAttackBox(e, box)) defeatEnemy(e);
       }
+      // The swing also reaches the boss (#269) — power-ups and stomps stay relevant.
+      if (bossFight && bossFight.boss.alive && aabbOverlap(box, bossBox(bossFight.boss))) {
+        hurtBoss(BOSS_DAMAGE.attack, "attack");
+      }
     }
     if (attackTimer > 0) {
       attackTimer -= dt;
@@ -287,6 +352,43 @@ export function createGame(canvas, opts = {}) {
           setAnimation(franek, "death");
           deathTimer = 1.0; // let the death anim play before respawning
           return;
+        }
+      }
+    }
+
+    // Boss finale (#269): Cień / Nokturn — phases, telegraphs, summons and the
+    // vulnerability window. Contact follows the same stomp/damage rules as the
+    // tumours; the stunned (vulnerable) boss cannot hurt Franek.
+    if (bossFight && bossFight.boss.alive) {
+      const boss = bossFight.boss;
+      const bossEvents = stepBoss(boss, dt, {
+        franek,
+        bounds: { minX: 120, maxX: level.worldW - 120 },
+        minionsAlive: () => enemies.reduce((n, e) => n + (e.alive ? 1 : 0), 0),
+        spawnMinion: (b) => {
+          const side = franek.x < b.x ? -1 : 1;
+          const x = Math.min(Math.max(160, b.x + side * 180), level.worldW - 160);
+          enemies.push(createEnemy("small", x, GROUND_Y, [140, level.worldW - 140]));
+        },
+      });
+      for (const ev of bossEvents) {
+        if (ev.type === "summon") {
+          toast = { t: 1.5, text: "Cień przywołuje nowotwory!" };
+          audio.play("powerup");
+        }
+      }
+      if (boxesOverlap(franek, bossBox(boss))) {
+        const outcome = resolveBossContact(franek, boss);
+        if (outcome === "stomp") {
+          franek.vy = STOMP_BOUNCE; // Mario-style bounce off the boss (#269)
+          particles.push({ x: boss.x, y: boss.y + boss.hh, t: 0, color: "154, 140, 255" });
+          hurtBoss(BOSS_DAMAGE.stomp, "stomp");
+        } else if (outcome === "damage" && !isInvincible(powerups) && health.invuln <= 0) {
+          hurtFranek();
+          if (isDead(health)) {
+            setAnimation(franek, "death");
+            deathTimer = 1.0;
+          }
         }
       }
     }
@@ -318,6 +420,8 @@ export function createGame(canvas, opts = {}) {
         }
         audio.play("hit");
         flash = { t: 0.35, color: "120, 230, 140" };
+        // …and sears the boss (#269) — the power-ups stay relevant in the duel.
+        if (bossFight && bossFight.boss.alive) hurtBoss(BOSS_DAMAGE.vaccine, "vaccine");
       } else if (effect.kind === "shield") {
         flash = { t: 0.25, color: "110, 200, 255" };
       } else {
@@ -344,8 +448,9 @@ export function createGame(canvas, opts = {}) {
 
     // Goal — advance to the next level, or finish the run on the last one.
     // With the story campaign active (#270) the transition is handed to runCampaign()
-    // via goalResolver instead of loading the next board directly.
-    if (rectOverlap(franek.x, franek.y, franek.hw, franek.hh, level.goal)) {
+    // via goalResolver instead of loading the next board directly. The boss arena
+    // has no goal (level.goal === null) — its fight ends with the boss HP bar (#269).
+    if (level.goal && rectOverlap(franek.x, franek.y, franek.hw, franek.hh, level.goal)) {
       const next = nextLevelIndex(levelIndex);
       if (goalResolver) {
         const resolve = goalResolver;
@@ -381,6 +486,29 @@ export function createGame(canvas, opts = {}) {
   }
 
   // --- combat helpers (#9) ---------------------------------------------------
+
+  // Apply damage to the boss (#269) and react to phase changes / defeat.
+  function hurtBoss(amount, source) {
+    if (!bossFight || !bossFight.boss.alive) return;
+    const r = damageBoss(bossFight.boss, amount, source);
+    audio.play("hit");
+    flash = { t: 0.25, color: "154, 140, 255" };
+    if (r.phaseChanged) {
+      toast = { t: 1.8, text: `Faza ${r.newPhase}: ${PHASE_LABELS[r.newPhase]}` };
+      flash = { t: 0.35, color: "195, 182, 255" };
+    }
+    if (r.killed) onBossDefeated();
+  }
+
+  // The boss HP bar is empty — hand the victory back to the campaign loop (#269).
+  function onBossDefeated() {
+    const resolve = bossFight.resolver;
+    bossFight.resolver = null;
+    finished = true; // freeze the board behind the finale dialogues (#269)
+    audio.play("checkpoint");
+    particles.push({ x: bossFight.boss.x, y: bossFight.boss.y, t: 0, color: "255, 217, 59" });
+    if (resolve) resolve("victory");
+  }
 
   // Award points for a defeated tumour and spawn its poof feedback.
   function defeatEnemy(e) {
@@ -432,6 +560,7 @@ export function createGame(canvas, opts = {}) {
         elapsed,
         dt: lastDt,
         hurtSeq, // drives the shake/burst edge in render3d (#267)
+        boss: bossFight ? bossFight.boss : null, // boss mesh + state feedback (#269)
       });
       r3d.render();
     } else {
@@ -444,11 +573,13 @@ export function createGame(canvas, opts = {}) {
         ctx.save();
         ctx.translate(-cam.x, -cam.y);
         drawLevelWorld(renderer);
+        drawBoss(); // world-space shadow duelant in 2D mode (#269)
         drawFranekSprite(renderer, atlas);
         ctx.restore();
       }
     }
     drawHud();
+    drawBossHud(); // screen-space HP bar + phase/telegraph warnings (#269)
     drawJoystick();
     drawActionButton();
   }
@@ -525,6 +656,107 @@ export function createGame(canvas, opts = {}) {
     drawEnemies(renderer);
     drawPowerups();
     drawParticles();
+  }
+
+  // Cień / Nokturn (#269) — a layered shadow figure: dark body, violet rim,
+  // glowing eyes and dripping tendrils. The telegraph state adds a charging
+  // ring; the vulnerability window sinks the body and glows gold. World-space,
+  // 2D mode only — the 3D renderer draws its own boss mesh (render3d.js).
+  function drawBoss() {
+    const boss = bossFight && bossFight.boss;
+    if (!boss || !boss.alive) return;
+    const t = boss.animTime;
+    const bob = Math.sin(t * 2.2) * 6;
+    const sink = boss.vulnerable ? 18 : 0;
+    ctx.save();
+    ctx.translate(boss.x, boss.y + bob + sink);
+    // Telegraph charge ring — the readable "he is about to strike" warning.
+    if (boss.state === "telegraph") {
+      ctx.strokeStyle = "#ff6b6b";
+      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 24);
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, boss.hw + 16, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    // Body — a radial-gradient shadow blob (white flash on hit, gold when stunned).
+    const bodyGrad = ctx.createRadialGradient(0, -8, 6, 0, 0, boss.hw + 8);
+    if (boss.vulnerable) {
+      bodyGrad.addColorStop(0, "#ffe9a8");
+      bodyGrad.addColorStop(1, "#8a6d1f");
+    } else {
+      bodyGrad.addColorStop(0, boss.hitFlash > 0 ? "#ffffff" : "#3a2f5c");
+      bodyGrad.addColorStop(1, "#0d0a1a");
+    }
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, boss.hw, boss.hh, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Violet rim so the silhouette reads on bright lung scenes.
+    ctx.strokeStyle = boss.vulnerable ? "#ffd93b" : "#9a8cff";
+    ctx.globalAlpha = 0.8;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    // Eyes — two glowing points facing Franek.
+    const eyeX = boss.dir * 8;
+    ctx.fillStyle = boss.vulnerable ? "#b98a2f" : "#c3b6ff";
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(eyeX + s * 10, -12, 4.5, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Shadow tendrils dripping from the base.
+    ctx.fillStyle = "rgba(13, 10, 26, 0.8)";
+    for (let i = -2; i <= 2; i++) {
+      const len = 14 + Math.sin(t * 3 + i * 1.7) * 6;
+      ctx.beginPath();
+      ctx.ellipse(i * 12, boss.hh - 4 + len / 2, 5, len / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Boss HP bar (#269) — top centre under the level name: name + phase label,
+  // a segmented gradient bar and the telegraph/vulnerable warnings. Screen-space,
+  // so it works in both the 2D and the 3D render modes.
+  function drawBossHud() {
+    const boss = bossFight && bossFight.boss;
+    if (!boss || !boss.alive) return;
+    const t = hudTheme();
+    const w = Math.min(420, boardW - 48);
+    const x = (boardW - w) / 2;
+    const y = 46;
+    ctx.save();
+    ctx.textBaseline = "top";
+    ctx.textAlign = "center";
+    ctx.font = "700 13px system-ui, sans-serif";
+    ctx.fillStyle = "#c3b6ff";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
+    ctx.shadowBlur = 6;
+    ctx.fillText(`${boss.name} — faza ${boss.phase}: ${PHASE_LABELS[boss.phase]}`, boardW / 2, y);
+    ctx.shadowBlur = 0;
+    const barY = y + 18;
+    hudPill(x - 4, barY - 4, w + 8, 18, t);
+    const frac = Math.max(0, boss.hp / boss.maxHp);
+    ctx.fillStyle = "rgba(154, 140, 255, 0.25)";
+    ctx.fillRect(x, barY, w, 10);
+    const grad = ctx.createLinearGradient(x, 0, x + w, 0);
+    grad.addColorStop(0, boss.vulnerable ? "#ffd93b" : "#9a8cff");
+    grad.addColorStop(1, boss.vulnerable ? "#ff9d6b" : "#5b4b8a");
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, barY, w * frac, 10);
+    if (boss.state === "telegraph") {
+      ctx.fillStyle = "#ff6b6b";
+      ctx.font = "700 15px system-ui, sans-serif";
+      ctx.fillText("⚠ Cień szykuje cios!", boardW / 2, barY + 16);
+    } else if (boss.vulnerable) {
+      ctx.fillStyle = "#ffd93b";
+      ctx.font = "700 15px system-ui, sans-serif";
+      ctx.fillText("✦ Cień jest bezbronny — atakuj!", boardW / 2, barY + 16);
+    }
+    ctx.restore();
   }
 
   // Tumours (#9) — wobbly atlas sprites; a shielded Franek gets a cyan ring.
@@ -839,6 +1071,21 @@ export function createGame(canvas, opts = {}) {
     getBoard: () => ({ w: boardW, h: boardH }),
     getFranek: () => franek,
     getRun: () => ({ levelIndex, level, score, collected, finished, enemies, powerups, health, deathTimer }),
+    getBoss: () => (bossFight ? bossFight.boss : null), // boss state for smoke/tests (#269)
+    // Test hooks (#269 AC3): let the Playwright smoke enter the arena directly
+    // and simulate damage/victory without playing all three boards.
+    testHooks: {
+      enterBossArena() {
+        campaignAborted = true;
+        if (storyUI) storyUI.destroy(); // resolves any open scene ("skip")
+        runBossFinale({ withIntro: false }); // runs on until the victory dialogue
+      },
+      damageBoss(amount = 10) {
+        if (!bossFight || !bossFight.boss.alive) return null;
+        hurtBoss(amount, "test");
+        return bossFight.boss.hp;
+      },
+    },
     is3D: () => use3D(), // true while the WebGL renderer drives the board (#266 smoke evidence)
     getAudio: () => audio, // SFX API (#8/#9) — play("powerup") fires on power-up pickups
     getProgress: () => progress, // story progress store (#270) — smoke/tests read saved stages

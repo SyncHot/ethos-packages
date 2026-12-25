@@ -658,6 +658,226 @@ function enemyFrameIndex(e2, fps) {
   return Math.floor(e2.animTime * fps) % 2;
 }
 
+// src/boss.js
+var BOSS_MAX_HP = 90;
+var BOSS_HW = 36;
+var BOSS_HH = 44;
+var BOSS_DAMAGE = { stomp: 10, attack: 8, vaccine: 25 };
+var PHASE_LABELS = {
+  1: "Fale cienia",
+  2: "Przywo\u0142ywanie nowotwor\xF3w",
+  3: "Okno bezbronno\u015Bci"
+};
+var PHASE_2_AT = 0.6;
+var PHASE_3_AT = 0.3;
+var TELEGRAPH_TIME = { 1: 0.9, 2: 0.8, 3: 1.3 };
+var ATTACK_TIME = 0.45;
+var RECOVER_TIME = 0.7;
+var VULNERABLE_TIME = 3.5;
+var DASH_SPEED = { 1: 240, 2: 280, 3: 320 };
+var HOVER_SPEED = { 1: 60, 2: 80, 3: 95 };
+var IDLE_TIME = { 1: 1.6, 2: 1.3, 3: 1 };
+var SUMMON_INTERVAL = 5;
+var MAX_MINIONS = 3;
+function phaseForHp(hp, maxHp = BOSS_MAX_HP) {
+  const frac = hp / maxHp;
+  if (frac > PHASE_2_AT) return 1;
+  if (frac > PHASE_3_AT) return 2;
+  return 3;
+}
+function aabbOverlap(a2, b2) {
+  return a2.x < b2.x + b2.w && a2.x + a2.w > b2.x && a2.y < b2.y + b2.h && a2.y + b2.h > b2.y;
+}
+function createBoss(opts = {}) {
+  const x2 = opts.x != null ? opts.x : 1200;
+  return {
+    name: "Cie\u0144 / Nokturn",
+    x: x2,
+    homeX: x2,
+    y: GROUND_Y - BOSS_HH - 70,
+    // floats above the arena floor
+    hw: BOSS_HW,
+    hh: BOSS_HH,
+    hp: BOSS_MAX_HP,
+    maxHp: BOSS_MAX_HP,
+    phase: 1,
+    alive: true,
+    state: "idle",
+    // idle | telegraph | attack | vulnerable | recover | defeated
+    stateT: IDLE_TIME[1],
+    // seconds left in the current state
+    dir: -1,
+    // facing (sprite/eye flip)
+    animTime: 0,
+    vulnerable: false,
+    // true only inside the phase-3 stun window
+    summonT: SUMMON_INTERVAL,
+    // phase-2+ summon timer
+    hitFlash: 0,
+    // s remaining of the white hit flash (renderer feedback)
+    lastHit: null
+    // {source, amount} — last damage instance (HUD/3D feedback)
+  };
+}
+function bossBox(boss) {
+  return { x: boss.x - boss.hw, y: boss.y - boss.hh, w: boss.hw * 2, h: boss.hh * 2 };
+}
+function stepBoss(boss, dt2, ctx = {}) {
+  const events = [];
+  if (!boss.alive) return events;
+  boss.animTime += dt2;
+  boss.hitFlash = Math.max(0, boss.hitFlash - dt2);
+  const franek = ctx.franek || null;
+  const phase = boss.phase;
+  if (phase >= 2) {
+    boss.summonT -= dt2;
+    if (boss.summonT <= 0) {
+      boss.summonT = SUMMON_INTERVAL;
+      const minions = typeof ctx.minionsAlive === "function" ? ctx.minionsAlive() : 0;
+      if (minions < MAX_MINIONS && typeof ctx.spawnMinion === "function") {
+        ctx.spawnMinion(boss);
+        events.push({ type: "summon", phase });
+      }
+    }
+  }
+  boss.stateT -= dt2;
+  switch (boss.state) {
+    case "idle": {
+      if (franek) {
+        const dx = franek.x - boss.x;
+        if (dx !== 0) boss.dir = dx >= 0 ? 1 : -1;
+        boss.x += Math.sign(dx) * Math.min(Math.abs(dx), HOVER_SPEED[phase] * dt2);
+      }
+      if (boss.stateT <= 0) {
+        boss.state = "telegraph";
+        boss.stateT = TELEGRAPH_TIME[phase];
+        events.push({ type: "telegraph", phase });
+      }
+      break;
+    }
+    case "telegraph": {
+      if (boss.stateT <= 0) {
+        boss.state = "attack";
+        boss.stateT = ATTACK_TIME;
+        events.push({ type: "attack-start", phase, big: phase === 3 });
+      }
+      break;
+    }
+    case "attack": {
+      if (franek) {
+        const dx = franek.x - boss.x;
+        if (dx !== 0) boss.dir = dx >= 0 ? 1 : -1;
+        boss.x += Math.sign(dx) * Math.min(Math.abs(dx), DASH_SPEED[phase] * dt2);
+      }
+      if (boss.stateT <= 0) {
+        if (phase === 3) {
+          boss.state = "vulnerable";
+          boss.stateT = VULNERABLE_TIME;
+          boss.vulnerable = true;
+          events.push({ type: "vulnerable", phase });
+        } else {
+          boss.state = "recover";
+          boss.stateT = RECOVER_TIME;
+          events.push({ type: "attack-end", phase });
+        }
+      }
+      break;
+    }
+    case "vulnerable": {
+      if (boss.stateT <= 0) {
+        boss.vulnerable = false;
+        boss.state = "recover";
+        boss.stateT = RECOVER_TIME;
+        events.push({ type: "vulnerable-end", phase });
+      }
+      break;
+    }
+    case "recover": {
+      if (boss.stateT <= 0) {
+        boss.state = "idle";
+        boss.stateT = IDLE_TIME[phase];
+        events.push({ type: "idle", phase });
+      }
+      break;
+    }
+    default:
+      boss.state = "idle";
+      boss.stateT = IDLE_TIME[phase];
+  }
+  const bounds = ctx.bounds;
+  if (bounds) {
+    boss.x = Math.min(bounds.maxX - boss.hw, Math.max(bounds.minX + boss.hw, boss.x));
+  }
+  return events;
+}
+function resolveBossContact(franek, boss) {
+  if (!boss.alive) return null;
+  if (boss.vulnerable) return null;
+  const stomping = franek.vy > 0 && franek.y + franek.hh <= boss.y + boss.hh * 0.5;
+  return stomping ? "stomp" : "damage";
+}
+function damageBoss(boss, amount, source = "attack") {
+  if (!boss.alive) {
+    return { killed: false, phaseChanged: false, newPhase: boss.phase, hp: boss.hp, dealt: 0 };
+  }
+  const mult = boss.vulnerable ? 2 : 1;
+  const dealt = Math.round(amount * mult);
+  boss.hp = Math.max(0, boss.hp - dealt);
+  boss.hitFlash = 0.25;
+  boss.lastHit = { source, amount: dealt };
+  const newPhase = phaseForHp(boss.hp, boss.maxHp);
+  const phaseChanged = newPhase !== boss.phase;
+  if (phaseChanged) {
+    boss.phase = newPhase;
+    boss.state = "idle";
+    boss.stateT = IDLE_TIME[newPhase];
+    boss.vulnerable = false;
+    boss.summonT = Math.min(boss.summonT, 1.5);
+  }
+  const killed = boss.hp <= 0;
+  if (killed) {
+    boss.alive = false;
+    boss.state = "defeated";
+    boss.vulnerable = false;
+  }
+  return { killed, phaseChanged, newPhase: boss.phase, hp: boss.hp, dealt };
+}
+function resetBossForRespawn(boss) {
+  if (!boss.alive) return;
+  boss.state = "idle";
+  boss.stateT = IDLE_TIME[boss.phase] + 0.8;
+  boss.vulnerable = false;
+  boss.summonT = Math.max(boss.summonT, 2.5);
+}
+var arenaGround = (x2, w2) => ({ x: x2, y: GROUND_Y, w: w2, h: WORLD_H - GROUND_Y });
+var BOSS_ARENA = {
+  id: "p\u0142uca",
+  // the lungs theme carries the finale (#265 worlds)
+  name: "P\u0142uca \u2014 Arena Cienia",
+  worldW: 1800,
+  spawn: { x: 160, y: GROUND_Y - 15 },
+  platforms: [
+    arenaGround(0, 1800),
+    // one flat floor — the duel reads clearly
+    { x: 480, y: 560, w: 150, h: 22 },
+    { x: 880, y: 470, w: 150, h: 22 },
+    { x: 1280, y: 560, w: 150, h: 22 }
+  ],
+  leukocytes: [],
+  // the arena is a duel, not a collect-a-thon
+  checkpoints: [{ x: 200, y: GROUND_Y - 90, w: 40, h: 90 }],
+  goal: null,
+  // victory comes from defeating the boss (game.js guards this)
+  enemies: [],
+  // the boss summons its own minions in phase 2+
+  powerups: [
+    { type: "szczepionka", x: 555, y: 515 },
+    // above the first floating step
+    { type: "tarcza", x: 1355, y: 515 }
+    // above the last floating step
+  ]
+};
+
 // src/powerups.js
 var SHIELD_DURATION = 8;
 var SUPER_DURATION = 10;
@@ -11916,6 +12136,7 @@ function createRender3D(glCanvas) {
   let enemyDefeatAt = [];
   let checkpointFlags = [];
   let goalMesh = null;
+  let bossMesh = null;
   let lastActiveCheckpoint = -2;
   let boardW = 1;
   let boardH = 1;
@@ -11944,6 +12165,7 @@ function createRender3D(glCanvas) {
     enemyDefeatAt = [];
     checkpointFlags = [];
     goalMesh = null;
+    bossMesh = null;
     lastActiveCheckpoint = -2;
     if (organWorld) {
       levelGroup.remove(organWorld.group);
@@ -11996,9 +12218,11 @@ function createRender3D(glCanvas) {
       levelGroup.add(flag);
       checkpointFlags.push(flag);
     }
-    goalMesh = new ea(new ql(34, 7, 12, 40), goalMat);
-    goalMesh.position.set(level.goal.x + level.goal.w / 2, -(level.goal.y + level.goal.h / 2), 6);
-    levelGroup.add(goalMesh);
+    if (level.goal) {
+      goalMesh = new ea(new ql(34, 7, 12, 40), goalMat);
+      goalMesh.position.set(level.goal.x + level.goal.w / 2, -(level.goal.y + level.goal.h / 2), 6);
+      levelGroup.add(goalMesh);
+    }
     for (const p2 of level.powerups || []) {
       const model = createPowerupModel(p2.type);
       model.group.position.set(p2.x, -p2.y, 6);
@@ -12019,6 +12243,7 @@ function createRender3D(glCanvas) {
   function sync(state) {
     if (!levelGroup) return;
     const { franek, enemies, collected, collectedPowerups, activeCheckpoint, elapsed } = state;
+    const boss = state.boss || null;
     const dt2 = Number.isFinite(state.dt) && state.dt > 0 ? Math.min(state.dt, 0.1) : 0.016;
     franekMesh.position.set(franek.x, -franek.y, 0);
     franekModel.update(franek, dt2);
@@ -12071,6 +12296,42 @@ function createRender3D(glCanvas) {
       prevHurtSeq = hurtSeq;
       fx3d.addTrauma(0.85);
       fx3d.burst(franek.x, -franek.y, "hurt");
+    }
+    if (boss && !bossMesh) {
+      bossMesh = new ea(
+        new Ul(1, 24, 18),
+        new Ql({
+          color: 1709104,
+          emissive: 10128639,
+          emissiveIntensity: 0.5,
+          roughness: 0.4
+        })
+      );
+      levelGroup.add(bossMesh);
+    }
+    if (bossMesh) {
+      if (!boss || !boss.alive) {
+        bossMesh.visible = false;
+      } else {
+        bossMesh.visible = true;
+        bossMesh.position.set(boss.x, -boss.y, 0);
+        const pulse = 1 + Math.sin(elapsed * 3) * 0.05;
+        bossMesh.scale.set(boss.hw * pulse, boss.hh * pulse, boss.hw * pulse);
+        const mat = bossMesh.material;
+        if (boss.state === "telegraph") {
+          mat.emissive.set(16731469);
+          mat.emissiveIntensity = 0.8 + 0.6 * Math.sin(elapsed * 24);
+        } else if (boss.vulnerable) {
+          mat.emissive.set(16767291);
+          mat.emissiveIntensity = 0.9;
+        } else if (boss.hitFlash > 0) {
+          mat.emissive.set(16777215);
+          mat.emissiveIntensity = 1.2;
+        } else {
+          mat.emissive.set(10128639);
+          mat.emissiveIntensity = 0.5;
+        }
+      }
     }
     if (goalMesh) {
       const pulse = 1 + Math.sin(elapsed * 4) * 0.12;
@@ -12271,6 +12532,26 @@ var ENDING = {
     { speaker: "Narrator", text: "Franek budzi si\u0119 z u\u015Bmiechem. W \u015Brodku niego Obrona \u015Bwi\u0119tuje \u2014 a odwaga, przyja\u017A\u0144 i leczenie zostaj\u0105 na zawsze w jego sercu." }
   ]
 };
+var BOSS_FIGHT = {
+  id: "boss-cien",
+  intro: {
+    title: "Stawka czo\u0142a z Cieniem",
+    lines: [
+      { speaker: "Narrator", text: "P\u0142uca gasaj\u0105 one po drugiej. Cie\u0144 rozlewa ciemno\u015B\u0107 ostatni raz \u2014 tym razem nie \u017Ceby si\u0119 schowa\u0107, lecz \u017Ceby sprawdzi\u0107 odwag\u0119 Franka." },
+      { speaker: "Iskra", text: "Franek, pami\u0119taj: Cie\u0144 \u017Cywi si\u0119 strachem, nie z\u0142o\u015Bci\u0105. Sta\u0144 odwa\u017Cnie i nie walcz sam!" },
+      { speaker: "Franek", text: "Nie jestem sam \u2014 jeste\u015B ze mn\u0105, Iskra. Nokturn, twoja ciemno\u015B\u0107 ko\u0144czy si\u0119 tutaj!" },
+      { speaker: "Cie\u0144", text: "No to chod\u017A, ma\u0142a Iskrze\u2026 poka\u017C mi odwag\u0119, o kt\xF3rej m\xF3wisz!" }
+    ]
+  },
+  victory: {
+    title: "Ciemno\u015B\u0107 ust\u0119puje",
+    lines: [
+      { speaker: "Narrator", text: "Ostatnia plama ciemno\u015Bci rozpuszcza si\u0119 jak mg\u0142a przed porannym s\u0142o\u0144cem. Tam, gdzie sta\u0142 Cie\u0144, prostuje si\u0119 Nokturn \u2014 jasny i spokojny." },
+      { speaker: "Franek", text: "Widzisz? Strachu mo\u017Cna pokona\u0107 razem. Ju\u017C nie musisz strzec cia\u0142a sam." },
+      { speaker: "Iskra", text: "Trzy iskry wo\u0142aj\u0105 ci\u0119 do domu, Stra\u017Cniku. Chod\u017A z nami!" }
+    ]
+  }
+};
 function getChapter(id) {
   return CHAPTERS.find((c2) => c2.id === id) || null;
 }
@@ -12398,6 +12679,12 @@ function afterBoardScene(ch2) {
 }
 function endingScene() {
   return { kind: "ending", title: ENDING.title, lines: ENDING.dialogue };
+}
+function bossIntroScene() {
+  return { kind: "boss", title: BOSS_FIGHT.intro.title, lines: BOSS_FIGHT.intro.lines };
+}
+function bossVictoryScene() {
+  return { kind: "boss", title: BOSS_FIGHT.victory.title, lines: BOSS_FIGHT.victory.lines };
 }
 var STYLE = `
 .cf-story {
@@ -12569,7 +12856,7 @@ function createStoryUI({ container }) {
     return node;
   }
   function renderHeader(scene) {
-    panel.append(el2("div", "cf-story-kicker", scene.kind === "intro" ? "Prolog" : scene.kind === "ending" ? "Fina\u0142" : "Rozdzia\u0142"));
+    panel.append(el2("div", "cf-story-kicker", scene.kind === "intro" ? "Prolog" : scene.kind === "ending" ? "Fina\u0142" : scene.kind === "boss" ? "Wielka walka" : "Rozdzia\u0142"));
     panel.append(el2("h2", "cf-story-title", scene.title));
     if (scene.goal) panel.append(el2("p", "cf-story-goal", `Cel: ${scene.goal}`));
   }
@@ -12688,6 +12975,13 @@ function createStoryUI({ container }) {
     showAfterBoard(chapter) {
       return runScene(afterBoardScene(chapter));
     },
+    // Boss finale (#269): shown before the arena duel and after the victory.
+    showBossIntro() {
+      return runScene(bossIntroScene());
+    },
+    showBossVictory() {
+      return runScene(bossVictoryScene());
+    },
     showEnding() {
       return runScene(endingScene(), { extraButtons: [["Zagraj jeszcze raz", "restart"], ["Zako\u0144cz", "close"]] });
     },
@@ -12746,6 +13040,8 @@ function createGame(canvas, opts = {}) {
   const progress = opts.progress || createProgressStore();
   const storyUI = opts.storyContainer ? createStoryUI({ container: opts.storyContainer }) : null;
   let goalResolver = null;
+  let bossFight = null;
+  let campaignAborted = false;
   function completeChapter(ch2) {
     if (!ch2) return;
     for (const s2 of ch2.stages) progress.completeStage(ch2.id, s2.id);
@@ -12755,6 +13051,7 @@ function createGame(canvas, opts = {}) {
     for (; ; ) {
       pause();
       await storyUI.showIntro();
+      if (campaignAborted) return;
       for (let i2 = 0; i2 < levelCount(); i2++) {
         const ch2 = CHAPTERS[i2] || null;
         if (ch2) await storyUI.showChapter(ch2);
@@ -12768,27 +13065,43 @@ function createGame(canvas, opts = {}) {
         if (next == null) progress.finish();
         else loadLevel(next);
         if (ch2) await storyUI.showAfterBoard(ch2);
+        if (campaignAborted) return;
       }
+      const won = await runBossFinale();
+      if (campaignAborted || !won) return;
       const action = await storyUI.showEnding();
+      if (campaignAborted) return;
       if (action !== "restart") {
         start();
         return;
       }
       progress.reset();
       finished = false;
+      campaignAborted = false;
       loadLevel(0);
     }
   }
-  function loadLevel(index) {
-    levelIndex = index;
-    level = getLevel(index);
+  async function runBossFinale({ withIntro = true } = {}) {
+    if (storyUI && withIntro) await storyUI.showBossIntro();
+    if (campaignAborted) return false;
+    loadArena();
+    start();
+    await new Promise((resolve) => {
+      bossFight.resolver = resolve;
+    });
+    pause();
+    if (storyUI) await storyUI.showBossVictory();
+    return true;
+  }
+  function resetBoardState(lv) {
+    level = lv;
     collected = /* @__PURE__ */ new Set();
     collectedPowerups = /* @__PURE__ */ new Set();
-    respawn = { x: level.spawn.x, y: level.spawn.y };
+    respawn = { x: lv.spawn.x, y: lv.spawn.y };
     activeCheckpoint = -1;
-    franek = createPlatformerFranek(level.spawn.x, level.spawn.y);
+    franek = createPlatformerFranek(lv.spawn.x, lv.spawn.y);
     jumpBuffer = 0;
-    enemies = (level.enemies || []).map(
+    enemies = (lv.enemies || []).map(
       (e2) => createEnemy(e2.type, e2.x, e2.groundY, e2.patrol)
     );
     powerups.shield = 0;
@@ -12800,6 +13113,18 @@ function createGame(canvas, opts = {}) {
     particles = [];
     toast = { t: 0, text: "" };
     fadeT = FADE_DURATION;
+  }
+  function loadLevel(index) {
+    levelIndex = index;
+    resetBoardState(getLevel(index));
+    bossFight = null;
+    if (use3D()) r3d.setLevel(level, enemies);
+  }
+  function loadArena() {
+    levelIndex = levelCount() - 1;
+    finished = false;
+    resetBoardState(BOSS_ARENA);
+    bossFight = { boss: createBoss({ x: BOSS_ARENA.worldW - 500 }), resolver: null };
     if (use3D()) r3d.setLevel(level, enemies);
   }
   loadLevel(0);
@@ -12834,6 +13159,7 @@ function createGame(canvas, opts = {}) {
         franek.onGround = false;
         reviveHealth(health);
         setAnimation(franek, "idle");
+        if (bossFight) resetBossForRespawn(bossFight.boss);
       }
       return;
     }
@@ -12862,6 +13188,9 @@ function createGame(canvas, opts = {}) {
       for (const e2 of enemies) {
         if (enemyInAttackBox(e2, box)) defeatEnemy(e2);
       }
+      if (bossFight && bossFight.boss.alive && aabbOverlap(box, bossBox(bossFight.boss))) {
+        hurtBoss(BOSS_DAMAGE.attack, "attack");
+      }
     }
     if (attackTimer > 0) {
       attackTimer -= dt2;
@@ -12884,6 +13213,39 @@ function createGame(canvas, opts = {}) {
           setAnimation(franek, "death");
           deathTimer = 1;
           return;
+        }
+      }
+    }
+    if (bossFight && bossFight.boss.alive) {
+      const boss = bossFight.boss;
+      const bossEvents = stepBoss(boss, dt2, {
+        franek,
+        bounds: { minX: 120, maxX: level.worldW - 120 },
+        minionsAlive: () => enemies.reduce((n2, e2) => n2 + (e2.alive ? 1 : 0), 0),
+        spawnMinion: (b2) => {
+          const side = franek.x < b2.x ? -1 : 1;
+          const x2 = Math.min(Math.max(160, b2.x + side * 180), level.worldW - 160);
+          enemies.push(createEnemy("small", x2, GROUND_Y, [140, level.worldW - 140]));
+        }
+      });
+      for (const ev of bossEvents) {
+        if (ev.type === "summon") {
+          toast = { t: 1.5, text: "Cie\u0144 przywo\u0142uje nowotwory!" };
+          audio.play("powerup");
+        }
+      }
+      if (boxesOverlap(franek, bossBox(boss))) {
+        const outcome = resolveBossContact(franek, boss);
+        if (outcome === "stomp") {
+          franek.vy = STOMP_BOUNCE;
+          particles.push({ x: boss.x, y: boss.y + boss.hh, t: 0, color: "154, 140, 255" });
+          hurtBoss(BOSS_DAMAGE.stomp, "stomp");
+        } else if (outcome === "damage" && !isInvincible(powerups) && health.invuln <= 0) {
+          hurtFranek();
+          if (isDead(health)) {
+            setAnimation(franek, "death");
+            deathTimer = 1;
+          }
         }
       }
     }
@@ -12910,6 +13272,7 @@ function createGame(canvas, opts = {}) {
         }
         audio.play("hit");
         flash = { t: 0.35, color: "120, 230, 140" };
+        if (bossFight && bossFight.boss.alive) hurtBoss(BOSS_DAMAGE.vaccine, "vaccine");
       } else if (effect.kind === "shield") {
         flash = { t: 0.25, color: "110, 200, 255" };
       } else {
@@ -12929,7 +13292,7 @@ function createGame(canvas, opts = {}) {
         respawn = { x: c2.x + c2.w / 2, y: c2.y + c2.h - franek.hh };
       }
     });
-    if (rectOverlap(franek.x, franek.y, franek.hw, franek.hh, level.goal)) {
+    if (level.goal && rectOverlap(franek.x, franek.y, franek.hw, franek.hh, level.goal)) {
       const next = nextLevelIndex(levelIndex);
       if (goalResolver) {
         const resolve = goalResolver;
@@ -12960,6 +13323,25 @@ function createGame(canvas, opts = {}) {
         }
       }
     }
+  }
+  function hurtBoss(amount, source) {
+    if (!bossFight || !bossFight.boss.alive) return;
+    const r2 = damageBoss(bossFight.boss, amount, source);
+    audio.play("hit");
+    flash = { t: 0.25, color: "154, 140, 255" };
+    if (r2.phaseChanged) {
+      toast = { t: 1.8, text: `Faza ${r2.newPhase}: ${PHASE_LABELS[r2.newPhase]}` };
+      flash = { t: 0.35, color: "195, 182, 255" };
+    }
+    if (r2.killed) onBossDefeated();
+  }
+  function onBossDefeated() {
+    const resolve = bossFight.resolver;
+    bossFight.resolver = null;
+    finished = true;
+    audio.play("checkpoint");
+    particles.push({ x: bossFight.boss.x, y: bossFight.boss.y, t: 0, color: "255, 217, 59" });
+    if (resolve) resolve("victory");
   }
   function defeatEnemy(e2) {
     e2.alive = false;
@@ -12999,8 +13381,10 @@ function createGame(canvas, opts = {}) {
         activeCheckpoint,
         elapsed,
         dt: lastDt,
-        hurtSeq
+        hurtSeq,
         // drives the shake/burst edge in render3d (#267)
+        boss: bossFight ? bossFight.boss : null
+        // boss mesh + state feedback (#269)
       });
       r3d.render();
     } else {
@@ -13013,11 +13397,13 @@ function createGame(canvas, opts = {}) {
         ctx.save();
         ctx.translate(-cam.x, -cam.y);
         drawLevelWorld(renderer);
+        drawBoss();
         drawFranekSprite(renderer, atlas);
         ctx.restore();
       }
     }
     drawHud();
+    drawBossHud();
     drawJoystick();
     drawActionButton();
   }
@@ -13085,6 +13471,93 @@ function createGame(canvas, opts = {}) {
     drawEnemies(renderer);
     drawPowerups();
     drawParticles();
+  }
+  function drawBoss() {
+    const boss = bossFight && bossFight.boss;
+    if (!boss || !boss.alive) return;
+    const t2 = boss.animTime;
+    const bob = Math.sin(t2 * 2.2) * 6;
+    const sink = boss.vulnerable ? 18 : 0;
+    ctx.save();
+    ctx.translate(boss.x, boss.y + bob + sink);
+    if (boss.state === "telegraph") {
+      ctx.strokeStyle = "#ff6b6b";
+      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t2 * 24);
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, boss.hw + 16, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    const bodyGrad = ctx.createRadialGradient(0, -8, 6, 0, 0, boss.hw + 8);
+    if (boss.vulnerable) {
+      bodyGrad.addColorStop(0, "#ffe9a8");
+      bodyGrad.addColorStop(1, "#8a6d1f");
+    } else {
+      bodyGrad.addColorStop(0, boss.hitFlash > 0 ? "#ffffff" : "#3a2f5c");
+      bodyGrad.addColorStop(1, "#0d0a1a");
+    }
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, boss.hw, boss.hh, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = boss.vulnerable ? "#ffd93b" : "#9a8cff";
+    ctx.globalAlpha = 0.8;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    const eyeX = boss.dir * 8;
+    ctx.fillStyle = boss.vulnerable ? "#b98a2f" : "#c3b6ff";
+    for (const s2 of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(eyeX + s2 * 10, -12, 4.5, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(13, 10, 26, 0.8)";
+    for (let i2 = -2; i2 <= 2; i2++) {
+      const len = 14 + Math.sin(t2 * 3 + i2 * 1.7) * 6;
+      ctx.beginPath();
+      ctx.ellipse(i2 * 12, boss.hh - 4 + len / 2, 5, len / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawBossHud() {
+    const boss = bossFight && bossFight.boss;
+    if (!boss || !boss.alive) return;
+    const t2 = hudTheme();
+    const w2 = Math.min(420, boardW - 48);
+    const x2 = (boardW - w2) / 2;
+    const y2 = 46;
+    ctx.save();
+    ctx.textBaseline = "top";
+    ctx.textAlign = "center";
+    ctx.font = "700 13px system-ui, sans-serif";
+    ctx.fillStyle = "#c3b6ff";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
+    ctx.shadowBlur = 6;
+    ctx.fillText(`${boss.name} \u2014 faza ${boss.phase}: ${PHASE_LABELS[boss.phase]}`, boardW / 2, y2);
+    ctx.shadowBlur = 0;
+    const barY = y2 + 18;
+    hudPill(x2 - 4, barY - 4, w2 + 8, 18, t2);
+    const frac = Math.max(0, boss.hp / boss.maxHp);
+    ctx.fillStyle = "rgba(154, 140, 255, 0.25)";
+    ctx.fillRect(x2, barY, w2, 10);
+    const grad = ctx.createLinearGradient(x2, 0, x2 + w2, 0);
+    grad.addColorStop(0, boss.vulnerable ? "#ffd93b" : "#9a8cff");
+    grad.addColorStop(1, boss.vulnerable ? "#ff9d6b" : "#5b4b8a");
+    ctx.fillStyle = grad;
+    ctx.fillRect(x2, barY, w2 * frac, 10);
+    if (boss.state === "telegraph") {
+      ctx.fillStyle = "#ff6b6b";
+      ctx.font = "700 15px system-ui, sans-serif";
+      ctx.fillText("\u26A0 Cie\u0144 szykuje cios!", boardW / 2, barY + 16);
+    } else if (boss.vulnerable) {
+      ctx.fillStyle = "#ffd93b";
+      ctx.font = "700 15px system-ui, sans-serif";
+      ctx.fillText("\u2726 Cie\u0144 jest bezbronny \u2014 atakuj!", boardW / 2, barY + 16);
+    }
+    ctx.restore();
   }
   function drawEnemies(renderer) {
     const scale = spriteScale(boardW, boardH);
@@ -13351,6 +13824,22 @@ function createGame(canvas, opts = {}) {
     getBoard: () => ({ w: boardW, h: boardH }),
     getFranek: () => franek,
     getRun: () => ({ levelIndex, level, score, collected, finished, enemies, powerups, health, deathTimer }),
+    getBoss: () => bossFight ? bossFight.boss : null,
+    // boss state for smoke/tests (#269)
+    // Test hooks (#269 AC3): let the Playwright smoke enter the arena directly
+    // and simulate damage/victory without playing all three boards.
+    testHooks: {
+      enterBossArena() {
+        campaignAborted = true;
+        if (storyUI) storyUI.destroy();
+        runBossFinale({ withIntro: false });
+      },
+      damageBoss(amount = 10) {
+        if (!bossFight || !bossFight.boss.alive) return null;
+        hurtBoss(amount, "test");
+        return bossFight.boss.hp;
+      }
+    },
     is3D: () => use3D(),
     // true while the WebGL renderer drives the board (#266 smoke evidence)
     getAudio: () => audio,
