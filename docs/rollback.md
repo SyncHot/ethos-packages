@@ -1,7 +1,10 @@
 # Rollback runbook — wycofanie zepsutego wydania pakietu
 
-> **To jest procedura w 100% ręczna.** Nie istnieje automatyczny rollback ani
-> downgrade w Package Center. Katalog (`index.json`) niesie tylko bieżącą
+> **Ścieżka A jest zautomatyzowana od 2026-12-25** (`ethos-pack rollback`,
+> ethos-packages#224): komenda odtwarza treść dobrego sha, robi bump wersji
+> (fix-forward), prependuje wpis changeloga i przebudowuje/podpisuje indeks —
+> pełna procedura ręczna poniżej zostaje dla dróg B i archeologii gita.
+> **Brak automatycznego downgrade w Package Center** — update tylko przy Katalog (`index.json`) niesie tylko bieżącą
 > wersję (`version` + `manifest_sha256`) bez historii, jedyny immuatable tag w
 > repo to `compat-2.0-r1` (archiwa dla starych rdzeni), a wszystkie URL-e
 > manifestów resolving do gałęzi `main`. Wycofanie wydania oznacza więc:
@@ -49,7 +52,35 @@ zapamiętaj jego sha — przyda się w kroku 2.
 
 ## 2. Przywróć treść pakietu
 
-Dwie drogi — wybierz **A** chyba że masz konkretny powód dla **B**.
+### Droga A-zautomatyzowana (rekomendowana): `ethos-pack rollback`
+
+```bash
+cd ~/apps/compose/ethos-nas
+.venv/bin/python scripts/ethos-pack rollback \
+  --repo ~/apps/compose/ethos-packages <package-id> --to <good-sha> \
+  --reason "<dlaczego wydanie było zepsute>" \
+  --key ~/.ethos-pack/ethos-packages/repo.key \
+  --pub ~/apps/compose/ethos-packages/repo.pub
+```
+
+Co robi komenda (kroki 2–4 runbooka w jednym wywołaniu):
+- sprawdza, czy `<package-id>/` jest czyste w gitie i czy `<good-sha>` istnieje
+  i niesie manifest pakietu,
+- przywraca treść `<package-id>/` z dobrego sha (`git checkout` + usunięcie
+  plików dodanych po dobrym sha),
+- **fix-forward**: ustawia wersję jako bump z wersji zepsutej (domyślnie patch,
+  np. `1.4.0` → `1.4.1`; `--bump major|minor|patch`), więc każdy klient dostaje
+  naprawę automatycznie w Package Center,
+- prependuje wpis changeloga `"<nowa>: ROLLBACK: przywrócono treść dobrego
+  wydania <sha>; <zła> było zepsute (<powód>)."` (zgodny z regułą lint #226),
+- przebudowuje `index.json` (base-url wywodzony z istniejącego indeksu), a z
+  `--key`/`--pub` podpisuje i weryfikuje.
+
+Po komendzie zostają tylko commit i push na **oba** remote (krok 5) oraz
+weryfikacja na NAS (krok 6). Ręczne drogi poniżej zostają na case'y,
+dla których komenda nie wystarcza (np. prawdziwy downgrade — droga B).
+
+Ręcznie — dwie drogi: wybierz **A** chyba że masz konkretny powód dla **B**.
 
 ### Droga A (rekomendowana): fix-forward — treść dobrego wydania pod nowszym numerem
 
@@ -160,5 +191,6 @@ cofnięcie treści pakietu wymaga pełnego cyklu build→sign→verify.)
   trzymałby kopię manifestu ostatnio zainstalowanej wersji, dając lokalny
   punkt powrotu bez gita. Decyzja produktowa po stronie ethos-nas.
 
-Obie opcje to osobne tickety/decyzje; do czasu ich realizacji rollback pozostaje
-ręczny, zgodnie z procedurą powyżej.
+Obie opcje to osobne tickety/decyzje; do czasu ich realizacji rollback Droga A
+jest zautomatyzowany komendą `ethos-pack rollback` (patrz krok 2), a droga B i
+downgrade po stronie Package Center pozostają ręczne.
