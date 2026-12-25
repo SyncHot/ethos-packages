@@ -10,6 +10,7 @@
 // dark (no shape fallback).
 
 import { createInput } from "./input.js";
+import { ORBIT_KEY_RATE } from "./input.js";
 import { createAudio } from "./audio.js";
 import {
   createPlatformerFranek,
@@ -72,6 +73,32 @@ import {
 } from "./powerups.js";
 import { loadAtlas, createRenderer, spriteScale, animFrameIndex } from "./render.js";
 import { createRender3D } from "./render3d.js";
+// 3D simulation core (#291/#292) + the level→world adapter (#293): when the
+// WebGL renderer is active the game loop runs the free 3D movement instead of
+// the 2D platformer physics (the 2D path stays untouched as the fallback).
+import {
+  createController3d,
+  stepController3d,
+  PLAYER_RADIUS,
+  PLAYER_HEIGHT,
+} from "./controller3d.js";
+import {
+  createCamera3d,
+  orbitCamera3d,
+  dollyCamera3d,
+  updateCamera3d,
+  cameraLookAt,
+} from "./camera3d.js";
+import {
+  attackConeHit,
+  resolveEnemyContact3d,
+  applyStomp3d,
+  stepEnemies3d,
+  createEnemy3d,
+  pickupHit,
+  STOMP_BOUNCE_3D,
+} from "./combat3d.js";
+import { buildWorld3d, enemies3d, PLATFORM_DEPTH } from "./world3d.js";
 import { createStoryUI } from "./story-ui.js";
 import { CHAPTERS, createProgressStore } from "./story.js";
 
@@ -99,6 +126,7 @@ export function createGame(canvas, opts = {}) {
   // opts.glCanvas; when absent (standalone dev / tests) the game stays 2D.
   const r3d = opts.glCanvas ? createRender3D(opts.glCanvas) : null;
   const use3D = () => !!(r3d && r3d.ok);
+  if (use3D()) input.set3D(true); // 3D control scheme: camera orbit + tap-jump (#293)
   let boardW = 0;
   let boardH = 0;
   let rafId = null;
@@ -133,6 +161,13 @@ export function createGame(canvas, opts = {}) {
   let hurtSeq = 0; // bumped on every heart lost — 3D shake/burst edge trigger (#267)
   let fadeT = 0; // s remaining of the level-transition fade-in (#267)
   const FADE_DURATION = 0.5;
+
+  // --- 3D simulation state (#293) ------------------------------------------------
+  // Active only while use3D(): `world3d` is the level adapted for controller3d
+  // (obstacles/bounds/pickup points), `cam3d` the third-person orbit camera and
+  // `franek` doubles as the controller state (x/y/z + vy, y-up feet position).
+  let world3d = null;
+  let cam3d = null;
 
   // --- story integration (#270) -------------------------------------------------
   // The native-window wrapper passes opts.storyContainer (the board wrapper); the
@@ -213,13 +248,30 @@ export function createGame(canvas, opts = {}) {
     level = lv;
     collected = new Set();
     collectedPowerups = new Set();
-    respawn = { x: lv.spawn.x, y: lv.spawn.y };
+    if (use3D()) {
+      // 3D mode (#293): the level becomes a controller3d world, Franek a 3D
+      // controller state (feet at y-up height 0 on the flat ground plane) and
+      // the tumours space-patrolling enemies from combat3d.js.
+      world3d = buildWorld3d(lv);
+      cam3d = createCamera3d({ yaw: 0 });
+      franek = Object.assign(createController3d(world3d.spawn.x, world3d.spawn.y, world3d.spawn.z), {
+        anim: { state: "idle", time: 0 },
+        hw: 12,
+        hh: 15,
+      });
+      respawn = { x: world3d.spawn.x, y: world3d.spawn.y, z: world3d.spawn.z };
+      enemies = enemies3d(lv);
+    } else {
+      world3d = null;
+      cam3d = null;
+      respawn = { x: lv.spawn.x, y: lv.spawn.y };
+      franek = createPlatformerFranek(lv.spawn.x, lv.spawn.y);
+      enemies = (lv.enemies || []).map((e) =>
+        createEnemy(e.type, e.x, e.groundY, e.patrol)
+      );
+    }
     activeCheckpoint = -1;
-    franek = createPlatformerFranek(lv.spawn.x, lv.spawn.y);
     jumpBuffer = 0;
-    enemies = (lv.enemies || []).map((e) =>
-      createEnemy(e.type, e.x, e.groundY, e.patrol)
-    );
     powerups.shield = 0;
     powerups.super = 0;
     health = createHealth();
@@ -235,7 +287,7 @@ export function createGame(canvas, opts = {}) {
     levelIndex = index;
     resetBoardState(getLevel(index));
     bossFight = null;
-    if (use3D()) r3d.setLevel(level, enemies);
+    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH });
   }
 
   // The finale arena (#269): loaded after board 3 instead of going straight to
@@ -246,7 +298,7 @@ export function createGame(canvas, opts = {}) {
     finished = false; // the last board's goal set it — the duel must run (#269)
     resetBoardState(BOSS_ARENA);
     bossFight = { boss: createBoss({ x: BOSS_ARENA.worldW - 500 }), resolver: null };
-    if (use3D()) r3d.setLevel(level, enemies);
+    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH });
   }
 
   loadLevel(0); // initialise level 0 (franek, enemies, power-ups, health)
@@ -274,6 +326,7 @@ export function createGame(canvas, opts = {}) {
 
   // One simulation step — pure game logic, no drawing.
   function step(dt) {
+    if (use3D()) return step3d(dt); // free 3D movement (#293) — the 2D path below is the fallback
     elapsed += dt;
 
     // Death sequence (#9): play the death anim, then respawn at the checkpoint.
@@ -485,6 +538,262 @@ export function createGame(canvas, opts = {}) {
     }
   }
 
+  // --- 3D simulation step (#293) -------------------------------------------------
+  // The free-movement twin of step(): controller3d physics on the adapted world,
+  // camera-relative input, TPP camera follow, combat3d cone/stomp/radius-pickup
+  // interactions. Shares every run-state variable (health, powerups, score,
+  // particles, toast, flash, bossFight) with the 2D path, so HUD/story/pause work
+  // identically. The 2D step() above stays the WebGL-off fallback, untouched.
+
+  // Franek's pickup/attack reference point: the centre of his 3D collision box.
+  function playerPoint3d() {
+    return { x: franek.x, y: franek.y + PLAYER_HEIGHT / 2, z: franek.z };
+  }
+
+  // The boss floats above the arena floor in the 2D data (y-down); in 3D its
+  // centre sits at the same height above the ground plane, on the z = 0 line.
+  function bossPoint3d(boss) {
+    return { x: boss.x, y: GROUND_Y - boss.y, z: 0 };
+  }
+
+  // Damage variant of hurtFranek for the y-up 3D state (knockback hop is +vy).
+  function hurtFranek3d() {
+    if (!takeDamage(health)) return;
+    hurtSeq++; // edge for the 3D screen shake + spark burst (#267)
+    setAnimation(franek, "damage");
+    hurtTimer = 0.4;
+    franek.vy = 400; // small knockback hop (y-up)
+    flash = { t: 0.3, color: "255, 90, 90" };
+    audio.play("hit");
+  }
+
+  function step3d(dt) {
+    elapsed += dt;
+
+    // Death sequence: play the death anim, then respawn at the checkpoint (#293).
+    if (deathTimer > 0) {
+      deathTimer -= dt;
+      updateAnimation(franek, dt);
+      if (deathTimer <= 0) {
+        franek.x = respawn.x;
+        franek.y = respawn.y;
+        franek.z = respawn.z;
+        franek.vx = 0;
+        franek.vy = 0;
+        franek.vz = 0;
+        franek.onGround = false;
+        reviveHealth(health);
+        setAnimation(franek, "idle");
+        if (bossFight) resetBossForRespawn(bossFight.boss); // the duel continues (#269)
+      }
+      return;
+    }
+
+    if (input.consumeJump()) jumpBuffer = 0.12; // buffered jump intent (forgiving for kids)
+    jumpBuffer = Math.max(0, jumpBuffer - dt);
+
+    // Camera orbit: held Q/E keys + pointer/touch deltas; wheel dollies (#293).
+    const orb = input.consumeOrbit();
+    orbitCamera3d(cam3d, orb.yaw + input.orbitKeys() * ORBIT_KEY_RATE * dt, orb.pitch);
+    dollyCamera3d(cam3d, input.consumeDolly());
+
+    // Movement is camera-relative: screen-up (vector.y = -1) is "away from the
+    // camera" (+moveZ), screen-right is +moveX — controller3d rotates by camYaw.
+    const vec = input.state.vector;
+    const events = stepController3d(
+      franek,
+      { moveX: vec.x, moveZ: -vec.y, camYaw: cam3d.yaw, jump: jumpBuffer > 0 },
+      dt,
+      world3d
+    );
+    if (events.jumped) {
+      jumpBuffer = 0;
+      audio.play("jump");
+    }
+    if (events.landed) breakCombo(score); // airborne chain ends on touchdown
+
+    // Keep Franek inside the board corridor (x from the level, z from the world).
+    const b = world3d.bounds;
+    if (franek.x < b.minX) {
+      franek.x = b.minX;
+      franek.vx = 0;
+    } else if (franek.x > b.maxX) {
+      franek.x = b.maxX;
+      franek.vx = 0;
+    }
+    if (franek.z < b.minZ) {
+      franek.z = b.minZ;
+      franek.vz = 0;
+    } else if (franek.z > b.maxZ) {
+      franek.z = b.maxZ;
+      franek.vz = 0;
+    }
+
+    platformerAnimation(franek, vec.x, events.landed);
+    updateAnimation(franek, dt);
+
+    // Action-button attack (#291): a swing that defeats tumours inside the cone.
+    if (input.consumeAction() && attackTimer <= 0) {
+      attackTimer = ATTACK_DURATION;
+      setAnimation(franek, "attack");
+      const attacker = Object.assign(playerPoint3d(), { facing: franek.facing });
+      for (const e of enemies) {
+        if (!e.alive) continue;
+        if (attackConeHit(attacker, { x: e.x, y: e.y, z: e.z, r: e.r })) defeatEnemy(e);
+      }
+      // The swing also reaches the boss (#269/#289) — power-ups and stomps stay relevant.
+      if (bossFight && bossFight.boss.alive) {
+        const bp = bossPoint3d(bossFight.boss);
+        if (attackConeHit(attacker, { x: bp.x, y: bp.y, z: bp.z, r: bossFight.boss.hw })) {
+          hurtBoss(BOSS_DAMAGE.attack, "attack");
+        }
+      }
+    }
+    if (attackTimer > 0) {
+      attackTimer -= dt;
+      if (attackTimer <= 0 && franek.anim.state === "attack") releaseCombatAnim();
+    }
+    if (hurtTimer > 0) {
+      hurtTimer -= dt;
+      if (hurtTimer <= 0 && franek.anim.state === "damage") releaseCombatAnim();
+    }
+
+    // Tumour AI + contact resolution (#291): patrol/chase/retreat in space,
+    // Mario-style stomp from above, damage on any other overlap.
+    stepEnemies3d(enemies, dt, playerPoint3d(), b);
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      const outcome = resolveEnemyContact3d(franek, e);
+      if (outcome === "stomp") {
+        applyStomp3d(franek, e); // bounce UP; the tumour is defeated
+        defeatFeedback(e, true);
+      } else if (outcome === "damage" && !isInvincible(powerups) && health.invuln <= 0) {
+        hurtFranek3d();
+        if (isDead(health)) {
+          setAnimation(franek, "death");
+          deathTimer = 1.0; // let the death anim play before respawning
+          return;
+        }
+      }
+    }
+
+    // Boss finale (#269): the same HP/phase machine as 2D — stepBoss only reads
+    // Franek's x for hover/dash direction, so a minimal proxy keeps the state
+    // cycle (telegraph → attack → vulnerable) alive in 3D. Full boss behaviour
+    // in the 3D world is the #289 ticket; contact follows the stomp/damage rules.
+    if (bossFight && bossFight.boss.alive) {
+      const boss = bossFight.boss;
+      const bossEvents = stepBoss(boss, dt, {
+        franek: { x: franek.x },
+        bounds: { minX: 120, maxX: level.worldW - 120 },
+        minionsAlive: () => enemies.reduce((n, e) => n + (e.alive ? 1 : 0), 0),
+        spawnMinion: (bo) => {
+          const side = franek.x < bo.x ? -1 : 1;
+          const x = Math.min(Math.max(160, bo.x + side * 180), level.worldW - 160);
+          enemies.push(
+            createEnemy3d("small", x, 0, 0, [
+              { x: 140, z: 0 },
+              { x: level.worldW - 140, z: 0 },
+            ])
+          );
+        },
+      });
+      for (const ev of bossEvents) {
+        if (ev.type === "summon") {
+          toast = { t: 1.5, text: "Cień przywołuje nowotwory!" };
+          audio.play("powerup");
+        }
+      }
+      const bp = bossPoint3d(boss);
+      const outcome = boss.vulnerable
+        ? null // the stunned boss is harmless (#269)
+        : resolveEnemyContact3d(franek, { x: bp.x, y: bp.y, z: bp.z, r: boss.hw, hh: boss.hh, alive: boss.alive });
+      if (outcome === "stomp") {
+        franek.vy = STOMP_BOUNCE_3D; // Mario-style bounce off the boss
+        particles.push({ x: bp.x, y: bp.y, t: 0, color: "154, 140, 255" });
+        hurtBoss(BOSS_DAMAGE.stomp, "stomp");
+      } else if (outcome === "damage" && !isInvincible(powerups) && health.invuln <= 0) {
+        hurtFranek3d();
+        if (isDead(health)) {
+          setAnimation(franek, "death");
+          deathTimer = 1.0;
+        }
+      }
+    }
+
+    // Pickups by radius (#291) — leukocytes, power-ups and checkpoints activate
+    // from ANY direction, replacing the 2D rect overlap tests.
+    const pp = playerPoint3d();
+    world3d.leukocytes.forEach((l, i) => {
+      if (!collected.has(i) && pickupHit(pp, l)) {
+        collected.add(i);
+        collectPoints(score, scoreMultiplier(powerups));
+        audio.play("collect");
+      }
+    });
+    (level.powerups || []).forEach((p, i) => {
+      if (collectedPowerups.has(i)) return;
+      if (!pickupHit(pp, world3d.powerups[i])) return;
+      collectedPowerups.add(i);
+      const effect = applyPowerup(powerups, p.type);
+      audio.play("powerup");
+      toast = { t: 1.6, text: POWERUP_LABELS[p.type] };
+      if (effect.kind === "vaccine") {
+        // Szczepionka cleanses every tumour on the board.
+        for (const e of enemies) {
+          if (!e.alive) continue;
+          e.alive = false;
+          score.score += ENEMY_BASE_POINTS[e.type] * scoreMultiplier(powerups);
+          defeatFeedback(e, false);
+        }
+        audio.play("hit");
+        flash = { t: 0.35, color: "120, 230, 140" };
+        if (bossFight && bossFight.boss.alive) hurtBoss(BOSS_DAMAGE.vaccine, "vaccine");
+      } else if (effect.kind === "shield") {
+        flash = { t: 0.25, color: "110, 200, 255" };
+      } else {
+        flash = { t: 0.25, color: "255, 217, 59" };
+      }
+    });
+
+    // Timers (#9) — identical to the 2D path.
+    stepPowerups(powerups, dt);
+    stepHealth(health, dt);
+    for (const pt of particles) pt.t += dt;
+    particles = particles.filter((pt) => pt.t < 0.5);
+    if (toast.t > 0) toast.t -= dt;
+    if (flash.t > 0) flash.t -= dt;
+
+    // Checkpoints — entering the radius moves the respawn point there (#291).
+    world3d.checkpoints.forEach((c, i) => {
+      if (pickupHit(pp, c)) {
+        if (i !== activeCheckpoint) audio.play("checkpoint"); // only on a new activation
+        activeCheckpoint = i;
+        respawn = { x: c.x, y: c.y, z: c.z };
+      }
+    });
+
+    // Goal — advance to the next level, or finish the run on the last one.
+    // Same campaign hand-off as 2D (goalResolver → runCampaign, #270).
+    if (world3d.goal && pickupHit(pp, world3d.goal)) {
+      const next = nextLevelIndex(levelIndex);
+      if (goalResolver) {
+        const resolve = goalResolver;
+        goalResolver = null;
+        if (next == null) finished = true;
+        resolve(next);
+      } else if (next == null) {
+        finished = true;
+      } else {
+        loadLevel(next);
+      }
+      return;
+    }
+
+    // TPP camera follow (#292): smooth orbit around Franek, terrain-aware.
+    updateCamera3d(cam3d, { x: franek.x, y: franek.y, z: franek.z }, dt, world3d.terrainHeight);
+  }
+
   // --- combat helpers (#9) ---------------------------------------------------
 
   // Apply damage to the boss (#269) and react to phase changes / defeat.
@@ -561,6 +870,15 @@ export function createGame(canvas, opts = {}) {
         dt: lastDt,
         hurtSeq, // drives the shake/burst edge in render3d (#267)
         boss: bossFight ? bossFight.boss : null, // boss mesh + state feedback (#269)
+        scene3d: true, // positions are already scene coords (y-up, free z) (#293)
+        cam3d: cam3d
+          ? {
+              x: cam3d.x,
+              y: cam3d.y,
+              z: cam3d.z,
+              look: cameraLookAt({ x: franek.x, y: franek.y, z: franek.z }),
+            }
+          : null,
       });
       r3d.render();
     } else {
@@ -1070,7 +1388,7 @@ export function createGame(canvas, opts = {}) {
     start,
     getBoard: () => ({ w: boardW, h: boardH }),
     getFranek: () => franek,
-    getRun: () => ({ levelIndex, level, score, collected, finished, enemies, powerups, health, deathTimer }),
+    getRun: () => ({ levelIndex, level, score, collected, finished, enemies, powerups, health, deathTimer, world3d }),
     getBoss: () => (bossFight ? bossFight.boss : null), // boss state for smoke/tests (#269)
     // Test hooks (#269 AC3): let the Playwright smoke enter the arena directly
     // and simulate damage/victory without playing all three boards.

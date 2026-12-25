@@ -18,6 +18,12 @@ function isActionKey(code) {
   return ACTION_KEYS.has(code);
 }
 var ACTION_BUTTON = { dx: 90, dy: 110, r: 64 };
+var ORBIT_KEYS = { KeyQ: -1, KeyE: 1 };
+var ORBIT_KEY_RATE = 2.4;
+var TAP_SLOP = 14;
+var MOUSE_ORBIT_SCALE = 5e-3;
+var TOUCH_ORBIT_SCALE = 8e-3;
+var DOLLY_SCALE = 0.5;
 function touchZone(x2, y2, width, height) {
   if (x2 < width / 2 && y2 > height / 2) return "joystick";
   const cx = width - ACTION_BUTTON.dx;
@@ -37,6 +43,11 @@ function createInput(canvas) {
     // edge-triggered one-shots, consumed by the game loop
     actionQueued: false
   };
+  let mode3d = false;
+  const orbitAcc = { yaw: 0, pitch: 0 };
+  let dollyAcc = 0;
+  let mouseDrag = null;
+  let camTouch = null;
   const JOYSTICK_RADIUS = 60;
   function keyboardVector() {
     let x2 = 0;
@@ -83,6 +94,10 @@ function createInput(canvas) {
       state.keys.add(e2.code);
       e2.preventDefault();
     }
+    if (ORBIT_KEYS[e2.code] && !state.keys.has(e2.code)) {
+      state.keys.add(e2.code);
+      e2.preventDefault();
+    }
     if (!e2.repeat) {
       if (isJumpKey(e2.code)) {
         state.jumpQueued = true;
@@ -111,6 +126,9 @@ function createInput(canvas) {
       } else if (zone === "action") {
         state.actionQueued = true;
         e2.preventDefault();
+      } else if (mode3d) {
+        camTouch = { id: t2.identifier, startX: p2.x, startY: p2.y, lastX: p2.x, lastY: p2.y, travel: 0, moved: false };
+        e2.preventDefault();
       } else {
         state.jumpQueued = true;
         e2.preventDefault();
@@ -118,24 +136,60 @@ function createInput(canvas) {
     }
   }
   function onTouchMove(e2) {
-    if (!state.touch) return;
     for (const t2 of e2.changedTouches) {
-      if (t2.identifier === state.touch.id) {
+      if (state.touch && t2.identifier === state.touch.id) {
         const p2 = touchPos(t2);
         state.touch.dx = p2.x - state.touch.originX;
         state.touch.dy = p2.y - state.touch.originY;
+        e2.preventDefault();
+      } else if (camTouch && t2.identifier === camTouch.id) {
+        const p2 = touchPos(t2);
+        const dx = p2.x - camTouch.lastX;
+        const dy = p2.y - camTouch.lastY;
+        camTouch.lastX = p2.x;
+        camTouch.lastY = p2.y;
+        camTouch.travel += Math.abs(dx) + Math.abs(dy);
+        if (!camTouch.moved && camTouch.travel > TAP_SLOP) camTouch.moved = true;
+        if (camTouch.moved) {
+          orbitAcc.yaw += dx * TOUCH_ORBIT_SCALE;
+          orbitAcc.pitch += dy * TOUCH_ORBIT_SCALE;
+        }
         e2.preventDefault();
       }
     }
   }
   function onTouchEnd(e2) {
-    if (!state.touch) return;
     for (const t2 of e2.changedTouches) {
-      if (t2.identifier === state.touch.id) {
+      if (state.touch && t2.identifier === state.touch.id) {
         state.touch = null;
+        e2.preventDefault();
+      } else if (camTouch && t2.identifier === camTouch.id) {
+        if (!camTouch.moved) state.jumpQueued = true;
+        camTouch = null;
         e2.preventDefault();
       }
     }
+  }
+  function onMouseDown(e2) {
+    if (!mode3d) return;
+    mouseDrag = { x: e2.clientX, y: e2.clientY };
+    e2.preventDefault();
+  }
+  function onMouseMove(e2) {
+    if (!mode3d || !mouseDrag) return;
+    const dx = e2.clientX - mouseDrag.x;
+    const dy = e2.clientY - mouseDrag.y;
+    mouseDrag = { x: e2.clientX, y: e2.clientY };
+    orbitAcc.yaw += dx * MOUSE_ORBIT_SCALE;
+    orbitAcc.pitch += dy * MOUSE_ORBIT_SCALE;
+  }
+  function onMouseUp() {
+    mouseDrag = null;
+  }
+  function onWheel(e2) {
+    if (!mode3d) return;
+    dollyAcc += e2.deltaY * DOLLY_SCALE;
+    e2.preventDefault();
   }
   function attach() {
     window.addEventListener("keydown", onKeyDown);
@@ -144,6 +198,10 @@ function createInput(canvas) {
     canvas.addEventListener("touchmove", onTouchMove, { passive: false });
     canvas.addEventListener("touchend", onTouchEnd, { passive: false });
     canvas.addEventListener("touchcancel", onTouchEnd, { passive: false });
+    canvas.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
   }
   function detach() {
     window.removeEventListener("keydown", onKeyDown);
@@ -152,8 +210,53 @@ function createInput(canvas) {
     canvas.removeEventListener("touchmove", onTouchMove);
     canvas.removeEventListener("touchend", onTouchEnd);
     canvas.removeEventListener("touchcancel", onTouchEnd);
+    canvas.removeEventListener("mousedown", onMouseDown);
+    window.removeEventListener("mousemove", onMouseMove);
+    window.removeEventListener("mouseup", onMouseUp);
+    canvas.removeEventListener("wheel", onWheel);
   }
-  return { state, update, attach, detach, keyboardVector, touchVector, consumeJump, consumeAction };
+  function consumeOrbit() {
+    const o2 = { yaw: orbitAcc.yaw, pitch: orbitAcc.pitch };
+    orbitAcc.yaw = 0;
+    orbitAcc.pitch = 0;
+    return o2;
+  }
+  function consumeDolly() {
+    const d2 = dollyAcc;
+    dollyAcc = 0;
+    return d2;
+  }
+  function orbitKeys() {
+    let yaw = 0;
+    for (const code of state.keys) {
+      if (ORBIT_KEYS[code]) yaw += ORBIT_KEYS[code];
+    }
+    return yaw;
+  }
+  function set3D(on2) {
+    mode3d = !!on2;
+    if (!mode3d) {
+      mouseDrag = null;
+      camTouch = null;
+      orbitAcc.yaw = 0;
+      orbitAcc.pitch = 0;
+      dollyAcc = 0;
+    }
+  }
+  return {
+    state,
+    update,
+    attach,
+    detach,
+    keyboardVector,
+    touchVector,
+    consumeJump,
+    consumeAction,
+    set3D,
+    consumeOrbit,
+    consumeDolly,
+    orbitKeys
+  };
 }
 
 // src/audio.js
@@ -12154,7 +12257,8 @@ function createRender3D(glCanvas) {
     });
     scene.remove(group);
   }
-  function setLevel(level, enemies) {
+  function setLevel(level, enemies, opts = {}) {
+    const platformDepth = Number(opts.depth) > 0 ? Number(opts.depth) : 26;
     disposeGroup(levelGroup);
     levelGroup = new xa();
     worldW = level.worldW || 2400;
@@ -12193,7 +12297,7 @@ function createRender3D(glCanvas) {
     prevCollected = /* @__PURE__ */ new Set();
     prevPowerups = /* @__PURE__ */ new Set();
     for (const p2 of level.platforms) {
-      const mesh = new ea(new sa(p2.w, p2.h, 26), platformMat);
+      const mesh = new ea(new sa(p2.w, p2.h, platformDepth), platformMat);
       mesh.position.set(p2.x + p2.w / 2, -(p2.y + p2.h / 2), 0);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -12243,9 +12347,12 @@ function createRender3D(glCanvas) {
   function sync(state) {
     if (!levelGroup) return;
     const { franek, enemies, collected, collectedPowerups, activeCheckpoint, elapsed } = state;
+    const scene3d = !!state.scene3d;
+    const cam3d = state.cam3d || null;
     const boss = state.boss || null;
     const dt2 = Number.isFinite(state.dt) && state.dt > 0 ? Math.min(state.dt, 0.1) : 0.016;
-    franekMesh.position.set(franek.x, -franek.y, 0);
+    if (scene3d) franekMesh.position.set(franek.x, franek.y, franek.z || 0);
+    else franekMesh.position.set(franek.x, -franek.y, 0);
     franekModel.update(franek, dt2);
     for (let i2 = 0; i2 < enemyModels.length; i2++) {
       const e2 = enemies[i2];
@@ -12256,7 +12363,7 @@ function createRender3D(glCanvas) {
       }
       if (enemyPrevAlive[i2] && !e2.alive) {
         enemyDefeatAt[i2] = elapsed;
-        fx3d.burst(e2.x, -e2.y, e2.lastDefeat === "stomp" ? "stomp" : "attack");
+        fx3d.burst(e2.x, scene3d ? e2.y : -e2.y, e2.lastDefeat === "stomp" ? "stomp" : "attack");
       }
       enemyPrevAlive[i2] = !!e2.alive;
       let fx = null;
@@ -12265,7 +12372,8 @@ function createRender3D(glCanvas) {
         if (t2 < DEFEAT_FX_DURATION) fx = { t: t2, kind: e2.lastDefeat || "attack" };
       }
       model.group.visible = !!e2.alive || !!fx;
-      model.group.position.set(e2.x, -e2.y, 0);
+      if (scene3d) model.group.position.set(e2.x, e2.y, e2.z || 0);
+      else model.group.position.set(e2.x, -e2.y, 0);
       model.update(e2, dt2, { chasing: !!e2.chasing, fx });
     }
     for (let i2 = 0; i2 < leukocyteMeshes.length; i2++) {
@@ -12295,7 +12403,7 @@ function createRender3D(glCanvas) {
     if (hurtSeq !== prevHurtSeq) {
       prevHurtSeq = hurtSeq;
       fx3d.addTrauma(0.85);
-      fx3d.burst(franek.x, -franek.y, "hurt");
+      fx3d.burst(franek.x, scene3d ? franek.y : -franek.y, "hurt");
     }
     if (boss && !bossMesh) {
       bossMesh = new ea(
@@ -12338,10 +12446,41 @@ function createRender3D(glCanvas) {
       goalMesh.scale.set(pulse, pulse, 1);
       goalMesh.rotation.z = elapsed * 0.8;
     }
+    let cx;
+    let cy;
+    if (scene3d && cam3d) {
+      cx = franek.x;
+      cy = 0;
+      fx3d.update(dt2, elapsed);
+      const shake2 = fx3d.offset(elapsed);
+      if (organWorld) {
+        organWorld.update(elapsed);
+        organWorld.far.position.x = cx * PARALLAX_FAR;
+        organWorld.mid.position.x = cx * PARALLAX_MID;
+      }
+      dirLight.intensity = currentTheme.sun.intensity * (1 + 0.35 * currentTheme.pulse(elapsed));
+      if (activeCheckpoint !== lastActiveCheckpoint) {
+        lastActiveCheckpoint = activeCheckpoint;
+        checkpointFlags.forEach((flag, i2) => {
+          flag.material = i2 <= activeCheckpoint ? flagActiveMat : flagIdleMat;
+        });
+      }
+      transitionT += dt2;
+      const eased2 = transitionEase(Math.min(1, transitionT / TRANSITION_DURATION));
+      if (eased2 < 1) scene.background.lerpColors(bgFrom, bgTo, eased2);
+      else scene.background.copy(bgTo);
+      camera.position.set(cam3d.x + shake2.x, cam3d.y + shake2.y, cam3d.z);
+      const look = cam3d.look || { x: franek.x, y: franek.y, z: franek.z || 0 };
+      camera.lookAt(look.x, look.y, look.z);
+      dirLight.position.set(cam3d.x + 160, cam3d.y + 260, cam3d.z + 340);
+      dirLight.target.position.set(look.x, look.y, look.z);
+      dirLight.target.updateMatrixWorld();
+      return;
+    }
     const camX = Math.min(Math.max(0, franek.x - boardW / 2), Math.max(0, worldW - boardW));
     const camY = Math.min(Math.max(0, franek.y - boardH / 2), Math.max(0, WORLD_H - boardH));
-    const cx = camX + boardW / 2;
-    const cy = camY + boardH / 2;
+    cx = camX + boardW / 2;
+    cy = camY + boardH / 2;
     if (!camSmooth) camSmooth = { x: cx, y: cy };
     else {
       const k2 = 1 - Math.exp(-dt2 * 9);
@@ -12422,6 +12561,459 @@ function createRender3D(glCanvas) {
     renderer.dispose();
   }
   return { ok: true, setLevel, sync, render: render2, resize, dispose };
+}
+
+// src/controller3d.js
+var MOVE_SPEED = 260;
+var AIR_CONTROL = 0.6;
+var JUMP_VELOCITY2 = 520;
+var GRAVITY2 = 1400;
+var MAX_FALL2 = 900;
+var TURN_RATE = 12;
+var PLAYER_RADIUS = 22;
+var PLAYER_HEIGHT = 64;
+var GROUND_EPS = 0.5;
+function flatTerrain() {
+  return 0;
+}
+function createController3d(x2 = 0, y2 = 0, z2 = 0) {
+  return {
+    x: x2,
+    y: y2,
+    z: z2,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    onGround: true,
+    facing: 0
+    // yaw angle in the XZ plane, radians; 0 faces +X
+  };
+}
+function makeBoxObstacle(cx, cy, cz, hx, hy, hz) {
+  return {
+    type: "box",
+    minX: cx - hx,
+    maxX: cx + hx,
+    minY: cy - hy,
+    maxY: cy + hy,
+    minZ: cz - hz,
+    maxZ: cz + hz
+  };
+}
+function penetration(p2, o2) {
+  const px0 = p2.x - PLAYER_RADIUS;
+  const px1 = p2.x + PLAYER_RADIUS;
+  const py0 = p2.y;
+  const py1 = p2.y + PLAYER_HEIGHT;
+  const pz0 = p2.z - PLAYER_RADIUS;
+  const pz1 = p2.z + PLAYER_RADIUS;
+  if (o2.type === "sphere") {
+    const cx = Math.min(Math.max(o2.x, px0), px1);
+    const cy = Math.min(Math.max(o2.y, py0), py1);
+    const cz = Math.min(Math.max(o2.z, pz0), pz1);
+    let dx = o2.x - cx;
+    let dy = o2.y - cy;
+    let dz = o2.z - cz;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 >= o2.r * o2.r) return null;
+    const d3 = Math.sqrt(d2);
+    if (d3 < 1e-6) {
+      const ox = Math.min(px1 - o2.x, o2.x - px0);
+      const oy = Math.min(py1 - o2.y, o2.y - py0);
+      const oz = Math.min(pz1 - o2.z, o2.z - pz0);
+      if (ox <= oy && ox <= oz) return { x: o2.x < (px0 + px1) / 2 ? -1 : 1, y: 0, z: 0, d: ox };
+      if (oy <= oz) return { x: 0, y: o2.y < (py0 + py1) / 2 ? -1 : 1, z: 0, d: oy };
+      return { x: 0, y: 0, z: o2.z < (pz0 + pz1) / 2 ? -1 : 1, d: oz };
+    }
+    const push = o2.r - d3;
+    return { x: -dx / d3 * push, y: -dy / d3 * push, z: -dz / d3 * push, d: push };
+  }
+  if (px1 <= o2.minX || px0 >= o2.maxX) return null;
+  if (py1 <= o2.minY || py0 >= o2.maxY) return null;
+  if (pz1 <= o2.minZ || pz0 >= o2.maxZ) return null;
+  const dxp = o2.maxX - px0;
+  const dxn = px1 - o2.minX;
+  const dyp = o2.maxY - py0;
+  const dyn = py1 - o2.minY;
+  const dzp = o2.maxZ - pz0;
+  const dzn = pz1 - o2.minZ;
+  let best = dxp;
+  let dir = { x: 1, y: 0, z: 0 };
+  if (dxn < best) {
+    best = dxn;
+    dir = { x: -1, y: 0, z: 0 };
+  }
+  if (dyp < best) {
+    best = dyp;
+    dir = { x: 0, y: 1, z: 0 };
+  }
+  if (dyn < best) {
+    best = dyn;
+    dir = { x: 0, y: -1, z: 0 };
+  }
+  if (dzp < best) {
+    best = dzp;
+    dir = { x: 0, y: 0, z: 1 };
+  }
+  if (dzn < best) {
+    best = dzn;
+    dir = { x: 0, y: 0, z: -1 };
+  }
+  return { x: dir.x * best, y: dir.y * best, z: dir.z * best, d: best };
+}
+function resolveObstacles(p2, obstacles) {
+  let supported = false;
+  for (const o2 of obstacles) {
+    const pen = penetration(p2, o2);
+    if (!pen) continue;
+    p2.x += pen.x;
+    p2.y += pen.y;
+    p2.z += pen.z;
+    if (pen.x !== 0) {
+      if (pen.x > 0 && p2.vx < 0 || pen.x < 0 && p2.vx > 0) p2.vx = 0;
+    }
+    if (pen.z !== 0) {
+      if (pen.z > 0 && p2.vz < 0 || pen.z < 0 && p2.vz > 0) p2.vz = 0;
+    }
+    if (pen.y > 0 && p2.vy < 0) {
+      p2.vy = 0;
+      p2.onGround = true;
+      supported = true;
+    } else if (pen.y < 0 && p2.vy > 0) {
+      p2.vy = 0;
+    }
+  }
+  return supported;
+}
+function angleDelta(a2, b2) {
+  let d2 = (b2 - a2) % (Math.PI * 2);
+  if (d2 > Math.PI) d2 -= Math.PI * 2;
+  if (d2 < -Math.PI) d2 += Math.PI * 2;
+  return d2;
+}
+function stepController3d(s2, input, dt2, world = {}) {
+  const events = { jumped: false, landed: false };
+  const terrainHeight = world.terrainHeight || flatTerrain;
+  const obstacles = world.obstacles || [];
+  const wasOnGround = s2.onGround;
+  const cy = Math.cos(input.camYaw || 0);
+  const sy = Math.sin(input.camYaw || 0);
+  let wx = input.moveX * cy - input.moveZ * sy;
+  let wz = input.moveX * sy + input.moveZ * cy;
+  const mag = Math.hypot(wx, wz);
+  if (mag > 1) {
+    wx /= mag;
+    wz /= mag;
+  }
+  const speed = s2.onGround ? MOVE_SPEED : MOVE_SPEED * AIR_CONTROL;
+  s2.vx = wx * speed;
+  s2.vz = wz * speed;
+  if (mag > 0.01) {
+    const target = Math.atan2(wz, wx);
+    const delta = angleDelta(s2.facing, target);
+    const maxTurn = TURN_RATE * dt2;
+    s2.facing += Math.abs(delta) <= maxTurn ? delta : Math.sign(delta) * maxTurn;
+  }
+  if (input.jump && s2.onGround) {
+    s2.vy = JUMP_VELOCITY2;
+    s2.onGround = false;
+    events.jumped = true;
+  }
+  s2.vy = Math.max(s2.vy - GRAVITY2 * dt2, -MAX_FALL2);
+  const dist = Math.hypot(s2.vx * dt2, s2.vy * dt2, s2.vz * dt2);
+  const maxStep = PLAYER_RADIUS * 0.5;
+  const steps = Math.min(8, Math.max(1, Math.ceil(dist / maxStep)));
+  const h2 = dt2 / steps;
+  for (let i2 = 0; i2 < steps; i2++) {
+    s2.x += s2.vx * h2;
+    s2.y += s2.vy * h2;
+    s2.z += s2.vz * h2;
+    const supported = resolveObstacles(s2, obstacles);
+    const ground2 = terrainHeight(s2.x, s2.z);
+    if (s2.y <= ground2 + GROUND_EPS && s2.vy <= 0) {
+      s2.y = ground2;
+      s2.vy = 0;
+      s2.onGround = true;
+    } else if (!supported && s2.y > ground2 + GROUND_EPS) {
+      s2.onGround = false;
+    }
+  }
+  if (s2.onGround && !wasOnGround) events.landed = true;
+  return events;
+}
+
+// src/camera3d.js
+var DEFAULT_DISTANCE = 420;
+var MIN_DISTANCE = 160;
+var MAX_DISTANCE = 900;
+var EYE_HEIGHT = 60;
+var SMOOTH = 8;
+var MIN_PITCH = 0.08;
+var MAX_PITCH = 1.25;
+var TERRAIN_CLEARANCE = 24;
+function clamp(v2, lo2, hi3) {
+  return Math.min(hi3, Math.max(lo2, v2));
+}
+function createCamera3d(options = {}) {
+  return {
+    yaw: options.yaw || 0,
+    pitch: clamp(options.pitch ?? 0.42, MIN_PITCH, MAX_PITCH),
+    distance: clamp(options.distance ?? DEFAULT_DISTANCE, MIN_DISTANCE, MAX_DISTANCE),
+    // Smoothed world position; starts at the ideal orbit position so the
+    // first frame does not fly in from the origin.
+    x: 0,
+    y: 0,
+    z: 0,
+    initialised: false
+  };
+}
+function orbitCamera3d(cam, dYaw = 0, dPitch = 0) {
+  cam.yaw += dYaw;
+  cam.pitch = clamp(cam.pitch + dPitch, MIN_PITCH, MAX_PITCH);
+}
+function dollyCamera3d(cam, deltaDistance = 0) {
+  cam.distance = clamp(cam.distance + deltaDistance, MIN_DISTANCE, MAX_DISTANCE);
+}
+function idealCameraPosition(cam, target, terrainHeight) {
+  const cp = Math.cos(cam.pitch);
+  const sp = Math.sin(cam.pitch);
+  const fx = -Math.sin(cam.yaw);
+  const fz = Math.cos(cam.yaw);
+  let dist = cam.distance;
+  if (terrainHeight) {
+    let found = false;
+    for (let t2 = 1; t2 >= 0.25 - 1e-9; t2 -= 0.125) {
+      const d2 = cam.distance * t2;
+      const px2 = target.x - fx * d2 * cp;
+      const pz2 = target.z - fz * d2 * cp;
+      const py2 = target.y + EYE_HEIGHT + cam.distance * sp * t2;
+      if (py2 >= terrainHeight(px2, pz2) + TERRAIN_CLEARANCE) {
+        dist = d2;
+        found = true;
+        break;
+      }
+    }
+    if (!found) dist = cam.distance * 0.25;
+  }
+  const px = target.x - fx * dist * cp;
+  const pz = target.z - fz * dist * cp;
+  let py = target.y + EYE_HEIGHT + dist * sp;
+  if (terrainHeight) py = Math.max(py, terrainHeight(px, pz) + TERRAIN_CLEARANCE);
+  return { x: px, y: py, z: pz };
+}
+function updateCamera3d(cam, target, dt2, terrainHeight) {
+  const ideal = idealCameraPosition(cam, target, terrainHeight);
+  if (!cam.initialised) {
+    cam.x = ideal.x;
+    cam.y = ideal.y;
+    cam.z = ideal.z;
+    cam.initialised = true;
+    return cam;
+  }
+  const k2 = 1 - Math.exp(-SMOOTH * dt2);
+  cam.x += (ideal.x - cam.x) * k2;
+  cam.y += (ideal.y - cam.y) * k2;
+  cam.z += (ideal.z - cam.z) * k2;
+  if (terrainHeight) {
+    const floor = terrainHeight(cam.x, cam.z) + TERRAIN_CLEARANCE;
+    if (cam.y < floor) cam.y = floor;
+  }
+  return cam;
+}
+function cameraLookAt(target) {
+  return { x: target.x, y: target.y + EYE_HEIGHT * 0.5, z: target.z };
+}
+
+// src/combat3d.js
+var ATTACK_RANGE_3D = ATTACK_RANGE;
+var ATTACK_CONE_HALF_ANGLE = Math.PI / 3;
+var ATTACK_VERTICAL_RANGE = 80;
+var STOMP_BOUNCE_3D = 700;
+var STOMP_TOP_EPS = 6;
+var CHASE_VERTICAL_RANGE_3D = CHASE_VERTICAL_RANGE;
+var RETREAT_RADIUS = 90;
+var WAYPOINT_REACH = 24;
+var COLLECT_RADIUS = 48;
+function dist3d(a2, b2) {
+  const dx = a2.x - b2.x;
+  const dy = a2.y - b2.y;
+  const dz = a2.z - b2.z;
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
+}
+function flatDist3d(a2, b2) {
+  const dx = a2.x - b2.x;
+  const dz = a2.z - b2.z;
+  return Math.sqrt(dx * dx + dz * dz);
+}
+function attackConeHit(attacker, target) {
+  const dx = target.x - attacker.x;
+  const dz = target.z - attacker.z;
+  const dy = target.y - attacker.y;
+  const flat = Math.sqrt(dx * dx + dz * dz);
+  const reach = ATTACK_RANGE_3D + (target.r || 0);
+  if (flat > reach) return false;
+  if (Math.abs(dy) > ATTACK_VERTICAL_RANGE + (target.r || 0)) return false;
+  if (flat < 1e-6) return true;
+  const fx = Math.cos(attacker.facing);
+  const fz = Math.sin(attacker.facing);
+  const cosAngle = (dx * fx + dz * fz) / flat;
+  return cosAngle >= Math.cos(ATTACK_CONE_HALF_ANGLE);
+}
+function resolveEnemyContact3d(player, enemy) {
+  if (!enemy.alive) return null;
+  const pr3 = player.r || PLAYER_RADIUS;
+  const overlap = flatDist3d(player, enemy) <= pr3 + enemy.r;
+  if (!overlap) return null;
+  const feetAboveTop = player.y >= enemy.y + enemy.hh - STOMP_TOP_EPS;
+  const falling = player.vy < 0;
+  return falling && feetAboveTop ? "stomp" : "damage";
+}
+function applyStomp3d(player, enemy) {
+  enemy.alive = false;
+  player.vy = STOMP_BOUNCE_3D;
+}
+function createEnemy3d(type, x2, groundY, z2, waypoints = null) {
+  const def = ENEMY_DEFS[type];
+  if (!def) throw new Error(`unknown enemy type: ${type}`);
+  return {
+    type,
+    x: x2,
+    y: groundY + def.hh,
+    // centre sits on the surface (y-up)
+    z: z2,
+    r: def.hw,
+    // horizontal radius
+    hh: def.hh,
+    // half-height
+    alive: true,
+    yaw: 0,
+    // facing angle in the XZ plane, 0 = +X (matches controller3d.facing)
+    chasing: false,
+    retreating: false,
+    animTime: 0,
+    lastDefeat: null,
+    // "stomp" | "attack" — set by the caller when defeated
+    waypoints: waypoints && waypoints.length ? waypoints.map((p2) => ({ x: p2.x, z: p2.z })) : null,
+    waypointIndex: 0
+  };
+}
+function stepEnemies3d(enemies, dt2, player, bounds = null) {
+  for (const e2 of enemies) {
+    if (!e2.alive) continue;
+    const def = ENEMY_DEFS[e2.type];
+    const dFlat = flatDist3d(e2, player);
+    const dVert = Math.abs(player.y - e2.y);
+    let tx = null;
+    let mode = "hold";
+    if (def.chaseRange > 0 && dFlat <= def.chaseRange && dVert <= CHASE_VERTICAL_RANGE_3D) {
+      tx = { x: player.x, z: player.z };
+      mode = "chase";
+    } else if (dFlat <= RETREAT_RADIUS && player.y > e2.y + e2.hh) {
+      const away = dFlat < 1e-6 ? { x: 1, z: 0 } : { x: (e2.x - player.x) / dFlat, z: (e2.z - player.z) / dFlat };
+      tx = { x: e2.x + away.x * RETREAT_RADIUS, z: e2.z + away.z * RETREAT_RADIUS };
+      mode = "retreat";
+    } else if (e2.waypoints && e2.waypoints.length) {
+      const wp = e2.waypoints[e2.waypointIndex];
+      if (flatDist3d(e2, wp) <= WAYPOINT_REACH) {
+        e2.waypointIndex = (e2.waypointIndex + 1) % e2.waypoints.length;
+      }
+      tx = e2.waypoints[e2.waypointIndex];
+      mode = "patrol";
+    }
+    e2.chasing = mode === "chase";
+    e2.retreating = mode === "retreat";
+    if (tx && (tx.x !== e2.x || tx.z !== e2.z)) {
+      const dx = tx.x - e2.x;
+      const dz = tx.z - e2.z;
+      const d2 = Math.sqrt(dx * dx + dz * dz);
+      if (d2 > 1e-6) {
+        const step = Math.min(def.speed * dt2, d2);
+        e2.x += dx / d2 * step;
+        e2.z += dz / d2 * step;
+        e2.yaw = Math.atan2(dz, dx);
+      }
+    }
+    if (bounds) {
+      e2.x = Math.min(bounds.maxX, Math.max(bounds.minX, e2.x));
+      e2.z = Math.min(bounds.maxZ, Math.max(bounds.minZ, e2.z));
+    }
+    e2.animTime += dt2;
+  }
+}
+function pickupHit(player, item, radius = COLLECT_RADIUS) {
+  return dist3d(player, item) <= radius + (item.r || 0);
+}
+
+// src/world3d.js
+var CORRIDOR_HALF = 140;
+var PLATFORM_DEPTH = 120;
+var ITEM_Z = 0;
+function heightOf(y2d) {
+  return GROUND_Y - y2d;
+}
+function buildWorld3d(level) {
+  const worldW = level.worldW || 2400;
+  const obstacles = (level.platforms || []).map((p2) => {
+    const top = heightOf(p2.y);
+    const bottom = heightOf(p2.y + p2.h);
+    return makeBoxObstacle(
+      p2.x + p2.w / 2,
+      (top + bottom) / 2,
+      ITEM_Z,
+      p2.w / 2,
+      (top - bottom) / 2,
+      PLATFORM_DEPTH / 2
+    );
+  });
+  const leukocytes = (level.leukocytes || []).map((l2) => ({
+    x: l2.x,
+    y: heightOf(l2.y),
+    z: ITEM_Z
+  }));
+  const powerups = (level.powerups || []).map((p2) => ({
+    x: p2.x,
+    y: heightOf(p2.y),
+    z: ITEM_Z
+  }));
+  const checkpoints = (level.checkpoints || []).map((c2) => ({
+    x: c2.x + c2.w / 2,
+    y: heightOf(c2.y + c2.h),
+    z: ITEM_Z
+  }));
+  const goal = level.goal ? {
+    x: level.goal.x + level.goal.w / 2,
+    y: heightOf(level.goal.y + level.goal.h / 2),
+    z: ITEM_Z,
+    r: Math.max(level.goal.w, level.goal.h) / 2
+  } : null;
+  const spawn = { x: level.spawn.x, y: 0, z: ITEM_Z };
+  const bounds = {
+    minX: PLAYER_RADIUS,
+    maxX: worldW - PLAYER_RADIUS,
+    minZ: -CORRIDOR_HALF + PLAYER_RADIUS,
+    maxZ: CORRIDOR_HALF - PLAYER_RADIUS
+  };
+  return {
+    obstacles,
+    terrainHeight: () => 0,
+    // flat ground — real terrain is #285
+    leukocytes,
+    powerups,
+    checkpoints,
+    goal,
+    spawn,
+    bounds
+  };
+}
+function enemies3d(level) {
+  return (level.enemies || []).map((e2) => {
+    const patrol = Array.isArray(e2.patrol) && e2.patrol.length >= 2 ? e2.patrol : null;
+    const waypoints = patrol ? [
+      { x: patrol[0], z: ITEM_Z },
+      { x: patrol[1], z: ITEM_Z }
+    ] : null;
+    return createEnemy3d(e2.type, e2.x, heightOf(e2.groundY), ITEM_Z, waypoints);
+  });
 }
 
 // src/story.js
@@ -13007,6 +13599,7 @@ function createGame(canvas, opts = {}) {
   const audio = createAudio();
   const r3d = opts.glCanvas ? createRender3D(opts.glCanvas) : null;
   const use3D = () => !!(r3d && r3d.ok);
+  if (use3D()) input.set3D(true);
   let boardW = 0;
   let boardH = 0;
   let rafId = null;
@@ -13037,6 +13630,8 @@ function createGame(canvas, opts = {}) {
   let hurtSeq = 0;
   let fadeT = 0;
   const FADE_DURATION = 0.5;
+  let world3d = null;
+  let cam3d = null;
   const progress = opts.progress || createProgressStore();
   const storyUI = opts.storyContainer ? createStoryUI({ container: opts.storyContainer }) : null;
   let goalResolver = null;
@@ -13097,13 +13692,27 @@ function createGame(canvas, opts = {}) {
     level = lv;
     collected = /* @__PURE__ */ new Set();
     collectedPowerups = /* @__PURE__ */ new Set();
-    respawn = { x: lv.spawn.x, y: lv.spawn.y };
+    if (use3D()) {
+      world3d = buildWorld3d(lv);
+      cam3d = createCamera3d({ yaw: 0 });
+      franek = Object.assign(createController3d(world3d.spawn.x, world3d.spawn.y, world3d.spawn.z), {
+        anim: { state: "idle", time: 0 },
+        hw: 12,
+        hh: 15
+      });
+      respawn = { x: world3d.spawn.x, y: world3d.spawn.y, z: world3d.spawn.z };
+      enemies = enemies3d(lv);
+    } else {
+      world3d = null;
+      cam3d = null;
+      respawn = { x: lv.spawn.x, y: lv.spawn.y };
+      franek = createPlatformerFranek(lv.spawn.x, lv.spawn.y);
+      enemies = (lv.enemies || []).map(
+        (e2) => createEnemy(e2.type, e2.x, e2.groundY, e2.patrol)
+      );
+    }
     activeCheckpoint = -1;
-    franek = createPlatformerFranek(lv.spawn.x, lv.spawn.y);
     jumpBuffer = 0;
-    enemies = (lv.enemies || []).map(
-      (e2) => createEnemy(e2.type, e2.x, e2.groundY, e2.patrol)
-    );
     powerups.shield = 0;
     powerups.super = 0;
     health = createHealth();
@@ -13118,14 +13727,14 @@ function createGame(canvas, opts = {}) {
     levelIndex = index;
     resetBoardState(getLevel(index));
     bossFight = null;
-    if (use3D()) r3d.setLevel(level, enemies);
+    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH });
   }
   function loadArena() {
     levelIndex = levelCount() - 1;
     finished = false;
     resetBoardState(BOSS_ARENA);
     bossFight = { boss: createBoss({ x: BOSS_ARENA.worldW - 500 }), resolver: null };
-    if (use3D()) r3d.setLevel(level, enemies);
+    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH });
   }
   loadLevel(0);
   function resize() {
@@ -13147,6 +13756,7 @@ function createGame(canvas, opts = {}) {
     return { x: camX, y: camY };
   }
   function step(dt2) {
+    if (use3D()) return step3d(dt2);
     elapsed += dt2;
     if (deathTimer > 0) {
       deathTimer -= dt2;
@@ -13324,6 +13934,210 @@ function createGame(canvas, opts = {}) {
       }
     }
   }
+  function playerPoint3d() {
+    return { x: franek.x, y: franek.y + PLAYER_HEIGHT / 2, z: franek.z };
+  }
+  function bossPoint3d(boss) {
+    return { x: boss.x, y: GROUND_Y - boss.y, z: 0 };
+  }
+  function hurtFranek3d() {
+    if (!takeDamage(health)) return;
+    hurtSeq++;
+    setAnimation(franek, "damage");
+    hurtTimer = 0.4;
+    franek.vy = 400;
+    flash = { t: 0.3, color: "255, 90, 90" };
+    audio.play("hit");
+  }
+  function step3d(dt2) {
+    elapsed += dt2;
+    if (deathTimer > 0) {
+      deathTimer -= dt2;
+      updateAnimation(franek, dt2);
+      if (deathTimer <= 0) {
+        franek.x = respawn.x;
+        franek.y = respawn.y;
+        franek.z = respawn.z;
+        franek.vx = 0;
+        franek.vy = 0;
+        franek.vz = 0;
+        franek.onGround = false;
+        reviveHealth(health);
+        setAnimation(franek, "idle");
+        if (bossFight) resetBossForRespawn(bossFight.boss);
+      }
+      return;
+    }
+    if (input.consumeJump()) jumpBuffer = 0.12;
+    jumpBuffer = Math.max(0, jumpBuffer - dt2);
+    const orb = input.consumeOrbit();
+    orbitCamera3d(cam3d, orb.yaw + input.orbitKeys() * ORBIT_KEY_RATE * dt2, orb.pitch);
+    dollyCamera3d(cam3d, input.consumeDolly());
+    const vec = input.state.vector;
+    const events = stepController3d(
+      franek,
+      { moveX: vec.x, moveZ: -vec.y, camYaw: cam3d.yaw, jump: jumpBuffer > 0 },
+      dt2,
+      world3d
+    );
+    if (events.jumped) {
+      jumpBuffer = 0;
+      audio.play("jump");
+    }
+    if (events.landed) breakCombo(score);
+    const b2 = world3d.bounds;
+    if (franek.x < b2.minX) {
+      franek.x = b2.minX;
+      franek.vx = 0;
+    } else if (franek.x > b2.maxX) {
+      franek.x = b2.maxX;
+      franek.vx = 0;
+    }
+    if (franek.z < b2.minZ) {
+      franek.z = b2.minZ;
+      franek.vz = 0;
+    } else if (franek.z > b2.maxZ) {
+      franek.z = b2.maxZ;
+      franek.vz = 0;
+    }
+    platformerAnimation(franek, vec.x, events.landed);
+    updateAnimation(franek, dt2);
+    if (input.consumeAction() && attackTimer <= 0) {
+      attackTimer = ATTACK_DURATION;
+      setAnimation(franek, "attack");
+      const attacker = Object.assign(playerPoint3d(), { facing: franek.facing });
+      for (const e2 of enemies) {
+        if (!e2.alive) continue;
+        if (attackConeHit(attacker, { x: e2.x, y: e2.y, z: e2.z, r: e2.r })) defeatEnemy(e2);
+      }
+      if (bossFight && bossFight.boss.alive) {
+        const bp = bossPoint3d(bossFight.boss);
+        if (attackConeHit(attacker, { x: bp.x, y: bp.y, z: bp.z, r: bossFight.boss.hw })) {
+          hurtBoss(BOSS_DAMAGE.attack, "attack");
+        }
+      }
+    }
+    if (attackTimer > 0) {
+      attackTimer -= dt2;
+      if (attackTimer <= 0 && franek.anim.state === "attack") releaseCombatAnim();
+    }
+    if (hurtTimer > 0) {
+      hurtTimer -= dt2;
+      if (hurtTimer <= 0 && franek.anim.state === "damage") releaseCombatAnim();
+    }
+    stepEnemies3d(enemies, dt2, playerPoint3d(), b2);
+    for (const e2 of enemies) {
+      if (!e2.alive) continue;
+      const outcome = resolveEnemyContact3d(franek, e2);
+      if (outcome === "stomp") {
+        applyStomp3d(franek, e2);
+        defeatFeedback(e2, true);
+      } else if (outcome === "damage" && !isInvincible(powerups) && health.invuln <= 0) {
+        hurtFranek3d();
+        if (isDead(health)) {
+          setAnimation(franek, "death");
+          deathTimer = 1;
+          return;
+        }
+      }
+    }
+    if (bossFight && bossFight.boss.alive) {
+      const boss = bossFight.boss;
+      const bossEvents = stepBoss(boss, dt2, {
+        franek: { x: franek.x },
+        bounds: { minX: 120, maxX: level.worldW - 120 },
+        minionsAlive: () => enemies.reduce((n2, e2) => n2 + (e2.alive ? 1 : 0), 0),
+        spawnMinion: (bo2) => {
+          const side = franek.x < bo2.x ? -1 : 1;
+          const x2 = Math.min(Math.max(160, bo2.x + side * 180), level.worldW - 160);
+          enemies.push(
+            createEnemy3d("small", x2, 0, 0, [
+              { x: 140, z: 0 },
+              { x: level.worldW - 140, z: 0 }
+            ])
+          );
+        }
+      });
+      for (const ev of bossEvents) {
+        if (ev.type === "summon") {
+          toast = { t: 1.5, text: "Cie\u0144 przywo\u0142uje nowotwory!" };
+          audio.play("powerup");
+        }
+      }
+      const bp = bossPoint3d(boss);
+      const outcome = boss.vulnerable ? null : resolveEnemyContact3d(franek, { x: bp.x, y: bp.y, z: bp.z, r: boss.hw, hh: boss.hh, alive: boss.alive });
+      if (outcome === "stomp") {
+        franek.vy = STOMP_BOUNCE_3D;
+        particles.push({ x: bp.x, y: bp.y, t: 0, color: "154, 140, 255" });
+        hurtBoss(BOSS_DAMAGE.stomp, "stomp");
+      } else if (outcome === "damage" && !isInvincible(powerups) && health.invuln <= 0) {
+        hurtFranek3d();
+        if (isDead(health)) {
+          setAnimation(franek, "death");
+          deathTimer = 1;
+        }
+      }
+    }
+    const pp = playerPoint3d();
+    world3d.leukocytes.forEach((l2, i2) => {
+      if (!collected.has(i2) && pickupHit(pp, l2)) {
+        collected.add(i2);
+        collectPoints(score, scoreMultiplier(powerups));
+        audio.play("collect");
+      }
+    });
+    (level.powerups || []).forEach((p2, i2) => {
+      if (collectedPowerups.has(i2)) return;
+      if (!pickupHit(pp, world3d.powerups[i2])) return;
+      collectedPowerups.add(i2);
+      const effect = applyPowerup(powerups, p2.type);
+      audio.play("powerup");
+      toast = { t: 1.6, text: POWERUP_LABELS[p2.type] };
+      if (effect.kind === "vaccine") {
+        for (const e2 of enemies) {
+          if (!e2.alive) continue;
+          e2.alive = false;
+          score.score += ENEMY_BASE_POINTS[e2.type] * scoreMultiplier(powerups);
+          defeatFeedback(e2, false);
+        }
+        audio.play("hit");
+        flash = { t: 0.35, color: "120, 230, 140" };
+        if (bossFight && bossFight.boss.alive) hurtBoss(BOSS_DAMAGE.vaccine, "vaccine");
+      } else if (effect.kind === "shield") {
+        flash = { t: 0.25, color: "110, 200, 255" };
+      } else {
+        flash = { t: 0.25, color: "255, 217, 59" };
+      }
+    });
+    stepPowerups(powerups, dt2);
+    stepHealth(health, dt2);
+    for (const pt2 of particles) pt2.t += dt2;
+    particles = particles.filter((pt2) => pt2.t < 0.5);
+    if (toast.t > 0) toast.t -= dt2;
+    if (flash.t > 0) flash.t -= dt2;
+    world3d.checkpoints.forEach((c2, i2) => {
+      if (pickupHit(pp, c2)) {
+        if (i2 !== activeCheckpoint) audio.play("checkpoint");
+        activeCheckpoint = i2;
+        respawn = { x: c2.x, y: c2.y, z: c2.z };
+      }
+    });
+    if (world3d.goal && pickupHit(pp, world3d.goal)) {
+      const next = nextLevelIndex(levelIndex);
+      if (goalResolver) {
+        const resolve = goalResolver;
+        goalResolver = null;
+        if (next == null) finished = true;
+        resolve(next);
+      } else if (next == null) {
+        finished = true;
+      } else {
+        loadLevel(next);
+      }
+      return;
+    }
+    updateCamera3d(cam3d, { x: franek.x, y: franek.y, z: franek.z }, dt2, world3d.terrainHeight);
+  }
   function hurtBoss(amount, source) {
     if (!bossFight || !bossFight.boss.alive) return;
     const r2 = damageBoss(bossFight.boss, amount, source);
@@ -13383,8 +14197,16 @@ function createGame(canvas, opts = {}) {
         dt: lastDt,
         hurtSeq,
         // drives the shake/burst edge in render3d (#267)
-        boss: bossFight ? bossFight.boss : null
+        boss: bossFight ? bossFight.boss : null,
         // boss mesh + state feedback (#269)
+        scene3d: true,
+        // positions are already scene coords (y-up, free z) (#293)
+        cam3d: cam3d ? {
+          x: cam3d.x,
+          y: cam3d.y,
+          z: cam3d.z,
+          look: cameraLookAt({ x: franek.x, y: franek.y, z: franek.z })
+        } : null
       });
       r3d.render();
     } else {
@@ -13823,7 +14645,7 @@ function createGame(canvas, opts = {}) {
     start,
     getBoard: () => ({ w: boardW, h: boardH }),
     getFranek: () => franek,
-    getRun: () => ({ levelIndex, level, score, collected, finished, enemies, powerups, health, deathTimer }),
+    getRun: () => ({ levelIndex, level, score, collected, finished, enemies, powerups, health, deathTimer, world3d }),
     getBoss: () => bossFight ? bossFight.boss : null,
     // boss state for smoke/tests (#269)
     // Test hooks (#269 AC3): let the Playwright smoke enter the arena directly

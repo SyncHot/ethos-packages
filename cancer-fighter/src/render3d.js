@@ -224,7 +224,11 @@ export function createRender3D(glCanvas) {
   }
 
   // Build the static level geometry + dynamic slots from the level data.
-  function setLevel(level, enemies) {
+  // `opts.depth` (#293): platform box depth in z — the 3D simulation gives
+  // platforms a walkable/jumpable depth (world3d.PLATFORM_DEPTH); the legacy
+  // mirrored-2D view keeps the thin 26-unit slabs.
+  function setLevel(level, enemies, opts = {}) {
+    const platformDepth = Number(opts.depth) > 0 ? Number(opts.depth) : 26;
     disposeGroup(levelGroup);
     levelGroup = new Group();
     worldW = level.worldW || 2400;
@@ -271,7 +275,7 @@ export function createRender3D(glCanvas) {
 
     // Platforms — solid boxes with depth; they cast and receive shadows.
     for (const p of level.platforms) {
-      const mesh = new Mesh(new BoxGeometry(p.w, p.h, 26), platformMat);
+      const mesh = new Mesh(new BoxGeometry(p.w, p.h, platformDepth), platformMat);
       mesh.position.set(p.x + p.w / 2, -(p.y + p.h / 2), 0);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -333,12 +337,18 @@ export function createRender3D(glCanvas) {
   }
 
   // Mirror the live game state into the scene each frame (positions/visibility).
+  // `state.scene3d` (#293): entities arrive in scene coordinates already —
+  // y-up feet heights and a free z axis from the controller3d simulation, so no
+  // worldToScene flip and the TPP camera state drives the view directly.
   function sync(state) {
     if (!levelGroup) return;
     const { franek, enemies, collected, collectedPowerups, activeCheckpoint, elapsed } = state;
+    const scene3d = !!state.scene3d;
+    const cam3d = state.cam3d || null;
     const boss = state.boss || null; // Cień/Nokturn (#269) — null on every normal board
     const dt = Number.isFinite(state.dt) && state.dt > 0 ? Math.min(state.dt, 0.1) : 0.016;
-    franekMesh.position.set(franek.x, -franek.y, 0);
+    if (scene3d) franekMesh.position.set(franek.x, franek.y, franek.z || 0);
+    else franekMesh.position.set(franek.x, -franek.y, 0);
     franekModel.update(franek, dt); // 7-state animation, smoothed (#266)
 
     for (let i = 0; i < enemyModels.length; i++) {
@@ -353,7 +363,7 @@ export function createRender3D(glCanvas) {
         enemyDefeatAt[i] = elapsed;
         // Juice (#267): stylized burst at the defeat spot — stomp reads heavier
         // (more particles, warmer colour) than a plain action-button hit.
-        fx3d.burst(e.x, -e.y, e.lastDefeat === "stomp" ? "stomp" : "attack");
+        fx3d.burst(e.x, scene3d ? e.y : -e.y, e.lastDefeat === "stomp" ? "stomp" : "attack");
       }
       enemyPrevAlive[i] = !!e.alive;
       let fx = null;
@@ -362,7 +372,8 @@ export function createRender3D(glCanvas) {
         if (t < DEFEAT_FX_DURATION) fx = { t, kind: e.lastDefeat || "attack" };
       }
       model.group.visible = !!e.alive || !!fx;
-      model.group.position.set(e.x, -e.y, 0);
+      if (scene3d) model.group.position.set(e.x, e.y, e.z || 0);
+      else model.group.position.set(e.x, -e.y, 0);
       model.update(e, dt, { chasing: !!e.chasing, fx });
     }
 
@@ -402,7 +413,7 @@ export function createRender3D(glCanvas) {
     if (hurtSeq !== prevHurtSeq) {
       prevHurtSeq = hurtSeq;
       fx3d.addTrauma(0.85);
-      fx3d.burst(franek.x, -franek.y, "hurt");
+      fx3d.burst(franek.x, scene3d ? franek.y : -franek.y, "hurt");
     }
 
     // Boss finale (#269): one dark emissive body whose colour tells the phase —
@@ -451,12 +462,44 @@ export function createRender3D(glCanvas) {
       goalMesh.rotation.z = elapsed * 0.8;
     }
 
-    // Camera follows Franek with the same clamping as the 2D camera (game.js),
-    // eased toward the target (#267) plus the hurt shake offset on top.
+    // Camera (#293): in the 3D simulation mode the TPP orbit camera state from
+    // camera3d.js drives the view directly; the legacy path keeps the eased
+    // 2D-board follow with the same clamping as game.js.
+    let cx;
+    let cy;
+    if (scene3d && cam3d) {
+      cx = franek.x; // parallax anchor follows Franek along the board
+      cy = 0;
+      fx3d.update(dt, elapsed); // particles + trauma decay (#267)
+      const shake = fx3d.offset(elapsed);
+      if (organWorld) {
+        organWorld.update(elapsed);
+        organWorld.far.position.x = cx * PARALLAX_FAR;
+        organWorld.mid.position.x = cx * PARALLAX_MID;
+      }
+      dirLight.intensity = currentTheme.sun.intensity * (1 + 0.35 * currentTheme.pulse(elapsed));
+      if (activeCheckpoint !== lastActiveCheckpoint) {
+        lastActiveCheckpoint = activeCheckpoint;
+        checkpointFlags.forEach((flag, i) => {
+          flag.material = i <= activeCheckpoint ? flagActiveMat : flagIdleMat;
+        });
+      }
+      transitionT += dt;
+      const eased = transitionEase(Math.min(1, transitionT / TRANSITION_DURATION));
+      if (eased < 1) scene.background.lerpColors(bgFrom, bgTo, eased);
+      else scene.background.copy(bgTo);
+      camera.position.set(cam3d.x + shake.x, cam3d.y + shake.y, cam3d.z);
+      const look = cam3d.look || { x: franek.x, y: franek.y, z: franek.z || 0 };
+      camera.lookAt(look.x, look.y, look.z);
+      dirLight.position.set(cam3d.x + 160, cam3d.y + 260, cam3d.z + 340);
+      dirLight.target.position.set(look.x, look.y, look.z);
+      dirLight.target.updateMatrixWorld();
+      return;
+    }
     const camX = Math.min(Math.max(0, franek.x - boardW / 2), Math.max(0, worldW - boardW));
     const camY = Math.min(Math.max(0, franek.y - boardH / 2), Math.max(0, WORLD_H - boardH));
-    const cx = camX + boardW / 2;
-    const cy = camY + boardH / 2;
+    cx = camX + boardW / 2;
+    cy = camY + boardH / 2;
     if (!camSmooth) camSmooth = { x: cx, y: cy };
     else {
       // Frame-rate independent exponential ease (~120 ms to close most of it).

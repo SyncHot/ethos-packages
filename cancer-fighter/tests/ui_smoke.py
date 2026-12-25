@@ -128,11 +128,12 @@ def main():
             moved = franek()
             assert moved["x"] > start["x"] + 40, f"Franek should move right: {start['x']} -> {moved['x']}"
 
-            # Jump: press Space and confirm he leaves the ground.
+            # Jump: press Space and confirm he leaves the ground. (3D mode is
+            # y-up, so the airborne check uses |vy| instead of the 2D sign.)
             page.keyboard.press("Space")
             page.wait_for_timeout(120)
             air = franek()
-            assert (not air["onGround"]) or air["vy"] < 0, f"Franek should be airborne after jump: {air}"
+            assert (not air["onGround"]) or abs(air["vy"]) > 1, f"Franek should be airborne after jump: {air}"
             page.wait_for_timeout(700)  # land
 
             # Drive right into the first leukocyte region and confirm score rises.
@@ -143,15 +144,21 @@ def main():
             score1 = page.evaluate("() => window.__franekGame.getRun().score.collected")
             assert score1 >= score0, f"collected should not decrease: {score0} -> {score1}"
 
-            # Combat (#266): park Franek beside the first tumour (walking away from
-            # him so contact cannot hurt us) and defeat it with the action button.
+            # Combat (#266/#293): park Franek beside the first tumour (facing it,
+            # standing clear so contact cannot hurt us) and defeat it with the
+            # action button — the 2D attack box or the 3D attack cone, per mode.
             placed = page.evaluate("""() => {
                 const g = window.__franekGame;
                 const e = g.getRun().enemies.find(en => en.alive);
                 if (!e) return null;
                 const f = g.getFranek();
-                f.x = e.x - 34; f.y = e.y; f.vx = 0; f.vy = 0; f.facing = 1;
-                e.dir = 1; // walk away from Franek — the attack must land, not contact
+                if (g.is3D()) {
+                    // 3D (#293): stand on the ground west of the tumour, facing +X.
+                    f.x = e.x - 34; f.y = 0; f.z = 0; f.vx = 0; f.vy = 0; f.vz = 0; f.facing = 0;
+                } else {
+                    f.x = e.x - 34; f.y = e.y; f.vx = 0; f.vy = 0; f.facing = 1;
+                    e.dir = 1; // walk away from Franek — the attack must land, not contact
+                }
                 return { x: e.x };
             }""")
             assert placed is not None, "level 1 should contain a tumour"
@@ -164,13 +171,21 @@ def main():
                 (not d["alive"]) and d["lastDefeat"] == "attack" for d in defeated
             ), f"attack should defeat a tumour with 3D feedback hook: {defeated}"
 
-            # Power-up (#266): teleport onto the level's first power-up and confirm
-            # its effect lands (tarcza → shield timer rises).
+            # Power-up (#266/#293): teleport onto the level's first power-up and confirm
+            # its effect lands (tarcza → shield timer rises). In 3D the pickup points
+            # come from the adapted world (heights above the ground plane).
             has_powerup = page.evaluate("""() => {
                 const g = window.__franekGame;
+                const f = g.getFranek();
+                if (g.is3D()) {
+                    const w3 = g.getRun().world3d;
+                    const it = (w3.powerups || [])[0];
+                    if (!it) return false;
+                    f.x = it.x; f.y = Math.max(0, it.y - 32); f.z = it.z || 0; f.vx = 0; f.vy = 0; f.vz = 0;
+                    return true;
+                }
                 const p = (g.getRun().level.powerups || [])[0];
                 if (!p) return false;
-                const f = g.getFranek();
                 f.x = p.x; f.y = p.y; f.vx = 0; f.vy = 0;
                 return true;
             }""")
@@ -192,9 +207,16 @@ def main():
                     page.wait_for_function("() => window.__franekGame.getRun().deathTimer <= 0", timeout=5000)
                     page.evaluate("""() => {
                         const g = window.__franekGame;
-                        const goal = g.getRun().level.goal;
                         const f = g.getFranek();
-                        f.x = goal.x + goal.w / 2; f.y = goal.y + goal.h / 2; f.vx = 0; f.vy = 0;
+                        if (g.is3D()) {
+                            // 3D (#293): the goal is a radius sphere in the adapted world.
+                            const goal = g.getRun().world3d.goal;
+                            f.x = goal.x; f.y = Math.max(0, goal.y - 32); f.z = goal.z || 0;
+                            f.vx = 0; f.vy = 0; f.vz = 0;
+                        } else {
+                            const goal = g.getRun().level.goal;
+                            f.x = goal.x + goal.w / 2; f.y = goal.y + goal.h / 2; f.vx = 0; f.vy = 0;
+                        }
                     }""")
                     page.wait_for_timeout(300)
                     hit = page.evaluate(
