@@ -3,8 +3,10 @@
 
 Serves cancer-fighter/ over http, loads tests/smoke.html (which mounts the built
 bundle through render(container, ctx) exactly like an EthOS native window), drives
-the keyboard (run + jump) and asserts via window.__franekGame that Franek actually
-moves, jumps and collects a leukocyte. Captures console errors + a screenshot.
+the keyboard (run + jump + attack) and asserts via window.__franekGame that Franek
+actually moves, jumps, collects a leukocyte, defeats a tumour with the action
+button (#266) and picks up a power-up (#266). Captures console errors + a
+screenshot.
 
 Run with an interpreter that has playwright, e.g.:
   ~/apps/compose/ethos-nas/.venv/bin/python tests/ui_smoke.py
@@ -71,6 +73,11 @@ def main():
             start = franek()
             assert start["onGround"], f"Franek should start grounded, got {start}"
 
+            # 3D renderer must be driving the board (#266): the procedural models
+            # only exist on the WebGL path — a 2D fallback would fail this gate.
+            is3d = page.evaluate("() => window.__franekGame.is3D()")
+            assert is3d, "expected the WebGL 3D renderer to be active (no 2D fallback)"
+
             # Run right for ~0.6s.
             page.keyboard.down("ArrowRight")
             page.wait_for_timeout(600)
@@ -93,6 +100,42 @@ def main():
             score1 = page.evaluate("() => window.__franekGame.getRun().score.collected")
             assert score1 >= score0, f"collected should not decrease: {score0} -> {score1}"
 
+            # Combat (#266): park Franek beside the first tumour (walking away from
+            # him so contact cannot hurt us) and defeat it with the action button.
+            placed = page.evaluate("""() => {
+                const g = window.__franekGame;
+                const e = g.getRun().enemies.find(en => en.alive);
+                if (!e) return null;
+                const f = g.getFranek();
+                f.x = e.x - 34; f.y = e.y; f.vx = 0; f.vy = 0; f.facing = 1;
+                e.dir = 1; // walk away from Franek — the attack must land, not contact
+                return { x: e.x };
+            }""")
+            assert placed is not None, "level 1 should contain a tumour"
+            page.keyboard.press("KeyX")
+            page.wait_for_timeout(450)
+            defeated = page.evaluate(
+                "() => window.__franekGame.getRun().enemies.map(e => ({alive: e.alive, lastDefeat: e.lastDefeat}))"
+            )
+            assert any(
+                (not d["alive"]) and d["lastDefeat"] == "attack" for d in defeated
+            ), f"attack should defeat a tumour with 3D feedback hook: {defeated}"
+
+            # Power-up (#266): teleport onto the level's first power-up and confirm
+            # its effect lands (tarcza → shield timer rises).
+            has_powerup = page.evaluate("""() => {
+                const g = window.__franekGame;
+                const p = (g.getRun().level.powerups || [])[0];
+                if (!p) return false;
+                const f = g.getFranek();
+                f.x = p.x; f.y = p.y; f.vx = 0; f.vy = 0;
+                return true;
+            }""")
+            assert has_powerup, "level 1 should contain a power-up"
+            page.wait_for_timeout(300)
+            shield = page.evaluate("() => window.__franekGame.getRun().powerups.shield")
+            assert shield > 0, f"tarcza pickup should raise the shield timer, got {shield}"
+
             page.screenshot(path=shot)
             browser.close()
 
@@ -100,7 +143,11 @@ def main():
         if real_errors:
             print("CONSOLE/PAGE ERRORS:", real_errors)
             return 1
-        print(f"UI OK — moved {start['x']:.0f}->{moved['x']:.0f}, jump airborne={not air['onGround']}, collected {score0}->{score1}, no JS errors (screenshot: {shot})")
+        print(
+            f"UI OK — 3D active, moved {start['x']:.0f}->{moved['x']:.0f}, jump airborne={not air['onGround']}, "
+            f"collected {score0}->{score1}, tumour defeated by attack, shield={shield:.1f}s, "
+            f"no JS errors (screenshot: {shot})"
+        )
         return 0
     finally:
         httpd.shutdown()

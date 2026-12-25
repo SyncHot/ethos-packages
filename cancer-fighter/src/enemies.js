@@ -79,6 +79,8 @@ export function createEnemy(type, x, groundY, patrol = null) {
     dir: 1, // 1 = right, -1 = left (sprite flip)
     alive: true,
     animTime: 0,
+    chasing: false, // true while a medium hunts Franek (3D lean/glow feedback, #266)
+    lastDefeat: null, // "stomp" | "attack" — set when the tumour is defeated (#266)
     patrol: patrol ? { minX: patrol[0], maxX: patrol[1] } : null,
   };
 }
@@ -112,6 +114,7 @@ export function stepEnemies(enemies, dt, franek) {
       Math.abs(franek.x - e.x) <= def.chaseRange &&
       Math.abs(franek.y - e.y) <= CHASE_VERTICAL_RANGE;
     if (nearFranek) dir = franek.x > e.x ? 1 : -1;
+    e.chasing = nearFranek; // 3D feedback hook (#266): chasers lean + glow
 
     if (e.patrol) {
       if (e.x <= e.patrol.minX) dir = 1;

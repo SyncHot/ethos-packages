@@ -1,8 +1,9 @@
 // render3d.js — cancer-fighter 2.0: the Three.js WebGL renderer for the EthOS
 // native window (#264). It mirrors the existing 2D game state (src/game.js keeps
-// ALL physics/collision logic untouched) with simple placeholder geometry:
-// platforms as boxes, Franek as a capsule, tumours as spheres, leukocytes as
-// white spheres, checkpoints as flag poles and the goal as a pulsing torus.
+// ALL physics/collision logic untouched) with procedural models (#266):
+// platforms as boxes, Franek as an animated character model, tumours as
+// distinct animated creatures, leukocytes as white spheres, checkpoints as flag
+// poles and the goal as a pulsing torus.
 //
 // Hard rules honoured here:
 // - Three.js is vendored locally (vendor/three.module.min.js + three.core.min.js,
@@ -19,13 +20,11 @@
 import {
   AmbientLight,
   BoxGeometry,
-  CapsuleGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   Group,
-  IcosahedronGeometry,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -38,6 +37,12 @@ import {
   WebGLRenderer,
 } from "../vendor/three.module.min.js";
 import { WORLD_H } from "./levels.js";
+import {
+  DEFEAT_FX_DURATION,
+  createFranekModel,
+  createPowerupModel,
+  createTumourModel,
+} from "./models3d.js";
 
 export const FOV_DEG = 50; // vertical field of view — framing matches the 2D board
 const BG_COLOR = "#0b1020"; // same dark board colour as the 2D renderer / CSS
@@ -84,9 +89,8 @@ function hideNotice(glCanvas) {
   if (notice) notice.remove();
 }
 
-// Enemy palette (#264 placeholders — final tumour models are out of scope).
-const ENEMY_COLORS = { small: "#b06ab3", medium: "#c2559f", big: "#8e44ad" };
-const POWERUP_COLORS = { szczepionka: "#78e68c", tarcza: "#6ec8ff", super_leukocyt: "#ffd93b" };
+// Enemy/power-up palettes live in models3d.js (#266) — the models own their
+// colours, shapes and animations; this module only places and drives them.
 
 /**
  * Create the 3D renderer bound to `glCanvas` (a <canvas> already inside the
@@ -125,7 +129,6 @@ export function createRender3D(glCanvas) {
 
   // Shared materials (fewer shader programs, cheap placeholders).
   const platformMat = new MeshStandardMaterial({ color: "#6b5a8e", roughness: 0.92 });
-  const franekMat = new MeshStandardMaterial({ color: "#4fc3f7", roughness: 0.55 });
   const leukocyteMat = new MeshStandardMaterial({
     color: "#ffffff",
     roughness: 0.35,
@@ -140,17 +143,20 @@ export function createRender3D(glCanvas) {
   const flagIdleMat = new MeshStandardMaterial({ color: "#8f6bb5", roughness: 0.8 });
   const flagActiveMat = new MeshStandardMaterial({ color: "#ffd93b", roughness: 0.6 });
 
-  // Franek placeholder — capsule sized to the 24×30 px hitbox (hw 12 / hh 15).
-  const franekMesh = new Mesh(new CapsuleGeometry(12, 6, 4, 12), franekMat);
-  franekMesh.castShadow = true;
+  // Franek — animated procedural character model (#266), sized to the 24×30 px
+  // hitbox (hw 12 / hh 15); the renderer only places it, the model animates it.
+  const franekModel = createFranekModel();
+  const franekMesh = franekModel.group;
   scene.add(franekMesh);
 
   // Per-level object groups (rebuilt by setLevel).
   let levelGroup = null;
   let worldW = 0;
   let leukocyteMeshes = [];
-  let powerupMeshes = [];
-  let enemyMeshes = [];
+  let powerupModels = [];
+  let enemyModels = [];
+  let enemyPrevAlive = [];
+  let enemyDefeatAt = []; // elapsed-time of the alive→dead transition, -1 = none
   let checkpointFlags = [];
   let goalMesh = null;
   let lastActiveCheckpoint = -2;
@@ -175,8 +181,10 @@ export function createRender3D(glCanvas) {
     levelGroup = new Group();
     worldW = level.worldW || 2400;
     leukocyteMeshes = [];
-    powerupMeshes = [];
-    enemyMeshes = [];
+    powerupModels = [];
+    enemyModels = [];
+    enemyPrevAlive = [];
+    enemyDefeatAt = [];
     checkpointFlags = [];
     goalMesh = null;
     lastActiveCheckpoint = -2;
@@ -226,33 +234,24 @@ export function createRender3D(glCanvas) {
     goalMesh.position.set(level.goal.x + level.goal.w / 2, -(level.goal.y + level.goal.h / 2), 6);
     levelGroup.add(goalMesh);
 
-    // Power-ups — glowing icosahedra, coloured per type.
+    // Power-ups — distinct glowing solids per type (#266); the renderer owns the
+    // float bob, each model owns its spin/pulse.
     for (const p of level.powerups || []) {
-      const mesh = new Mesh(
-        new IcosahedronGeometry(15, 0),
-        new MeshStandardMaterial({
-          color: POWERUP_COLORS[p.type] || "#ffffff",
-          roughness: 0.4,
-          emissive: POWERUP_COLORS[p.type] || "#222222",
-        })
-      );
-      mesh.position.set(p.x, -p.y, 6);
-      mesh.userData.baseY = -p.y;
-      levelGroup.add(mesh);
-      powerupMeshes.push(mesh);
+      const model = createPowerupModel(p.type);
+      model.group.position.set(p.x, -p.y, 6);
+      model.group.userData.baseY = -p.y;
+      levelGroup.add(model.group);
+      powerupModels.push(model);
     }
 
-    // Tumours — spheres scaled to each enemy's hitbox half-extents.
+    // Tumours — one procedural creature per enemy (#266), sized to its type.
     for (const e of enemies) {
-      const mesh = new Mesh(
-        new SphereGeometry(1, 18, 14),
-        new MeshStandardMaterial({ color: ENEMY_COLORS[e.type] || "#c2559f", roughness: 0.75 })
-      );
-      mesh.scale.set(e.hw, e.hh, e.hw);
-      mesh.position.set(e.x, -e.y, 0);
-      mesh.castShadow = true;
-      levelGroup.add(mesh);
-      enemyMeshes.push(mesh);
+      const model = createTumourModel(e.type);
+      model.group.position.set(e.x, -e.y, 0);
+      levelGroup.add(model.group);
+      enemyModels.push(model);
+      enemyPrevAlive.push(!!e.alive);
+      enemyDefeatAt.push(-1);
     }
 
     scene.add(levelGroup);
@@ -262,18 +261,29 @@ export function createRender3D(glCanvas) {
   function sync(state) {
     if (!levelGroup) return;
     const { franek, enemies, collected, collectedPowerups, activeCheckpoint, elapsed } = state;
+    const dt = Number.isFinite(state.dt) && state.dt > 0 ? Math.min(state.dt, 0.1) : 0.016;
 
     franekMesh.position.set(franek.x, -franek.y, 0);
+    franekModel.update(franek, dt); // 7-state animation, smoothed (#266)
 
-    for (let i = 0; i < enemyMeshes.length; i++) {
+    for (let i = 0; i < enemyModels.length; i++) {
       const e = enemies[i];
-      const mesh = enemyMeshes[i];
+      const model = enemyModels[i];
       if (!e) {
-        mesh.visible = false;
+        model.group.visible = false;
         continue;
       }
-      mesh.visible = !!e.alive;
-      mesh.position.set(e.x, -e.y, 0);
+      // Detect the alive→dead transition and start the squash/poof feedback.
+      if (enemyPrevAlive[i] && !e.alive) enemyDefeatAt[i] = elapsed;
+      enemyPrevAlive[i] = !!e.alive;
+      let fx = null;
+      if (!e.alive && enemyDefeatAt[i] >= 0) {
+        const t = elapsed - enemyDefeatAt[i];
+        if (t < DEFEAT_FX_DURATION) fx = { t, kind: e.lastDefeat || "attack" };
+      }
+      model.group.visible = !!e.alive || !!fx;
+      model.group.position.set(e.x, -e.y, 0);
+      model.update(e, dt, { chasing: !!e.chasing, fx });
     }
 
     // Leukocytes / power-ups bob around their base position, like the 2D renderer.
@@ -282,12 +292,13 @@ export function createRender3D(glCanvas) {
       mesh.visible = !collected.has(i);
       if (mesh.visible) mesh.position.y = mesh.userData.baseY + Math.sin(elapsed * 3 + i) * 4;
     }
-    for (let i = 0; i < powerupMeshes.length; i++) {
-      const mesh = powerupMeshes[i];
+    for (let i = 0; i < powerupModels.length; i++) {
+      const model = powerupModels[i];
+      const mesh = model.group;
       mesh.visible = !collectedPowerups.has(i);
       if (mesh.visible) {
         mesh.position.y = mesh.userData.baseY + Math.sin(elapsed * 3 + i * 2) * 4;
-        mesh.rotation.y = elapsed * 1.5;
+        model.update(elapsed); // spin + glow pulse (#266)
       }
     }
 

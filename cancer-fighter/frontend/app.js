@@ -600,6 +600,10 @@ function createEnemy(type, x2, groundY, patrol = null) {
     // 1 = right, -1 = left (sprite flip)
     alive: true,
     animTime: 0,
+    chasing: false,
+    // true while a medium hunts Franek (3D lean/glow feedback, #266)
+    lastDefeat: null,
+    // "stomp" | "attack" — set when the tumour is defeated (#266)
     patrol: patrol ? { minX: patrol[0], maxX: patrol[1] } : null
   };
 }
@@ -616,6 +620,7 @@ function stepEnemies(enemies, dt2, franek) {
     let dir = e2.dir;
     const nearFranek = def.chaseRange > 0 && Math.abs(franek.x - e2.x) <= def.chaseRange && Math.abs(franek.y - e2.y) <= CHASE_VERTICAL_RANGE;
     if (nearFranek) dir = franek.x > e2.x ? 1 : -1;
+    e2.chasing = nearFranek;
     if (e2.patrol) {
       if (e2.x <= e2.patrol.minX) dir = 1;
       else if (e2.x >= e2.patrol.maxX) dir = -1;
@@ -10958,6 +10963,339 @@ var Ua = class {
   }
 };
 
+// src/models3d.js
+var DEFEAT_SQUASH_TIME = 0.12;
+var DEFEAT_POOF_TIME = 0.3;
+var DEFEAT_FX_DURATION = DEFEAT_SQUASH_TIME + DEFEAT_POOF_TIME;
+function stdMat(color, opts = {}) {
+  return new Ql({ color, roughness: 0.6, ...opts });
+}
+function createFranekModel() {
+  const group = new xa();
+  group.name = "franek";
+  const body = new xa();
+  body.name = "franek-body";
+  group.add(body);
+  const skinMat = stdMat("#ffd9b3", { roughness: 0.7 });
+  const shirtMat = stdMat("#4fc3f7", { roughness: 0.55, emissive: "#000000" });
+  const shortsMat = stdMat("#2c3e70", { roughness: 0.8 });
+  const capMat = stdMat("#e74c3c", { roughness: 0.6 });
+  const eyeMat = stdMat("#1f2430", { roughness: 0.3 });
+  function makeLeg(sideX) {
+    const pivot = new xa();
+    pivot.position.set(sideX, -5, 0);
+    const leg = new ea(new _h(2.6, 7, 3, 8), shortsMat);
+    leg.position.y = -5;
+    leg.castShadow = true;
+    pivot.add(leg);
+    const shoe = new ea(new sa(4.6, 2.6, 6.4), eyeMat);
+    shoe.position.set(0, -9.6, 1);
+    pivot.add(shoe);
+    body.add(pivot);
+    return pivot;
+  }
+  const legL = makeLeg(-3.6);
+  const legR = makeLeg(3.6);
+  const torso = new ea(new _h(6.4, 7, 4, 12), shirtMat);
+  torso.position.y = 1;
+  torso.castShadow = true;
+  body.add(torso);
+  const head = new ea(new Ul(6.2, 18, 14), skinMat);
+  head.position.y = 9.4;
+  head.castShadow = true;
+  body.add(head);
+  const cap = new ea(new Ul(6.6, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+  cap.position.y = 10.2;
+  body.add(cap);
+  const brim = new ea(new sa(7.5, 1.2, 4.5), capMat);
+  brim.position.set(0, 10.4, 4.6);
+  body.add(brim);
+  const eyeL = new ea(new Ul(0.9, 8, 8), eyeMat);
+  eyeL.position.set(-2.2, 9.6, 5.6);
+  body.add(eyeL);
+  const eyeR = eyeL.clone();
+  eyeR.position.x = 2.2;
+  body.add(eyeR);
+  function makeArm(sideX) {
+    const pivot = new xa();
+    pivot.position.set(sideX, 4.5, 0);
+    const arm = new ea(new _h(2.1, 6.5, 3, 8), skinMat);
+    arm.position.y = -4.5;
+    arm.castShadow = true;
+    pivot.add(arm);
+    body.add(pivot);
+    return pivot;
+  }
+  const armL = makeArm(-7.6);
+  const armR = makeArm(7.6);
+  const pose = {
+    legL: 0,
+    legR: 0,
+    armL: 0,
+    armR: 0,
+    lean: 0,
+    twist: 0,
+    bodyY: 0,
+    scaleXZ: 1,
+    scaleY: 1,
+    fall: 0,
+    // death: rotation about z toward the ground
+    facingYaw: 0,
+    flash: 0
+    // damage: red emissive pulse on the shirt
+  };
+  function update(franek, dt2) {
+    const a2 = franek.anim || { state: "idle", time: 0 };
+    const t2 = a2.time || 0;
+    const state = a2.state;
+    let tLegL = 0, tLegR = 0, tArmL = 0, tArmR = 0, tLean = 0, tTwist = 0;
+    let tBodyY = 0, tScaleXZ = 1, tScaleY = 1, tFall = 0, tFlash = 0;
+    if (state === "run") {
+      const swing = Math.sin(t2 * 10);
+      tLegL = swing * 0.85;
+      tLegR = -swing * 0.85;
+      tArmL = -swing * 0.65;
+      tArmR = swing * 0.65;
+      tLean = 0.16;
+      tBodyY = Math.abs(Math.cos(t2 * 10)) * 1.3;
+    } else if (state === "jump") {
+      tLegL = -0.95;
+      tLegR = -0.55;
+      tArmL = -2.5;
+      tArmR = -2.5;
+      tLean = -0.08;
+      tScaleY = 1.06;
+    } else if (state === "land") {
+      const s2 = Math.max(0, 1 - t2 / 0.18);
+      tScaleY = 1 - 0.28 * s2;
+      tScaleXZ = 1 + 0.18 * s2;
+      tLegL = 0.25;
+      tLegR = 0.25;
+      tArmL = -0.6;
+      tArmR = -0.6;
+    } else if (state === "attack") {
+      const p2 = Math.min(1, t2 / 0.25);
+      const swing = -2.6 + 3.6 * Math.min(1, p2 * 1.7);
+      tArmR = swing;
+      tArmL = -0.5;
+      tTwist = 0.45 * (1 - p2);
+      tLean = 0.12;
+    } else if (state === "damage") {
+      tLean = -0.38;
+      tArmL = -1.9;
+      tArmR = -1.9;
+      tLegL = 0.4;
+      tLegR = -0.2;
+      tFlash = Math.max(0, 1 - t2 / 0.35);
+    } else if (state === "death") {
+      const p2 = Math.min(1, t2 / 0.55);
+      tFall = p2 * (Math.PI / 2) * 0.94;
+      tBodyY = -2.5 * p2;
+      tArmL = -1.4;
+      tArmR = -1.4;
+      tLegL = 0.3;
+      tLegR = 0.3;
+    } else {
+      tBodyY = Math.sin(t2 * 2.2) * 0.55;
+      tArmL = Math.sin(t2 * 2.2) * 0.09;
+      tArmR = -Math.sin(t2 * 2.2) * 0.09;
+    }
+    const k2 = dt2 > 0 ? 1 - Math.exp(-14 * dt2) : 1;
+    pose.legL += (tLegL - pose.legL) * k2;
+    pose.legR += (tLegR - pose.legR) * k2;
+    pose.armL += (tArmL - pose.armL) * k2;
+    pose.armR += (tArmR - pose.armR) * k2;
+    pose.lean += (tLean - pose.lean) * k2;
+    pose.twist += (tTwist - pose.twist) * k2;
+    pose.bodyY += (tBodyY - pose.bodyY) * k2;
+    pose.scaleXZ += (tScaleXZ - pose.scaleXZ) * k2;
+    pose.scaleY += (tScaleY - pose.scaleY) * k2;
+    pose.fall += (tFall - pose.fall) * Math.min(1, k2 * 0.8);
+    pose.flash += (tFlash - pose.flash) * k2;
+    const targetYaw = (franek.facing >= 0 ? 1 : -1) * 0.55;
+    pose.facingYaw += (targetYaw - pose.facingYaw) * k2;
+    legL.rotation.x = pose.legL;
+    legR.rotation.x = pose.legR;
+    armL.rotation.x = pose.armL;
+    armR.rotation.x = pose.armR;
+    torso.rotation.x = pose.lean;
+    torso.rotation.y = pose.twist;
+    head.position.y = 9.4 + pose.bodyY * 0.6;
+    cap.position.y = 10.2 + pose.bodyY * 0.6;
+    brim.position.y = 10.4 + pose.bodyY * 0.6;
+    eyeL.position.y = 9.6 + pose.bodyY * 0.6;
+    eyeR.position.y = 9.6 + pose.bodyY * 0.6;
+    body.position.y = pose.bodyY * 0.35;
+    group.scale.set(pose.scaleXZ, pose.scaleY, pose.scaleXZ);
+    group.rotation.z = -pose.fall * (franek.facing >= 0 ? 1 : -1);
+    group.rotation.y = pose.facingYaw;
+    const f2 = pose.flash;
+    shirtMat.emissive.setRGB(f2 * 0.9, 0, 0);
+  }
+  return { group, update };
+}
+var TUMOUR_COLORS = { small: "#b06ab3", medium: "#c2559f", big: "#8e44ad" };
+function addEyes(group, r2, mat) {
+  const white = stdMat("#ffffff", { roughness: 0.25 });
+  const pupil = stdMat("#1f2430", { roughness: 0.3 });
+  for (const side of [-1, 1]) {
+    const eye = new ea(new Ul(r2 * 0.22, 10, 10), white);
+    eye.position.set(side * r2 * 0.38, r2 * 0.25, r2 * 0.82);
+    group.add(eye);
+    const pup = new ea(new Ul(r2 * 0.1, 8, 8), pupil);
+    pup.position.set(side * r2 * 0.38, r2 * 0.25, r2 * 0.98);
+    group.add(pup);
+  }
+  return mat;
+}
+function createTumourModel(type) {
+  const group = new xa();
+  group.name = `tumour-${type}`;
+  const color = TUMOUR_COLORS[type] || "#c2559f";
+  const bodyMat = stdMat(color, {
+    roughness: 0.75,
+    flatShading: type !== "small",
+    // crystalline facets for medium/big
+    emissive: "#000000",
+    transparent: true,
+    // needed for the defeat poof fade
+    opacity: 1
+  });
+  let r2 = 12;
+  if (type === "small") {
+    r2 = 11;
+    const blob = new ea(new Vl(r2, 1), bodyMat);
+    blob.castShadow = true;
+    group.add(blob);
+    const bump = new ea(new Ul(r2 * 0.45, 12, 10), bodyMat);
+    bump.position.set(r2 * 0.55, r2 * 0.4, -r2 * 0.2);
+    group.add(bump);
+  } else if (type === "medium") {
+    r2 = 15;
+    const core = new ea(new Vl(r2, 0), bodyMat);
+    core.castShadow = true;
+    group.add(core);
+    const spikeGeo = new zh(3, 7, 6);
+    const dirs = [
+      [1, 0, 0, 0, 0, -Math.PI / 2],
+      [-1, 0, 0, 0, 0, Math.PI / 2],
+      [0, 1, 0, 0, 0, 0],
+      [0, -1, 0, 0, 0, Math.PI],
+      [0, 0, 1, Math.PI / 2, 0, 0],
+      [0, 0, -1, -Math.PI / 2, 0, 0]
+    ];
+    for (const [dx, dy, dz, rx, ry, rz] of dirs) {
+      const spike = new ea(spikeGeo, bodyMat);
+      spike.position.set(dx * (r2 + 1.5), dy * (r2 + 1.5), dz * (r2 + 1.5));
+      spike.rotation.set(rx, ry, rz);
+      group.add(spike);
+    }
+  } else {
+    r2 = 20;
+    const main = new ea(new Vl(r2, 1), bodyMat);
+    main.castShadow = true;
+    group.add(main);
+    const lumpA = new ea(new Vl(r2 * 0.5, 1), bodyMat);
+    lumpA.position.set(r2 * 0.62, r2 * 0.35, r2 * 0.15);
+    group.add(lumpA);
+    const lumpB = new ea(new Vl(r2 * 0.38, 1), bodyMat);
+    lumpB.position.set(-r2 * 0.55, -r2 * 0.3, r2 * 0.3);
+    group.add(lumpB);
+  }
+  addEyes(group, r2, bodyMat);
+  let wobble = 0;
+  function update(e2, dt2, opts = {}) {
+    const chasing = !!opts.chasing;
+    const fx = opts.fx || null;
+    const speed = chasing ? 8 : 4.2;
+    const target = Math.sin((e2.animTime || 0) * speed) * (chasing ? 0.11 : 0.07);
+    wobble += (target - wobble) * Math.min(1, (dt2 || 0.016) * 18);
+    if (fx) {
+      const t2 = fx.t;
+      if (t2 < DEFEAT_SQUASH_TIME) {
+        const s2 = t2 / DEFEAT_SQUASH_TIME;
+        const depth = fx.kind === "stomp" ? 0.78 : 0.55;
+        group.scale.set(1 + 0.45 * s2, 1 - depth * s2, 1 + 0.45 * s2);
+        group.rotation.y = fx.kind === "attack" ? s2 * 2.2 : 0;
+      } else {
+        const p2 = Math.min(1, (t2 - DEFEAT_SQUASH_TIME) / DEFEAT_POOF_TIME);
+        const grow = 1 + 0.8 * p2;
+        group.scale.set(grow, grow, grow);
+        bodyMat.opacity = 1 - p2;
+        bodyMat.emissive.setRGB(0.5 * (1 - p2), 0.25 * (1 - p2), 0.5 * (1 - p2));
+      }
+      return;
+    }
+    group.scale.set(1 - wobble * 0.5, 1 + wobble, 1 - wobble * 0.5);
+    const dir = e2.dir >= 0 ? 1 : -1;
+    group.rotation.z = -dir * (chasing ? 0.18 : 0.07) + wobble * 0.4;
+    group.rotation.y = 0;
+    bodyMat.opacity = 1;
+    const glow = chasing ? 0.35 + Math.sin((e2.animTime || 0) * 10) * 0.15 : 0;
+    bodyMat.emissive.setRGB(glow * 0.55, 0, glow * 0.55);
+  }
+  return { group, update };
+}
+var POWERUP_COLORS = {
+  szczepionka: "#78e68c",
+  tarcza: "#6ec8ff",
+  super_leukocyt: "#ffd93b"
+};
+function createPowerupModel(type) {
+  const group = new xa();
+  group.name = `powerup-${type}`;
+  const color = POWERUP_COLORS[type] || "#ffffff";
+  const glowMat = stdMat(color, {
+    roughness: 0.35,
+    emissive: color,
+    emissiveIntensity: 0.55
+  });
+  if (type === "szczepionka") {
+    const barrel = new ea(new Th(4.4, 4.4, 13, 14), stdMat("#eafff0", {
+      roughness: 0.25,
+      emissive: color,
+      emissiveIntensity: 0.35
+    }));
+    group.add(barrel);
+    const needle = new ea(new Th(0.9, 0.15, 7, 8), stdMat("#cfd8dc", { roughness: 0.2, metalness: 0.6 }));
+    needle.position.y = 10;
+    group.add(needle);
+    const plunger = new ea(new Th(5.4, 5.4, 2.4, 14), glowMat);
+    plunger.position.y = -7.6;
+    group.add(plunger);
+    const stem = new ea(new Th(1.4, 1.4, 4, 8), glowMat);
+    stem.position.y = -5.4;
+    group.add(stem);
+  } else if (type === "tarcza") {
+    const outer = new ea(new Th(13, 13, 3.4, 6), glowMat);
+    outer.rotation.x = Math.PI / 2;
+    group.add(outer);
+    const inner = new ea(
+      new Th(8, 8, 4.4, 6),
+      stdMat("#d9f1ff", { roughness: 0.3, emissive: color, emissiveIntensity: 0.7 })
+    );
+    inner.rotation.x = Math.PI / 2;
+    group.add(inner);
+  } else {
+    const cell = new ea(new Ul(9, 18, 14), stdMat("#ffffff", {
+      roughness: 0.3,
+      emissive: color,
+      emissiveIntensity: 0.8
+    }));
+    group.add(cell);
+    const ring = new ea(new ql(13, 1.5, 10, 32), glowMat);
+    ring.rotation.x = Math.PI / 2.6;
+    group.add(ring);
+  }
+  function update(elapsed) {
+    const t2 = elapsed || 0;
+    group.rotation.y = t2 * 1.6;
+    const pulse = 0.55 + Math.sin(t2 * 4) * 0.25;
+    glowMat.emissiveIntensity = pulse;
+  }
+  return { group, update };
+}
+
 // src/render3d.js
 var FOV_DEG = 50;
 var BG_COLOR = "#0b1020";
@@ -10987,8 +11325,6 @@ function hideNotice(glCanvas) {
   const notice = glCanvas.parentElement && glCanvas.parentElement.querySelector(".cf3d-notice");
   if (notice) notice.remove();
 }
-var ENEMY_COLORS = { small: "#b06ab3", medium: "#c2559f", big: "#8e44ad" };
-var POWERUP_COLORS = { szczepionka: "#78e68c", tarcza: "#6ec8ff", super_leukocyt: "#ffd93b" };
 function createRender3D(glCanvas) {
   if (typeof document === "undefined" || !glCanvas) return { ok: false, reason: "no canvas" };
   let renderer;
@@ -11013,7 +11349,6 @@ function createRender3D(glCanvas) {
   scene.add(dirLight);
   scene.add(dirLight.target);
   const platformMat = new Ql({ color: "#6b5a8e", roughness: 0.92 });
-  const franekMat = new Ql({ color: "#4fc3f7", roughness: 0.55 });
   const leukocyteMat = new Ql({
     color: "#ffffff",
     roughness: 0.35,
@@ -11027,14 +11362,16 @@ function createRender3D(glCanvas) {
   const poleMat = new Ql({ color: "#6b5a8e", roughness: 0.9 });
   const flagIdleMat = new Ql({ color: "#8f6bb5", roughness: 0.8 });
   const flagActiveMat = new Ql({ color: "#ffd93b", roughness: 0.6 });
-  const franekMesh = new ea(new _h(12, 6, 4, 12), franekMat);
-  franekMesh.castShadow = true;
+  const franekModel = createFranekModel();
+  const franekMesh = franekModel.group;
   scene.add(franekMesh);
   let levelGroup = null;
   let worldW = 0;
   let leukocyteMeshes = [];
-  let powerupMeshes = [];
-  let enemyMeshes = [];
+  let powerupModels = [];
+  let enemyModels = [];
+  let enemyPrevAlive = [];
+  let enemyDefeatAt = [];
   let checkpointFlags = [];
   let goalMesh = null;
   let lastActiveCheckpoint = -2;
@@ -11055,8 +11392,10 @@ function createRender3D(glCanvas) {
     levelGroup = new xa();
     worldW = level.worldW || 2400;
     leukocyteMeshes = [];
-    powerupMeshes = [];
-    enemyMeshes = [];
+    powerupModels = [];
+    enemyModels = [];
+    enemyPrevAlive = [];
+    enemyDefeatAt = [];
     checkpointFlags = [];
     goalMesh = null;
     lastActiveCheckpoint = -2;
@@ -11096,57 +11435,58 @@ function createRender3D(glCanvas) {
     goalMesh.position.set(level.goal.x + level.goal.w / 2, -(level.goal.y + level.goal.h / 2), 6);
     levelGroup.add(goalMesh);
     for (const p2 of level.powerups || []) {
-      const mesh = new ea(
-        new Vl(15, 0),
-        new Ql({
-          color: POWERUP_COLORS[p2.type] || "#ffffff",
-          roughness: 0.4,
-          emissive: POWERUP_COLORS[p2.type] || "#222222"
-        })
-      );
-      mesh.position.set(p2.x, -p2.y, 6);
-      mesh.userData.baseY = -p2.y;
-      levelGroup.add(mesh);
-      powerupMeshes.push(mesh);
+      const model = createPowerupModel(p2.type);
+      model.group.position.set(p2.x, -p2.y, 6);
+      model.group.userData.baseY = -p2.y;
+      levelGroup.add(model.group);
+      powerupModels.push(model);
     }
     for (const e2 of enemies) {
-      const mesh = new ea(
-        new Ul(1, 18, 14),
-        new Ql({ color: ENEMY_COLORS[e2.type] || "#c2559f", roughness: 0.75 })
-      );
-      mesh.scale.set(e2.hw, e2.hh, e2.hw);
-      mesh.position.set(e2.x, -e2.y, 0);
-      mesh.castShadow = true;
-      levelGroup.add(mesh);
-      enemyMeshes.push(mesh);
+      const model = createTumourModel(e2.type);
+      model.group.position.set(e2.x, -e2.y, 0);
+      levelGroup.add(model.group);
+      enemyModels.push(model);
+      enemyPrevAlive.push(!!e2.alive);
+      enemyDefeatAt.push(-1);
     }
     scene.add(levelGroup);
   }
   function sync(state) {
     if (!levelGroup) return;
     const { franek, enemies, collected, collectedPowerups, activeCheckpoint, elapsed } = state;
+    const dt2 = Number.isFinite(state.dt) && state.dt > 0 ? Math.min(state.dt, 0.1) : 0.016;
     franekMesh.position.set(franek.x, -franek.y, 0);
-    for (let i2 = 0; i2 < enemyMeshes.length; i2++) {
+    franekModel.update(franek, dt2);
+    for (let i2 = 0; i2 < enemyModels.length; i2++) {
       const e2 = enemies[i2];
-      const mesh = enemyMeshes[i2];
+      const model = enemyModels[i2];
       if (!e2) {
-        mesh.visible = false;
+        model.group.visible = false;
         continue;
       }
-      mesh.visible = !!e2.alive;
-      mesh.position.set(e2.x, -e2.y, 0);
+      if (enemyPrevAlive[i2] && !e2.alive) enemyDefeatAt[i2] = elapsed;
+      enemyPrevAlive[i2] = !!e2.alive;
+      let fx = null;
+      if (!e2.alive && enemyDefeatAt[i2] >= 0) {
+        const t2 = elapsed - enemyDefeatAt[i2];
+        if (t2 < DEFEAT_FX_DURATION) fx = { t: t2, kind: e2.lastDefeat || "attack" };
+      }
+      model.group.visible = !!e2.alive || !!fx;
+      model.group.position.set(e2.x, -e2.y, 0);
+      model.update(e2, dt2, { chasing: !!e2.chasing, fx });
     }
     for (let i2 = 0; i2 < leukocyteMeshes.length; i2++) {
       const mesh = leukocyteMeshes[i2];
       mesh.visible = !collected.has(i2);
       if (mesh.visible) mesh.position.y = mesh.userData.baseY + Math.sin(elapsed * 3 + i2) * 4;
     }
-    for (let i2 = 0; i2 < powerupMeshes.length; i2++) {
-      const mesh = powerupMeshes[i2];
+    for (let i2 = 0; i2 < powerupModels.length; i2++) {
+      const model = powerupModels[i2];
+      const mesh = model.group;
       mesh.visible = !collectedPowerups.has(i2);
       if (mesh.visible) {
         mesh.position.y = mesh.userData.baseY + Math.sin(elapsed * 3 + i2 * 2) * 4;
-        mesh.rotation.y = elapsed * 1.5;
+        model.update(elapsed);
       }
     }
     if (goalMesh) {
@@ -11237,6 +11577,7 @@ function createGame(canvas, opts = {}) {
   let boardH = 0;
   let rafId = null;
   let lastTime = null;
+  let lastDt = 0.016;
   let paused = false;
   let gfx = null;
   let levelIndex = 0;
@@ -11438,6 +11779,7 @@ function createGame(canvas, opts = {}) {
     audio.play("hit");
   }
   function defeatFeedback(e2, stomp) {
+    e2.lastDefeat = stomp ? "stomp" : "attack";
     if (stomp) {
       score.score += ENEMY_BASE_POINTS[e2.type] * scoreMultiplier(powerups);
       audio.play("hit");
@@ -11465,7 +11807,8 @@ function createGame(canvas, opts = {}) {
         collected,
         collectedPowerups,
         activeCheckpoint,
-        elapsed
+        elapsed,
+        dt: lastDt
       });
       r3d.render();
     } else {
@@ -11715,6 +12058,7 @@ function createGame(canvas, opts = {}) {
     if (paused) return;
     const dt2 = computeDelta(lastTime, now);
     lastTime = now;
+    lastDt = dt2;
     input.update();
     if (!finished) step(dt2);
     draw();
@@ -11770,6 +12114,8 @@ function createGame(canvas, opts = {}) {
     getBoard: () => ({ w: boardW, h: boardH }),
     getFranek: () => franek,
     getRun: () => ({ levelIndex, level, score, collected, finished, enemies, powerups, health }),
+    is3D: () => use3D(),
+    // true while the WebGL renderer drives the board (#266 smoke evidence)
     getAudio: () => audio
     // SFX API (#8/#9) — play("powerup") fires on power-up pickups
   };

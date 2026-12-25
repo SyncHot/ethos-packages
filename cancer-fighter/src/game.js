@@ -86,6 +86,7 @@ export function createGame(canvas, opts = {}) {
   let boardH = 0;
   let rafId = null;
   let lastTime = null;
+  let lastDt = 0.016; // last simulation delta — fed to the 3D renderer for animation smoothing (#266)
   let paused = false;
   let gfx = null; // { atlas, image, renderer } once loaded
 
@@ -327,6 +328,7 @@ export function createGame(canvas, opts = {}) {
   // Visual poof where a tumour was defeated; `stomp` also awards the points
   // (applyStomp already handled the bounce and the defeat flag).
   function defeatFeedback(e, stomp) {
+    e.lastDefeat = stomp ? "stomp" : "attack"; // 3D squash-vs-poof feedback (#266)
     if (stomp) {
       score.score += ENEMY_BASE_POINTS[e.type] * scoreMultiplier(powerups);
       audio.play("hit");
@@ -362,6 +364,7 @@ export function createGame(canvas, opts = {}) {
         collectedPowerups,
         activeCheckpoint,
         elapsed,
+        dt: lastDt,
       });
       r3d.render();
     } else {
@@ -638,6 +641,7 @@ export function createGame(canvas, opts = {}) {
     if (paused) return;
     const dt = computeDelta(lastTime, now);
     lastTime = now;
+    lastDt = dt;
     input.update();
     if (!finished) step(dt);
     draw();
@@ -702,6 +706,7 @@ export function createGame(canvas, opts = {}) {
     getBoard: () => ({ w: boardW, h: boardH }),
     getFranek: () => franek,
     getRun: () => ({ levelIndex, level, score, collected, finished, enemies, powerups, health }),
+    is3D: () => use3D(), // true while the WebGL renderer drives the board (#266 smoke evidence)
     getAudio: () => audio, // SFX API (#8/#9) — play("powerup") fires on power-up pickups
   };
 }

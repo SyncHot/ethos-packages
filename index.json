@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-25T20:23:56+00:00",
+  "generated_at": "2026-12-25T20:31:48+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -61,7 +61,7 @@
     {
       "id": "cancer-fighter",
       "name": "Franek Cancer Killer",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "description": "Canvas platformer: help Franek travel through three organs, collect leukocytes, stomp or attack tumours and grab power-ups. Opens directly in an EthOS window. No container, no port.",
       "icon": "🎮",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/cancer-fighter/icon.svg",
@@ -75,10 +75,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "2.0.0: Three.js WebGL 3D renderer (vendored locally, MIT) — the native window now draws the world in 3D (platform boxes, Franek capsule, tumour spheres, leukocytes, checkpoint poles, pulsing goal torus) with shadows, DPR-aware resize and pause on visibilitychange; missing WebGL or a lost context falls back to the readable 2D renderer instead of a white screen. Game logic (physics, combat, 3 levels) unchanged. 1.1.0: rebuilt from marcin/fighting-cancer @ 3d98402 — pixel-art atlas renderer with organ parallax, three-organ platformer levels (physics, jump, checkpoints, combo), three tumour enemy types with stomp/attack combat and hearts, three power-ups (szczepionka, tarcza, super leukocyt), procedural WebAudio SFX with mute (M), keyboard + touch controls. 1.0.0: initial release as a native EthOS window.",
+      "changelog": "2.1.0: Procedural 3D models (#266) — Franek is now an animated character with all seven states (idle/run/jump/land/attack/damage/death), smooth state transitions and a facing turn; the three tumour types are distinct creatures (smooth violet blob, spiky magenta chaser that glows while hunting, lumpy dark-purple mass) with squash-on-stomp and poof-on-defeat feedback; power-ups are recognisable glowing solids (syringe, hex shield, aura cell) that spin and pulse. No external assets or fetches; the Playwright smoke now covers attack combat, power-up pickup and asserts the WebGL path is active. 2.0.0: Three.js WebGL 3D renderer (vendored locally, MIT) — the native window now draws the world in 3D (platform boxes, Franek capsule, tumour spheres, leukocytes, checkpoint poles, pulsing goal torus) with shadows, DPR-aware resize and pause on visibilitychange; missing WebGL or a lost context falls back to the readable 2D renderer instead of a white screen. Game logic (physics, combat, 3 levels) unchanged. 1.1.0: rebuilt from marcin/fighting-cancer @ 3d98402 — pixel-art atlas renderer with organ parallax, three-organ platformer levels (physics, jump, checkpoints, combo), three tumour enemy types with stomp/attack combat and hearts, three power-ups (szczepionka, tarcza, super leukocyt), procedural WebAudio SFX with mute (M), keyboard + touch controls. 1.0.0: initial release as a native EthOS window.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/cancer-fighter/manifest.json",
-      "manifest_sha256": "57e7220e16da52c15dbdbd2cbce65ff7c8b9b3c03ace6dbc5510f7bc88d9b5a2",
-      "size_bytes": 771038
+      "manifest_sha256": "eb3a7bf11fa157c36c95ec34aa98358a6e894ba16cd6172c1695fade3d76a614",
+      "size_bytes": 782650
     },
     {
       "id": "domains",
