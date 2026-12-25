@@ -1,21 +1,36 @@
-// Story layer: intro + 3 chapters (naczynia → serce → płuca) with dialogues,
-// goals, boss/finale and progress persistence through a clean storage abstraction
-// (headless-testable; defaults to localStorage when available).
+// Story layer (cancer-fighter 2.0): intro + 3 chapters (naczynia → serce → płuca)
+// with dialogues, goals, boss/finale and progress persistence through a clean
+// storage abstraction (headless-testable; defaults to localStorage when available).
+//
+// Fabuła 2.0 — bohaterowie:
+//   Franek    — chłopiec, który budzi się w środku własnego ciała.
+//   Iskra     — młoda czerwona krwinka, która zgubiła swoją drużynę i chce
+//               odzyskać odwagę; przewodniczka Franka po krainie Obrony.
+//   Cień / Nokturn — antagonista: dawny Strażnik Ciała, który przestraszył się
+//               choroby, schował się w ciemności i nieświadomie dusi trzy organy.
+//               W rozdziale 3 Franek podaje mu rękę zamiast walczyć — Nokturn
+//               wraca do roli Strażnika.
+//
+// Progres: STORY_VERSION = 2. Stare zapisy (v1) nie są migrowane — store
+// wykrywa niezgodną wersję i startuje od czystego stanu, więc stara fabuła
+// nigdy nie wywraca gry (patrz createProgressStore.load).
 
-export const STORY_VERSION = 1;
+export const STORY_VERSION = 2;
 
-const SPEAKERS = ["Franek", "Leok", "Narrator"];
+export const SPEAKERS = ["Franek", "Iskra", "Cień", "Nokturn", "Narrator"];
 
 export const INTRO = {
   id: "intro",
-  title: "Witaj w środku siebie",
-  goal: "Dotrzeć do Leoka i rozpocząć wyprawę przez krainę Obrony.",
+  title: "Obudzenie się w ciele",
+  goal: "Poznaj Iskrę i dowiedz się, gdzie zabrakło iskier Serca Ciała.",
   dialogue: [
-    { speaker: "Narrator", text: "Franek obudził się w środku własnego ciała — w magicznej krainie Obrony." },
-    { speaker: "Leok", text: "Cześć, Franku! Jestem Leok, leukocyt. Jest u nas problem: Cień psuje naszą obronę." },
-    { speaker: "Franek", text: "Cień? Czy to znaczy, że jestem chory?" },
-    { speaker: "Leok", text: "Tak. Ale nie jesteś sam — leukocyty i ja poprowadzimy cię przez trzy krainy." },
-    { speaker: "Leok", text: "Pokonamy Cień, a ty wrócisz do domu, do mamy i taty. Idziemy!" },
+    { speaker: "Narrator", text: "Franek zasnął w łóżku, a obudził się w ciepłym, świetlistym kraju o nazwie Obrona — w środku własnego ciała." },
+    { speaker: "Iskra", text: "O, wreszcie się budzisz! Jestem Iskra, młoda czerwona krwinka. Zgubiła swoją drużynę w ciemności i od tamtej pory boję się ruszyć stąd." },
+    { speaker: "Franek", text: "Gdzie ja jestem? A twoja drużyna — czy jej gdzieś tam czekać?" },
+    { speaker: "Iskra", text: "Nie mogę teraz myśleć o sobie. Serce Ciała zgubiło trzy iskry — bez nich Strażnicy organów słabną, a Cień rozlewa coraz gęstszą ciemność." },
+    { speaker: "Franek", text: "To znaczy, że jestem chory? Ale ja chcę wrócić do mamy i taty!" },
+    { speaker: "Iskra", text: "Wracisz — ale nie mogę cię zostawić samej w tej ciemności… czyli: ty nie zostawiasz mnie. Idziemy razem i odzyskujemy iskry." },
+    { speaker: "Narrator", text: "Odwaga nie znika strachu — odwaga idzie mimo strachu. Franek i Iskra ruszają w stronę rzeki naczyń." },
   ],
 };
 
@@ -23,71 +38,80 @@ export const CHAPTERS = [
   {
     id: "naczynia",
     order: 1,
-    title: "Rzeka Krwi",
+    title: "Rzeka, Która Nie Płynie",
     organ: "naczynia",
-    goal: "Odzyskaj 3 czerwone krwinki i odblokuj rzekę naczyń.",
+    goal: "Odblokuj zator w rzece naczyń i odzyskaj pierwszą iskrę z dnem rzeki.",
     stages: [
-      { id: "pływanie", title: "Naucz się pływać w rzece", hint: "Skacz między brzegami, nurt popycha do przodu." },
-      { id: "krwinki", title: "Odzyskaj 3 czerwone krwinki", hint: "Zbieraj krwinki rozrzucone wzdłuż rzeki." },
-      { id: "mosty", title: "Odblokuj mosty", hint: "Mosty odblokowują się, gdy rzeka znów płynie." },
+      { id: "nurt", title: "Wypłyń nurtem rzeki", hint: "Trzymaj się prądu — nurt niesie do przodu, skacząc między brzegami." },
+      { id: "zator", title: "Odblokuj zator", hint: "Gliniasty Zator trzyma wodę. Rozkruszaj go odważnym krokiem po kroku." },
+      { id: "iskra-naczynia", title: "Odzyskaj pierwszą iskrę", hint: "Pierwsza iskra świeci na dnie rzeki — sięgnij po nią." },
     ],
     dialogue: [
-      { speaker: "Leok", text: "To rzeka naczyń krwionośnych — drogi, po którymi płynie krew." },
-      { speaker: "Franek", text: "Gdzie są moje czerwone krwinki? Dlaczego rzeka nie płynie?" },
-      { speaker: "Leok", text: "Cień zablokował mosty. Bez krwinek nie dotrzemy dalej — zbierzmy je!" },
-      { speaker: "Franek", text: "Jak długo to potrwa? Czy mama i tata na mnie czekają?" },
-      { speaker: "Leok", text: "Czekają. Każda wygrana droga przybliża cię do domu." },
+      { speaker: "Iskra", text: "To rzeka naczyń krwionośnych — drogi, którymi krew niesie tlen do każdego zakątka ciała." },
+      { speaker: "Franek", text: "Woda stoi! Cała rzeka jak zamarznięta, a na środku siedzi ogromny gliniasty potwór." },
+      { speaker: "Iskra", text: "To Zator. Ale pamiętaj: Cień żywi się strachem, nie złością. Im bardziej się boisz, tym większą siłę ma Cień." },
+      { speaker: "Franek", text: "Boję się. Ale nie jestem zlany — po prostu trzęsą mi się kolana." },
+      { speaker: "Iskra", text: "Dobra odpowiedź! Nie walcz ze strachem złością. Oddychaj, stań prosto i idź krok po kroku. Ze mną." },
+      { speaker: "Narrator", text: "Franek i Iskra rozkruszają Zator razem. Rzeka zaczyna płynąć, a na jej dnie zapala się pierwsza iskra." },
     ],
     boss: {
       name: "Zator",
-      description: "Gliniasty potwór zablokował rzekę naczyń.",
-      defeatHint: "Odwaga Franka i szarża leukocytów rozkruszają Zator — rzeka płynie wolno.",
+      description: "Gliniasty potwór z bloku mułu, który zablokował rzekę naczyń.",
+      defeatHint: "Spokojna odwaga — nie złość — rozkrusza Zator. Rzeka płynie dalej, a pierwsza iskra jaśnieje na dnie.",
     },
   },
   {
     id: "serce",
     order: 2,
-    title: "Bęben Oblony",
+    title: "Bęben i Fałszywy Rytm",
     organ: "serce",
-    goal: "Napraw 3 zastawki serca i przywróć równy rytm bębna.",
+    goal: "Napraw bęben serca, przywróć prawdziwy rytm i odkryj tajemnicę Cienia.",
     stages: [
-      { id: "zastawki", title: "Napraw 3 zastawki", hint: "Zastawki trzeszczą — napraw je, zanim rytm się rozstroi." },
-      { id: "rytm", title: "Odnajdź rytm bębna", hint: "Słuchaj: „bum-cam” — tam jest właściwy rytm." },
-      { id: "rytm-rowno", title: "Przywróć równy rytm", hint: "Gdy serce bije równo, obrona dostaje siły." },
+      { id: "zebatki-bebna", title: "Napraw zębatki bębna", hint: "Zębatki zaklinowało — dokręcaj je dokładnie przy każdym uderzeniu." },
+      { id: "prawdziwy-rytm", title: "Odnajdź prawdziwy rytm", hint: "Słuchaj: „bum-cam”. Tam, gdzie rytm jest równy, Obrona dostaje siły." },
+      { id: "tajemnica-cienia", title: "Odkryj tajemnicę Cienia", hint: "Echo rytmu niesie głos. Posłuchaj, zanim znów ruszysz w drogę." },
     ],
     dialogue: [
-      { speaker: "Leok", text: "To serce — wielki bęben Oblony. Bije „bum-cam” bez przerwy." },
-      { speaker: "Franek", text: "Strasznie głośno! Boję się tego bicia." },
-      { speaker: "Leok", text: "To dźwięk tego, że walka trwa. Im głośniej bije, tym silniejsi jesteśmy." },
-      { speaker: "Narrator", text: "Cień rozstroił rytm i zastawki trzeszczą. Serce musi bić równo." },
+      { speaker: "Iskra", text: "To Serce — wielki bęben Obrony. Bije „bum-cam” bez przerwy, od twoich urodzin do siwych włosów." },
+      { speaker: "Franek", text: "Ale teraz bije „bum… bum-bum…” — rozstrojone! Cała kraina drży przy każdym uderzeniu." },
+      { speaker: "Narrator", text: "Fałszywy Rytm goni Franka i Iskrę po komorach serca i rozstraja bęben za każdym razem, gdy się odwrócą." },
+      { speaker: "Iskra", text: "Słuchaj prawdziwego rytmu! Kiedy serce bije równo, wszystkie Strażniki zyskują siłę." },
+      { speaker: "Franek", text: "Słyszę! „Bum-cam”, „bum-cam”… Dokręcam zębatki dokładnie w rytm — i bęben zaczyna bić równo!" },
+      { speaker: "Narrator", text: "Serce bije równo i dumnie. W echu rytmu rodzi się głos, który dotąd maskował ciemność." },
+      { speaker: "Cień", text: "Myślicie, że wygraliście? Byłem tu pierwszy… Byłem Strażnikiem tego ciała. Nazywali mnie Nokturnem." },
+      { speaker: "Iskra", text: "Strażnikiem?! Cień to… kiedyś Nokturn? Skoro Strażnik, to dlaczego dusi organy?" },
     ],
     boss: {
-      name: "Rytm-Cienia",
-      description: "Nieprawidłowe bicie, które goni Franka po komorach serca.",
-      defeatHint: "Franek odnajduje właściwy rytm, a leukocyty zamykają zastawki — serce bije równo i dumnie.",
+      name: "Fałszywy Rytm",
+      description: "Rozstrojone bicie, które goni bohaterów po komorach serca i rozstraja bęben Oblony.",
+      defeatHint: "Franek i Iskra przywracają równy rytm — a w echu Cień wydaje pierwszą prawdę: kiedyś był Nokturnem, Strażnikiem Ciała.",
     },
   },
   {
     id: "płuca",
     order: 3,
-    title: "Wiatr w Balonach",
+    title: "Pęcherzyki i Podana Dłoń",
     organ: "płuca",
-    goal: "Napompuj 3 balony-wiatru i otwórz drogę do finisu.",
+    goal: "Staw czoła Cieniowi w pęcherzykach i zaoferuj mu przyjaźń zamiast walki.",
     stages: [
-      { id: "pompa", title: "Odnajdź pompę wiatru", hint: "Pompa czeka w najgłębszym zakątku płuc." },
-      { id: "balony", title: "Napompuj 3 balony-wiatru", hint: "Balony to pęcherzyki, w których kładzie się tlen." },
-      { id: "wiatr", title: "Przywróć wiatr", hint: "Gdy wiatr wraca, droga do finisu jest otwarta." },
+      { id: "tlen", title: "Napompuj balony-pęcherzyki", hint: "Pęcherzyki to maleńkie balony, w których kładzie się tlen — napompuj trzy." },
+      { id: "ciemność", title: "Staw czoła ciemności Cienia", hint: "Cień atakuje najgłębiej. Nie uciekaj i nie wściekaj się — stań odważnie." },
+      { id: "podana-dlon", title: "Podaj Nokturnowi rękę", hint: "Twist: Cienia nie da się zniszczyć siłą. Podaj mu rękę i mów o strachu razem." },
     ],
     dialogue: [
-      { speaker: "Leok", text: "To płuca — balony pełne wiatru przyjaźni. Oddychanie to dar." },
-      { speaker: "Franek", text: "Cień zdmuchnął wiatr. Czy on zniknie na zawsze?" },
-      { speaker: "Leok", text: "Na zawsze pomaga pamięć o tej wyprawie i leukocyty, które zawsze będą po twojej stronie." },
-      { speaker: "Narrator", text: "Ostatnia kraina. Za balonami czeka Cień — i powrót do domu." },
+      { speaker: "Iskra", text: "To płuca — setki balonów-pęcherzyków, w których tlen wchodzi do krwi. Oddychanie to największy dar." },
+      { speaker: "Franek", text: "Balony tracą powietrze… Cień wdycha ciemność prosto do nich!" },
+      { speaker: "Cień", text: "Bałem się, dobrze? Przeprowadziłem przez ciało tyle chorób, że pewnego dnia pomyślałem: a jak nie zdołam ich ochronić? Schowałem się w ciemności — a ciemność nie wypuściła mnie już na zewnątrz." },
+      { speaker: "Franek", text: "Rozumiem. Ja też się boję — przed igłami, przed nocą w szpitalu. Ale mama mówi, że strachu nie pokonuje się samemu. Strach można pokonać razem." },
+      { speaker: "Iskra", text: "Franek… ty naprawdę chcesz podać rękę Cieniowi? On dusi trzy organy!" },
+      { speaker: "Franek", text: "Dusił, bo był sam. Nokturn, podaję ci rękę. Nie zniszczę cię — poprowadzę cię z powrotem do światła. Nie jesteś już sam." },
+      { speaker: "Narrator", text: "Przez ciemność przelewa się promień. Ręka Cienia zamyka się na dłoni Franka — a Nokturn prostuje się powoli, jakby budził się po długim śnie." },
+      { speaker: "Nokturn", text: "Dzięki… pamiętam już, kim jestem. Jestem Strażnikiem Ciała i będę go strzec — tym razem na jasno." },
     ],
     boss: {
-      name: "Cień",
-      description: "Największa ciemność — finał wyprawy.",
-      defeatHint: "Cienia nie pokona siła. Franek stoi odważnie, leukocyty stają wokół niego — razem rozpraszą Cień.",
+      name: "Cień / Nokturn",
+      description: "Najgłębsza ciemność wyprawy — Strażnik Ciała, który zgubił odwagę i schował się w pęcherzykach płuc.",
+      defeatHint: "Twist: Cienia nie pokonuje się siłą. Franek podaje mu rękę i mówi, że strach można pokonać razem — Nokturn wraca do roli Strażnika, a trzy iskry wracają do Serca.",
     },
   },
 ];
@@ -96,10 +120,11 @@ export const ENDING = {
   id: "ending",
   title: "Powrót do domu",
   dialogue: [
-    { speaker: "Narrator", text: "Wyprawa dobiegła końca. Cień rozproszony, obrona ciała wolna." },
-    { speaker: "Leok", text: "Jesteś bohaterem, Franku — ale nie sam. Zawsze pamiętaj: leukocyty są po twojej stronie." },
-    { speaker: "Franek", text: "Dzięki, Leok! Wracam do mamy i taty!" },
-    { speaker: "Narrator", text: "Obrona ciała nigdy nie śpi. Franek wraca do domu — zdrowy i odważny." },
+    { speaker: "Narrator", text: "Trzy iskry płoną jasno w Serce Ciała, a Strażnicy organów stają na swoich posterunkach — silni i czujni." },
+    { speaker: "Iskra", text: "Franek! Znalazłam swoją drużynę — i zostaję Strażniczką Naczynia. Odwaga okazała się bliżej, niż myślałam." },
+    { speaker: "Nokturn", text: "Dziękuję, dzieci. Strach odwiedza każdego z nas. Najważniejsze, by nie pozwalać mu rządzić samemu — i by zawsze komuś zaufać." },
+    { speaker: "Franek", text: "Wracam do domu — do mamy i taty! Wiem już, że leczenie jest jak wyprawa: straszna czasem, ale idzie się przez nią z przyjaciółmi." },
+    { speaker: "Narrator", text: "Franek budzi się z uśmiechem. W środku niego Obrona świętuje — a odwaga, przyjaźń i leczenie zostają na zawsze w jego sercu." },
   ],
 };
 
@@ -154,6 +179,8 @@ export function createProgressStore({ storage } = {}) {
     if (!raw) return freshState();
     try {
       const parsed = JSON.parse(raw);
+      // Version gate: saves from an older story (e.g. v1 fabuła) are reset to a
+      // fresh state instead of crashing — stage ids changed between versions.
       if (!parsed || parsed.version !== STORY_VERSION || typeof parsed.completedStages !== "object") {
         return freshState();
       }

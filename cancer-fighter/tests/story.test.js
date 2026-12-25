@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   STORY_VERSION,
+  SPEAKERS,
   INTRO,
   CHAPTERS,
   ENDING,
@@ -19,6 +20,10 @@ function fakeStorage() {
     removeItem: (k) => map.delete(k),
     _map: map,
   };
+}
+
+function allDialogue() {
+  return [INTRO, ...CHAPTERS, ENDING].flatMap((p) => p.dialogue);
 }
 
 test("story has intro + exactly 3 chapters in order naczynia → serce → płuca", () => {
@@ -46,16 +51,52 @@ test("every chapter has title, goal, stages and a boss", () => {
   }
 });
 
-test("dialogues use known speakers and are non-empty", () => {
-  const allowed = new Set(["Franek", "Leok", "Narrator"]);
-  const all = [INTRO, ...CHAPTERS, ENDING];
-  for (const part of all) {
-    assert.ok(Array.isArray(part.dialogue) && part.dialogue.length > 0, `${part.id}: dialogue`);
-    for (const line of part.dialogue) {
-      assert.ok(allowed.has(line.speaker), `${part.id}: speaker ${line.speaker}`);
-      assert.ok(line.text.length > 0, `${part.id}: text`);
-    }
+test("every dialogue part has at least 2 distinct speakers", () => {
+  for (const part of [INTRO, ...CHAPTERS, ENDING]) {
+    const speakers = new Set(part.dialogue.map((l) => l.speaker));
+    assert.ok(speakers.size >= 2, `${part.id}: needs at least 2 distinct speakers`);
   }
+});
+
+test("all speakers are declared in SPEAKERS and dialogue lines are non-empty Polish text", () => {
+  const allowed = new Set(SPEAKERS);
+  assert.ok(allowed.has("Franek") && allowed.has("Iskra") && allowed.has("Narrator"), "core speakers");
+  for (const line of allDialogue()) {
+    assert.ok(allowed.has(line.speaker), `speaker ${line.speaker} not in SPEAKERS`);
+    assert.ok(line.text.trim().length > 0, `empty text by ${line.speaker}`);
+    // Polish diacritics or plain ASCII letters — never empty/garbage.
+    assert.ok(/[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]/.test(line.text), `no letters in: ${line.text}`);
+  }
+});
+
+test("the Cień/Nokturn antagonist arc runs through intro, chapters and ending", () => {
+  const text = allDialogue().map((l) => l.text).join(" ");
+  assert.match(text, /Cień/);
+  assert.match(text, /Nokturn/);
+  assert.match(text, /Strażnik/);
+  // Chapter 2 reveals that Cień was once Nokturn, a Guardian who was afraid.
+  const ch2 = getChapter("serce").dialogue.map((l) => l.text).join(" ");
+  assert.match(ch2, /Nokturn/);
+  assert.match(ch2, /Strażnik/);
+  // Chapter 3 carries the twist: Franek offers his hand instead of destroying Cień.
+  const ch3 = getChapter("płuca");
+  const ch3text = ch3.dialogue.map((l) => l.text).join(" ");
+  assert.match(ch3text, /ręk/i);
+  assert.match(ch3.boss.defeatHint, /ręk/i);
+  assert.match(ch3text, /razem/);
+});
+
+test("ending is positive: home, mama and tata, friendship, Iskra becomes Strażniczka", () => {
+  const text = ENDING.dialogue.map((l) => l.text).join(" ");
+  assert.match(text, /domu/i);
+  assert.match(text, /mama|mamy/i);
+  assert.match(text, /tat/i);
+  assert.match(text, /przyjaźń/i);
+  assert.match(text, /odwag/i);
+  const iskraLine = ENDING.dialogue.find((l) => l.speaker === "Iskra");
+  assert.ok(iskraLine, "Iskra speaks in the ending");
+  assert.match(iskraLine.text, /Strażnicz/i);
+  assert.match(iskraLine.text, /Naczyn/i);
 });
 
 test("ending exists and getStory/getChapter expose the structure", () => {
@@ -72,13 +113,14 @@ test("fresh progress store starts empty and tracks stages", () => {
   const store = createProgressStore({ storage: fakeStorage() });
   assert.equal(store.isFinished(), false);
   assert.equal(store.currentChapter().id, "naczynia");
-  assert.equal(store.isStageDone("naczynia", "pływanie"), false);
+  const firstStage = CHAPTERS[0].stages[0].id;
+  assert.equal(store.isStageDone("naczynia", firstStage), false);
 
-  store.completeStage("naczynia", "pływanie");
-  assert.equal(store.isStageDone("naczynia", "pływanie"), true);
+  store.completeStage("naczynia", firstStage);
+  assert.equal(store.isStageDone("naczynia", firstStage), true);
   // Idempotent — no duplicates.
-  store.completeStage("naczynia", "pływanie");
-  assert.deepEqual(store.getState().completedStages.naczynia, ["pływanie"]);
+  store.completeStage("naczynia", firstStage);
+  assert.deepEqual(store.getState().completedStages.naczynia, [firstStage]);
 
   // Chapter not done until all stages complete.
   assert.equal(store.isChapterDone("naczynia"), false);
@@ -90,28 +132,38 @@ test("fresh progress store starts empty and tracks stages", () => {
 test("progress serializes to storage and reloads identically", () => {
   const storage = fakeStorage();
   const store = createProgressStore({ storage });
-  store.completeStage("naczynia", "pływanie");
-  store.completeStage("naczynia", "krwinki");
+  store.completeStage("naczynia", CHAPTERS[0].stages[0].id);
+  store.completeStage("naczynia", CHAPTERS[0].stages[1].id);
 
   const reloaded = createProgressStore({ storage });
-  assert.equal(reloaded.isStageDone("naczynia", "pływanie"), true);
-  assert.equal(reloaded.isStageDone("naczynia", "krwinki"), true);
-  assert.equal(reloaded.isStageDone("naczynia", "mosty"), false);
+  assert.equal(reloaded.isStageDone("naczynia", CHAPTERS[0].stages[0].id), true);
+  assert.equal(reloaded.isStageDone("naczynia", CHAPTERS[0].stages[1].id), true);
+  assert.equal(reloaded.isStageDone("naczynia", CHAPTERS[0].stages[2].id), false);
   assert.deepEqual(reloaded.getState().completedStages, store.getState().completedStages);
 });
 
-test("corrupt or wrong-version storage falls back to fresh state", () => {
+test("old-version (v1) and corrupt storage fall back to fresh state without crashing", () => {
   const storage = fakeStorage();
   storage.setItem("fighting-cancer.progress", "{nie json");
   assert.deepEqual(createProgressStore({ storage }).getState().completedStages.naczynia, []);
+
+  // Story 1.0 saves used different stage ids — they must be reset, not crash.
+  storage.setItem(
+    "fighting-cancer.progress",
+    JSON.stringify({ version: 1, completedStages: { naczynia: ["pływanie"] }, finished: true }),
+  );
+  const s = createProgressStore({ storage }).getState();
+  assert.equal(s.version, STORY_VERSION);
+  assert.equal(s.finished, false);
+  assert.deepEqual(s.completedStages.naczynia, []);
 
   storage.setItem(
     "fighting-cancer.progress",
     JSON.stringify({ version: STORY_VERSION + 99, completedStages: {}, finished: true }),
   );
-  const s = createProgressStore({ storage }).getState();
-  assert.equal(s.finished, false);
-  assert.deepEqual(s.completedStages.naczynia, []);
+  const s2 = createProgressStore({ storage }).getState();
+  assert.equal(s2.finished, false);
+  assert.deepEqual(s2.completedStages.naczynia, []);
 });
 
 test("finish and reset manage the finished flag", () => {
