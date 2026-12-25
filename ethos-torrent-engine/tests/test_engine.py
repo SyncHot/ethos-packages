@@ -405,6 +405,7 @@ class TestEngineApiWithFakeAria(unittest.TestCase):
             "out": "f.bin",
             "select_file": "1:3",
             "seed_ratio": "1.0",
+            "seed_time": 30,
             "max_download_limit": 2048,
             "max_upload_limit": 512,
         }
@@ -416,6 +417,7 @@ class TestEngineApiWithFakeAria(unittest.TestCase):
         self.assertEqual(options["out"], "f.bin")
         self.assertEqual(options["select-file"], "1:3")
         self.assertEqual(options["seed-ratio"], "1.0")
+        self.assertEqual(options["seed-time"], "30")
         self.assertEqual(options["max-download-limit"], "2048")
         self.assertEqual(options["max-upload-limit"], "512")
 
@@ -460,12 +462,14 @@ class TestEngineApiWithFakeAria(unittest.TestCase):
         gid = entry["gid"]
         entry["completedLength"] = entry["totalLength"]
         entry["seeder"] = "true"
+        entry["uploadLength"] = "4096"
         status, body = _http("GET", self.http.url(f"/status?gid={gid}"))
         self.assertEqual(status, 200)
         download = body["downloads"][0]
         self.assertEqual(download["status"], "complete")
         self.assertEqual(download["state"], "complete")
         self.assertTrue(download["seeding"])
+        self.assertEqual(download["upload_length"], 4096)
 
     def test_status_by_gid(self):
         _http("POST", self.http.url("/add"), {"uri": "magnet:?x=3", "dir": "/srv"})

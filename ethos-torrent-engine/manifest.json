@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-torrent-engine",
   "name": "Torrent Engine",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Local torrent downloads for EthOS (no debrid): a private aria2c engine supervised over JSON-RPC on loopback. The EthOS core adds magnets/.torrent files, watches per-file progress, pauses/resumes/cancels and sets speed limits; the engine writes into paths the core validated. Heavy dependency stays out of the core.",
   "icon": "🧲",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-torrent-engine/icon.svg",
@@ -18,12 +18,12 @@
     "port": 8102,
     "path": "/health"
   },
-  "changelog": "1.0.0: first release. Local torrent engine (aria2c, static binary for x86_64/aarch64) behind a loopback HTTP API: /add, /status, /files, /pause, /resume, /cancel, /limits, per-file progress and session resume.",
+  "changelog": "1.1.0: upload stats i opcja seed_time (#251) — /status raportuje upload_length (bajty wysłane, aria2 uploadLength) do liczenia share ratio, /add przyjmuje opcjonalne seed_time (minuty, semantyka aria2 --seed-time) obok seed_ratio. 1.0.0: first release. Local torrent engine (aria2c, static binary for x86_64/aarch64) behind a loopback HTTP API: /add, /status, /files, /pause, /resume, /cancel, /limits, per-file progress and session resume.",
   "compose": null,
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-torrent-engine/server/engine.py",
-      "sha256": "f60ee80ea4601c117e06a55649b3bd50be2e61237b9d6b91b9addb4650a99d32",
+      "sha256": "5c52083083b82a90ef37830a880004dbcd26f74d53ad588a0919f328c303481d",
       "path": "server/engine.py",
       "mode": 420
     },

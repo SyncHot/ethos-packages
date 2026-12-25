@@ -78,13 +78,16 @@ bin/aria2c-<arch>  (static binary; --enable-rpc, session file in the package dat
   it to `status: "complete"` once every selected byte is present (the
   `seeding: true` flag still reports the ongoing upload phase).
 - Speed limits are bytes/sec (aria2 semantics); `0`/empty means unlimited.
+- `/add` accepts optional `seed_ratio` and `seed_time` (minutes, aria2
+  `--seed-time` semantics); `/status` entries report `upload_length` (bytes
+  uploaded so far) for share-ratio tracking.
 
 ## API
 
 | Endpoint | Method | Body / query | Returns |
 |---|---|---|---|
 | `/health` | GET | — | `{ok, version, aria2, torrents:{active,waiting,stopped}}` |
-| `/add` | POST | `{uri \| torrent_b64, dir, out?, select_file?, seed_ratio?, max_download_limit?, max_upload_limit?}` | `{gid}` |
+| `/add` | POST | `{uri \| torrent_b64, dir, out?, select_file?, seed_ratio?, seed_time?, max_download_limit?, max_upload_limit?}` | `{gid}` |
 | `/status` | GET | `?gid=&include_stopped=1` | `{downloads:[…], global:{…}}` |
 | `/files` | GET | `?gid=` | `{gid, info_hash?, files:[{index,path,length,completed_length,selected}]}` |
 | `/pause` / `/resume` / `/cancel` | POST | `{gid}` | `{}` / `{removed}` |

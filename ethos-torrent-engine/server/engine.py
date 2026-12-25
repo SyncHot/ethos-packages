@@ -276,6 +276,7 @@ def _map_download(entry: dict[str, Any]) -> dict[str, Any]:
         "total_length": total,
         "download_speed": _num(entry.get("downloadSpeed"), 0) or 0,
         "upload_speed": _num(entry.get("uploadSpeed"), 0) or 0,
+        "upload_length": _num(entry.get("uploadLength"), 0) or 0,
         "eta": _num(entry.get("eta")),
         "error_code": error_code,
         "error_message": str(entry.get("errorMessage") or "")[:200],
@@ -326,6 +327,10 @@ def _add_options(payload: dict[str, Any], directory: str) -> dict[str, str]:
     seed_ratio = payload.get("seed_ratio")
     if seed_ratio is not None:
         options["seed-ratio"] = str(seed_ratio)
+    # Seeding time limit in minutes (aria2 --seed-time semantics).
+    seed_time = payload.get("seed_time")
+    if seed_time is not None:
+        options["seed-time"] = str(seed_time)
     # Per-download speed limits, bytes/sec (0 = unlimited), aria2 semantics.
     for key, rpc_key in (
         ("max_download_limit", "max-download-limit"),

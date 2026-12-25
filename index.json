@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-25T16:01:52+00:00",
+  "generated_at": "2026-12-25T16:12:15+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -672,7 +672,7 @@
     {
       "id": "ethos-torrent-engine",
       "name": "Torrent Engine",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Local torrent downloads for EthOS (no debrid): a private aria2c engine supervised over JSON-RPC on loopback. The EthOS core adds magnets/.torrent files, watches per-file progress, pauses/resumes/cancels and sets speed limits; the engine writes into paths the core validated. Heavy dependency stays out of the core.",
       "icon": "🧲",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-torrent-engine/icon.svg",
@@ -686,10 +686,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.0.0: first release. Local torrent engine (aria2c, static binary for x86_64/aarch64) behind a loopback HTTP API: /add, /status, /files, /pause, /resume, /cancel, /limits, per-file progress and session resume.",
+      "changelog": "1.1.0: upload stats i opcja seed_time (#251) — /status raportuje upload_length (bajty wysłane, aria2 uploadLength) do liczenia share ratio, /add przyjmuje opcjonalne seed_time (minuty, semantyka aria2 --seed-time) obok seed_ratio. 1.0.0: first release. Local torrent engine (aria2c, static binary for x86_64/aarch64) behind a loopback HTTP API: /add, /status, /files, /pause, /resume, /cancel, /limits, per-file progress and session resume.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-torrent-engine/manifest.json",
-      "manifest_sha256": "f6c522ad0a8998a8c32e7f57081837baca7477e0907e1c6c47080a0d87e0eda1",
-      "size_bytes": 7490884
+      "manifest_sha256": "ef875cb78e83541940e9ff13c9911cc89ecb1eb2bbbaa6b24f2071f04bfc15e1",
+      "size_bytes": 7491134
     },
     {
       "id": "ethos-velvet",
