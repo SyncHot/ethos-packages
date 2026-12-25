@@ -1627,7 +1627,7 @@ export async function render(container, ctx) {
             </section>
             <section class="bm-panel">
                 <h2>Offsite remotes (rclone)</h2>
-                <p class="bm-muted" style="margin-top:6px">Remotes are configured outside EthOS with <code>sudo -u ethos-nas rclone config</code>. Credentials never pass through the API.</p>
+                <p class="bm-muted" style="margin-top:6px">Package Center installs <code>rclone</code> automatically when Backup Manager is installed or updated. Remotes are configured outside EthOS with <code>sudo -u ethos-nas rclone config</code>. Credentials never pass through the API.</p>
                 <div id="bm-remotes" style="margin-top:12px"><p class="bm-muted">Loading…</p></div>
             </section>
             <section class="bm-panel">
@@ -1648,7 +1648,7 @@ export async function render(container, ctx) {
         try {
             const data = await api('/remotes');
             if (!data.available) {
-                box.innerHTML = `<div class="bm-startup">${esc(data.detail || 'rclone is not available')}</div>`;
+                box.innerHTML = `<div class="bm-startup">${esc(data.detail || 'rclone is not available — update Backup Manager in Package Center to install its dependencies')}</div>`;
                 return;
             }
             if (!(data.remotes || []).length) {

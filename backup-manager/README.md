@@ -117,8 +117,10 @@ up core state while the service runs is not crash-consistent; stop `ethos-nas`
   "Update EthOS" on older cores.
 - Admin account: the backup API is admin-only.
 - Docker Engine only for compose-project schedules.
-- `rclone` (installed by `setup_scripts/install.sh`) only for offsite copies.
-  Configure remotes as the service user, for example
+- `rclone` only for offsite copies: declared as an optional `system_requires`
+  dependency, so Package Center installs it automatically when Backup Manager is
+  installed or updated on a host with the `ethos-system-deps` helper. Configure
+  remotes as the service user, for example
   `sudo -u ethos-nas rclone config`, or point `ETHOS_RCLONE_CONFIG` at a config
   file. Credentials never travel through the EthOS API.
 - `rsync` and the OpenSSH client (`ssh`) for SSH snapshot replication — present
