@@ -287,7 +287,7 @@ export function createGame(canvas, opts = {}) {
     levelIndex = index;
     resetBoardState(getLevel(index));
     bossFight = null;
-    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH });
+    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH, scene3d: true });
   }
 
   // The finale arena (#269): loaded after board 3 instead of going straight to
@@ -298,7 +298,7 @@ export function createGame(canvas, opts = {}) {
     finished = false; // the last board's goal set it — the duel must run (#269)
     resetBoardState(BOSS_ARENA);
     bossFight = { boss: createBoss({ x: BOSS_ARENA.worldW - 500 }), resolver: null };
-    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH });
+    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH, scene3d: true });
   }
 
   loadLevel(0); // initialise level 0 (franek, enemies, power-ups, health)
@@ -1405,6 +1405,9 @@ export function createGame(canvas, opts = {}) {
       },
     },
     is3D: () => use3D(), // true while the WebGL renderer drives the board (#266 smoke evidence)
+    // Test hook (#294): rendered platform boxes in scene space — the Playwright
+    // smoke pins them against world3d obstacles (rendered top == collision top).
+    getRenderedPlatforms: () => (r3d && r3d.ok ? r3d.getPlatformGeometry() : []),
     getAudio: () => audio, // SFX API (#8/#9) — play("powerup") fires on power-up pickups
     getProgress: () => progress, // story progress store (#270) — smoke/tests read saved stages
     isStoryActive: () => !!(storyUI && storyUI.isActive()), // overlay visible (#270)

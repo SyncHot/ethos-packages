@@ -40,6 +40,7 @@ import {
   WebGLRenderer,
 } from "../vendor/three.module.min.js";
 import { WORLD_H } from "./levels.js";
+import { heightOf } from "./world3d.js";
 import { createEffects3D } from "./effects3d.js";
 import {
   DEFEAT_FX_DURATION,
@@ -74,6 +75,16 @@ export const CONTEXT_LOST_MESSAGE =
 // Pure: the game world is y-down (screen coords); three.js is y-up. Flip once, here.
 export function worldToScene(x, y) {
   return { x, y: -y };
+}
+
+// Pure (#294): Y mapping for the static level geometry. The 2D board is y-down
+// with the ground surface at GROUND_Y; the 3D simulation (world3d.js) is y-up
+// with feet on a flat plane at y = 0, so in scene3d mode heights go through
+// `heightOf` while the legacy mirrored view keeps `-y`. Pass `h` (the object's
+// 2D height) to centre a rect — platform / checkpoint pole / goal; omit it for
+// points (leukocytes, power-ups).
+export function levelY(y2d, scene3d, h = 0) {
+  return scene3d ? heightOf(y2d) - h / 2 : -(y2d + h / 2);
 }
 
 // Pure: camera distance that fits `boardH` world units vertically at `fovDeg`.
@@ -184,6 +195,7 @@ export function createRender3D(glCanvas) {
 
   // Per-level object groups (rebuilt by setLevel).
   let levelGroup = null;
+  let platformMeshes = []; // rendered platform boxes (#294 smoke evidence)
   let worldW = 0;
   // Organ world + transition state (#265): the themed landmark layer, the active
   // theme and the level-load dolly timer (advanced by sync's dt, no wall clock).
@@ -229,8 +241,12 @@ export function createRender3D(glCanvas) {
   // `opts.depth` (#293): platform box depth in z — the 3D simulation gives
   // platforms a walkable/jumpable depth (world3d.PLATFORM_DEPTH); the legacy
   // mirrored-2D view keeps the thin 26-unit slabs.
+  // `opts.scene3d` (#294): the level data maps into scene space through
+  // heightOf (y-up, ground plane at 0) instead of the mirrored -y view, so the
+  // rendered geometry sits exactly where the simulation collides.
   function setLevel(level, enemies, opts = {}) {
     const platformDepth = Number(opts.depth) > 0 ? Number(opts.depth) : 26;
+    const scene3d = !!opts.scene3d;
     disposeGroup(levelGroup);
     levelGroup = new Group();
     worldW = level.worldW || 2400;
@@ -277,20 +293,23 @@ export function createRender3D(glCanvas) {
     prevPowerups = new Set();
 
     // Platforms — solid boxes with depth; they cast and receive shadows.
+    platformMeshes = [];
     for (const p of level.platforms) {
       const mesh = new Mesh(new BoxGeometry(p.w, p.h, platformDepth), platformMat);
-      mesh.position.set(p.x + p.w / 2, -(p.y + p.h / 2), 0);
+      mesh.position.set(p.x + p.w / 2, levelY(p.y, scene3d, p.h), 0);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       levelGroup.add(mesh);
+      platformMeshes.push(mesh);
     }
 
     // Leukocytes — white spheres that bob like in the 2D renderer.
     const leukocyteGeo = new SphereGeometry(11, 20, 16);
     for (const l of level.leukocytes) {
       const mesh = new Mesh(leukocyteGeo, leukocyteMat);
-      mesh.position.set(l.x, -l.y, 6);
-      mesh.userData.baseY = -l.y;
+      const y = levelY(l.y, scene3d);
+      mesh.position.set(l.x, y, 6);
+      mesh.userData.baseY = y;
       levelGroup.add(mesh);
       leukocyteMeshes.push(mesh);
     }
@@ -298,12 +317,12 @@ export function createRender3D(glCanvas) {
     // Checkpoints — pole + flag; the flag turns gold once activated.
     for (const c of level.checkpoints) {
       const pole = new Mesh(new CylinderGeometry(3, 3, c.h, 10), poleMat);
-      pole.position.set(c.x + c.w / 2, -(c.y + c.h / 2), 4);
+      pole.position.set(c.x + c.w / 2, levelY(c.y, scene3d, c.h), 4);
       pole.castShadow = true;
       levelGroup.add(pole);
       const flag = new Mesh(new ConeGeometry(13, 22, 4), flagIdleMat);
       flag.rotation.z = -Math.PI / 2;
-      flag.position.set(c.x + c.w / 2 + 14, -(c.y + 8), 4);
+      flag.position.set(c.x + c.w / 2 + 14, levelY(c.y + 8, scene3d), 4);
       levelGroup.add(flag);
       checkpointFlags.push(flag);
     }
@@ -312,7 +331,11 @@ export function createRender3D(glCanvas) {
     // (level.goal === null): its fight ends with the boss HP bar (#269).
     if (level.goal) {
       goalMesh = new Mesh(new TorusGeometry(34, 7, 12, 40), goalMat);
-      goalMesh.position.set(level.goal.x + level.goal.w / 2, -(level.goal.y + level.goal.h / 2), 6);
+      goalMesh.position.set(
+        level.goal.x + level.goal.w / 2,
+        levelY(level.goal.y, scene3d, level.goal.h),
+        6
+      );
       levelGroup.add(goalMesh);
     }
 
@@ -320,17 +343,21 @@ export function createRender3D(glCanvas) {
     // float bob, each model owns its spin/pulse.
     for (const p of level.powerups || []) {
       const model = createPowerupModel(p.type);
-      model.group.position.set(p.x, -p.y, 6);
-      model.group.userData.baseY = -p.y;
+      const y = levelY(p.y, scene3d);
+      model.group.position.set(p.x, y, 6);
+      model.group.userData.baseY = y;
       levelGroup.add(model.group);
       powerupModels.push(model);
       powerupPopAt.push(-1);
     }
 
     // Tumours — one procedural creature per enemy (#266), sized to its type.
+    // In scene3d mode the enemies arrive in scene coordinates already (sync()
+    // re-places them every frame anyway); the legacy view mirrors -y.
     for (const e of enemies) {
       const model = createTumourModel(e.type);
-      model.group.position.set(e.x, -e.y, 0);
+      if (scene3d) model.group.position.set(e.x, e.y, e.z || 0);
+      else model.group.position.set(e.x, -e.y, 0);
       levelGroup.add(model.group);
       enemyModels.push(model);
       enemyPrevAlive.push(!!e.alive);
@@ -450,7 +477,11 @@ export function createRender3D(glCanvas) {
         bossMesh.visible = false;
       } else {
         bossMesh.visible = true;
-        bossMesh.position.set(boss.x, -boss.y, 0);
+        // #294: the boss body lives in 2D board data (y-down, floating above the
+        // arena floor) while the simulation tracks it through game.js
+        // bossPoint3d = heightOf(boss.y) — render at the same scene height so
+        // the duel reads where it actually collides (same fix as the level).
+        bossMesh.position.set(boss.x, scene3d ? heightOf(boss.y) : -boss.y, 0);
         const pulse = 1 + Math.sin(elapsed * 3) * 0.05;
         bossMesh.scale.set(boss.hw * pulse, boss.hh * pulse, boss.hw * pulse);
         const mat = bossMesh.material;
@@ -615,5 +646,17 @@ export function createRender3D(glCanvas) {
     renderer.dispose();
   }
 
-  return { ok: true, setLevel, sync, render, resize, dispose };
+  // Test hook (#294): the rendered platform boxes so the Playwright smoke can
+  // pin the scene-space mapping against the simulation world — every rendered
+  // box top must equal its collision obstacle's maxY.
+  function getPlatformGeometry() {
+    return platformMeshes.map((m) => ({
+      x: m.position.x,
+      y: m.position.y,
+      w: m.geometry.parameters.width,
+      h: m.geometry.parameters.height,
+    }));
+  }
+
+  return { ok: true, setLevel, sync, render, resize, dispose, getPlatformGeometry };
 }

@@ -121,6 +121,37 @@ def main():
             assert start["onGround"], f"Franek should start grounded after the intro, got {start}"
             page.wait_for_timeout(250)
 
+            # #294: the rendered level geometry must sit exactly at the simulation
+            # positions — every rendered platform box top equals its collision
+            # obstacle's maxY, and the ground surface renders at y=0 where Franek
+            # stands (feet height 0), so he visibly stands on a drawn platform.
+            geom = page.evaluate("""() => {
+                const g = window.__franekGame;
+                const plats = g.getRenderedPlatforms();
+                const w3 = g.getRun().world3d;
+                return { plats, tops: w3.obstacles.map(o => o.maxY), f: g.getFranek() };
+            }""")
+            assert geom["plats"], "renderer must expose platform geometry in 3D mode (#294)"
+            assert len(geom["plats"]) == len(geom["tops"]), (
+                f"platform count mismatch: rendered {len(geom['plats'])} vs sim {len(geom['tops'])}"
+            )
+            worst = max(abs((p["y"] + p["h"] / 2) - t) for p, t in zip(geom["plats"], geom["tops"]))
+            assert worst < 0.5, (
+                f"rendered platform tops must match collision obstacles (#294), worst off by {worst}"
+            )
+            # The ground platform (2D y = GROUND_Y) renders with its top at the
+            # feet plane y=0 — exactly where grounded Franek stands.
+            assert any(abs(t) < 0.5 for t in geom["tops"]), (
+                f"a ground platform must render with its top at y=0 (#294), tops={geom['tops']}"
+            )
+            assert abs(geom["f"]["y"]) < 1.0, (
+                f"grounded Franek stands on the feet plane (#294): franek.y={geom['f']['y']}"
+            )
+            # Screenshot evidence: Franek standing on the visible ground platform.
+            page.screenshot(
+                path=os.path.join(shots_dir or tempfile.gettempdir(), "cancer-fighter-3d-ground.png")
+            )
+
             # Run right for ~0.6s.
             page.keyboard.down("ArrowRight")
             page.wait_for_timeout(600)

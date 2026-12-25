@@ -11365,6 +11365,377 @@ var Ua = class {
   }
 };
 
+// src/controller3d.js
+var MOVE_SPEED = 260;
+var AIR_CONTROL = 0.6;
+var JUMP_VELOCITY2 = 520;
+var GRAVITY2 = 1400;
+var MAX_FALL2 = 900;
+var TURN_RATE = 12;
+var PLAYER_RADIUS = 22;
+var PLAYER_HEIGHT = 64;
+var GROUND_EPS = 0.5;
+function flatTerrain() {
+  return 0;
+}
+function createController3d(x2 = 0, y2 = 0, z2 = 0) {
+  return {
+    x: x2,
+    y: y2,
+    z: z2,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    onGround: true,
+    facing: 0
+    // yaw angle in the XZ plane, radians; 0 faces +X
+  };
+}
+function makeBoxObstacle(cx, cy, cz, hx, hy, hz) {
+  return {
+    type: "box",
+    minX: cx - hx,
+    maxX: cx + hx,
+    minY: cy - hy,
+    maxY: cy + hy,
+    minZ: cz - hz,
+    maxZ: cz + hz
+  };
+}
+function penetration(p2, o2) {
+  const px0 = p2.x - PLAYER_RADIUS;
+  const px1 = p2.x + PLAYER_RADIUS;
+  const py0 = p2.y;
+  const py1 = p2.y + PLAYER_HEIGHT;
+  const pz0 = p2.z - PLAYER_RADIUS;
+  const pz1 = p2.z + PLAYER_RADIUS;
+  if (o2.type === "sphere") {
+    const cx = Math.min(Math.max(o2.x, px0), px1);
+    const cy = Math.min(Math.max(o2.y, py0), py1);
+    const cz = Math.min(Math.max(o2.z, pz0), pz1);
+    let dx = o2.x - cx;
+    let dy = o2.y - cy;
+    let dz = o2.z - cz;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 >= o2.r * o2.r) return null;
+    const d3 = Math.sqrt(d2);
+    if (d3 < 1e-6) {
+      const ox = Math.min(px1 - o2.x, o2.x - px0);
+      const oy = Math.min(py1 - o2.y, o2.y - py0);
+      const oz = Math.min(pz1 - o2.z, o2.z - pz0);
+      if (ox <= oy && ox <= oz) return { x: o2.x < (px0 + px1) / 2 ? -1 : 1, y: 0, z: 0, d: ox };
+      if (oy <= oz) return { x: 0, y: o2.y < (py0 + py1) / 2 ? -1 : 1, z: 0, d: oy };
+      return { x: 0, y: 0, z: o2.z < (pz0 + pz1) / 2 ? -1 : 1, d: oz };
+    }
+    const push = o2.r - d3;
+    return { x: -dx / d3 * push, y: -dy / d3 * push, z: -dz / d3 * push, d: push };
+  }
+  if (px1 <= o2.minX || px0 >= o2.maxX) return null;
+  if (py1 <= o2.minY || py0 >= o2.maxY) return null;
+  if (pz1 <= o2.minZ || pz0 >= o2.maxZ) return null;
+  const dxp = o2.maxX - px0;
+  const dxn = px1 - o2.minX;
+  const dyp = o2.maxY - py0;
+  const dyn = py1 - o2.minY;
+  const dzp = o2.maxZ - pz0;
+  const dzn = pz1 - o2.minZ;
+  let best = dxp;
+  let dir = { x: 1, y: 0, z: 0 };
+  if (dxn < best) {
+    best = dxn;
+    dir = { x: -1, y: 0, z: 0 };
+  }
+  if (dyp < best) {
+    best = dyp;
+    dir = { x: 0, y: 1, z: 0 };
+  }
+  if (dyn < best) {
+    best = dyn;
+    dir = { x: 0, y: -1, z: 0 };
+  }
+  if (dzp < best) {
+    best = dzp;
+    dir = { x: 0, y: 0, z: 1 };
+  }
+  if (dzn < best) {
+    best = dzn;
+    dir = { x: 0, y: 0, z: -1 };
+  }
+  return { x: dir.x * best, y: dir.y * best, z: dir.z * best, d: best };
+}
+function resolveObstacles(p2, obstacles) {
+  let supported = false;
+  for (const o2 of obstacles) {
+    const pen = penetration(p2, o2);
+    if (!pen) continue;
+    p2.x += pen.x;
+    p2.y += pen.y;
+    p2.z += pen.z;
+    if (pen.x !== 0) {
+      if (pen.x > 0 && p2.vx < 0 || pen.x < 0 && p2.vx > 0) p2.vx = 0;
+    }
+    if (pen.z !== 0) {
+      if (pen.z > 0 && p2.vz < 0 || pen.z < 0 && p2.vz > 0) p2.vz = 0;
+    }
+    if (pen.y > 0 && p2.vy < 0) {
+      p2.vy = 0;
+      p2.onGround = true;
+      supported = true;
+    } else if (pen.y < 0 && p2.vy > 0) {
+      p2.vy = 0;
+    }
+  }
+  return supported;
+}
+function angleDelta(a2, b2) {
+  let d2 = (b2 - a2) % (Math.PI * 2);
+  if (d2 > Math.PI) d2 -= Math.PI * 2;
+  if (d2 < -Math.PI) d2 += Math.PI * 2;
+  return d2;
+}
+function stepController3d(s2, input, dt2, world = {}) {
+  const events = { jumped: false, landed: false };
+  const terrainHeight = world.terrainHeight || flatTerrain;
+  const obstacles = world.obstacles || [];
+  const wasOnGround = s2.onGround;
+  const cy = Math.cos(input.camYaw || 0);
+  const sy = Math.sin(input.camYaw || 0);
+  let wx = input.moveX * cy - input.moveZ * sy;
+  let wz = input.moveX * sy + input.moveZ * cy;
+  const mag = Math.hypot(wx, wz);
+  if (mag > 1) {
+    wx /= mag;
+    wz /= mag;
+  }
+  const speed = s2.onGround ? MOVE_SPEED : MOVE_SPEED * AIR_CONTROL;
+  s2.vx = wx * speed;
+  s2.vz = wz * speed;
+  if (mag > 0.01) {
+    const target = Math.atan2(wz, wx);
+    const delta = angleDelta(s2.facing, target);
+    const maxTurn = TURN_RATE * dt2;
+    s2.facing += Math.abs(delta) <= maxTurn ? delta : Math.sign(delta) * maxTurn;
+  }
+  if (input.jump && s2.onGround) {
+    s2.vy = JUMP_VELOCITY2;
+    s2.onGround = false;
+    events.jumped = true;
+  }
+  s2.vy = Math.max(s2.vy - GRAVITY2 * dt2, -MAX_FALL2);
+  const dist = Math.hypot(s2.vx * dt2, s2.vy * dt2, s2.vz * dt2);
+  const maxStep = PLAYER_RADIUS * 0.5;
+  const steps = Math.min(8, Math.max(1, Math.ceil(dist / maxStep)));
+  const h2 = dt2 / steps;
+  for (let i2 = 0; i2 < steps; i2++) {
+    s2.x += s2.vx * h2;
+    s2.y += s2.vy * h2;
+    s2.z += s2.vz * h2;
+    const supported = resolveObstacles(s2, obstacles);
+    const ground2 = terrainHeight(s2.x, s2.z);
+    if (s2.y <= ground2 + GROUND_EPS && s2.vy <= 0) {
+      s2.y = ground2;
+      s2.vy = 0;
+      s2.onGround = true;
+    } else if (!supported && s2.y > ground2 + GROUND_EPS) {
+      s2.onGround = false;
+    }
+  }
+  if (s2.onGround && !wasOnGround) events.landed = true;
+  return events;
+}
+
+// src/combat3d.js
+var ATTACK_RANGE_3D = ATTACK_RANGE;
+var ATTACK_CONE_HALF_ANGLE = Math.PI / 3;
+var ATTACK_VERTICAL_RANGE = 80;
+var STOMP_BOUNCE_3D = 700;
+var STOMP_TOP_EPS = 6;
+var CHASE_VERTICAL_RANGE_3D = CHASE_VERTICAL_RANGE;
+var RETREAT_RADIUS = 90;
+var WAYPOINT_REACH = 24;
+var COLLECT_RADIUS = 48;
+function dist3d(a2, b2) {
+  const dx = a2.x - b2.x;
+  const dy = a2.y - b2.y;
+  const dz = a2.z - b2.z;
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
+}
+function flatDist3d(a2, b2) {
+  const dx = a2.x - b2.x;
+  const dz = a2.z - b2.z;
+  return Math.sqrt(dx * dx + dz * dz);
+}
+function attackConeHit(attacker, target) {
+  const dx = target.x - attacker.x;
+  const dz = target.z - attacker.z;
+  const dy = target.y - attacker.y;
+  const flat = Math.sqrt(dx * dx + dz * dz);
+  const reach = ATTACK_RANGE_3D + (target.r || 0);
+  if (flat > reach) return false;
+  if (Math.abs(dy) > ATTACK_VERTICAL_RANGE + (target.r || 0)) return false;
+  if (flat < 1e-6) return true;
+  const fx = Math.cos(attacker.facing);
+  const fz = Math.sin(attacker.facing);
+  const cosAngle = (dx * fx + dz * fz) / flat;
+  return cosAngle >= Math.cos(ATTACK_CONE_HALF_ANGLE);
+}
+function resolveEnemyContact3d(player, enemy) {
+  if (!enemy.alive) return null;
+  const pr3 = player.r || PLAYER_RADIUS;
+  const overlap = flatDist3d(player, enemy) <= pr3 + enemy.r;
+  if (!overlap) return null;
+  const feetAboveTop = player.y >= enemy.y + enemy.hh - STOMP_TOP_EPS;
+  const falling = player.vy < 0;
+  return falling && feetAboveTop ? "stomp" : "damage";
+}
+function applyStomp3d(player, enemy) {
+  enemy.alive = false;
+  player.vy = STOMP_BOUNCE_3D;
+}
+function createEnemy3d(type, x2, groundY, z2, waypoints = null) {
+  const def = ENEMY_DEFS[type];
+  if (!def) throw new Error(`unknown enemy type: ${type}`);
+  return {
+    type,
+    x: x2,
+    y: groundY + def.hh,
+    // centre sits on the surface (y-up)
+    z: z2,
+    r: def.hw,
+    // horizontal radius
+    hh: def.hh,
+    // half-height
+    alive: true,
+    yaw: 0,
+    // facing angle in the XZ plane, 0 = +X (matches controller3d.facing)
+    chasing: false,
+    retreating: false,
+    animTime: 0,
+    lastDefeat: null,
+    // "stomp" | "attack" — set by the caller when defeated
+    waypoints: waypoints && waypoints.length ? waypoints.map((p2) => ({ x: p2.x, z: p2.z })) : null,
+    waypointIndex: 0
+  };
+}
+function stepEnemies3d(enemies, dt2, player, bounds = null) {
+  for (const e2 of enemies) {
+    if (!e2.alive) continue;
+    const def = ENEMY_DEFS[e2.type];
+    const dFlat = flatDist3d(e2, player);
+    const dVert = Math.abs(player.y - e2.y);
+    let tx = null;
+    let mode = "hold";
+    if (def.chaseRange > 0 && dFlat <= def.chaseRange && dVert <= CHASE_VERTICAL_RANGE_3D) {
+      tx = { x: player.x, z: player.z };
+      mode = "chase";
+    } else if (dFlat <= RETREAT_RADIUS && player.y > e2.y + e2.hh) {
+      const away = dFlat < 1e-6 ? { x: 1, z: 0 } : { x: (e2.x - player.x) / dFlat, z: (e2.z - player.z) / dFlat };
+      tx = { x: e2.x + away.x * RETREAT_RADIUS, z: e2.z + away.z * RETREAT_RADIUS };
+      mode = "retreat";
+    } else if (e2.waypoints && e2.waypoints.length) {
+      const wp = e2.waypoints[e2.waypointIndex];
+      if (flatDist3d(e2, wp) <= WAYPOINT_REACH) {
+        e2.waypointIndex = (e2.waypointIndex + 1) % e2.waypoints.length;
+      }
+      tx = e2.waypoints[e2.waypointIndex];
+      mode = "patrol";
+    }
+    e2.chasing = mode === "chase";
+    e2.retreating = mode === "retreat";
+    if (tx && (tx.x !== e2.x || tx.z !== e2.z)) {
+      const dx = tx.x - e2.x;
+      const dz = tx.z - e2.z;
+      const d2 = Math.sqrt(dx * dx + dz * dz);
+      if (d2 > 1e-6) {
+        const step = Math.min(def.speed * dt2, d2);
+        e2.x += dx / d2 * step;
+        e2.z += dz / d2 * step;
+        e2.yaw = Math.atan2(dz, dx);
+      }
+    }
+    if (bounds) {
+      e2.x = Math.min(bounds.maxX, Math.max(bounds.minX, e2.x));
+      e2.z = Math.min(bounds.maxZ, Math.max(bounds.minZ, e2.z));
+    }
+    e2.animTime += dt2;
+  }
+}
+function pickupHit(player, item, radius = COLLECT_RADIUS) {
+  return dist3d(player, item) <= radius + (item.r || 0);
+}
+
+// src/world3d.js
+var CORRIDOR_HALF = 140;
+var PLATFORM_DEPTH = 120;
+var ITEM_Z = 0;
+function heightOf(y2d) {
+  return GROUND_Y - y2d;
+}
+function buildWorld3d(level) {
+  const worldW = level.worldW || 2400;
+  const obstacles = (level.platforms || []).map((p2) => {
+    const top = heightOf(p2.y);
+    const bottom = heightOf(p2.y + p2.h);
+    return makeBoxObstacle(
+      p2.x + p2.w / 2,
+      (top + bottom) / 2,
+      ITEM_Z,
+      p2.w / 2,
+      (top - bottom) / 2,
+      PLATFORM_DEPTH / 2
+    );
+  });
+  const leukocytes = (level.leukocytes || []).map((l2) => ({
+    x: l2.x,
+    y: heightOf(l2.y),
+    z: ITEM_Z
+  }));
+  const powerups = (level.powerups || []).map((p2) => ({
+    x: p2.x,
+    y: heightOf(p2.y),
+    z: ITEM_Z
+  }));
+  const checkpoints = (level.checkpoints || []).map((c2) => ({
+    x: c2.x + c2.w / 2,
+    y: heightOf(c2.y + c2.h),
+    z: ITEM_Z
+  }));
+  const goal = level.goal ? {
+    x: level.goal.x + level.goal.w / 2,
+    y: heightOf(level.goal.y + level.goal.h / 2),
+    z: ITEM_Z,
+    r: Math.max(level.goal.w, level.goal.h) / 2
+  } : null;
+  const spawn = { x: level.spawn.x, y: 0, z: ITEM_Z };
+  const bounds = {
+    minX: PLAYER_RADIUS,
+    maxX: worldW - PLAYER_RADIUS,
+    minZ: -CORRIDOR_HALF + PLAYER_RADIUS,
+    maxZ: CORRIDOR_HALF - PLAYER_RADIUS
+  };
+  return {
+    obstacles,
+    terrainHeight: () => 0,
+    // flat ground — real terrain is #285
+    leukocytes,
+    powerups,
+    checkpoints,
+    goal,
+    spawn,
+    bounds
+  };
+}
+function enemies3d(level) {
+  return (level.enemies || []).map((e2) => {
+    const patrol = Array.isArray(e2.patrol) && e2.patrol.length >= 2 ? e2.patrol : null;
+    const waypoints = patrol ? [
+      { x: patrol[0], z: ITEM_Z },
+      { x: patrol[1], z: ITEM_Z }
+    ] : null;
+    return createEnemy3d(e2.type, e2.x, heightOf(e2.groundY), ITEM_Z, waypoints);
+  });
+}
+
 // src/effects3d.js
 var PARTICLE_POOL_SIZE = 256;
 var SHAKE_DECAY_PER_SEC = 2.4;
@@ -12460,6 +12831,9 @@ var PARALLAX_MID = 0.045;
 var TRANSITION_DOLLY = 0.25;
 var WEBGL_FALLBACK_MESSAGE = "WebGL jest niedost\u0119pny w tej przegl\u0105darce \u2014 Franek dzia\u0142a w trybie 2D.";
 var CONTEXT_LOST_MESSAGE = "Utracono kontekst WebGL \u2014 gra wstrzymana do momentu przywr\xF3cenia\u2026";
+function levelY(y2d, scene3d, h2 = 0) {
+  return scene3d ? heightOf(y2d) - h2 / 2 : -(y2d + h2 / 2);
+}
 function fitDistance(boardH, fovDeg = FOV_DEG) {
   return boardH / 2 / Math.tan(fovDeg / 2 * (Math.PI / 180));
 }
@@ -12532,6 +12906,7 @@ function createRender3D(glCanvas) {
   scene.add(franekMesh);
   const fx3d = createEffects3D(scene);
   let levelGroup = null;
+  let platformMeshes = [];
   let worldW = 0;
   let organWorld = null;
   let currentTheme = DEFAULT_THEME;
@@ -12566,6 +12941,7 @@ function createRender3D(glCanvas) {
   }
   function setLevel(level, enemies, opts = {}) {
     const platformDepth = Number(opts.depth) > 0 ? Number(opts.depth) : 26;
+    const scene3d = !!opts.scene3d;
     disposeGroup(levelGroup);
     levelGroup = new xa();
     worldW = level.worldW || 2400;
@@ -12604,48 +12980,57 @@ function createRender3D(glCanvas) {
     camSmooth = null;
     prevCollected = /* @__PURE__ */ new Set();
     prevPowerups = /* @__PURE__ */ new Set();
+    platformMeshes = [];
     for (const p2 of level.platforms) {
       const mesh = new ea(new sa(p2.w, p2.h, platformDepth), platformMat);
-      mesh.position.set(p2.x + p2.w / 2, -(p2.y + p2.h / 2), 0);
+      mesh.position.set(p2.x + p2.w / 2, levelY(p2.y, scene3d, p2.h), 0);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       levelGroup.add(mesh);
+      platformMeshes.push(mesh);
     }
     const leukocyteGeo = new Ul(11, 20, 16);
     for (const l2 of level.leukocytes) {
       const mesh = new ea(leukocyteGeo, leukocyteMat);
-      mesh.position.set(l2.x, -l2.y, 6);
-      mesh.userData.baseY = -l2.y;
+      const y2 = levelY(l2.y, scene3d);
+      mesh.position.set(l2.x, y2, 6);
+      mesh.userData.baseY = y2;
       levelGroup.add(mesh);
       leukocyteMeshes.push(mesh);
     }
     for (const c2 of level.checkpoints) {
       const pole = new ea(new Th(3, 3, c2.h, 10), poleMat);
-      pole.position.set(c2.x + c2.w / 2, -(c2.y + c2.h / 2), 4);
+      pole.position.set(c2.x + c2.w / 2, levelY(c2.y, scene3d, c2.h), 4);
       pole.castShadow = true;
       levelGroup.add(pole);
       const flag = new ea(new zh(13, 22, 4), flagIdleMat);
       flag.rotation.z = -Math.PI / 2;
-      flag.position.set(c2.x + c2.w / 2 + 14, -(c2.y + 8), 4);
+      flag.position.set(c2.x + c2.w / 2 + 14, levelY(c2.y + 8, scene3d), 4);
       levelGroup.add(flag);
       checkpointFlags.push(flag);
     }
     if (level.goal) {
       goalMesh = new ea(new ql(34, 7, 12, 40), goalMat);
-      goalMesh.position.set(level.goal.x + level.goal.w / 2, -(level.goal.y + level.goal.h / 2), 6);
+      goalMesh.position.set(
+        level.goal.x + level.goal.w / 2,
+        levelY(level.goal.y, scene3d, level.goal.h),
+        6
+      );
       levelGroup.add(goalMesh);
     }
     for (const p2 of level.powerups || []) {
       const model = createPowerupModel(p2.type);
-      model.group.position.set(p2.x, -p2.y, 6);
-      model.group.userData.baseY = -p2.y;
+      const y2 = levelY(p2.y, scene3d);
+      model.group.position.set(p2.x, y2, 6);
+      model.group.userData.baseY = y2;
       levelGroup.add(model.group);
       powerupModels.push(model);
       powerupPopAt.push(-1);
     }
     for (const e2 of enemies) {
       const model = createTumourModel(e2.type);
-      model.group.position.set(e2.x, -e2.y, 0);
+      if (scene3d) model.group.position.set(e2.x, e2.y, e2.z || 0);
+      else model.group.position.set(e2.x, -e2.y, 0);
       levelGroup.add(model.group);
       enemyModels.push(model);
       enemyPrevAlive.push(!!e2.alive);
@@ -12740,7 +13125,7 @@ function createRender3D(glCanvas) {
         bossMesh.visible = false;
       } else {
         bossMesh.visible = true;
-        bossMesh.position.set(boss.x, -boss.y, 0);
+        bossMesh.position.set(boss.x, scene3d ? heightOf(boss.y) : -boss.y, 0);
         const pulse = 1 + Math.sin(elapsed * 3) * 0.05;
         bossMesh.scale.set(boss.hw * pulse, boss.hh * pulse, boss.hw * pulse);
         const mat = bossMesh.material;
@@ -12878,186 +13263,15 @@ function createRender3D(glCanvas) {
     disposeGroup(levelGroup);
     renderer.dispose();
   }
-  return { ok: true, setLevel, sync, render: render2, resize, dispose };
-}
-
-// src/controller3d.js
-var MOVE_SPEED = 260;
-var AIR_CONTROL = 0.6;
-var JUMP_VELOCITY2 = 520;
-var GRAVITY2 = 1400;
-var MAX_FALL2 = 900;
-var TURN_RATE = 12;
-var PLAYER_RADIUS = 22;
-var PLAYER_HEIGHT = 64;
-var GROUND_EPS = 0.5;
-function flatTerrain() {
-  return 0;
-}
-function createController3d(x2 = 0, y2 = 0, z2 = 0) {
-  return {
-    x: x2,
-    y: y2,
-    z: z2,
-    vx: 0,
-    vy: 0,
-    vz: 0,
-    onGround: true,
-    facing: 0
-    // yaw angle in the XZ plane, radians; 0 faces +X
-  };
-}
-function makeBoxObstacle(cx, cy, cz, hx, hy, hz) {
-  return {
-    type: "box",
-    minX: cx - hx,
-    maxX: cx + hx,
-    minY: cy - hy,
-    maxY: cy + hy,
-    minZ: cz - hz,
-    maxZ: cz + hz
-  };
-}
-function penetration(p2, o2) {
-  const px0 = p2.x - PLAYER_RADIUS;
-  const px1 = p2.x + PLAYER_RADIUS;
-  const py0 = p2.y;
-  const py1 = p2.y + PLAYER_HEIGHT;
-  const pz0 = p2.z - PLAYER_RADIUS;
-  const pz1 = p2.z + PLAYER_RADIUS;
-  if (o2.type === "sphere") {
-    const cx = Math.min(Math.max(o2.x, px0), px1);
-    const cy = Math.min(Math.max(o2.y, py0), py1);
-    const cz = Math.min(Math.max(o2.z, pz0), pz1);
-    let dx = o2.x - cx;
-    let dy = o2.y - cy;
-    let dz = o2.z - cz;
-    const d2 = dx * dx + dy * dy + dz * dz;
-    if (d2 >= o2.r * o2.r) return null;
-    const d3 = Math.sqrt(d2);
-    if (d3 < 1e-6) {
-      const ox = Math.min(px1 - o2.x, o2.x - px0);
-      const oy = Math.min(py1 - o2.y, o2.y - py0);
-      const oz = Math.min(pz1 - o2.z, o2.z - pz0);
-      if (ox <= oy && ox <= oz) return { x: o2.x < (px0 + px1) / 2 ? -1 : 1, y: 0, z: 0, d: ox };
-      if (oy <= oz) return { x: 0, y: o2.y < (py0 + py1) / 2 ? -1 : 1, z: 0, d: oy };
-      return { x: 0, y: 0, z: o2.z < (pz0 + pz1) / 2 ? -1 : 1, d: oz };
-    }
-    const push = o2.r - d3;
-    return { x: -dx / d3 * push, y: -dy / d3 * push, z: -dz / d3 * push, d: push };
+  function getPlatformGeometry() {
+    return platformMeshes.map((m2) => ({
+      x: m2.position.x,
+      y: m2.position.y,
+      w: m2.geometry.parameters.width,
+      h: m2.geometry.parameters.height
+    }));
   }
-  if (px1 <= o2.minX || px0 >= o2.maxX) return null;
-  if (py1 <= o2.minY || py0 >= o2.maxY) return null;
-  if (pz1 <= o2.minZ || pz0 >= o2.maxZ) return null;
-  const dxp = o2.maxX - px0;
-  const dxn = px1 - o2.minX;
-  const dyp = o2.maxY - py0;
-  const dyn = py1 - o2.minY;
-  const dzp = o2.maxZ - pz0;
-  const dzn = pz1 - o2.minZ;
-  let best = dxp;
-  let dir = { x: 1, y: 0, z: 0 };
-  if (dxn < best) {
-    best = dxn;
-    dir = { x: -1, y: 0, z: 0 };
-  }
-  if (dyp < best) {
-    best = dyp;
-    dir = { x: 0, y: 1, z: 0 };
-  }
-  if (dyn < best) {
-    best = dyn;
-    dir = { x: 0, y: -1, z: 0 };
-  }
-  if (dzp < best) {
-    best = dzp;
-    dir = { x: 0, y: 0, z: 1 };
-  }
-  if (dzn < best) {
-    best = dzn;
-    dir = { x: 0, y: 0, z: -1 };
-  }
-  return { x: dir.x * best, y: dir.y * best, z: dir.z * best, d: best };
-}
-function resolveObstacles(p2, obstacles) {
-  let supported = false;
-  for (const o2 of obstacles) {
-    const pen = penetration(p2, o2);
-    if (!pen) continue;
-    p2.x += pen.x;
-    p2.y += pen.y;
-    p2.z += pen.z;
-    if (pen.x !== 0) {
-      if (pen.x > 0 && p2.vx < 0 || pen.x < 0 && p2.vx > 0) p2.vx = 0;
-    }
-    if (pen.z !== 0) {
-      if (pen.z > 0 && p2.vz < 0 || pen.z < 0 && p2.vz > 0) p2.vz = 0;
-    }
-    if (pen.y > 0 && p2.vy < 0) {
-      p2.vy = 0;
-      p2.onGround = true;
-      supported = true;
-    } else if (pen.y < 0 && p2.vy > 0) {
-      p2.vy = 0;
-    }
-  }
-  return supported;
-}
-function angleDelta(a2, b2) {
-  let d2 = (b2 - a2) % (Math.PI * 2);
-  if (d2 > Math.PI) d2 -= Math.PI * 2;
-  if (d2 < -Math.PI) d2 += Math.PI * 2;
-  return d2;
-}
-function stepController3d(s2, input, dt2, world = {}) {
-  const events = { jumped: false, landed: false };
-  const terrainHeight = world.terrainHeight || flatTerrain;
-  const obstacles = world.obstacles || [];
-  const wasOnGround = s2.onGround;
-  const cy = Math.cos(input.camYaw || 0);
-  const sy = Math.sin(input.camYaw || 0);
-  let wx = input.moveX * cy - input.moveZ * sy;
-  let wz = input.moveX * sy + input.moveZ * cy;
-  const mag = Math.hypot(wx, wz);
-  if (mag > 1) {
-    wx /= mag;
-    wz /= mag;
-  }
-  const speed = s2.onGround ? MOVE_SPEED : MOVE_SPEED * AIR_CONTROL;
-  s2.vx = wx * speed;
-  s2.vz = wz * speed;
-  if (mag > 0.01) {
-    const target = Math.atan2(wz, wx);
-    const delta = angleDelta(s2.facing, target);
-    const maxTurn = TURN_RATE * dt2;
-    s2.facing += Math.abs(delta) <= maxTurn ? delta : Math.sign(delta) * maxTurn;
-  }
-  if (input.jump && s2.onGround) {
-    s2.vy = JUMP_VELOCITY2;
-    s2.onGround = false;
-    events.jumped = true;
-  }
-  s2.vy = Math.max(s2.vy - GRAVITY2 * dt2, -MAX_FALL2);
-  const dist = Math.hypot(s2.vx * dt2, s2.vy * dt2, s2.vz * dt2);
-  const maxStep = PLAYER_RADIUS * 0.5;
-  const steps = Math.min(8, Math.max(1, Math.ceil(dist / maxStep)));
-  const h2 = dt2 / steps;
-  for (let i2 = 0; i2 < steps; i2++) {
-    s2.x += s2.vx * h2;
-    s2.y += s2.vy * h2;
-    s2.z += s2.vz * h2;
-    const supported = resolveObstacles(s2, obstacles);
-    const ground2 = terrainHeight(s2.x, s2.z);
-    if (s2.y <= ground2 + GROUND_EPS && s2.vy <= 0) {
-      s2.y = ground2;
-      s2.vy = 0;
-      s2.onGround = true;
-    } else if (!supported && s2.y > ground2 + GROUND_EPS) {
-      s2.onGround = false;
-    }
-  }
-  if (s2.onGround && !wasOnGround) events.landed = true;
-  return events;
+  return { ok: true, setLevel, sync, render: render2, resize, dispose, getPlatformGeometry };
 }
 
 // src/camera3d.js
@@ -13140,198 +13354,6 @@ function updateCamera3d(cam, target, dt2, terrainHeight) {
 }
 function cameraLookAt(target) {
   return { x: target.x, y: target.y + EYE_HEIGHT * 0.5, z: target.z };
-}
-
-// src/combat3d.js
-var ATTACK_RANGE_3D = ATTACK_RANGE;
-var ATTACK_CONE_HALF_ANGLE = Math.PI / 3;
-var ATTACK_VERTICAL_RANGE = 80;
-var STOMP_BOUNCE_3D = 700;
-var STOMP_TOP_EPS = 6;
-var CHASE_VERTICAL_RANGE_3D = CHASE_VERTICAL_RANGE;
-var RETREAT_RADIUS = 90;
-var WAYPOINT_REACH = 24;
-var COLLECT_RADIUS = 48;
-function dist3d(a2, b2) {
-  const dx = a2.x - b2.x;
-  const dy = a2.y - b2.y;
-  const dz = a2.z - b2.z;
-  return Math.sqrt(dx * dx + dy * dy + dz * dz);
-}
-function flatDist3d(a2, b2) {
-  const dx = a2.x - b2.x;
-  const dz = a2.z - b2.z;
-  return Math.sqrt(dx * dx + dz * dz);
-}
-function attackConeHit(attacker, target) {
-  const dx = target.x - attacker.x;
-  const dz = target.z - attacker.z;
-  const dy = target.y - attacker.y;
-  const flat = Math.sqrt(dx * dx + dz * dz);
-  const reach = ATTACK_RANGE_3D + (target.r || 0);
-  if (flat > reach) return false;
-  if (Math.abs(dy) > ATTACK_VERTICAL_RANGE + (target.r || 0)) return false;
-  if (flat < 1e-6) return true;
-  const fx = Math.cos(attacker.facing);
-  const fz = Math.sin(attacker.facing);
-  const cosAngle = (dx * fx + dz * fz) / flat;
-  return cosAngle >= Math.cos(ATTACK_CONE_HALF_ANGLE);
-}
-function resolveEnemyContact3d(player, enemy) {
-  if (!enemy.alive) return null;
-  const pr3 = player.r || PLAYER_RADIUS;
-  const overlap = flatDist3d(player, enemy) <= pr3 + enemy.r;
-  if (!overlap) return null;
-  const feetAboveTop = player.y >= enemy.y + enemy.hh - STOMP_TOP_EPS;
-  const falling = player.vy < 0;
-  return falling && feetAboveTop ? "stomp" : "damage";
-}
-function applyStomp3d(player, enemy) {
-  enemy.alive = false;
-  player.vy = STOMP_BOUNCE_3D;
-}
-function createEnemy3d(type, x2, groundY, z2, waypoints = null) {
-  const def = ENEMY_DEFS[type];
-  if (!def) throw new Error(`unknown enemy type: ${type}`);
-  return {
-    type,
-    x: x2,
-    y: groundY + def.hh,
-    // centre sits on the surface (y-up)
-    z: z2,
-    r: def.hw,
-    // horizontal radius
-    hh: def.hh,
-    // half-height
-    alive: true,
-    yaw: 0,
-    // facing angle in the XZ plane, 0 = +X (matches controller3d.facing)
-    chasing: false,
-    retreating: false,
-    animTime: 0,
-    lastDefeat: null,
-    // "stomp" | "attack" — set by the caller when defeated
-    waypoints: waypoints && waypoints.length ? waypoints.map((p2) => ({ x: p2.x, z: p2.z })) : null,
-    waypointIndex: 0
-  };
-}
-function stepEnemies3d(enemies, dt2, player, bounds = null) {
-  for (const e2 of enemies) {
-    if (!e2.alive) continue;
-    const def = ENEMY_DEFS[e2.type];
-    const dFlat = flatDist3d(e2, player);
-    const dVert = Math.abs(player.y - e2.y);
-    let tx = null;
-    let mode = "hold";
-    if (def.chaseRange > 0 && dFlat <= def.chaseRange && dVert <= CHASE_VERTICAL_RANGE_3D) {
-      tx = { x: player.x, z: player.z };
-      mode = "chase";
-    } else if (dFlat <= RETREAT_RADIUS && player.y > e2.y + e2.hh) {
-      const away = dFlat < 1e-6 ? { x: 1, z: 0 } : { x: (e2.x - player.x) / dFlat, z: (e2.z - player.z) / dFlat };
-      tx = { x: e2.x + away.x * RETREAT_RADIUS, z: e2.z + away.z * RETREAT_RADIUS };
-      mode = "retreat";
-    } else if (e2.waypoints && e2.waypoints.length) {
-      const wp = e2.waypoints[e2.waypointIndex];
-      if (flatDist3d(e2, wp) <= WAYPOINT_REACH) {
-        e2.waypointIndex = (e2.waypointIndex + 1) % e2.waypoints.length;
-      }
-      tx = e2.waypoints[e2.waypointIndex];
-      mode = "patrol";
-    }
-    e2.chasing = mode === "chase";
-    e2.retreating = mode === "retreat";
-    if (tx && (tx.x !== e2.x || tx.z !== e2.z)) {
-      const dx = tx.x - e2.x;
-      const dz = tx.z - e2.z;
-      const d2 = Math.sqrt(dx * dx + dz * dz);
-      if (d2 > 1e-6) {
-        const step = Math.min(def.speed * dt2, d2);
-        e2.x += dx / d2 * step;
-        e2.z += dz / d2 * step;
-        e2.yaw = Math.atan2(dz, dx);
-      }
-    }
-    if (bounds) {
-      e2.x = Math.min(bounds.maxX, Math.max(bounds.minX, e2.x));
-      e2.z = Math.min(bounds.maxZ, Math.max(bounds.minZ, e2.z));
-    }
-    e2.animTime += dt2;
-  }
-}
-function pickupHit(player, item, radius = COLLECT_RADIUS) {
-  return dist3d(player, item) <= radius + (item.r || 0);
-}
-
-// src/world3d.js
-var CORRIDOR_HALF = 140;
-var PLATFORM_DEPTH = 120;
-var ITEM_Z = 0;
-function heightOf(y2d) {
-  return GROUND_Y - y2d;
-}
-function buildWorld3d(level) {
-  const worldW = level.worldW || 2400;
-  const obstacles = (level.platforms || []).map((p2) => {
-    const top = heightOf(p2.y);
-    const bottom = heightOf(p2.y + p2.h);
-    return makeBoxObstacle(
-      p2.x + p2.w / 2,
-      (top + bottom) / 2,
-      ITEM_Z,
-      p2.w / 2,
-      (top - bottom) / 2,
-      PLATFORM_DEPTH / 2
-    );
-  });
-  const leukocytes = (level.leukocytes || []).map((l2) => ({
-    x: l2.x,
-    y: heightOf(l2.y),
-    z: ITEM_Z
-  }));
-  const powerups = (level.powerups || []).map((p2) => ({
-    x: p2.x,
-    y: heightOf(p2.y),
-    z: ITEM_Z
-  }));
-  const checkpoints = (level.checkpoints || []).map((c2) => ({
-    x: c2.x + c2.w / 2,
-    y: heightOf(c2.y + c2.h),
-    z: ITEM_Z
-  }));
-  const goal = level.goal ? {
-    x: level.goal.x + level.goal.w / 2,
-    y: heightOf(level.goal.y + level.goal.h / 2),
-    z: ITEM_Z,
-    r: Math.max(level.goal.w, level.goal.h) / 2
-  } : null;
-  const spawn = { x: level.spawn.x, y: 0, z: ITEM_Z };
-  const bounds = {
-    minX: PLAYER_RADIUS,
-    maxX: worldW - PLAYER_RADIUS,
-    minZ: -CORRIDOR_HALF + PLAYER_RADIUS,
-    maxZ: CORRIDOR_HALF - PLAYER_RADIUS
-  };
-  return {
-    obstacles,
-    terrainHeight: () => 0,
-    // flat ground — real terrain is #285
-    leukocytes,
-    powerups,
-    checkpoints,
-    goal,
-    spawn,
-    bounds
-  };
-}
-function enemies3d(level) {
-  return (level.enemies || []).map((e2) => {
-    const patrol = Array.isArray(e2.patrol) && e2.patrol.length >= 2 ? e2.patrol : null;
-    const waypoints = patrol ? [
-      { x: patrol[0], z: ITEM_Z },
-      { x: patrol[1], z: ITEM_Z }
-    ] : null;
-    return createEnemy3d(e2.type, e2.x, heightOf(e2.groundY), ITEM_Z, waypoints);
-  });
 }
 
 // src/story.js
@@ -14045,14 +14067,14 @@ function createGame(canvas, opts = {}) {
     levelIndex = index;
     resetBoardState(getLevel(index));
     bossFight = null;
-    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH });
+    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH, scene3d: true });
   }
   function loadArena() {
     levelIndex = levelCount() - 1;
     finished = false;
     resetBoardState(BOSS_ARENA);
     bossFight = { boss: createBoss({ x: BOSS_ARENA.worldW - 500 }), resolver: null };
-    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH });
+    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH, scene3d: true });
   }
   loadLevel(0);
   function resize() {
@@ -14982,6 +15004,9 @@ function createGame(canvas, opts = {}) {
     },
     is3D: () => use3D(),
     // true while the WebGL renderer drives the board (#266 smoke evidence)
+    // Test hook (#294): rendered platform boxes in scene space — the Playwright
+    // smoke pins them against world3d obstacles (rendered top == collision top).
+    getRenderedPlatforms: () => r3d && r3d.ok ? r3d.getPlatformGeometry() : [],
     getAudio: () => audio,
     // SFX API (#8/#9) — play("powerup") fires on power-up pickups
     getProgress: () => progress,
