@@ -195,9 +195,12 @@ A manifest that ships a compose file **does not need to list `docker`**: `ethos-
 core's `validate_manifest` add it automatically, so Package Center can offer the engine install
 before the first `compose up`.
 
-- **Allowed ids are a closed registry** in EthOS (`backend/services/system_deps.py`): today
-  `docker` and `samba`. Anything else is rejected at manifest validation, so an id EthOS does not
-  know is not “extra safety” — it breaks the install.
+- **Allowed ids are a closed registry** in EthOS — source of truth:
+  `ethos-nas/backend/services/system_deps.py` (`SYSTEM_REQUIREMENTS`); today: `docker`, `samba`,
+  `archive-tools`, `nfs-kernel-server`. Packages already declare them (`download-manager` →
+  `archive-tools`, `ethos-shares` → `nfs-kernel-server`). An id outside the registry is rejected at
+  manifest validation — that is not “extra safety”, it breaks the install; to add a new id follow
+  the release path below.
 - **Lifecycle guarantees** (EthOS side, do not reimplement):
   - install/update probes the host and installs a missing requirement through a root-owned helper —
     `ethos-system-deps <install|remove> <id>` (one exact sudoers rule per `(action, id)` pair) or
@@ -372,9 +375,11 @@ Update runbook:
 
 ## Workflow
 
-- **Rollback of a broken package release is fully manual** — there is no
-  downgrade path in Package Center (updates are offered only when the catalog
-  version is strictly newer). Step-by-step runbook: `docs/rollback.md`.
+- **Rollback of a broken package release** — the automated path (since 2026-12-25, #224) is
+  `ethos-pack rollback <package-id> --to <good-sha>`: it restores the good content, fix-forward
+  bumps the version, prepends a changelog entry and rebuilds/signs the index. There is still **no
+  automatic downgrade in Package Center** (updates are offered only when the catalog version is
+  strictly newer); the manual runbook covers the remaining paths — `docs/rollback.md`.
 - One package change per commit: `feat(<package-id>): …` or `fix(<package-id>): …`.
 - After editing: bump version, rebuild/sign/verify, commit `manifest.json`, `icon.svg`, `index.json`
   and `index.json.sig` together.
