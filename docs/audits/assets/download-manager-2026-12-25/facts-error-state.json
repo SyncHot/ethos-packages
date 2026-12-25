@@ -1,0 +1,46 @@
+{
+ "steps": [
+  {
+   "step": "config-retry-delay-10",
+   "ok": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "step": "install",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "retrying-state-captured",
+   "ok": true,
+   "detail": "{\"status\": \"waiting\", \"retry_count\": 1, \"error\": \"HTTP Error 401: Unauthorized\"}"
+  },
+  {
+   "step": "terminal-error",
+   "ok": true,
+   "detail": "task dl_20261225194229_4db286"
+  },
+  {
+   "step": "task-deleted",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "uninstall",
+   "ok": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "step": "config-restored",
+   "ok": true,
+   "detail": "HTTP 200"
+  }
+ ],
+ "page_errors": [],
+ "retrying_state": {
+  "status": "waiting",
+  "retry_count": 1,
+  "error": "HTTP Error 401: Unauthorized"
+ },
+ "terminal_error": true
+}
