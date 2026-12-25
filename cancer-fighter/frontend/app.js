@@ -956,6 +956,8 @@ var arenaGround = (x2, w2) => ({ x: x2, y: GROUND_Y, w: w2, h: WORLD_H - GROUND_
 var BOSS_ARENA = {
   id: "p\u0142uca",
   // the lungs theme carries the finale (#265 worlds)
+  arena: true,
+  // #285: the duel stays a flat floor — no explorable world spec
   name: "P\u0142uca \u2014 Arena Cienia",
   worldW: 1800,
   spawn: { x: 160, y: GROUND_Y - 15 },
@@ -11617,7 +11619,7 @@ function createEnemy3d(type, x2, groundY, z2, waypoints = null) {
     waypointIndex: 0
   };
 }
-function stepEnemies3d(enemies, dt2, player, bounds = null) {
+function stepEnemies3d(enemies, dt2, player, bounds = null, terrainHeight = null) {
   for (const e2 of enemies) {
     if (!e2.alive) continue;
     const def = ENEMY_DEFS[e2.type];
@@ -11657,11 +11659,335 @@ function stepEnemies3d(enemies, dt2, player, bounds = null) {
       e2.x = Math.min(bounds.maxX, Math.max(bounds.minX, e2.x));
       e2.z = Math.min(bounds.maxZ, Math.max(bounds.minZ, e2.z));
     }
+    if (terrainHeight) e2.y = terrainHeight(e2.x, e2.z) + e2.hh;
     e2.animTime += dt2;
   }
 }
 function pickupHit(player, item, radius = COLLECT_RADIUS) {
   return dist3d(player, item) <= radius + (item.r || 0);
+}
+
+// src/worlds3d.js
+var OBSTACLE_SINK = 14;
+var LEUKOCYTE_HOVER = 34;
+var POWERUP_HOVER = 40;
+var GOAL_LIFT = 40;
+function evalFeature(f2, x2, z2) {
+  if (f2.t === "wave") {
+    return f2.amp * Math.sin(x2 / f2.ax) * Math.cos(z2 / f2.az);
+  }
+  if (f2.t === "bump") {
+    const dx = (x2 - f2.x) / f2.rx;
+    const dz = (z2 - f2.z) / f2.rz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= 1) return 0;
+    const d3 = Math.sqrt(d2);
+    return f2.h * (Math.cos(d3 * Math.PI) + 1) / 2;
+  }
+  if (f2.t === "edge") {
+    const az = Math.abs(z2);
+    if (az <= f2.z0) return 0;
+    const t2 = Math.min(1, (az - f2.z0) / (f2.z1 - f2.z0));
+    return f2.h * t2 * t2 * (3 - 2 * t2);
+  }
+  return 0;
+}
+function terrainHeightOf(spec) {
+  const features = spec.terrain || [];
+  return function terrainHeight(x2, z2) {
+    let h2 = 0;
+    for (const f2 of features) h2 += evalFeature(f2, x2, z2);
+    return h2;
+  };
+}
+var NACZYNIA = {
+  id: "naczynia",
+  name: "Naczynia",
+  worldW: 2400,
+  worldD: 560,
+  terrain: [
+    { t: "edge", z0: 190, z1: 270, h: 95 },
+    // the vessel tube walls
+    { t: "wave", ax: 340, az: 260, amp: 9 },
+    { t: "bump", x: 820, z: -120, rx: 150, rz: 110, h: 26 },
+    // clot mound
+    { t: "bump", x: 1750, z: 130, rx: 170, rz: 120, h: 30 },
+    { t: "bump", x: 450, z: 150, rx: 120, rz: 90, h: 18 }
+  ],
+  obstacles: [
+    // Fork 1 (x ≈ 700): south + north wall segments, gap at z ∈ (-125, 30).
+    { x: 700, z: -200, w: 44, d: 150, h: 80 },
+    { x: 700, z: 120, w: 44, d: 180, h: 80 },
+    // Fork 2 (x ≈ 1500): gap at z ∈ (-100, 110).
+    { x: 1500, z: -160, w: 44, d: 120, h: 80 },
+    { x: 1500, z: 190, w: 44, d: 160, h: 80 },
+    // Clots (rocks) dotting the main path.
+    { x: 1150, z: -60, w: 90, d: 90, h: 46 },
+    { x: 2050, z: 80, w: 80, d: 80, h: 40 }
+  ],
+  spawn: { x: 120, z: 0 },
+  checkpoints: [
+    { x: 900, z: 60 },
+    { x: 1750, z: -60 }
+  ],
+  leukocytes: [
+    { x: 220, z: 20 },
+    // tutorial pickup near the spawn
+    { x: 420, z: -30 },
+    { x: 620, z: 10 },
+    { x: 860, z: -40 },
+    { x: 1080, z: 30 },
+    { x: 1300, z: -20 },
+    { x: 1560, z: 40 },
+    { x: 1820, z: -30 },
+    { x: 2080, z: 20 },
+    { x: 760, z: -190 },
+    // south alcove cluster (fork 1)
+    { x: 1560, z: 180 },
+    // north alcove cluster (fork 2)
+    { x: 2140, z: -150 }
+  ],
+  powerups: [
+    { type: "tarcza", x: 460, z: 120 },
+    { type: "szczepionka", x: 1620, z: -170 }
+  ],
+  enemies: [
+    { type: "small", x: 520, z: 80, patrol: [{ x: 380, z: 80 }, { x: 660, z: 80 }] },
+    { type: "small", x: 1250, z: -90, patrol: [{ x: 1080, z: -90 }, { x: 1420, z: -90 }] },
+    { type: "big", x: 1980, z: 40, patrol: [{ x: 1840, z: 40 }, { x: 2160, z: 40 }] }
+  ],
+  goal: { x: 2300, z: 0, r: 55 },
+  gates: [
+    { x: 140, z: 0, r: 60, label: "Wlot do t\u0119tnicy", kind: "entry" },
+    { x: 2300, z: 0, r: 60, label: "Brama sercowa", kind: "exit" }
+  ],
+  zones: [
+    { name: "Zastawka wlotowa", x: 220, z: 0, r: 200 },
+    { name: "K\u0119py krzep\xF3w", x: 1050, z: 60, r: 260 },
+    { name: "Rozwidlenie t\u0119tnicy", x: 1500, z: 0, r: 240 },
+    { name: "Brama sercowa", x: 2250, z: 0, r: 180 }
+  ]
+};
+var SERCE = {
+  id: "serce",
+  name: "Serce",
+  worldW: 2800,
+  worldD: 640,
+  terrain: [
+    { t: "edge", z0: 250, z1: 310, h: 70 },
+    // chamber walls
+    { t: "wave", ax: 300, az: 240, amp: 8 },
+    { t: "bump", x: 750, z: -160, rx: 380, rz: 200, h: -34 },
+    // sunken chamber N
+    { t: "bump", x: 2050, z: 160, rx: 380, rz: 200, h: -34 },
+    // sunken chamber S
+    { t: "bump", x: 1400, z: -230, rx: 160, rz: 120, h: 34 },
+    // valve mound N
+    { t: "bump", x: 1400, z: 230, rx: 160, rz: 120, h: 34 }
+    // valve mound S
+  ],
+  obstacles: [
+    // Septum chain along z = 0 with two gaps (x ≈ 950 and x ≈ 1875) + open ends.
+    { x: 500, z: 0, w: 560, d: 48, h: 85 },
+    { x: 1400, z: 0, w: 560, d: 48, h: 85 },
+    { x: 2350, z: 0, w: 560, d: 48, h: 85 },
+    // Papillary muscles standing in the chambers (clear of the septum gaps and
+    // the checkpoint respawn points).
+    { x: 600, z: -100, w: 60, d: 60, h: 70 },
+    { x: 1850, z: 180, w: 60, d: 60, h: 70 }
+  ],
+  spawn: { x: 150, z: -160 },
+  // north chamber side — the septum chain starts east of here
+  checkpoints: [
+    { x: 950, z: -140 },
+    { x: 1850, z: 90 }
+    // clear of the papillary muscle footprint
+  ],
+  leukocytes: [
+    { x: 260, z: 40 },
+    // tutorial pickup near the spawn
+    { x: 600, z: -200 },
+    // north chamber cluster
+    { x: 750, z: -240 },
+    { x: 900, z: -190 },
+    { x: 600, z: 180 },
+    // south chamber cluster
+    { x: 780, z: 230 },
+    { x: 950, z: 0 },
+    // over the first septum gap (risky route)
+    { x: 1250, z: -60 },
+    { x: 1500, z: 80 },
+    { x: 1875, z: 0 },
+    // over the second septum gap
+    { x: 2100, z: 220 },
+    { x: 2300, z: -200 },
+    { x: 2500, z: 120 },
+    { x: 2620, z: -40 }
+  ],
+  powerups: [
+    { type: "tarcza", x: 950, z: -230 },
+    { type: "szczepionka", x: 1875, z: 230 }
+  ],
+  enemies: [
+    { type: "small", x: 500, z: -180, patrol: [{ x: 360, z: -180 }, { x: 680, z: -180 }] },
+    { type: "medium", x: 1400, z: -140, patrol: [{ x: 1200, z: -140 }, { x: 1620, z: -140 }] },
+    { type: "big", x: 2300, z: 160, patrol: [{ x: 2120, z: 160 }, { x: 2520, z: 160 }] }
+  ],
+  goal: { x: 2680, z: 0, r: 55 },
+  gates: [
+    { x: 140, z: 0, r: 60, label: "Prdsie\u0144", kind: "entry" },
+    { x: 2680, z: 0, r: 60, label: "Zastawka t\u0119tnicy", kind: "exit" }
+  ],
+  zones: [
+    { name: "Prdsie\u0144", x: 300, z: 130, r: 220 },
+    { name: "Komora lewa", x: 750, z: -180, r: 280 },
+    { name: "Septum", x: 1400, z: 130, r: 260 },
+    { name: "Komora prawa", x: 2050, z: 160, r: 280 },
+    { name: "Zastawka t\u0119tnicy", x: 2650, z: 0, r: 180 }
+  ]
+};
+var PLUCA = {
+  id: "pluca",
+  // the level id in levels.js is ASCII "pluca" (name stays "Płuca")
+  name: "P\u0142uca",
+  worldW: 3200,
+  worldD: 720,
+  terrain: [
+    { t: "edge", z0: 290, z1: 350, h: 80 },
+    // pleural walls
+    { t: "wave", ax: 360, az: 280, amp: 10 },
+    { t: "bump", x: 900, z: -220, rx: 140, rz: 110, h: 38 },
+    // alveoli clusters
+    { t: "bump", x: 1150, z: -260, rx: 120, rz: 90, h: 30 },
+    { t: "bump", x: 2300, z: 230, rx: 150, rz: 110, h: 40 },
+    { t: "bump", x: 2550, z: 270, rx: 110, rz: 90, h: 28 },
+    { t: "bump", x: 1600, z: -180, rx: 200, rz: 140, h: -26 },
+    // air basin N
+    { t: "bump", x: 600, z: 200, rx: 180, rz: 130, h: -22 }
+    // air basin S
+  ],
+  obstacles: [
+    // Bronchial dividers along z = 0: trunk → two lobes → rejoin. Gaps at
+    // x ∈ (1400, 1800) plus the open trunk (x < 700) and rejoin (x > 2500).
+    { x: 1050, z: 0, w: 700, d: 48, h: 85 },
+    { x: 2150, z: 0, w: 700, d: 48, h: 85 },
+    // Mucus plugs in the lobes.
+    { x: 1600, z: -260, w: 80, d: 80, h: 44 },
+    { x: 900, z: 240, w: 80, d: 80, h: 44 }
+  ],
+  spawn: { x: 120, z: 0 },
+  checkpoints: [
+    { x: 1450, z: -140 },
+    { x: 2650, z: 180 }
+  ],
+  leukocytes: [
+    { x: 350, z: 0 },
+    // tutorial pickup in the trunk
+    { x: 550, z: -40 },
+    { x: 900, z: -160 },
+    // left lobe trail
+    { x: 1100, z: -220 },
+    { x: 1300, z: -120 },
+    { x: 1600, z: -280 },
+    { x: 1750, z: -160 },
+    { x: 900, z: 160 },
+    // right lobe trail
+    { x: 1200, z: 240 },
+    { x: 1900, z: 120 },
+    { x: 2100, z: 260 },
+    { x: 2350, z: 160 },
+    { x: 2600, z: 280 },
+    { x: 2750, z: -60 },
+    // rejoin stretch
+    { x: 2950, z: 40 }
+  ],
+  powerups: [
+    { type: "tarcza", x: 550, z: -220 },
+    { type: "super_leukocyt", x: 1600, z: 280 },
+    { type: "szczepionka", x: 2450, z: -240 }
+  ],
+  enemies: [
+    { type: "small", x: 450, z: 120, patrol: [{ x: 300, z: 120 }, { x: 620, z: 120 }] },
+    { type: "medium", x: 1100, z: -180, patrol: [{ x: 900, z: -180 }, { x: 1320, z: -180 }] },
+    { type: "big", x: 2e3, z: 200, patrol: [{ x: 1850, z: 200 }, { x: 2250, z: 200 }] },
+    { type: "medium", x: 2800, z: -120, patrol: [{ x: 2650, z: -120 }, { x: 2980, z: -120 }] }
+  ],
+  goal: { x: 3080, z: 0, r: 55 },
+  gates: [
+    { x: 140, z: 0, r: 60, label: "Krt\u0105", kind: "entry" },
+    { x: 3080, z: 0, r: 60, label: "Ostateczny oskrzel", kind: "exit" }
+  ],
+  zones: [
+    { name: "Krt\u0105", x: 250, z: 0, r: 220 },
+    { name: "P\u0142at lewy", x: 1150, z: -200, r: 300 },
+    { name: "Rozwidlenie oskrzeli", x: 1600, z: 0, r: 220 },
+    { name: "P\u0142at prawy", x: 2150, z: 200, r: 300 },
+    { name: "Ostateczny oskrzel", x: 3e3, z: 0, r: 180 }
+  ]
+};
+var WORLDS3D = {
+  naczynia: NACZYNIA,
+  serce: SERCE,
+  pluca: PLUCA
+  // keyed by the level id (levels.js uses ASCII "pluca")
+};
+function getWorldSpec(levelId) {
+  return Object.prototype.hasOwnProperty.call(WORLDS3D, levelId) ? WORLDS3D[levelId] : null;
+}
+function buildWorldFromSpec(spec) {
+  const terrainHeight = terrainHeightOf(spec);
+  const worldD = spec.worldD;
+  const obstacles = (spec.obstacles || []).map((o2) => {
+    const th2 = terrainHeight(o2.x, o2.z);
+    const minY = th2 - OBSTACLE_SINK;
+    const maxY = th2 + o2.h;
+    return makeBoxObstacle(o2.x, (minY + maxY) / 2, o2.z, o2.w / 2, (maxY - minY) / 2, o2.d / 2);
+  });
+  const leukocytes = (spec.leukocytes || []).map((l2) => ({
+    x: l2.x,
+    y: terrainHeight(l2.x, l2.z) + LEUKOCYTE_HOVER,
+    z: l2.z
+  }));
+  const powerups = (spec.powerups || []).map((p2) => ({
+    type: p2.type,
+    x: p2.x,
+    y: terrainHeight(p2.x, p2.z) + POWERUP_HOVER,
+    z: p2.z
+  }));
+  const checkpoints = (spec.checkpoints || []).map((c2) => ({
+    x: c2.x,
+    y: terrainHeight(c2.x, c2.z),
+    z: c2.z
+  }));
+  const goal = spec.goal ? {
+    x: spec.goal.x,
+    y: terrainHeight(spec.goal.x, spec.goal.z) + GOAL_LIFT,
+    z: spec.goal.z,
+    r: spec.goal.r || 55
+  } : null;
+  const spawn = { x: spec.spawn.x, y: terrainHeight(spec.spawn.x, spec.spawn.z), z: spec.spawn.z };
+  const bounds = {
+    minX: PLAYER_RADIUS,
+    maxX: spec.worldW - PLAYER_RADIUS,
+    minZ: -worldD / 2 + PLAYER_RADIUS,
+    maxZ: worldD / 2 - PLAYER_RADIUS
+  };
+  return {
+    id: spec.id,
+    name: spec.name,
+    obstacles,
+    terrainHeight,
+    leukocytes,
+    powerups,
+    checkpoints,
+    goal,
+    spawn,
+    bounds,
+    gates: spec.gates || [],
+    zones: spec.zones || [],
+    enemySpawns: spec.enemies || [],
+    terrain: { worldW: spec.worldW, worldD, height: terrainHeight }
+  };
 }
 
 // src/world3d.js
@@ -11672,6 +11998,8 @@ function heightOf(y2d) {
   return GROUND_Y - y2d;
 }
 function buildWorld3d(level) {
+  const spec = level.arena ? null : getWorldSpec(level.id);
+  if (spec) return buildWorldFromSpec(spec);
   const worldW = level.worldW || 2400;
   const obstacles = (level.platforms || []).map((p2) => {
     const top = heightOf(p2.y);
@@ -11725,7 +12053,13 @@ function buildWorld3d(level) {
     bounds
   };
 }
-function enemies3d(level) {
+function enemies3d(level, world = null) {
+  if (world && world.enemySpawns) {
+    return world.enemySpawns.map((e2) => {
+      const waypoints = Array.isArray(e2.patrol) && e2.patrol.length >= 2 ? e2.patrol : null;
+      return createEnemy3d(e2.type, e2.x, world.terrainHeight(e2.x, e2.z), e2.z, waypoints);
+    });
+  }
   return (level.enemies || []).map((e2) => {
     const patrol = Array.isArray(e2.patrol) && e2.patrol.length >= 2 ? e2.patrol : null;
     const waypoints = patrol ? [
@@ -12942,6 +13276,7 @@ function createRender3D(glCanvas) {
   function setLevel(level, enemies, opts = {}) {
     const platformDepth = Number(opts.depth) > 0 ? Number(opts.depth) : 26;
     const scene3d = !!opts.scene3d;
+    const w3 = opts.world && opts.world.terrain ? opts.world : null;
     disposeGroup(levelGroup);
     levelGroup = new xa();
     worldW = level.worldW || 2400;
@@ -12981,35 +13316,83 @@ function createRender3D(glCanvas) {
     prevCollected = /* @__PURE__ */ new Set();
     prevPowerups = /* @__PURE__ */ new Set();
     platformMeshes = [];
-    for (const p2 of level.platforms) {
-      const mesh = new ea(new sa(p2.w, p2.h, platformDepth), platformMat);
-      mesh.position.set(p2.x + p2.w / 2, levelY(p2.y, scene3d, p2.h), 0);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      levelGroup.add(mesh);
-      platformMeshes.push(mesh);
+    if (w3) {
+      const t2 = w3.terrain;
+      const segX = Math.min(160, Math.max(24, Math.round(t2.worldW / 24)));
+      const segZ = Math.min(48, Math.max(8, Math.round(t2.worldD / 24)));
+      const terrainGeo = new El(t2.worldW, t2.worldD, segX, segZ);
+      terrainGeo.rotateX(-Math.PI / 2);
+      const pos = terrainGeo.attributes.position;
+      for (let i2 = 0; i2 < pos.count; i2 += 1) {
+        pos.setY(i2, t2.height(pos.getX(i2) + t2.worldW / 2, pos.getZ(i2)));
+      }
+      terrainGeo.computeVertexNormals();
+      const terrainMesh = new ea(terrainGeo, platformMat);
+      terrainMesh.position.set(t2.worldW / 2, 0, 0);
+      terrainMesh.receiveShadow = true;
+      levelGroup.add(terrainMesh);
+      for (const o2 of w3.obstacles) {
+        const mesh = new ea(
+          new sa(o2.maxX - o2.minX, o2.maxY - o2.minY, o2.maxZ - o2.minZ),
+          platformMat
+        );
+        mesh.position.set((o2.minX + o2.maxX) / 2, (o2.minY + o2.maxY) / 2, (o2.minZ + o2.maxZ) / 2);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        levelGroup.add(mesh);
+        platformMeshes.push(mesh);
+      }
+    } else {
+      for (const p2 of level.platforms) {
+        const mesh = new ea(new sa(p2.w, p2.h, platformDepth), platformMat);
+        mesh.position.set(p2.x + p2.w / 2, levelY(p2.y, scene3d, p2.h), 0);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        levelGroup.add(mesh);
+        platformMeshes.push(mesh);
+      }
     }
     const leukocyteGeo = new Ul(11, 20, 16);
-    for (const l2 of level.leukocytes) {
+    const leukSrc = w3 ? w3.leukocytes : level.leukocytes.map((l2) => ({ x: l2.x, y: levelY(l2.y, scene3d), z: 6 }));
+    for (const l2 of leukSrc) {
       const mesh = new ea(leukocyteGeo, leukocyteMat);
-      const y2 = levelY(l2.y, scene3d);
-      mesh.position.set(l2.x, y2, 6);
-      mesh.userData.baseY = y2;
+      mesh.position.set(l2.x, l2.y, l2.z);
+      mesh.userData.baseY = l2.y;
       levelGroup.add(mesh);
       leukocyteMeshes.push(mesh);
     }
-    for (const c2 of level.checkpoints) {
-      const pole = new ea(new Th(3, 3, c2.h, 10), poleMat);
-      pole.position.set(c2.x + c2.w / 2, levelY(c2.y, scene3d, c2.h), 4);
-      pole.castShadow = true;
-      levelGroup.add(pole);
-      const flag = new ea(new zh(13, 22, 4), flagIdleMat);
-      flag.rotation.z = -Math.PI / 2;
-      flag.position.set(c2.x + c2.w / 2 + 14, levelY(c2.y + 8, scene3d), 4);
-      levelGroup.add(flag);
-      checkpointFlags.push(flag);
+    if (w3) {
+      for (const c2 of w3.checkpoints) {
+        const pole = new ea(new Th(3, 3, 90, 10), poleMat);
+        pole.position.set(c2.x, c2.y + 45, c2.z);
+        pole.castShadow = true;
+        levelGroup.add(pole);
+        const flag = new ea(new zh(13, 22, 4), flagIdleMat);
+        flag.rotation.z = -Math.PI / 2;
+        flag.position.set(c2.x + 14, c2.y + 78, c2.z);
+        levelGroup.add(flag);
+        checkpointFlags.push(flag);
+      }
+    } else {
+      for (const c2 of level.checkpoints) {
+        const pole = new ea(new Th(3, 3, c2.h, 10), poleMat);
+        pole.position.set(c2.x + c2.w / 2, levelY(c2.y, scene3d, c2.h), 4);
+        pole.castShadow = true;
+        levelGroup.add(pole);
+        const flag = new ea(new zh(13, 22, 4), flagIdleMat);
+        flag.rotation.z = -Math.PI / 2;
+        flag.position.set(c2.x + c2.w / 2 + 14, levelY(c2.y + 8, scene3d), 4);
+        levelGroup.add(flag);
+        checkpointFlags.push(flag);
+      }
     }
-    if (level.goal) {
+    if (w3) {
+      if (w3.goal) {
+        goalMesh = new ea(new ql(34, 7, 12, 40), goalMat);
+        goalMesh.position.set(w3.goal.x, w3.goal.y, w3.goal.z);
+        levelGroup.add(goalMesh);
+      }
+    } else if (level.goal) {
       goalMesh = new ea(new ql(34, 7, 12, 40), goalMat);
       goalMesh.position.set(
         level.goal.x + level.goal.w / 2,
@@ -13018,11 +13401,11 @@ function createRender3D(glCanvas) {
       );
       levelGroup.add(goalMesh);
     }
-    for (const p2 of level.powerups || []) {
+    const puSrc = w3 ? w3.powerups : (level.powerups || []).map((p2) => ({ ...p2, y: levelY(p2.y, scene3d), z: 6 }));
+    for (const p2 of puSrc) {
       const model = createPowerupModel(p2.type);
-      const y2 = levelY(p2.y, scene3d);
-      model.group.position.set(p2.x, y2, 6);
-      model.group.userData.baseY = y2;
+      model.group.position.set(p2.x, p2.y, p2.z);
+      model.group.userData.baseY = p2.y;
       levelGroup.add(model.group);
       powerupModels.push(model);
       powerupPopAt.push(-1);
@@ -14041,7 +14424,7 @@ function createGame(canvas, opts = {}) {
         hh: 15
       });
       respawn = { x: world3d.spawn.x, y: world3d.spawn.y, z: world3d.spawn.z };
-      enemies = enemies3d(lv);
+      enemies = enemies3d(lv, world3d);
     } else {
       world3d = null;
       cam3d = null;
@@ -14067,14 +14450,14 @@ function createGame(canvas, opts = {}) {
     levelIndex = index;
     resetBoardState(getLevel(index));
     bossFight = null;
-    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH, scene3d: true });
+    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH, scene3d: true, world: world3d });
   }
   function loadArena() {
     levelIndex = levelCount() - 1;
     finished = false;
     resetBoardState(BOSS_ARENA);
     bossFight = { boss: createBoss({ x: BOSS_ARENA.worldW - 500 }), resolver: null };
-    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH, scene3d: true });
+    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH, scene3d: true, world: world3d });
   }
   loadLevel(0);
   function resize() {
@@ -14365,7 +14748,7 @@ function createGame(canvas, opts = {}) {
       hurtTimer -= dt2;
       if (hurtTimer <= 0 && franek.anim.state === "damage") releaseCombatAnim();
     }
-    stepEnemies3d(enemies, dt2, playerPoint3d(), b2);
+    stepEnemies3d(enemies, dt2, playerPoint3d(), b2, world3d.terrainHeight);
     for (const e2 of enemies) {
       if (!e2.alive) continue;
       const outcome = resolveEnemyContact3d(franek, e2);
@@ -14426,9 +14809,9 @@ function createGame(canvas, opts = {}) {
         audio.play("collect");
       }
     });
-    (level.powerups || []).forEach((p2, i2) => {
+    world3d.powerups.forEach((p2, i2) => {
       if (collectedPowerups.has(i2)) return;
-      if (!pickupHit(pp, world3d.powerups[i2])) return;
+      if (!pickupHit(pp, p2)) return;
       collectedPowerups.add(i2);
       const effect = applyPowerup(powerups, p2.type);
       audio.play("powerup");

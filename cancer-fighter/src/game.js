@@ -260,7 +260,7 @@ export function createGame(canvas, opts = {}) {
         hh: 15,
       });
       respawn = { x: world3d.spawn.x, y: world3d.spawn.y, z: world3d.spawn.z };
-      enemies = enemies3d(lv);
+      enemies = enemies3d(lv, world3d);
     } else {
       world3d = null;
       cam3d = null;
@@ -287,7 +287,7 @@ export function createGame(canvas, opts = {}) {
     levelIndex = index;
     resetBoardState(getLevel(index));
     bossFight = null;
-    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH, scene3d: true });
+    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH, scene3d: true, world: world3d });
   }
 
   // The finale arena (#269): loaded after board 3 instead of going straight to
@@ -298,7 +298,7 @@ export function createGame(canvas, opts = {}) {
     finished = false; // the last board's goal set it — the duel must run (#269)
     resetBoardState(BOSS_ARENA);
     bossFight = { boss: createBoss({ x: BOSS_ARENA.worldW - 500 }), resolver: null };
-    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH, scene3d: true });
+    if (use3D()) r3d.setLevel(level, enemies, { depth: PLATFORM_DEPTH, scene3d: true, world: world3d });
   }
 
   loadLevel(0); // initialise level 0 (franek, enemies, power-ups, health)
@@ -660,7 +660,7 @@ export function createGame(canvas, opts = {}) {
 
     // Tumour AI + contact resolution (#291): patrol/chase/retreat in space,
     // Mario-style stomp from above, damage on any other overlap.
-    stepEnemies3d(enemies, dt, playerPoint3d(), b);
+    stepEnemies3d(enemies, dt, playerPoint3d(), b, world3d.terrainHeight);
     for (const e of enemies) {
       if (!e.alive) continue;
       const outcome = resolveEnemyContact3d(franek, e);
@@ -731,9 +731,11 @@ export function createGame(canvas, opts = {}) {
         audio.play("collect");
       }
     });
-    (level.powerups || []).forEach((p, i) => {
+    // Power-ups (#285): the explorable worlds carry their own typed power-up
+    // list on the world (position + type seated on the terrain).
+    world3d.powerups.forEach((p, i) => {
       if (collectedPowerups.has(i)) return;
-      if (!pickupHit(pp, world3d.powerups[i])) return;
+      if (!pickupHit(pp, p)) return;
       collectedPowerups.add(i);
       const effect = applyPowerup(powerups, p.type);
       audio.play("powerup");

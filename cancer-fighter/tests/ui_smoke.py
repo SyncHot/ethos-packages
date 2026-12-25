@@ -121,15 +121,18 @@ def main():
             assert start["onGround"], f"Franek should start grounded after the intro, got {start}"
             page.wait_for_timeout(250)
 
-            # #294: the rendered level geometry must sit exactly at the simulation
-            # positions — every rendered platform box top equals its collision
-            # obstacle's maxY, and the ground surface renders at y=0 where Franek
-            # stands (feet height 0), so he visibly stands on a drawn platform.
+            # #294 + #285: the rendered level geometry must sit exactly at the
+            # simulation positions — every rendered obstacle box top equals its
+            # collision obstacle's maxY, and explorable worlds (#285) render a
+            # terrain mesh Franek stands on (grounded y == terrainHeight there).
             geom = page.evaluate("""() => {
                 const g = window.__franekGame;
                 const plats = g.getRenderedPlatforms();
                 const w3 = g.getRun().world3d;
-                return { plats, tops: w3.obstacles.map(o => o.maxY), f: g.getFranek() };
+                const f = g.getFranek();
+                return { plats, tops: w3.obstacles.map(o => o.maxY), f,
+                         hasTerrain: !!(w3.terrain && typeof w3.terrainHeight === "function"),
+                         ground: w3.terrainHeight ? w3.terrainHeight(f.x, f.z) : 0 };
             }""")
             assert geom["plats"], "renderer must expose platform geometry in 3D mode (#294)"
             assert len(geom["plats"]) == len(geom["tops"]), (
@@ -139,15 +142,13 @@ def main():
             assert worst < 0.5, (
                 f"rendered platform tops must match collision obstacles (#294), worst off by {worst}"
             )
-            # The ground platform (2D y = GROUND_Y) renders with its top at the
-            # feet plane y=0 — exactly where grounded Franek stands.
-            assert any(abs(t) < 0.5 for t in geom["tops"]), (
-                f"a ground platform must render with its top at y=0 (#294), tops={geom['tops']}"
+            # #285: level 1 is an explorable 3D world — terrain-driven, and the
+            # grounded Franek stands exactly on the rendered terrain surface.
+            assert geom["hasTerrain"], "level 1 must build an explorable terrain world (#285)"
+            assert abs(geom["f"]["y"] - geom["ground"]) < 1.5, (
+                f"grounded Franek stands on the terrain (#285): y={geom['f']['y']}, ground={geom['ground']}"
             )
-            assert abs(geom["f"]["y"]) < 1.0, (
-                f"grounded Franek stands on the feet plane (#294): franek.y={geom['f']['y']}"
-            )
-            # Screenshot evidence: Franek standing on the visible ground platform.
+            # Screenshot evidence: Franek standing on the visible terrain.
             page.screenshot(
                 path=os.path.join(shots_dir or tempfile.gettempdir(), "cancer-fighter-3d-ground.png")
             )
@@ -184,8 +185,12 @@ def main():
                 if (!e) return null;
                 const f = g.getFranek();
                 if (g.is3D()) {
-                    // 3D (#293): stand on the ground west of the tumour, facing +X.
-                    f.x = e.x - 34; f.y = 0; f.z = 0; f.vx = 0; f.vy = 0; f.vz = 0; f.facing = 0;
+                    // 3D (#293/#285): stand on the terrain west of the tumour at
+                    // its z, facing +X.
+                    const w3 = g.getRun().world3d;
+                    const z = e.z || 0;
+                    f.x = e.x - 34; f.y = w3.terrainHeight(e.x - 34, z); f.z = z;
+                    f.vx = 0; f.vy = 0; f.vz = 0; f.facing = 0;
                 } else {
                     f.x = e.x - 34; f.y = e.y; f.vx = 0; f.vy = 0; f.facing = 1;
                     e.dir = 1; // walk away from Franek — the attack must land, not contact

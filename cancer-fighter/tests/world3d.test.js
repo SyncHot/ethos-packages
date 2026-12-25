@@ -16,6 +16,23 @@ import {
   COLLECT_RADIUS,
 } from "../src/combat3d.js";
 
+// #285: the campaign chapters now build from the explorable worlds3d.js specs
+// (see tests/worlds3d.test.js). The flat 2D→3D adapter below is the fallback
+// path for levels without a world spec (boss arena, future flat boards) — these
+// tests pin it against a synthetic board instead of LEVELS[0].
+const groundPlat = (x, w) => ({ x, y: GROUND_Y, w, h: WORLD_H - GROUND_Y });
+const ADAPTER_LEVEL = {
+  id: "adapter-test",
+  worldW: 2400,
+  spawn: { x: 120, y: GROUND_Y - 15 },
+  platforms: [groundPlat(0, 620), groundPlat(720, 520), { x: 320, y: 580, w: 130, h: 22 }],
+  leukocytes: [{ x: 180, y: 670 }, { x: 385, y: 530 }],
+  checkpoints: [{ x: 1340, y: GROUND_Y - 90, w: 40, h: 90 }],
+  goal: { x: 2320, y: GROUND_Y - 110, w: 60, h: 110 },
+  enemies: [{ type: "small", x: 400, groundY: GROUND_Y, patrol: [220, 560] }],
+  powerups: [{ type: "tarcza", x: 385, y: 460 }],
+};
+
 // --- height mapping -----------------------------------------------------------
 
 test("heightOf converts 2D y-down to 3D y-up above the ground plane", () => {
@@ -27,7 +44,7 @@ test("heightOf converts 2D y-down to 3D y-up above the ground plane", () => {
 // --- buildWorld3d ---------------------------------------------------------------
 
 test("buildWorld3d maps every platform to a box obstacle with the right depth", () => {
-  const level = LEVELS[0];
+  const level = ADAPTER_LEVEL;
   const w = buildWorld3d(level);
   assert.equal(w.obstacles.length, level.platforms.length);
   for (let i = 0; i < level.platforms.length; i += 1) {
@@ -43,7 +60,7 @@ test("buildWorld3d maps every platform to a box obstacle with the right depth", 
 });
 
 test("buildWorld3d keeps pickups on the corridor centre line at their 2D height", () => {
-  const level = LEVELS[0];
+  const level = ADAPTER_LEVEL;
   const w = buildWorld3d(level);
   assert.equal(w.leukocytes.length, level.leukocytes.length);
   level.leukocytes.forEach((l, i) => {
@@ -56,7 +73,7 @@ test("buildWorld3d keeps pickups on the corridor centre line at their 2D height"
 });
 
 test("buildWorld3d checkpoints respawn on the ground and the goal is a radius sphere", () => {
-  const level = LEVELS[0];
+  const level = ADAPTER_LEVEL;
   const w = buildWorld3d(level);
   for (const c of w.checkpoints) {
     assert.equal(c.y, 0); // pole base sits on the floor
@@ -68,7 +85,7 @@ test("buildWorld3d checkpoints respawn on the ground and the goal is a radius sp
 });
 
 test("buildWorld3d spawn puts Franek's feet on the ground inside the bounds", () => {
-  const w = buildWorld3d(LEVELS[0]);
+  const w = buildWorld3d(ADAPTER_LEVEL);
   assert.equal(w.spawn.y, 0);
   assert.ok(w.spawn.x >= w.bounds.minX && w.spawn.x <= w.bounds.maxX);
   assert.ok(Math.abs(w.bounds.maxZ - (CORRIDOR_HALF - PLAYER_RADIUS)) < 1e-9);
@@ -77,7 +94,7 @@ test("buildWorld3d spawn puts Franek's feet on the ground inside the bounds", ()
 // --- enemies3d --------------------------------------------------------------------
 
 test("enemies3d stands every tumour on the ground with a patrol from its 2D range", () => {
-  const level = LEVELS[0];
+  const level = ADAPTER_LEVEL;
   const es = enemies3d(level);
   assert.equal(es.length, level.enemies.length);
   level.enemies.forEach((src, i) => {
@@ -98,7 +115,7 @@ test("enemies3d stands every tumour on the ground with a patrol from its 2D rang
 // --- integrated movement: the adapter feeds controller3d --------------------------
 
 test("stepController3d on the adapted world walks Franek along +X and keeps him grounded", () => {
-  const w = buildWorld3d(LEVELS[0]);
+  const w = buildWorld3d(ADAPTER_LEVEL);
   const s = createController3d(w.spawn.x, w.spawn.y, w.spawn.z);
   for (let i = 0; i < 60; i += 1) {
     stepController3d(s, { moveX: 1, moveZ: 0, camYaw: 0, jump: false }, 1 / 60, w);
@@ -121,7 +138,7 @@ test("a floating platform blocks Franek at ground level (obstacle collision)", (
 });
 
 test("jumping lifts Franek above the ground and gravity brings him back", () => {
-  const w = buildWorld3d(LEVELS[0]);
+  const w = buildWorld3d(ADAPTER_LEVEL);
   const s = createController3d(w.spawn.x, 0, 0);
   let peak = 0;
   for (let i = 0; i < 120; i += 1) {
@@ -136,7 +153,7 @@ test("jumping lifts Franek above the ground and gravity brings him back", () => 
 // --- pickups / combat by radius (#291 through the adapter) --------------------------
 
 test("a leukocyte at head height is collectible while walking under it (any direction)", () => {
-  const w = buildWorld3d(LEVELS[0]);
+  const w = buildWorld3d(ADAPTER_LEVEL);
   const l = w.leukocytes[0];
   // Player reference point = centre of the collision box (feet + PLAYER_HEIGHT/2).
   const pp = { x: l.x, y: 0 + 32, z: 0 };

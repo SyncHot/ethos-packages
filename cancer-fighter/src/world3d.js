@@ -19,6 +19,7 @@
 import { GROUND_Y } from "./levels.js";
 import { makeBoxObstacle, PLAYER_RADIUS } from "./controller3d.js";
 import { createEnemy3d } from "./combat3d.js";
+import { getWorldSpec, buildWorldFromSpec } from "./worlds3d.js";
 
 export const CORRIDOR_HALF = 140; // z ∈ [-CORRIDOR_HALF, +CORRIDOR_HALF]
 export const PLATFORM_DEPTH = 120; // obstacle depth (z extent) of a platform box
@@ -33,8 +34,16 @@ export function heightOf(y2d) {
  * Build the 3D simulation world for a level.
  * Returns { obstacles, terrainHeight, leukocytes, powerups, checkpoints, goal,
  *           spawn, bounds } — everything stepController3d/combat3d need.
+ *
+ * #285: campaign chapters (naczynia → serce → płuca) build from the explorable
+ * 3D world specs in worlds3d.js (real terrain heights, paths/forks, zones and
+ * gates). Levels without a spec — the boss arena and any flat board — keep the
+ * classic 2D adapter below.
  */
 export function buildWorld3d(level) {
+  const spec = level.arena ? null : getWorldSpec(level.id);
+  if (spec) return buildWorldFromSpec(spec);
+
   const worldW = level.worldW || 2400;
 
   // Platforms → box obstacles (y-up): top/bottom from the 2D rect, centred on z=0.
@@ -104,10 +113,18 @@ export function buildWorld3d(level) {
 }
 
 /**
- * Create the level's tumours as 3D enemies standing on the ground plane.
- * The 2D patrol range [minX, maxX] becomes a two-waypoint patrol on z = 0.
+ * Create the level's tumours as 3D enemies. With an explorable world (#285)
+ * they stand on the terrain at their spec positions with 3D patrol waypoints;
+ * otherwise the 2D patrol range [minX, maxX] becomes a two-waypoint patrol on
+ * z = 0 of the flat ground plane.
  */
-export function enemies3d(level) {
+export function enemies3d(level, world = null) {
+  if (world && world.enemySpawns) {
+    return world.enemySpawns.map((e) => {
+      const waypoints = Array.isArray(e.patrol) && e.patrol.length >= 2 ? e.patrol : null;
+      return createEnemy3d(e.type, e.x, world.terrainHeight(e.x, e.z), e.z, waypoints);
+    });
+  }
   return (level.enemies || []).map((e) => {
     const patrol = Array.isArray(e.patrol) && e.patrol.length >= 2 ? e.patrol : null;
     const waypoints = patrol

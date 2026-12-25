@@ -271,6 +271,7 @@ const arenaGround = (x, w) => ({ x, y: GROUND_Y, w, h: WORLD_H - GROUND_Y });
 
 export const BOSS_ARENA = {
   id: "płuca", // the lungs theme carries the finale (#265 worlds)
+  arena: true, // #285: the duel stays a flat floor — no explorable world spec
   name: "Płuca — Arena Cienia",
   worldW: 1800,
   spawn: { x: 160, y: GROUND_Y - 15 },

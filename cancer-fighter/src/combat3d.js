@@ -130,9 +130,11 @@ export function createEnemy3d(type, x, groundY, z, waypoints = null) {
 //      it (stomp threat) backs away horizontally.
 //   3. PATROL — walk the waypoint list, cycling; no waypoints → hold position.
 // Movement is clamped to `bounds` ({minX, maxX, minZ, maxZ}) when given, so
-// enemies never leave the world. Sets `chasing` / `retreating` feedback flags
-// and updates `yaw` toward the movement direction. Pure state mutation, no DOM.
-export function stepEnemies3d(enemies, dt, player, bounds = null) {
+// enemies never leave the world. With `terrainHeight` (x, z) → y (#285 explorable
+// worlds) every tumour stays seated on the terrain instead of floating over the
+// hills. Sets `chasing` / `retreating` feedback flags and updates `yaw` toward
+// the movement direction. Pure state mutation, no DOM.
+export function stepEnemies3d(enemies, dt, player, bounds = null, terrainHeight = null) {
   for (const e of enemies) {
     if (!e.alive) continue;
     const def = ENEMY_DEFS[e.type];
@@ -178,6 +180,7 @@ export function stepEnemies3d(enemies, dt, player, bounds = null) {
       e.x = Math.min(bounds.maxX, Math.max(bounds.minX, e.x));
       e.z = Math.min(bounds.maxZ, Math.max(bounds.minZ, e.z));
     }
+    if (terrainHeight) e.y = terrainHeight(e.x, e.z) + e.hh; // seated on the terrain (#285)
     e.animTime += dt;
   }
 }

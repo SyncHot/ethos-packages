@@ -34,6 +34,7 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   PCFSoftShadowMap,
+  PlaneGeometry,
   Scene,
   SphereGeometry,
   TorusGeometry,
@@ -247,6 +248,10 @@ export function createRender3D(glCanvas) {
   function setLevel(level, enemies, opts = {}) {
     const platformDepth = Number(opts.depth) > 0 ? Number(opts.depth) : 26;
     const scene3d = !!opts.scene3d;
+    // #285: an explorable 3D world (worlds3d.js spec) drives the geometry —
+    // terrain mesh + obstacle boxes + entities seated on the terrain. Flat
+    // boards (boss arena, legacy levels) keep the platform-box path below.
+    const w3 = opts.world && opts.world.terrain ? opts.world : null;
     disposeGroup(levelGroup);
     levelGroup = new Group();
     worldW = level.worldW || 2400;
@@ -293,43 +298,98 @@ export function createRender3D(glCanvas) {
     prevPowerups = new Set();
 
     // Platforms — solid boxes with depth; they cast and receive shadows.
+    // #285: explorable worlds render their terrain mesh + obstacle boxes here
+    // instead (the obstacle boxes keep the #294 render==collision invariant:
+    // getPlatformGeometry() tops still equal world3d.obstacles maxY).
     platformMeshes = [];
-    for (const p of level.platforms) {
-      const mesh = new Mesh(new BoxGeometry(p.w, p.h, platformDepth), platformMat);
-      mesh.position.set(p.x + p.w / 2, levelY(p.y, scene3d, p.h), 0);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      levelGroup.add(mesh);
-      platformMeshes.push(mesh);
+    if (w3) {
+      const t = w3.terrain;
+      const segX = Math.min(160, Math.max(24, Math.round(t.worldW / 24)));
+      const segZ = Math.min(48, Math.max(8, Math.round(t.worldD / 24)));
+      const terrainGeo = new PlaneGeometry(t.worldW, t.worldD, segX, segZ);
+      terrainGeo.rotateX(-Math.PI / 2);
+      const pos = terrainGeo.attributes.position;
+      for (let i = 0; i < pos.count; i += 1) {
+        pos.setY(i, t.height(pos.getX(i) + t.worldW / 2, pos.getZ(i)));
+      }
+      terrainGeo.computeVertexNormals();
+      const terrainMesh = new Mesh(terrainGeo, platformMat);
+      terrainMesh.position.set(t.worldW / 2, 0, 0);
+      terrainMesh.receiveShadow = true;
+      levelGroup.add(terrainMesh);
+      for (const o of w3.obstacles) {
+        const mesh = new Mesh(
+          new BoxGeometry(o.maxX - o.minX, o.maxY - o.minY, o.maxZ - o.minZ),
+          platformMat
+        );
+        mesh.position.set((o.minX + o.maxX) / 2, (o.minY + o.maxY) / 2, (o.minZ + o.maxZ) / 2);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        levelGroup.add(mesh);
+        platformMeshes.push(mesh);
+      }
+    } else {
+      for (const p of level.platforms) {
+        const mesh = new Mesh(new BoxGeometry(p.w, p.h, platformDepth), platformMat);
+        mesh.position.set(p.x + p.w / 2, levelY(p.y, scene3d, p.h), 0);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        levelGroup.add(mesh);
+        platformMeshes.push(mesh);
+      }
     }
 
-    // Leukocytes — white spheres that bob like in the 2D renderer.
+    // Leukocytes — white spheres that bob like in the 2D renderer. Explorable
+    // worlds (#285) seat them on the terrain at their world positions.
     const leukocyteGeo = new SphereGeometry(11, 20, 16);
-    for (const l of level.leukocytes) {
+    const leukSrc = w3
+      ? w3.leukocytes
+      : level.leukocytes.map((l) => ({ x: l.x, y: levelY(l.y, scene3d), z: 6 }));
+    for (const l of leukSrc) {
       const mesh = new Mesh(leukocyteGeo, leukocyteMat);
-      const y = levelY(l.y, scene3d);
-      mesh.position.set(l.x, y, 6);
-      mesh.userData.baseY = y;
+      mesh.position.set(l.x, l.y, l.z);
+      mesh.userData.baseY = l.y;
       levelGroup.add(mesh);
       leukocyteMeshes.push(mesh);
     }
 
     // Checkpoints — pole + flag; the flag turns gold once activated.
-    for (const c of level.checkpoints) {
-      const pole = new Mesh(new CylinderGeometry(3, 3, c.h, 10), poleMat);
-      pole.position.set(c.x + c.w / 2, levelY(c.y, scene3d, c.h), 4);
-      pole.castShadow = true;
-      levelGroup.add(pole);
-      const flag = new Mesh(new ConeGeometry(13, 22, 4), flagIdleMat);
-      flag.rotation.z = -Math.PI / 2;
-      flag.position.set(c.x + c.w / 2 + 14, levelY(c.y + 8, scene3d), 4);
-      levelGroup.add(flag);
-      checkpointFlags.push(flag);
+    if (w3) {
+      for (const c of w3.checkpoints) {
+        const pole = new Mesh(new CylinderGeometry(3, 3, 90, 10), poleMat);
+        pole.position.set(c.x, c.y + 45, c.z);
+        pole.castShadow = true;
+        levelGroup.add(pole);
+        const flag = new Mesh(new ConeGeometry(13, 22, 4), flagIdleMat);
+        flag.rotation.z = -Math.PI / 2;
+        flag.position.set(c.x + 14, c.y + 78, c.z);
+        levelGroup.add(flag);
+        checkpointFlags.push(flag);
+      }
+    } else {
+      for (const c of level.checkpoints) {
+        const pole = new Mesh(new CylinderGeometry(3, 3, c.h, 10), poleMat);
+        pole.position.set(c.x + c.w / 2, levelY(c.y, scene3d, c.h), 4);
+        pole.castShadow = true;
+        levelGroup.add(pole);
+        const flag = new Mesh(new ConeGeometry(13, 22, 4), flagIdleMat);
+        flag.rotation.z = -Math.PI / 2;
+        flag.position.set(c.x + c.w / 2 + 14, levelY(c.y + 8, scene3d), 4);
+        levelGroup.add(flag);
+        checkpointFlags.push(flag);
+      }
     }
 
-    // Goal — pulsing golden torus at the level exit. The boss arena has no goal
-    // (level.goal === null): its fight ends with the boss HP bar (#269).
-    if (level.goal) {
+    // Goal — pulsing golden torus at the level exit (the chapter's exit gate).
+    // The boss arena has no goal (level.goal === null): its fight ends with the
+    // boss HP bar (#269).
+    if (w3) {
+      if (w3.goal) {
+        goalMesh = new Mesh(new TorusGeometry(34, 7, 12, 40), goalMat);
+        goalMesh.position.set(w3.goal.x, w3.goal.y, w3.goal.z);
+        levelGroup.add(goalMesh);
+      }
+    } else if (level.goal) {
       goalMesh = new Mesh(new TorusGeometry(34, 7, 12, 40), goalMat);
       goalMesh.position.set(
         level.goal.x + level.goal.w / 2,
@@ -340,12 +400,13 @@ export function createRender3D(glCanvas) {
     }
 
     // Power-ups — distinct glowing solids per type (#266); the renderer owns the
-    // float bob, each model owns its spin/pulse.
-    for (const p of level.powerups || []) {
+    // float bob, each model owns its spin/pulse. Explorable worlds carry their
+    // typed power-up list on the world (#285).
+    const puSrc = w3 ? w3.powerups : (level.powerups || []).map((p) => ({ ...p, y: levelY(p.y, scene3d), z: 6 }));
+    for (const p of puSrc) {
       const model = createPowerupModel(p.type);
-      const y = levelY(p.y, scene3d);
-      model.group.position.set(p.x, y, 6);
-      model.group.userData.baseY = y;
+      model.group.position.set(p.x, p.y, p.z);
+      model.group.userData.baseY = p.y;
       levelGroup.add(model.group);
       powerupModels.push(model);
       powerupPopAt.push(-1);

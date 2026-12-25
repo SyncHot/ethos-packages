@@ -67,6 +67,14 @@ test("rendered platform boxes match the simulation obstacles on every level (#29
   for (let i = 0; i < levelCount(); i++) {
     const level = getLevel(i);
     const world = buildWorld3d(level);
+    if (world.terrain) {
+      // #285: explorable worlds render their terrain mesh + obstacle boxes —
+      // the renderer draws world.obstacles verbatim, so render==collision holds
+      // by construction; the seating/bounds invariants are pinned in
+      // tests/worlds3d.test.js. Skip the legacy platform pin here.
+      assert.ok(world.obstacles.length > 0, `level ${i}: terrain world has obstacles`);
+      continue;
+    }
     const platforms = level.platforms || [];
     assert.equal(platforms.length, world.obstacles.length, `level ${i}: obstacle count`);
     platforms.forEach((p, j) => {
