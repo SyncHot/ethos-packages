@@ -123,8 +123,8 @@ class BackupManagerReplicationStatusStaticTests(unittest.TestCase):
         self.assertIn("verify.status", self.readme)
 
     def test_manifest_bumped_with_changelog(self):
-        self.assertEqual(self.manifest["version"], "1.1.0")
-        self.assertIn("1.1.0: SSH snapshot replication (#241)", self.manifest["changelog"])
+        self.assertEqual(self.manifest["version"], "1.2.0")
+        self.assertIn("1.2.0: snapshot browser & single-file restore (#242)", self.manifest["changelog"])
         # the #243 changelog entry stays in the history
         self.assertIn("1.0.8: replication status & alerts (#243)", self.manifest["changelog"])
 

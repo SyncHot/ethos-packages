@@ -410,7 +410,10 @@ class FrontendWiringTest(unittest.TestCase):
         cls.js = APP_JS.read_text(encoding="utf-8")
 
     def test_uses_authenticated_package_proxy(self):
-        self.assertIn("/proxy/api/replication", self.js)
+        # #242 refactored sshApi into packageProxyApi(prefix, …) — the proxy
+        # prefix is now passed as an argument; both surfaces stay behind it.
+        self.assertIn("/proxy${prefix}", self.js)
+        self.assertIn("'/api/replication'", self.js)
         self.assertIn("sshApi('/targets'", self.js)
         self.assertIn("sshApi('/runs'", self.js)
 

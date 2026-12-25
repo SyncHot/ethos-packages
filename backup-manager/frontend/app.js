@@ -473,6 +473,8 @@ export async function render(container, ctx) {
         sshRuns: [],
         sshError: '',
         replicatePick: '',
+        // #242 — snapshot browser: files of one generation + single-file restore.
+        browse: { generation: '', path: '', payload: 'data', entries: [], total: 0, offset: 0, limit: 200, hasMore: false, loading: false, error: '' },
     };
 
     const style = document.createElement('style');
@@ -557,8 +559,8 @@ export async function render(container, ctx) {
     // the authenticated package endpoint (admin-only), same pattern as
     // ethos-replication. A core without the proxy answers 404 — the panels
     // then show a hint instead of breaking the whole window.
-    async function sshApi(path, options = {}) {
-        const response = await ctx.apiFetch(`/api/packages/${encodeURIComponent(ctx.pkg?.id || 'backup-manager')}/proxy/api/replication${path}`, options);
+    async function packageProxyApi(prefix, path, options = {}) {
+        const response = await ctx.apiFetch(`/api/packages/${encodeURIComponent(ctx.pkg?.id || 'backup-manager')}/proxy${prefix}${path}`, options);
         let body = null;
         try { body = await response.json(); } catch { body = null; }
         if (!response.ok) {
@@ -569,6 +571,11 @@ export async function render(container, ctx) {
         }
         return body;
     }
+
+    const sshApi = (path, options) => packageProxyApi('/api/replication', path, options);
+    // #242 — snapshot browser & single-file restore (same loopback service,
+    // /api/snapshots routes).
+    const snapshotApi = (path, options) => packageProxyApi('/api/snapshots', path, options);
 
     async function loadSshReplication() {
         try {
@@ -1164,6 +1171,7 @@ export async function render(container, ctx) {
                 <td class="actions"><div class="bm-row" style="justify-content:flex-end">
                     <button class="bm-btn small" type="button" data-action="verify" data-id="${esc(state.restoreScheduleId)}" data-gen="${esc(generation.generation)}">Verify</button>
                     <button class="bm-btn small" type="button" data-action="replicate-pick" data-gen="${esc(generation.generation)}" data-testid="bm-replicate-${esc(generation.generation)}">Replicate…</button>
+                    <button class="bm-btn small" type="button" data-action="browse-gen" data-gen="${esc(generation.generation)}" data-testid="bm-browse-${esc(generation.generation)}">Browse…</button>
                     <button class="bm-btn small" type="button" data-action="restore-pick" data-gen="${esc(generation.generation)}">Restore…</button>
                     <button class="bm-btn small" type="button" data-action="open-folder" data-path="${esc(state.genTarget)}">Open</button>
                 </div></td>
@@ -1203,6 +1211,9 @@ export async function render(container, ctx) {
             </div>
         </section>` : '';
 
+        // #242 — snapshot browser panel (read-only tree + single-file restore).
+        const browsePanel = renderSnapshotBrowser();
+
         $('#bm-view').innerHTML = `
             <section class="bm-panel">
                 <div class="bm-toolbar">
@@ -1219,6 +1230,7 @@ export async function render(container, ctx) {
                     <tbody>${rows}</tbody></table></div>`
                     : '<div class="bm-empty"><strong>No generations yet</strong>Run the backup once, then it appears here.</div>'}
             </section>
+            ${browsePanel}
             ${restorePanel}
             ${replicatePanel}`;
         if (state.restoreScheduleId && state.genLoadedFor !== state.restoreScheduleId) {
@@ -1232,6 +1244,7 @@ export async function render(container, ctx) {
         state.restoreScheduleId = scheduleId;
         state.genLoadedFor = scheduleId;
         state.restore.generation = '';
+        state.browse.generation = '';
         try {
             const data = await api(`/schedules/${encodeURIComponent(scheduleId)}/generations`);
             state.generations = data.generations || [];
@@ -1243,6 +1256,120 @@ export async function render(container, ctx) {
             notify(loadErrorText(error), 'error');
         }
         renderView();
+    }
+
+    // ── snapshot browser (#242) — files of one generation, single-file restore ──
+    async function loadSnapshotFiles(generation, path = '', offset = 0) {
+        if (!generation) return;
+        state.browse.generation = generation;
+        state.browse.path = path;
+        state.browse.offset = offset;
+        state.browse.loading = true;
+        state.browse.error = '';
+        renderView();
+        try {
+            const params = new URLSearchParams({
+                target: state.genTarget,
+                generation,
+                offset: String(offset),
+                limit: String(state.browse.limit || 200),
+            });
+            if (path) params.set('path', path);
+            const data = await snapshotApi(`/files?${params.toString()}`);
+            state.browse.entries = data.entries || [];
+            state.browse.total = Number(data.total) || 0;
+            state.browse.payload = data.payload || 'data';
+            state.browse.path = data.path || '';
+            state.browse.hasMore = Boolean(data.has_more);
+        } catch (error) {
+            state.browse.entries = [];
+            state.browse.total = 0;
+            state.browse.hasMore = false;
+            state.browse.error = error?.status === 404
+                ? 'The snapshot service is not available — update EthOS and reinstall Backup Manager.'
+                : (error?.message || String(error));
+        }
+        state.browse.loading = false;
+        renderView();
+    }
+
+    function renderSnapshotBrowser() {
+        const browse = state.browse;
+        if (!browse.generation) return '';
+        const schedule = state.schedules.find((item) => item.id === state.restoreScheduleId);
+        // Single-file restore maps onto the live backup source, which only
+        // folder backups have (docker/packages payloads restore differently).
+        const type = String(schedule?.type || 'folder').toLowerCase();
+        const canRestore = ['folder', 'rsync', 'sync'].includes(type);
+        const payloadLabel = browse.payload === 'projects' ? 'projects' : 'data';
+
+        let crumbs = `<button class="bm-btn small" type="button" data-action="browse-nav" data-path="">${esc(payloadLabel)}</button>`;
+        let acc = '';
+        for (const segment of (browse.path ? browse.path.split('/') : [])) {
+            acc = acc ? `${acc}/${segment}` : segment;
+            crumbs += ` <span class="bm-muted">/</span> <button class="bm-btn small" type="button" data-action="browse-nav" data-path="${esc(acc)}">${esc(segment)}</button>`;
+        }
+
+        const rows = browse.entries.map((entry) => `<tr>
+            <td>${entry.is_dir ? '📁' : (entry.is_symlink ? '🔗' : '📄')} ${esc(entry.name)}${entry.is_symlink ? ' <span class="bm-tag is-warn">symlink</span>' : ''}</td>
+            <td class="num">${entry.is_dir ? '—' : fmtBytes(entry.size)}</td>
+            <td>${esc(fmtTime(entry.mtime))}</td>
+            <td class="actions"><div class="bm-row" style="justify-content:flex-end">
+                ${!entry.is_dir && !entry.is_symlink && canRestore
+                    ? `<button class="bm-btn small" type="button" data-action="restore-file" data-path="${esc(entry.path)}" data-testid="bm-restore-file-${esc(entry.name)}">Restore</button>`
+                    : ''}
+            </div></td>
+        </tr>`).join('');
+
+        const from = browse.entries.length ? browse.offset + 1 : 0;
+        const to = browse.offset + browse.entries.length;
+        return `<section class="bm-panel" data-testid="bm-snapshot-browser">
+            <div class="bm-toolbar">
+                <div><h2>Files in generation ${esc(browse.generation)}</h2>
+                    <p class="bm-muted">Read-only tree. ${canRestore
+                        ? 'Restore copies one file back to its current path; other generations are never touched.'
+                        : 'Single-file restore is available for folder backups only.'}</p></div>
+                <div class="bm-row"><button class="bm-btn" type="button" data-action="browse-close">Close</button></div>
+            </div>
+            <p class="bm-muted" style="margin:6px 0">${crumbs}</p>
+            ${browse.loading ? '<div class="bm-empty">Loading…</div>'
+                : browse.error ? `<div class="bm-empty"><strong>Could not list the generation</strong>${esc(browse.error)}</div>`
+                : browse.entries.length ? `<div class="bm-scroll"><table class="bm-table">
+                    <thead><tr><th>Name</th><th>Size</th><th>Modified</th><th></th></tr></thead>
+                    <tbody>${rows}</tbody></table></div>`
+                : '<div class="bm-empty"><strong>Empty folder</strong></div>'}
+            <div class="bm-row" style="margin-top:8px;justify-content:space-between">
+                <span class="bm-muted">Showing ${from}–${to} of ${browse.total}</span>
+                <div class="bm-row">
+                    <button class="bm-btn small" type="button" data-action="browse-page" data-offset="${Math.max(0, browse.offset - (browse.limit || 200))}" ${browse.offset > 0 ? '' : 'disabled'}>Previous</button>
+                    <button class="bm-btn small" type="button" data-action="browse-page" data-offset="${browse.offset + (browse.limit || 200)}" ${browse.hasMore ? '' : 'disabled'}>Next</button>
+                </div>
+            </div>
+        </section>`;
+    }
+
+    async function restoreSnapshotFileAction(button) {
+        const generation = state.browse.generation;
+        const rel = button.dataset.path || '';
+        if (!generation || !rel) return;
+        const schedule = state.schedules.find((item) => item.id === state.restoreScheduleId);
+        const sourceRoot = String(schedule?.source || '').replace(/\/+$/, '');
+        const dest = sourceRoot ? `${sourceRoot}/${rel}` : rel;
+        const ok = await confirmDialog('Restore this file?',
+            `Restore “${rel}” from generation ${generation} to ${dest}? An existing file at that path will be overwritten. Other generations are not touched.`,
+            'Restore');
+        if (!ok) return;
+        try {
+            const result = await snapshotApi('/restore-file', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target: state.genTarget, generation, path: rel, source_root: schedule?.source || '' }),
+            });
+            notify(`Restored to ${result.target}`, 'success');
+            await loadSnapshotFiles(generation, state.browse.path, state.browse.offset);
+        } catch (error) {
+            notify(error?.message || String(error), 'error');
+        }
     }
 
     // ── activity ───────────────────────────────────────────────────────────
@@ -1692,6 +1819,25 @@ export async function render(container, ctx) {
                 return;
             }
             if (action === 'open-folder') { openFolder(button.dataset.path || state.genTarget); return; }
+            // #242 — snapshot browser & single-file restore.
+            if (action === 'browse-gen') {
+                await loadSnapshotFiles(button.dataset.gen);
+                return;
+            }
+            if (action === 'browse-nav') {
+                await loadSnapshotFiles(state.browse.generation, button.dataset.path || '', 0);
+                return;
+            }
+            if (action === 'browse-page') {
+                await loadSnapshotFiles(state.browse.generation, state.browse.path, Number(button.dataset.offset) || 0);
+                return;
+            }
+            if (action === 'browse-close') {
+                state.browse.generation = '';
+                renderView();
+                return;
+            }
+            if (action === 'restore-file') { await restoreSnapshotFileAction(button); return; }
             // #241 — SSH snapshot replication.
             if (action === 'refresh-ssh') { await loadSshReplication(); renderView(); return; }
             if (action === 'ssh-save-target') {

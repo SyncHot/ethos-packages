@@ -48,6 +48,17 @@ EthOS Package Center app.
   mode `0600` under the package data directory, never returned by the API and
   never passed on a command line. Password auth is not supported (key-only,
   `BatchMode=yes`).
+- **Snapshot browser & single-file restore** — the DSM *File Station snapshot
+  browser* step: in the *Restore* view press *Browse…* on any generation to
+  walk its file tree read-only (folders first, size and modified time per row,
+  paginated for large directories) and press *Restore* on a single file to copy
+  it back to its current path — with a confirmation showing the exact target
+  path. The restore is an atomic copy (never a hardlink, mode and mtimes
+  preserved), so editing the restored file can never touch the snapshot, and no
+  other generation is ever modified. Available for folder backups; docker and
+  package payloads keep using the full restore wizard. Endpoints: `GET
+  /api/snapshots/files` and `POST /api/snapshots/restore-file` on the same
+  loopback service (reached through the authenticated package proxy).
 
 ### Status JSON for monitors
 
@@ -115,8 +126,10 @@ the package to get the UI back.
 `render(container, ctx)`. It uses `ctx.apiFetch`, `ctx.pickFolder`,
 `ctx.modal`, `ctx.progress` and `ctx.escape`; there are no relative imports
 because EthOS loads the module from a blob URL.
-`server/main.py` is the SSH replication service (stdlib only, `runtime: venv`,
-loopback port 8109): targets + on-demand generation replication with sha256
-verification. It is reached through `/api/packages/backup-manager/proxy/api/
-replication/...` and tested offline (rsync/ssh mocked) with
-`python3 -m unittest tests.test_backup_manager_replication -v`.
+`server/main.py` is the SSH replication + snapshot browser service (stdlib only,
+`runtime: venv`, loopback port 8109): targets + on-demand generation replication
+with sha256 verification, plus the read-only generation file browser and
+single-file restore (`/api/snapshots/files`, `/api/snapshots/restore-file`). It
+is reached through `/api/packages/backup-manager/proxy/api/...` and tested
+offline (rsync/ssh mocked) with
+`python3 -m unittest tests.test_backup_manager_replication tests.test_backup_manager_browse -v`.

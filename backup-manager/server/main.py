@@ -18,6 +18,14 @@ Endpoints (all under /api/replication)
     POST   /runs                       start replication {target_id, source, generation} → 202
     GET    /runs                       run history, newest first (bounded)
 
+Endpoints (snapshot browser, ethos-packages#242 — under /api/snapshots)
+    GET    /files?target=&generation=&path=&offset=&limit=
+                                       read-only file tree of one generation
+                                       (paginated; size + mtime per entry)
+    POST   /restore-file               {target, generation, path, source_root}
+                                       copy one file back to the live backup
+                                       source (atomic replace, folder backups)
+
 Security model (mirrors ethos-replication#250)
   • the SSH private key is accepted once (create/update), written to
     ``<data>/keys/<target>.pem`` with mode 0600 and never returned by any
@@ -53,10 +61,12 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import threading
 import time
 import uuid
+from urllib.parse import parse_qs, urlsplit
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -215,6 +225,196 @@ def validate_source(source: object, generation: str) -> str:
     if not os.path.isdir(real):
         raise ValidationError("source generation folder does not exist")
     return real
+
+
+# ── Snapshot browser & single-file restore (#242) ────────────────────────────
+#
+# The core backup API restores whole generations only. These endpoints add the
+# DSM *File Station snapshot browser* step inside the package: list the files
+# of one dated generation (read-only, paginated) and copy a single file back
+# to the live backup source. The core layout is fixed: folder backups mirror
+# ``schedule["source"]`` into ``<target>/snapshots/<generation>/data/`` (see
+# ethos-nas backend/services/backup_engine._snapshot_folder), so restoring one
+# file is an atomic copy of ``data/<rel>`` → ``<source_root>/<rel>``. Only the
+# generation is ever read; no other generation and no snapshot metadata is
+# touched.
+
+SNAPSHOT_FILES_LIMIT_DEFAULT = 200
+SNAPSHOT_FILES_LIMIT_MAX = 1000
+
+
+def validate_data_root(root: object) -> str:
+    """An existing absolute folder outside the protected system roots.
+
+    Used for both the backup target (holds ``snapshots/``) and the live backup
+    source a file is restored into. The admin-only package proxy supplies the
+    paths from the authenticated core backup API; ``..`` and system roots are
+    rejected so the endpoints never become an arbitrary-path read/write tool.
+    """
+    raw = str(root or "").strip()
+    if not raw:
+        raise ValidationError("path is required")
+    if len(raw) > 400 or "\n" in raw or "\r" in raw:
+        raise ValidationError("path is invalid")
+    if not raw.startswith("/"):
+        raise ValidationError("path must be absolute")
+    if ".." in raw.split("/"):
+        raise ValidationError("path must not contain '..'")
+    real = os.path.realpath(raw)
+    if real == "/" or any(real == root or real.startswith(root + os.sep) for root in PROTECTED_ROOTS):
+        raise ValidationError("path may not be a system folder")
+    if not os.path.isdir(real):
+        raise ValidationError("folder does not exist")
+    return real
+
+
+def generation_dir(target: object, generation: object) -> str:
+    """``<backup target>/snapshots/<generation>`` — must exist."""
+    root = validate_data_root(target)
+    name = validate_generation(generation)
+    gen_dir = os.path.realpath(os.path.join(root, "snapshots", name))
+    if not os.path.isdir(gen_dir):
+        raise ValidationError("generation folder does not exist")
+    return gen_dir
+
+
+def payload_dir(gen_dir: str) -> tuple[str, str]:
+    """The file payload of a generation: ``data`` (folder backups) or ``projects``."""
+    for name in ("data", "projects"):
+        candidate = os.path.join(gen_dir, name)
+        if os.path.isdir(candidate):
+            return candidate, name
+    raise ValidationError("generation has no file payload")
+
+
+def _resolve_payload_path(payload_dir: str, rel: object) -> str:
+    """A relative path inside the payload, contained by realpath (no traversal)."""
+    raw = str(rel or "").strip()
+    if not raw or raw.startswith("/") or "\\" in raw:
+        raise ValidationError("file path must be relative to the generation")
+    if len(raw) > 1000 or any(seg in ("", ".", "..") for seg in raw.split("/")):
+        raise ValidationError("file path is invalid")
+    base = os.path.realpath(payload_dir)
+    real = os.path.realpath(os.path.join(base, raw))
+    if real != base and not real.startswith(base + os.sep):
+        raise ValidationError("file path escapes the generation")
+    return real
+
+
+def _entry_dict(entry: os.DirEntry, payload_dir: str) -> dict:
+    info = entry.stat(follow_symlinks=False)
+    rel = os.path.relpath(entry.path, payload_dir).replace(os.sep, "/")
+    return {
+        "name": entry.name,
+        "path": rel,
+        "size": info.st_size,
+        "mtime": datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat(timespec="seconds"),
+        "is_dir": entry.is_dir(follow_symlinks=False),
+        "is_symlink": entry.is_symlink(),
+    }
+
+
+def list_generation_files(target: object, generation: object, rel_path: object = "",
+                          offset: object = 0, limit: object = None) -> dict:
+    """One paginated directory of a generation's file tree (read-only)."""
+    gen_dir = generation_dir(target, generation)
+    payload, kind = payload_dir(gen_dir)
+    raw_rel = str(rel_path or "").strip()
+    if raw_rel:
+        current = _resolve_payload_path(payload, raw_rel)
+    else:
+        current = os.path.realpath(payload)
+    if not os.path.isdir(current):
+        raise ValidationError("not a folder inside the generation")
+    try:
+        offset_int = int(str(offset if offset not in (None, "") else 0))
+    except (TypeError, ValueError):
+        raise ValidationError("offset must be a number") from None
+    if offset_int < 0:
+        raise ValidationError("offset must be >= 0")
+    try:
+        limit_int = SNAPSHOT_FILES_LIMIT_DEFAULT if limit in (None, "") else int(str(limit))
+    except (TypeError, ValueError):
+        raise ValidationError("limit must be a number") from None
+    limit_int = max(1, min(limit_int, SNAPSHOT_FILES_LIMIT_MAX))
+
+    entries: list[dict] = []
+    with os.scandir(current) as scan:
+        for entry in scan:
+            try:
+                entries.append(_entry_dict(entry, payload))
+            except OSError:
+                logger.warning("Could not stat %s inside generation %s", entry.path, gen_dir,
+                               exc_info=True)
+    entries.sort(key=lambda item: (not item["is_dir"], item["name"].lower()))
+    total = len(entries)
+    page = entries[offset_int:offset_int + limit_int]
+    rel_current = os.path.relpath(current, os.path.realpath(payload))
+    return {
+        "generation": validate_generation(generation),
+        "payload": kind,
+        "path": "" if rel_current == "." else rel_current.replace(os.sep, "/"),
+        "entries": page,
+        "total": total,
+        "offset": offset_int,
+        "limit": limit_int,
+        "has_more": offset_int + len(page) < total,
+    }
+
+
+def restore_snapshot_file(target: object, generation: object, rel_path: object,
+                          source_root: object) -> dict:
+    """Copy one file from a generation back to the live backup source.
+
+    Atomic (temp file + ``os.replace``), mode and mtimes preserved via
+    ``copystat`` — a real copy, never a hardlink, so editing the restored file
+    cannot touch the snapshot. Only folder backups (``data/`` payload) are
+    supported; symlinks and directories are rejected. The generation is only
+    ever read.
+    """
+    gen_dir = generation_dir(target, generation)
+    payload, kind = payload_dir(gen_dir)
+    if kind != "data":
+        raise ValidationError("single-file restore is only supported for folder backups")
+    src = _resolve_payload_path(payload, rel_path)
+    try:
+        info = os.lstat(src)
+    except OSError:
+        raise ValidationError("file not found in the generation") from None
+    if stat.S_ISLNK(info.st_mode):
+        raise ValidationError("symlinks are not restored")
+    if not stat.S_ISREG(info.st_mode):
+        raise ValidationError("only regular files can be restored")
+
+    dest_root = validate_data_root(source_root)
+    rel = os.path.relpath(src, payload)
+    dest = os.path.join(dest_root, rel)
+    parent_real = os.path.realpath(os.path.dirname(dest))
+    if not (parent_real == dest_root or parent_real.startswith(dest_root + os.sep)):
+        raise ValidationError("destination escapes the backup source folder")
+
+    try:
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+    except OSError:
+        raise ValidationError("could not create the destination folder") from None
+    tmp = f"{dest}.ethos-restore-{os.getpid()}-{uuid.uuid4().hex[:8]}"
+    try:
+        shutil.copyfile(src, tmp)
+        shutil.copystat(src, tmp)
+        os.replace(tmp, dest)
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.unlink(tmp)
+            except OSError:
+                logger.warning("Could not remove temporary restore file %s", tmp, exc_info=True)
+    return {
+        "status": "restored",
+        "generation": validate_generation(generation),
+        "path": rel.replace(os.sep, "/"),
+        "target": dest,
+        "bytes": info.st_size,
+    }
 
 
 # ── Store ────────────────────────────────────────────────────────────────────
@@ -673,6 +873,8 @@ def delete_target(target_id: str, user: str = "") -> None:
 _TARGETS_RE = re.compile(r"^/api/replication/targets/?$")
 _TARGET_RE = re.compile(r"^/api/replication/targets/([A-Za-z0-9_-]+)/?$")
 _RUNS_RE = re.compile(r"^/api/replication/runs/?$")
+_SNAPSHOT_FILES_RE = re.compile(r"^/api/snapshots/files/?$")
+_SNAPSHOT_RESTORE_RE = re.compile(r"^/api/snapshots/restore-file/?$")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -733,6 +935,19 @@ class Handler(BaseHTTPRequestHandler):
                     store = _load_store()
                 self._send_json(200, {"runs": list(store.get("runs") or [])[:MAX_RUNS]})
                 return
+            if _SNAPSHOT_FILES_RE.match(path):
+                query = parse_qs(urlsplit(self.path).query)
+
+                def _first(key: str) -> str:
+                    values = query.get(key) or [""]
+                    return str(values[0])
+
+                result = list_generation_files(
+                    _first("target"), _first("generation"), _first("path"),
+                    _first("offset") or 0, _first("limit") or None,
+                )
+                self._send_json(200, result)
+                return
             self._send_json(404, {"error": "not found"})
         except ValidationError as exc:
             self._send_json(400, {"error": str(exc)})
@@ -763,6 +978,16 @@ class Handler(BaseHTTPRequestHandler):
                     self._send_json(409, {"error": str(exc)})
                     return
                 self._send_json(202, {"status": "started", "run_id": run_id})
+                return
+            if _SNAPSHOT_RESTORE_RE.match(path):
+                payload = self._read_json()
+                result = restore_snapshot_file(
+                    payload.get("target"), payload.get("generation"),
+                    payload.get("path"), payload.get("source_root"),
+                )
+                logger.info("%s restored %s from generation %s", self._user or "unknown",
+                            result["path"], result["generation"])
+                self._send_json(200, result)
                 return
             self._send_json(404, {"error": "not found"})
         except ValidationError as exc:
