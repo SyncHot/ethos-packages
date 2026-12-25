@@ -1275,7 +1275,11 @@ class VideoStation {
     rememberSearch(q) {
         if (!q) return;
         const list = [q, ...this.recentSearches().filter((x) => x !== q)].slice(0, 8);
-        localStorage.setItem('vd-recent-searches', JSON.stringify(list));
+        // Guard the write: Safari private mode / quota-exceeded storage throws
+        // a DOMException; it must not escape into the onInput timer callback
+        // and break renderView() (#209).
+        try { localStorage.setItem('vd-recent-searches', JSON.stringify(list)); }
+        catch { /* storage unavailable — search history stays in-memory only */ }
     }
 
     // ── Detail ───────────────────────────────────────────────────────────────
