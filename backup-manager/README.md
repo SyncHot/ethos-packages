@@ -18,6 +18,29 @@ EthOS Package Center app.
 - **Offsite** — optional `rclone` mirror of the newest generation with a
   30-day versioned history on the remote.
 
+## Scope — what is not backed up
+
+Backup Manager snapshots only the folders you add as backup destinations plus
+any Docker Compose projects it discovers there (config, named volumes, images).
+Two important EthOS areas are **not** in that default scope:
+
+- **Package data directories.** Every package that declares `data` gets its own
+  state folder under `<DATA_DIR>/packages/data/<package-id>` — for example
+  sticky-notes boards, kanban boards, the books library or the photos-ml cache.
+  These live in EthOS core state, not in a user folder, so they are never picked
+  up automatically.
+- **EthOS core state.** `<DATA_DIR>` (the `ETHOS_DATA_DIR` of the `ethos-nas`
+  service) holds users/JWT settings, sharing grants, notifications, logs and the
+  package registry. A restore from a Backup Manager generation will not bring
+  this state back.
+
+To include them, add each path explicitly as a backup folder in the app's folder
+picker (e.g. `<DATA_DIR>/packages/data` for all package data, or a single
+package folder, and `<DATA_DIR>` itself for core state). Note that `<DATA_DIR>`
+is never user-facing in the Files app — use the picker/admin path access. Backing
+up core state while the service runs is not crash-consistent; stop `ethos-nas`
+(or accept a point-in-time snapshot) for a coherent restore.
+
 ## Requirements
 
 - EthOS NAS with Backup Manager API v2 (`GET /api/backup/meta`). The app shows
