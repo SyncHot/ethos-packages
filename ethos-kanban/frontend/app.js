@@ -50,6 +50,11 @@ function showPrompt(title, message, defaultValue, callback, options = {}) {
     const inputStyle = 'width:100%;box-sizing:border-box;padding:8px 10px;font-size:13px;border-radius:8px;'
         + 'border:1px solid var(--kb-border);background:var(--kb-surface-0);color:var(--kb-text-1);';
     const required = options.required !== false;
+    // Mirror the server-side length caps (board name 80, column title 60) so the
+    // UI cannot accept input the API would reject with a 400 (audit #151 F-2).
+    const maxLengthAttr = Number.isInteger(options.maxLength) && options.maxLength > 0
+        ? ` maxlength="${options.maxLength}"`
+        : '';
     return _ctx.modal.form({
         title,
         confirmLabel: 'OK',
@@ -57,7 +62,7 @@ function showPrompt(title, message, defaultValue, callback, options = {}) {
             <div class="kb-modal">
                 <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:var(--kb-text-3);">${escapeHtml(message)}</p>
                 <input name="value" type="text" data-testid="kanban-prompt-input"
-                       value="${escapeAttr(defaultValue || '')}" style="${inputStyle}">
+                       value="${escapeAttr(defaultValue || '')}" style="${inputStyle}"${maxLengthAttr}>
             </div>`,
         validate: (values) => {
             if (!required) return '';
@@ -383,7 +388,7 @@ function window_kanbanNewBoard() {
         } catch (e) {
             if (window.showToast) window.showToast(e.message, 'error');
         }
-    });
+    }, { maxLength: 80 });
 }
 
 async function window_kanbanDeleteBoard() {
@@ -415,7 +420,7 @@ function window_kanbanAddColumn() {
         } catch (e) {
             if (window.showToast) window.showToast(e.message, 'error');
         }
-    });
+    }, { maxLength: 60 });
 }
 
 function window_kanbanSetWipLimit(colId) {
@@ -457,7 +462,7 @@ function window_kanbanRenameColumn(colId) {
         } catch (e) {
             if (window.showToast) window.showToast(e.message, 'error');
         }
-    });
+    }, { maxLength: 60 });
 }
 
 async function window_kanbanDeleteColumn(colId) {
@@ -485,7 +490,7 @@ function window_kanbanShowComposer(colId) {
     if (host.style.display !== 'none') { host.innerHTML = ''; host.style.display = 'none'; return; }
 
     host.innerHTML = `
-        <textarea data-testid="kanban-composer-input-${escapeAttr(colId)}" placeholder="What needs to be done?" rows="2"
+        <textarea data-testid="kanban-composer-input-${escapeAttr(colId)}" placeholder="What needs to be done?" rows="2" maxlength="200"
                   style="width:100%;box-sizing:border-box;padding:8px;font-size:13px;border-radius:8px;border:1px solid var(--kb-border);background:var(--kb-surface-0);color:var(--kb-text-1);resize:none;"></textarea>
         <div style="display:flex;gap:6px;margin-top:6px;">
             <button class="kb-btn primary" data-testid="kanban-composer-save-${escapeAttr(colId)}" data-kanban-act="composer-save" data-kanban-arg="${escapeAttr(colId)}">Add card</button>
@@ -566,7 +571,7 @@ function _openCardModal(card) {
         confirmLabel: 'Save',
         bodyHtml: `
             <div class="kb-modal" style="display:flex;flex-direction:column;gap:12px;">
-                <input name="title" data-testid="kanban-modal-title" value="${escapeAttr(card.title)}"
+                <input name="title" data-testid="kanban-modal-title" value="${escapeAttr(card.title)}" maxlength="200"
                        placeholder="Card title" style="${inputStyle}">
                 <textarea name="description" data-testid="kanban-modal-desc" rows="4" placeholder="Description (optional)"
                           style="${inputStyle}resize:vertical;">${escapeHtml(card.description || '')}</textarea>

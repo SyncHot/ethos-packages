@@ -58,7 +58,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vmm/server/engine.py",
-      "sha256": "b4a68a49781bd54e75a03e7e6df64a5de6ab8c637366a39630f189dbe2536ce1",
+      "sha256": "18f5be18cf43995b8745394937a76fe294dcd6d30f3f874e09e9d3e19be05125",
       "path": "server/engine.py",
       "mode": 420
     },
