@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-cleaner",
   "name": "Disk Cleaner",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "Find what is eating your disk — folder sizes, biggest files, junk cleanup, EthOS caches and Docker leftovers — with recoverable deletes.",
   "icon": "🧹",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-cleaner/icon.svg",
@@ -19,12 +19,12 @@
     "mode": "native",
     "entry": "frontend/app.js"
   },
-  "changelog": "2.0.2: Overview shows an error callout with a Try again button after a failed load — a failing partitions/storage-usage/history request no longer silently renders empty data (#245). 2.0.1: window-width responsiveness (#176) — the compact shell layout now keys on the window width via a container query (@container dc-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 2.0.0: rebuilt on the shared EthOS shell with progress+cancel scans, a space map, trash-safe deletes, cache/Docker/journal cleanup and reclaim history. 1.0.1: light theme was white-on-white and is fixed; Browse… uses the EthOS folder picker; scans, deletes and journal vacuum report progress in the shared task panel; the Biggest files view parses again. 1.0.0: first release. The Disk Cleaner desktop app moves out of the core install; every delete still goes through EthOS's scoped file service.",
+  "changelog": "2.0.3: switching Folders↔Biggest files no longer orphans a running scan — a replacement scan cancels the previous job first (serialized starts), and completed results are cached per path/mode so toggling back restores instantly instead of rescanning (#246). 2.0.2: Overview shows an error callout with a Try again button after a failed load — a failing partitions/storage-usage/history request no longer silently renders empty data (#245). 2.0.1: window-width responsiveness (#176) — the compact shell layout now keys on the window width via a container query (@container dc-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 2.0.0: rebuilt on the shared EthOS shell with progress+cancel scans, a space map, trash-safe deletes, cache/Docker/journal cleanup and reclaim history. 1.0.1: light theme was white-on-white and is fixed; Browse… uses the EthOS folder picker; scans, deletes and journal vacuum report progress in the shared task panel; the Biggest files view parses again. 1.0.0: first release. The Disk Cleaner desktop app moves out of the core install; every delete still goes through EthOS's scoped file service.",
   "compose": null,
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-cleaner/frontend/app.js",
-      "sha256": "abb6cd2782bbe32a2b2bb0e91dd477f54d82dd3b2a3c291ff4b3e597d3dd8f33",
+      "sha256": "a29aacfa4e44d6aedc44a29468829b137e99a8b4ec1d982a7f394ca757c7bf25",
       "path": "frontend/app.js",
       "mode": 420
     },
