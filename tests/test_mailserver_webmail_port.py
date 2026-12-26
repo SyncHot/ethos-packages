@@ -33,7 +33,6 @@ CATALOG_PORTS = {
     8085,  # ethos-rss (remapped)
     8086,  # influxdb
     8089,  # ethos-books
-    8090,  # ethos-welcome
     8091,  # webbrowser
     8092,  # ethos-antivirus
     8093,  # domains

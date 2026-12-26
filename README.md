@@ -9,7 +9,6 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 |---|---|---|---|
 | `aurral` 🎵 | 1.2.0 | window 3092 | Self-hosted music discovery, downloads and playback — one container, no API keys. Runs the official Aurral container (ghcr.io/lklynet/aurral:3.5.2) w… |
 | `backup-manager` 🔄 | 1.2.3 | native | Versioned backups for folders and Docker Compose projects. Dated hardlink snapshots, GFS retention, quick/deep verify, a restore wizard, SSH snapshot… |
-| `cancer-fighter` 🎮 | 3.6.0 | native | Third-person 3D action-exploration: help Franek travel through three explorable organ worlds (naczynia, serce, płuca), collect leukocytes, defeat tum… |
 | `domains` 🌐 | 1.2.9 | native | Reverse proxy with free, automatically renewed HTTPS certificates. Point your own domains at this NAS and forward them to any host and port - another… |
 | `download-manager` ⬇️ | 1.5.0 | native | HTTP, magnet and debrid downloads with a priority queue, categories, a daily schedule, bandwidth limits and RSS rules — in a native EthOS window. |
 | `ethos-antivirus` 🛡️ | 2.1.19 | native | ClamAV antivirus with a native EthOS window: full, custom and scheduled scans, quarantine copies, scan logs and configurable scan options. Read-only… |
@@ -40,7 +39,6 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `ethos-velvet` 🍑 | 1.1.0 | native | A private library for your personal 18+ video collection. Pick folders on the NAS and get single-eye thumbnails for VR/180° side-by-side files, a fra… |
 | `ethos-video` 🎬 | 2.3.4 | native | Browse and watch the videos on your NAS: a cinema library with poster shelves, Continue Watching, Movies/Series, search and My List; HLS playback for… |
 | `ethos-vpn` 🛡️ | 1.0.5 | native | A WireGuard VPN endpoint on your NAS: add a peer, download its configuration and import it into the WireGuard app on your phone, and every byte trave… |
-| `ethos-welcome` 🌅 | 1.0.5 | window 8090 | A tiny static welcome page for your NAS, served by nginx on port 8090. |
 | `grafana` 📈 | 1.3.2 | window 3010 | Dashboards for the metrics that already live on the NAS: point Grafana at InfluxDB (or Prometheus, SQL and other sources) and build graphs, alerts an… |
 | `homeassistant` 🏠 | 1.0.6 | window 8123 | Open-source home automation hub: lights, switches, sensors, scenes and automations in one dashboard. Runs the official Home Assistant container (imag… |
 | `influxdb` 📊 | 1.0.2 | window 8086 | Store metrics, sensor readings and events from your NAS, Home Assistant and other devices in a time-series database that lives on the NAS. InfluxDB 2… |
@@ -49,7 +47,6 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `mail-server` ✉️ | 1.3.7 | native | Self-hosted mail for the NAS: docker-mailserver (Postfix/Dovecot SMTP + IMAPS) with Roundcube webmail, a setup wizard (domain, relay/presets, DNS, re… |
 | `plex` ▶️ | 1.0.6 | window 32400 | Plex for the NAS: films, series, music and photos with rich metadata, apps on every TV and phone, and hardware transcoding on the host GPU (Intel/AMD… |
 | `task-scheduler` ⏰ | 1.0.2 | native | Browse and manage EthOS scheduled cron jobs: schedule with human description, next run, last result, run-now, and per-job execution history with outp… |
-| `tic-tac-toe` ❌ | 2.1.1 | native | A tiny two-player tic-tac-toe game that opens directly in an EthOS window. No container, no port. |
 | `vmm` 🖥️ | 1.2.12 | native | Run Windows and Linux virtual machines on this NAS with hardware acceleration. Create a VM from an ISO or boot a ready-made system image such as the… |
 | `webbrowser` 🧭 | 1.4.3 | window 8091 | A real Chromium browser inside an EthOS window, installable as a home-screen PWA on a phone. Pages render on the NAS and stream to whatever device yo… |
 <!-- catalog:end -->
@@ -100,13 +97,10 @@ compat/<epoch>/     immutable legacy archives for old EthOS cores (generated)
 scripts/            repo tooling: compat_gen.py + vendored old-core validators
 tests/              repo-level tests (compat archive guarantees)
 docs/               maintainer documentation
-ethos-welcome/
+<package-id>/
 ├── manifest.json
 ├── icon.svg        Package Center icon (icon_url)
-├── docker-compose.yml
-└── site/
-    ├── index.html
-    └── style.css
+└── …               package content (site/, docker-compose.yml, src/, …)
 ```
 
 ## Package icons

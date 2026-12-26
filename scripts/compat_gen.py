@@ -150,8 +150,16 @@ def list_package_dirs(repo: Path, sha: str) -> list[str]:
 # downgrade + pinning
 # --------------------------------------------------------------------------
 
+# Packages retired from the catalog entirely (ethos-packages#303): they must
+# never appear in any epoch archive, even when an old source tree still has them.
+RETIRED_PACKAGE_IDS = frozenset({"cancer-fighter", "tic-tac-toe", "ethos-welcome"})
+
+
 def package_exclusion(manifest: dict, profile: dict, epoch: str) -> str | None:
     """Reason to exclude this package from the epoch archive, or None."""
+    pkg_id = manifest.get("id") or ""
+    if pkg_id in RETIRED_PACKAGE_IDS:
+        return f"retired package ({pkg_id} removed from the catalog — ethos-packages#303)"
     unknown_caps = sorted(
         set(manifest.get("capabilities") or []) - profile["known_capabilities"]
     )
