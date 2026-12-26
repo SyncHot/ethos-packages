@@ -237,6 +237,17 @@ function formatTime(value) {
     return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
 }
 
+function formatBytes(bytes) {
+    if (bytes == null || bytes === '') return '—';
+    const value = Number(bytes);
+    if (!Number.isFinite(value) || value < 0) return '—';
+    const k = 1024, sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let i = 0;
+    let n = value;
+    while (n >= k && i < sizes.length - 1) { n /= k; i++; }
+    return parseFloat(n.toFixed(1)) + ' ' + sizes[i];
+}
+
 function formatDuration(seconds) {
     const total = Number(seconds) || 0;
     if (total < 60) return `${total.toFixed(total < 10 ? 1 : 0)}s`;
@@ -987,7 +998,7 @@ export function render(container, ctx) {
             detected.textContent = formatTime(item.detected_at);
             const size = document.createElement('td');
             size.className = 'num';
-            size.textContent = item.stored ? `${Math.max(1, Math.round((item.size || 0) / 1024))} KB` : 'not stored';
+            size.textContent = item.stored ? formatBytes(item.size || 0) : 'not stored';
             const actions = document.createElement('td');
             actions.className = 'actions';
             const remove = document.createElement('button');
