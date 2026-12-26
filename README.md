@@ -7,7 +7,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 <!-- catalog:start -->
 | Package | Version | UI | What it is |
 |---|---|---|---|
-| `aurral` 🎵 | 1.1.0 | window 3092 | Self-hosted music discovery, downloads and playback — one container, no API keys. Runs the official Aurral container (ghcr.io/lklynet/aurral:2.10.0)… |
+| `aurral` 🎵 | 1.2.0 | window 3092 | Self-hosted music discovery, downloads and playback — one container, no API keys. Runs the official Aurral container (ghcr.io/lklynet/aurral:3.5.2) w… |
 | `backup-manager` 🔄 | 1.2.3 | native | Versioned backups for folders and Docker Compose projects. Dated hardlink snapshots, GFS retention, quick/deep verify, a restore wizard, SSH snapshot… |
 | `cancer-fighter` 🎮 | 3.6.0 | native | Third-person 3D action-exploration: help Franek travel through three explorable organ worlds (naczynia, serce, płuca), collect leukocytes, defeat tum… |
 | `domains` 🌐 | 1.2.9 | native | Reverse proxy with free, automatically renewed HTTPS certificates. Point your own domains at this NAS and forward them to any host and port - another… |

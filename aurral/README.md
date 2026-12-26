@@ -2,7 +2,7 @@
 
 Self-hosted music server for the NAS — discovery based on your listening history, automatic
 playlists/flows, downloads with a built-in fallback downloader, and playback in the browser or
-Subsonic apps. Runs the **official** Aurral container (`ghcr.io/lklynet/aurral:2.10.0`, MIT) in an
+Subsonic apps. Runs the **official** Aurral container (`ghcr.io/lklynet/aurral:3.5.2`, MIT) in an
 EthOS package; the web UI opens in a browser tab.
 
 ## What you get
@@ -30,11 +30,12 @@ EthOS package; the web UI opens in a browser tab.
 
 ## Notes and limits
 
-- **First run needs a reachable Lidarr on the pinned 2.10.0.** The 2.10.0 setup wizard has no skip
-  for the “Connect Lidarr” step, so without a Lidarr instance (URL + API key) you cannot reach the
-  main UI. Upstream made Lidarr optional in **2.11.0** (and removed Lidarr mode entirely later);
-  the package pin moves with the container update — change `image:` in `aurral/docker-compose.yml`
-  (see follow-up #302). Tracked in #301 / audit F-02.
+- **First run no longer needs Lidarr.** The 2.10.0 setup wizard hard-required a reachable Lidarr
+  (no skip on “Connect Lidarr”), so users without one could not reach the main UI. Upstream made
+  Lidarr optional in **2.11.0** (PR lklynet/aurral#925) and removed Lidarr mode entirely later;
+  this package pins **3.5.2**, where onboarding completes without it (#302 / audit F-02 of #301).
+  Note the 3.x line drops Last.fm support and Navidrome/Plex/Jellyfin playlist sync (it writes M3U
+  files under `_playlists/` instead) — neither affects the package compose/env.
 - **No host networking** (EthOS policy). Aurral is a web app, so nothing is lost; point the browser
   or Subsonic apps at `http://<nas>:3092`.
 - The port has **no EthOS login**: Aurral authenticates its own users (local, SSO/OIDC). Keep the
@@ -44,6 +45,9 @@ EthOS package; the web UI opens in a browser tab.
 
 ## Changelog
 
+- **1.2.0** — container bumped 2.10.0 → **3.5.2**: first-run onboarding completes without Lidarr
+  (optional since upstream 2.11.0; #302, audit F-02 of #301). 3.x drops Last.fm and external
+  playlist sync (M3U files instead); no compose/env changes required.
 - **1.1.0** — Web UI moved from host port 3001 to **3092**: 3001 collides with dev servers and was
   silently remapped on hosts where it is taken (#1). The container still listens on 3001 internally.
 - **1.0.0** — first release: official Aurral container 2.10.0, config folder that survives updates,
