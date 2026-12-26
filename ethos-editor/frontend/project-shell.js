@@ -279,6 +279,12 @@ async function _renderWelcome(content) {
                     </div>
                     <div class="ed-ssh-list" data-testid="ed-ssh-list"></div>
                 </div>
+                <div class="ed-ssh-forwards" data-testid="ed-ssh-forwards" hidden>
+                    <div class="ed-ssh-forwards-row">
+                        <button class="btn-ghost" data-testid="ed-ssh-forward-add" title="Add port forward">Add forward…</button>
+                    </div>
+                    <div class="ed-ssh-forwards-list" data-testid="ed-ssh-forwards-list"></div>
+                </div>
             </div>
         </div>`));
 
@@ -414,6 +420,9 @@ function _initSshPanel(content) {
     const dirInput = panel.querySelector('[data-testid="ed-ssh-dir"]');
     const browseBtn = panel.querySelector('[data-testid="ed-ssh-browse"]');
     const listEl = panel.querySelector('[data-testid="ed-ssh-list"]');
+    const forwardsBox = panel.querySelector('[data-testid="ed-ssh-forwards"]');
+    const forwardsAddBtn = panel.querySelector('[data-testid="ed-ssh-forward-add"]');
+    const forwardsList = panel.querySelector('[data-testid="ed-ssh-forwards-list"]');
 
     let hosts = [];
 
@@ -423,6 +432,81 @@ function _initSshPanel(content) {
         banner.hidden = false;
         banner.className = `ed-ssh-banner ${kind}`.trim();
         banner.textContent = text;
+    }
+
+    async function loadForwards() {
+        const host = selectedHost();
+        if (!host || !forwardsBox || !forwardsList) return;
+        forwardsBox.hidden = false;
+        forwardsList.replaceChildren(_el('div', 'ed-ssh-empty', 'Loading…'));
+        try {
+            const resp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/forwards`);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            const forwards = data.forwards || [];
+            forwardsList.replaceChildren();
+            if (!forwards.length) {
+                forwardsList.appendChild(_el('div', 'ed-ssh-empty', 'No forwards configured.'));
+                return;
+            }
+            let hasError = false;
+            for (const f of forwards) {
+                const row = _el('div', 'ed-ssh-forward-row');
+                row.dataset.testid = 'ed-ssh-forward-row';
+                if (f.status === 'error' || f.status === 'stale') {
+                    row.classList.add('ed-ssh-forward-error');
+                    hasError = true;
+                }
+                const label = _el('span', 'ed-ssh-forward-label', `${f.remote_port} → ${f.local_port}`);
+                row.appendChild(label);
+                const status = _el('span', 'ed-ssh-forward-status', f.status);
+                row.appendChild(status);
+                if (f.status !== 'running') {
+                    const startBtn = _el('button', 'btn-ghost', 'Start');
+                    startBtn.dataset.testid = 'ed-ssh-forward-start';
+                    startBtn.onclick = async () => {
+                        try {
+                            const r = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/forwards/${encodeURIComponent(f.id)}/start`, { method: 'POST' });
+                            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                            addNotification('Forward started', 'success');
+                        } catch (e) {
+                            addNotification(_sshErrorText(e), 'error');
+                        }
+                        await loadForwards();
+                    };
+                    row.appendChild(startBtn);
+                } else {
+                    const stopBtn = _el('button', 'btn-ghost', 'Stop');
+                    stopBtn.dataset.testid = 'ed-ssh-forward-stop';
+                    stopBtn.onclick = async () => {
+                        try {
+                            const r = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/forwards/${encodeURIComponent(f.id)}/stop`, { method: 'POST' });
+                            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                            addNotification('Forward stopped', 'success');
+                        } catch (e) {
+                            addNotification(_sshErrorText(e), 'error');
+                        }
+                        await loadForwards();
+                    };
+                    row.appendChild(stopBtn);
+                }
+                const copyBtn = _el('button', 'btn-ghost', 'Copy URL');
+                copyBtn.dataset.testid = 'ed-ssh-forward-copy';
+                copyBtn.onclick = async () => {
+                    try {
+                        await navigator.clipboard.writeText(`http://localhost:${f.local_port}`);
+                        addNotification('URL copied', 'success');
+                    } catch {}
+                };
+                row.appendChild(copyBtn);
+                forwardsList.appendChild(row);
+            }
+            if (hasError) {
+                setBanner('err', 'Some forwards are in error/stale state.');
+            }
+        } catch (e) {
+            forwardsList.replaceChildren(_el('div', 'ed-ssh-empty', _sshErrorText(e)));
+        }
     }
 
     async function loadHosts() {
@@ -453,10 +537,11 @@ function _initSshPanel(content) {
         removeBtn.disabled = !hosts.length;
         if (openTerminalBtn) openTerminalBtn.disabled = !hosts.length;
         projectsBox.hidden = true;
+        if (forwardsBox) forwardsBox.hidden = true;
     }
 
     // A different host invalidates the previous connection + project list.
-    select.onchange = () => { banner.hidden = true; projectsBox.hidden = true; };
+    select.onchange = () => { banner.hidden = true; projectsBox.hidden = true; if (forwardsBox) forwardsBox.hidden = true; };
 
     connectBtn.onclick = async () => {
         const host = selectedHost();
@@ -471,13 +556,56 @@ function _initSshPanel(content) {
             setBanner('ok', `Connected to ${host.name}${version}${data.banner ? ` (${data.banner})` : ''}.`);
             dirInput.placeholder = `/home/${host.user || 'user'}`;
             projectsBox.hidden = false;
+            if (forwardsBox) {
+                forwardsBox.hidden = false;
+                await loadForwards();
+            }
         } catch (e) {
             projectsBox.hidden = true;
+            if (forwardsBox) forwardsBox.hidden = true;
             setBanner('err', _sshErrorText(e));
         } finally {
             connectBtn.disabled = false;
         }
     };
+
+    if (forwardsAddBtn) {
+        forwardsAddBtn.onclick = async () => {
+            const host = selectedHost();
+            if (!host) return;
+            const values = await showFormModal({
+                title: 'Add Port Forward',
+                confirmLabel: 'Add',
+                bodyHtml: `
+                    <div class="ed-np-form">
+                        <label>Remote port</label>
+                        <input class="ethos-modal-input" name="remote_port" placeholder="8080" inputmode="numeric" spellcheck="false" autocomplete="off">
+                    </div>`,
+                onSubmit: async (vals, { setError }) => {
+                    const port = parseInt(vals.remote_port, 10);
+                    if (!port || port < 1 || port > 65535) { setError('Port must be between 1 and 65535'); return false; }
+                    try {
+                        const resp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/forwards`, {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ remote_port: port }),
+                        });
+                        if (!resp.ok) {
+                            const data = await resp.json().catch(() => ({}));
+                            setError(data.detail || `HTTP ${resp.status}`);
+                            return false;
+                        }
+                        return true;
+                    } catch (e) {
+                        setError(_sshErrorText(e));
+                        return false;
+                    }
+                },
+            });
+            if (!values) return;
+            addNotification('Forward added', 'success');
+            await loadForwards();
+        };
+    }
 
     browseBtn.onclick = async () => {
         const host = selectedHost();

@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.11.1",
+  "version": "1.11.2",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -21,6 +21,7 @@
     "port": 8107
   },
   "changelog": [
+    "1.11.2: SSH forwards UI for ethos-editor (#341).",
     "1.11.1: Editor terminal SSH UX follow-ups (#317) polish — export _termConnectWs for reconnect via quick action and use TERM_TARGET_KEY constant for localStorage persistence (#340).",
     "1.11.0: Editor terminal SSH UX follow-ups (#317) — persist last SSH terminal target across reloads, switch host in panel without closing/recreating panes (reconnect in place), and quick action from welcome SSH panel to open terminal on selected host.",
     "1.10.0: the bottom terminal panel can target a saved SSH host — pick one from the target menu («SSH hosts» group), type on the remote machine through a real PTY (key or password auth), resize with the pane, and see readable disconnect/exit states; per-user session cap with a clear notice (#314).",
@@ -133,7 +134,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/project-shell.js",
-      "sha256": "daa81b5cf7e3059a78ff1f17fd6e760ad0c3d01f9f4b994407bbd46133f4e2b6",
+      "sha256": "901c851274cf221188cf1229b8cd26adcb3a132d4717a85ffe50374fc934f5ce",
       "path": "frontend/project-shell.js",
       "mode": 420
     },
