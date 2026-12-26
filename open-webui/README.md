@@ -14,11 +14,14 @@ The broker serves whichever mode is active on the Qwen4 box and aliases model na
 served model, so the same Open WebUI connection works after switching between the Qwen4 and Muse
 modes — no package reconfiguration is needed.
 
-- **Package id:** `open-webui` · **Runtime:** compose · **UI:** window on `:8110`
+- **Package id:** `open-webui` · **Runtime:** compose · **UI:** window on `:8210`
 - **Data:** package data folder mounted at `/app/backend/data` (SQLite database, users, chats,
-  uploads, RAG cache and the session secret) — survives package updates.
+  uploads, RAG cache and `.webui_secret_key` for session signing) — survives package updates
+  and container recreates.
 - **Host requirements:** Docker (installed automatically through Package Center when missing).
-- **Network:** port 8110 is reachable on the LAN and protected by Open WebUI's own login.
+- **Network:** port 8210 is reachable on the LAN and protected by Open WebUI's own login. The port
+  sits above EthOS's 8080–8184 dynamic remap window and avoids the ports used by other packages
+  (for example `ethos-twin` on 8110 and `mail-server` on 8200).
 - **License:** Open WebUI License (BSD-3-Clause style with a branding clause). The package does not
   modify or remove Open WebUI branding.
 
@@ -89,10 +92,13 @@ The container is capped so a heavy conversation or upload cannot take the NAS do
 ## Backups
 
 Everything Open WebUI needs is in the package data folder (`/app/backend/data` inside the
-container): SQLite `webui.db`, uploads, cache and the session secret. Back it up with the standard
-EthOS packages backup or copy the data folder while the container is stopped. The container runs as
-root by default (upstream image); EthOS' default ACL on the package data folder keeps the files
-readable for backups, the same way Home Assistant's `/config` works.
+container): SQLite `webui.db`, uploads, cache and the session-signing secret
+`.webui_secret_key` (the compose file sets `WEBUI_SECRET_KEY_FILE` to that path so the secret is
+not lost when the container is recreated). Back it up with the standard EthOS packages backup or
+copy the data folder while the container is stopped. The container runs as root because the
+upstream image's `start.sh` writes into `/app/backend`; the data files it creates (`webui.db`,
+`.webui_secret_key`) are world-readable and EthOS' default ACL on the package data folder keeps
+them accessible to the `ethos-nas` backup service.
 
 ## Updates and uninstall
 
@@ -103,7 +109,7 @@ confirm cleanup.
 ## Limits and caveats
 
 - Single container: Open WebUI's built-in SQLite is used; no external database is required.
-- The UI is plain HTTP on port 8110. If EthOS itself is served over HTTPS, the browser may block
+- The UI is plain HTTP on port 8210. If EthOS itself is served over HTTPS, the browser may block
   the embedded page — use the window's **Open in new tab** button.
 - RAG/document uploads and local embedding models are Open WebUI features; large documents and
   models increase memory use, so raise `mem_limit` in the compose file only if you need them.

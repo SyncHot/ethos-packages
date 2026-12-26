@@ -22,13 +22,17 @@ services:
       WEBUI_ADMIN_EMAIL: "${WEBUI_ADMIN_EMAIL:-admin@ethos.local}"
       WEBUI_ADMIN_PASSWORD: "${WEBUI_ADMIN_PASSWORD:-}"
       WEBUI_ADMIN_NAME: "Admin"
+      # Keep the session-signing secret in the data folder so logins survive
+      # container updates/recreates (default would be /app/backend/.webui_secret_key).
+      WEBUI_SECRET_KEY_FILE: "/app/backend/data/.webui_secret_key"
       # Quiet self-hosted defaults: no update pings or usage analytics.
       ENABLE_VERSION_UPDATE_CHECK: "false"
       DO_NOT_TRACK: "true"
       SCARF_NO_ANALYTICS: "true"
     ports:
-      # Web UI + API (own login); container listens on 8080, host on 8110.
-      - "8110:8080"
+      # Web UI + API (own login); container listens on 8080, host on 8210.
+      # 8210 is above the 8080-8184 dynamic package-remap window (8110 is ethos-twin).
+      - "8210:8080"
     volumes:
       # SQLite database, users, chats, uploads, cache and the session secret
       # live in the folder chosen at install time and survive updates.
