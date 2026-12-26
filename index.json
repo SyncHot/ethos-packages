@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-26T06:03:01+00:00",
+  "generated_at": "2026-12-26T06:56:52+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -549,7 +549,7 @@
     {
       "id": "ethos-replication",
       "name": "Shared Folder Sync",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "DSM Shared Folder Sync equivalent: one-way replication of a /mnt or /media folder to another NAS over rsync/SSH, on a cron schedule, with run history, dry-run and per-job locking. No versioning (that is backup-manager) and no two-way sync (that is ethos-sync).",
       "icon": "🔁",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-replication/icon.svg",
@@ -563,10 +563,10 @@
       "capabilities": [],
       "system_requires": [],
       "screenshots": [],
-      "changelog": "1.0.0: first release — one-way folder mirror (/mnt, /media → remote NAS) via rsync -aHA --delete over SSH key auth (no password support by design), 5-field cron scheduler, Run now with dry-run, per-job run lock, bounded run history with sanitized errors, native light/dark UI (ethos-packages#250).",
+      "changelog": "1.0.1: New/Edit job dialog moved to the shared EthOS modal (ctx.modal.form) — correct layer above windows, design-system fields, inline validation, focus trap + ESC (#520). 1.0.0: first release — one-way folder mirror (/mnt, /media → remote NAS) via rsync -aHA --delete over SSH key auth (no password support by design), 5-field cron scheduler, Run now with dry-run, per-job run lock, bounded run history with sanitized errors, native light/dark UI (ethos-packages#250).",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-replication/manifest.json",
-      "manifest_sha256": "1277e6c11bbe28e5e65d3a7d48694b9a45f5cc9ff8587aada19fff08a2bf2cad",
-      "size_bytes": 65369
+      "manifest_sha256": "ddf4127f9d0462fafb48e2b2e02ec9db97b9b19d6139fd4194720c70adbdb9f6",
+      "size_bytes": 66900
     },
     {
       "id": "ethos-rss",
