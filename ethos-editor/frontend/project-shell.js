@@ -20,7 +20,7 @@
 
 export function createProjectShellModule(H) {
     const {
-        _states, _el, _frag, apiFetch, addNotification, showFormModal,
+        _states, _el, _frag, apiFetch, addNotification, showFormModal, showConfirmModal,
         pickFile, pickFolder, formatBytes, escapeHtml, _nameOf, _detectMode,
         _decodeBuffer, _editorSettings, _parkPanel, _teardownProject,
         openWindows, _windowId, focusWindow,
@@ -261,6 +261,24 @@ async function _renderWelcome(content) {
                 <div class="ed-recents-title">RECENT</div>
                 <div class="ed-recent-list" data-testid="ed-recent-list"><div class="ed-recent-empty">Loading…</div></div>
             </div>
+            <div class="ed-welcome-divider">or connect to a remote host</div>
+            <div class="ed-ssh" data-testid="ed-ssh-panel">
+                <div class="ed-ssh-row">
+                    <select class="ed-ssh-select" data-testid="ed-ssh-host" aria-label="SSH host"></select>
+                    <button class="btn-ghost" data-testid="ed-ssh-connect" title="Test the connection">Connect</button>
+                    <button class="btn-ghost" data-testid="ed-ssh-add">Add host…</button>
+                    <button class="btn-ghost" data-testid="ed-ssh-remove">Remove</button>
+                </div>
+                <div class="ed-ssh-banner" data-testid="ed-ssh-banner" hidden></div>
+                <div class="ed-ssh-projects" data-testid="ed-ssh-projects" hidden>
+                    <div class="ed-ssh-dir-row">
+                        <input class="ethos-modal-input ed-ssh-dir" data-testid="ed-ssh-dir"
+                               placeholder="/home/user/projects" spellcheck="false" autocomplete="off">
+                        <button class="btn-ghost" data-testid="ed-ssh-browse">List projects</button>
+                    </div>
+                    <div class="ed-ssh-list" data-testid="ed-ssh-list"></div>
+                </div>
+            </div>
         </div>`));
 
     content.querySelector('[data-testid="ed-open-file"]').onclick = async () => {
@@ -275,6 +293,7 @@ async function _renderWelcome(content) {
     content.querySelector('[data-testid="ed-new-project"]').onclick = () => _newProjectModal(content);
 
     content.querySelector('[data-testid="ed-clone"]').onclick = () => _cloneRepoModal(content);
+    _initSshPanel(content);
     _updateWindowTitle(content);
 
     try {
@@ -311,6 +330,282 @@ async function _renderWelcome(content) {
     } catch (e) {
         content.querySelector('[data-testid="ed-recent-list"]').replaceChildren(
             _el('div', 'ed-recent-empty', `Could not load recents (${e.message}).`));
+    }
+}
+
+// ── Remote SSH hosts (#305, step 1: read-only) ─────────────────────────────
+// Host manager on the welcome screen: pick a saved host, run the connection
+// test (banner / server version or a readable error), browse its project
+// directories read-only and open one as a read-only panel view. Secrets are
+// entered once in the add dialog and never rendered back — GET /hosts answers
+// the public view without key/password (ethos-nas#525).
+
+/** Pure: dropdown label for a saved host — secret fields never appear. */
+function _sshHostLabel(host) {
+    const h = host || {};
+    const name = String(h.name || '').trim() || '(unnamed)';
+    const user = String(h.user || '');
+    const hostname = String(h.hostname || '');
+    const port = h.port ? `:${h.port}` : '';
+    return user && hostname ? `${name} · ${user}@${hostname}${port}` : name;
+}
+
+/** Pure: readable message for a failed SSH call (400 detail / network error). */
+function _sshErrorText(err) {
+    if (!err) return 'Connection failed';
+    const raw = err.detail || err.message || (typeof err === 'string' ? err : '');
+    const detail = String(raw || '').trim();
+    return detail || 'Connection failed';
+}
+
+/** Pure: marker badges for a project entry (.git / package.json / …). */
+function _sshProjectBadges(entry) {
+    const markers = entry && Array.isArray(entry.markers) ? entry.markers : [];
+    return markers.map((m) => String(m));
+}
+
+/** Remote-project read-only view — replaces the welcome screen in `.ed-content`. */
+function _renderRemoteProject(content, host, entry) {
+    const badges = _sshProjectBadges(entry)
+        .map((m) => `<span class="ed-ssh-badge" data-marker="${escapeAttr(m)}">${escapeHtml(m)}</span>`)
+        .join('');
+    content.replaceChildren(_frag(`
+        <div class="ed-root ed-remote-proj" data-testid="ed-remote-project">
+            <div class="ed-breadcrumbs" data-testid="ed-breadcrumbs">
+                <span class="ed-crumb">${escapeHtml(host.name)}</span>
+                <span class="ed-crumb-sep">›</span>
+                <span class="ed-crumb current">${escapeHtml(entry.name)}</span>
+                <span class="ed-crumb-actions">
+                    <button class="ed-tb-btn" data-testid="ed-remote-back" title="Back to the welcome screen">← Back</button>
+                </span>
+            </div>
+            <div class="ed-main ed-remote-main">
+                <div class="ed-remote-card">
+                    <div class="ed-remote-title">🔒 ${escapeHtml(entry.name)}</div>
+                    <div class="ed-remote-path" data-testid="ed-remote-path">${escapeHtml(entry.path)}</div>
+                    <div class="ed-ssh-badges" data-testid="ed-remote-badges">${badges || '<span class="ed-ssh-empty">No project markers</span>'}</div>
+                    <div class="ed-remote-meta">Host: ${escapeHtml(host.user)}@${escapeHtml(host.hostname)}${host.port ? `:${escapeAttr(String(host.port))}` : ''}</div>
+                    <div class="ed-ssh-ro-note" data-testid="ed-remote-readonly">Read-only preview — remote file browsing and editing arrive in a later step (ethos-nas#524).</div>
+                </div>
+            </div>
+        </div>`));
+    content.querySelector('[data-testid="ed-remote-back"]').onclick = () => _renderWelcome(content);
+}
+
+/** Wires the welcome-screen SSH panel; called on every `_renderWelcome`. */
+function _initSshPanel(content) {
+    const panel = content.querySelector('[data-testid="ed-ssh-panel"]');
+    if (!panel) return;
+    const select = panel.querySelector('[data-testid="ed-ssh-host"]');
+    const banner = panel.querySelector('[data-testid="ed-ssh-banner"]');
+    const connectBtn = panel.querySelector('[data-testid="ed-ssh-connect"]');
+    const addBtn = panel.querySelector('[data-testid="ed-ssh-add"]');
+    const removeBtn = panel.querySelector('[data-testid="ed-ssh-remove"]');
+    const projectsBox = panel.querySelector('[data-testid="ed-ssh-projects"]');
+    const dirInput = panel.querySelector('[data-testid="ed-ssh-dir"]');
+    const browseBtn = panel.querySelector('[data-testid="ed-ssh-browse"]');
+    const listEl = panel.querySelector('[data-testid="ed-ssh-list"]');
+
+    let hosts = [];
+
+    const selectedHost = () => hosts.find((h) => h.id === select.value) || null;
+
+    function setBanner(kind, text) {
+        banner.hidden = false;
+        banner.className = `ed-ssh-banner ${kind}`.trim();
+        banner.textContent = text;
+    }
+
+    async function loadHosts() {
+        try {
+            const resp = await apiFetch('/api/editor/ssh/hosts');
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            hosts = (await resp.json()).hosts || [];
+            banner.hidden = true;
+        } catch (e) {
+            hosts = [];
+            setBanner('err', `Could not load SSH hosts (${_sshErrorText(e)}).`);
+        }
+        select.replaceChildren();
+        if (!hosts.length) {
+            const opt = _el('option', '', 'No SSH hosts — add one below');
+            opt.value = '';
+            select.appendChild(opt);
+            select.disabled = true;
+        } else {
+            select.disabled = false;
+            for (const h of hosts) {
+                const opt = _el('option', '', _sshHostLabel(h));
+                opt.value = h.id;
+                select.appendChild(opt);
+            }
+        }
+        connectBtn.disabled = !hosts.length;
+        removeBtn.disabled = !hosts.length;
+        projectsBox.hidden = true;
+    }
+
+    // A different host invalidates the previous connection + project list.
+    select.onchange = () => { banner.hidden = true; projectsBox.hidden = true; };
+
+    connectBtn.onclick = async () => {
+        const host = selectedHost();
+        if (!host) return;
+        connectBtn.disabled = true;
+        setBanner('', `Testing connection to ${host.name}…`);
+        try {
+            const resp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/test`, { method: 'POST' });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw Object.assign(new Error(data.detail || `HTTP ${resp.status}`), { detail: data.detail });
+            const version = data.server_version ? ` · ${data.server_version}` : '';
+            setBanner('ok', `Connected to ${host.name}${version}${data.banner ? ` (${data.banner})` : ''}.`);
+            dirInput.placeholder = `/home/${host.user || 'user'}`;
+            projectsBox.hidden = false;
+        } catch (e) {
+            projectsBox.hidden = true;
+            setBanner('err', _sshErrorText(e));
+        } finally {
+            connectBtn.disabled = false;
+        }
+    };
+
+    browseBtn.onclick = async () => {
+        const host = selectedHost();
+        if (!host) return;
+        const path = (dirInput.value || '').trim();
+        if (!path.startsWith('/')) {
+            setBanner('err', 'Project directory must be an absolute path (e.g. /home/user/projects).');
+            return;
+        }
+        browseBtn.disabled = true;
+        listEl.replaceChildren(_el('div', 'ed-ssh-empty', 'Loading…'));
+        try {
+            const resp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/projects?path=${encodeURIComponent(path)}`);
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw Object.assign(new Error(data.detail || `HTTP ${resp.status}`), { detail: data.detail });
+            _sshRenderProjects(content, host, listEl, path, data.entries || []);
+        } catch (e) {
+            listEl.replaceChildren(_el('div', 'ed-ssh-empty', _sshErrorText(e)));
+        } finally {
+            browseBtn.disabled = false;
+        }
+    };
+
+    addBtn.onclick = async () => {
+        const values = await showFormModal({
+            title: 'Add SSH Host',
+            confirmLabel: 'Add host',
+            bodyHtml: `
+                <div class="ed-np-form">
+                    <label>Name</label>
+                    <input class="ethos-modal-input" name="name" data-testid="ed-ssh-add-name" placeholder="my-server" spellcheck="false" autocomplete="off">
+                    <label>Hostname</label>
+                    <input class="ethos-modal-input" name="hostname" data-testid="ed-ssh-add-hostname" placeholder="192.168.1.10" spellcheck="false" autocomplete="off">
+                    <label>Port</label>
+                    <input class="ethos-modal-input" name="port" data-testid="ed-ssh-add-port" value="22" inputmode="numeric" spellcheck="false" autocomplete="off">
+                    <label>User</label>
+                    <input class="ethos-modal-input" name="user" data-testid="ed-ssh-add-user" placeholder="root" spellcheck="false" autocomplete="off">
+                    <label>Authentication</label>
+                    <select class="ethos-modal-input" name="auth_type" data-testid="ed-ssh-add-authtype">
+                        <option value="key">Private key</option>
+                        <option value="password">Password</option>
+                    </select>
+                    <textarea class="ethos-modal-input" name="private_key" data-testid="ed-ssh-add-key" rows="4"
+                              placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false"></textarea>
+                    <input class="ethos-modal-input" name="password" data-testid="ed-ssh-add-password" type="password"
+                           placeholder="Password (stored encrypted, never shown again)" autocomplete="new-password">
+                </div>`,
+            onReady: (body) => {
+                const sel = body.querySelector('[name="auth_type"]');
+                const keyTa = body.querySelector('[name="private_key"]');
+                const pwIn = body.querySelector('[name="password"]');
+                const sync = () => {
+                    const isPw = sel.value === 'password';
+                    keyTa.hidden = isPw;
+                    pwIn.hidden = !isPw;
+                };
+                sel.onchange = sync;
+                sync();
+            },
+            onSubmit: async (vals, { setError }) => {
+                const authType = vals.auth_type === 'password' ? 'password' : 'key';
+                const body = {
+                    name: (vals.name || '').trim(),
+                    hostname: (vals.hostname || '').trim(),
+                    port: parseInt(vals.port, 10) || 22,
+                    user: (vals.user || '').trim(),
+                    auth_type: authType,
+                };
+                if (!body.name || !body.hostname || !body.user) { setError('Name, hostname and user are required'); return false; }
+                if (authType === 'key') {
+                    body.private_key = vals.private_key || '';
+                    if (!body.private_key.trim()) { setError('Private key is required for key authentication'); return false; }
+                } else {
+                    body.password = vals.password || '';
+                    if (!body.password) { setError('Password is required for password authentication'); return false; }
+                }
+                try {
+                    const resp = await apiFetch('/api/editor/ssh/hosts', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(body),
+                    });
+                    if (!resp.ok) {
+                        const data = await resp.json().catch(() => ({}));
+                        setError(data.detail || `HTTP ${resp.status}`);
+                        return false;
+                    }
+                    return true;
+                } catch (e) {
+                    setError(_sshErrorText(e));
+                    return false;
+                }
+            },
+        });
+        if (!values) return; // cancelled
+        addNotification(`SSH host "${(values.name || '').trim()}" added`, 'success');
+        await loadHosts();
+    };
+
+    removeBtn.onclick = async () => {
+        const host = selectedHost();
+        if (!host) return;
+        const ok = await showConfirmModal('Remove SSH host',
+            `Remove "${host.name}" (${host.user}@${host.hostname})? The stored key/password is deleted too.`);
+        if (!ok) return;
+        try {
+            const resp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}`, { method: 'DELETE' });
+            if (!resp.ok && resp.status !== 204) throw new Error(`HTTP ${resp.status}`);
+            addNotification(`SSH host "${host.name}" removed`, 'success');
+        } catch (e) {
+            addNotification(_sshErrorText(e), 'error');
+        }
+        await loadHosts();
+    };
+
+    loadHosts();
+}
+
+/** Renders the read-only project rows (marker badges) under the dir input. */
+function _sshRenderProjects(content, host, listEl, path, entries) {
+    listEl.replaceChildren();
+    if (!entries.length) {
+        listEl.appendChild(_el('div', 'ed-ssh-empty', `No project directories under ${path}.`));
+        return;
+    }
+    for (const entry of entries) {
+        const row = _el('div', 'ed-ssh-proj');
+        row.dataset.testid = 'ed-ssh-proj-row';
+        row.title = entry.path;
+        row.appendChild(_el('span', 'ed-ssh-proj-name', entry.name));
+        const badges = _el('span', 'ed-ssh-badges');
+        for (const m of _sshProjectBadges(entry)) {
+            const b = _el('span', 'ed-ssh-badge', m);
+            b.dataset.marker = m;
+            badges.appendChild(b);
+        }
+        row.appendChild(badges);
+        row.onclick = () => _renderRemoteProject(content, host, entry);
+        listEl.appendChild(row);
     }
 }
 

@@ -269,11 +269,40 @@ const _CHAT_CSS = `
         }
 `;
 
+// SSH remote-host panel (#305) — welcome-screen host manager + read-only
+// project view. Kept apart from _EDITOR_CSS (a single-line JSON string the
+// #140 token guard parses) so it can use normal multi-line formatting; every
+// colour goes through an --ed-* token like the rest of the package.
+const _SSH_CSS = `
+        .ed-ssh { width:100%; max-width:460px; text-align:left; display:flex; flex-direction:column; gap:8px; }
+        .ed-ssh-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+        .ed-ssh-select { flex:1; min-width:150px; background:var(--ed-input); color:var(--ed-text); border:1px solid var(--ed-border); border-radius:2px; padding:5px 8px; font-size:12.5px; }
+        .ed-ssh-banner { font-size:12px; padding:6px 10px; border-radius:3px; line-height:1.5; border:1px solid var(--ed-border); color:var(--ed-text-dim); }
+        .ed-ssh-banner.ok { color:var(--ed-ok); border-color:var(--ed-ok); }
+        .ed-ssh-banner.err { color:var(--ed-error); border-color:var(--ed-error); background:var(--ed-error-soft); }
+        .ed-ssh-projects { display:flex; flex-direction:column; gap:6px; }
+        .ed-ssh-dir-row { display:flex; gap:6px; align-items:center; }
+        .ed-ssh-dir { flex:1; min-width:0; }
+        .ed-ssh-list { display:flex; flex-direction:column; gap:2px; max-height:220px; overflow-y:auto; }
+        .ed-ssh-proj { display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:3px; cursor:pointer; font-size:13px; color:var(--ed-text); }
+        .ed-ssh-proj:hover { background:var(--ed-hover); }
+        .ed-ssh-proj-name { flex:none; font-weight:600; }
+        .ed-ssh-badges { display:flex; gap:4px; flex-wrap:wrap; margin-left:auto; }
+        .ed-ssh-badge { font-size:10px; padding:1px 6px; border-radius:8px; background:var(--ed-chip-bg); border:1px solid var(--ed-chip-border); color:var(--ed-text-dim); white-space:nowrap; }
+        .ed-ssh-empty { font-size:12px; color:var(--ed-text-dim); padding:4px 10px; }
+        .ed-ssh-ro-note { font-size:11.5px; color:var(--ed-text-dim); margin-top:8px; line-height:1.5; }
+        .ed-remote-main { display:flex; align-items:flex-start; justify-content:center; overflow-y:auto; padding:28px 24px; }
+        .ed-remote-card { width:100%; max-width:520px; border:1px solid var(--ed-border); border-radius:6px; background:var(--ed-sidebar); padding:18px 20px; display:flex; flex-direction:column; gap:8px; }
+        .ed-remote-title { font-size:15px; font-weight:600; color:var(--ed-text-bright); }
+        .ed-remote-path { font-family:var(--ed-font-mono); font-size:12px; color:var(--ed-text-dim); word-break:break-all; }
+        .ed-remote-meta { font-size:12px; color:var(--ed-text-dim); }
+`;
+
 function _ensureStyles() {
     if (document.getElementById('ethos-editor-styles')) return;
     const tag = document.createElement('style');
     tag.id = 'ethos-editor-styles';
-    tag.textContent = _EDITOR_CSS + _CHAT_CSS;
+    tag.textContent = _EDITOR_CSS + _CHAT_CSS + _SSH_CSS;
     document.head.appendChild(tag);
 }
 

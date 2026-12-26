@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.8.15",
+  "version": "1.9.0",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -21,6 +21,7 @@
     "port": 8107
   },
   "changelog": [
+    "1.9.0: SSH remote-host panel on the welcome screen (#305) — pick a saved host, «Connect» runs the connection test (server banner/version or a readable error), browse its project directories read-only with .git/package.json/pyproject.toml/ethos-nas marker badges and open one as a read-only panel view; add/remove hosts via the shared EthOS modal (secrets entered once, never shown back). Backend: ethos-nas#525.",
     "1.8.15: assistant store hardened (#210) — load-modify-save under one lock (no lost updates from concurrent requests), unique temp file + os.replace on save, corrupt assistant.json quarantined as *.corrupt-<ts> instead of a silent reseed, save errors answer 500 {\"error\": ...} per the streaming contract.",
     "1.8.14: visible :focus-visible keyboard focus ring on the package accent token, light and dark (#189). ",
     "1.8.13: prefers-reduced-motion support (#186) — entry animations and transitions are disabled when the OS requests reduced motion; no functional change.",
@@ -56,7 +57,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/app.js",
-      "sha256": "a55acda8a268befc420f07d6b891b79dffdde9c39055032a34b8fc0e2c40573d",
+      "sha256": "23feed186b5baa135f99358c014782fbf62f2372481ee3a26f482d4978bd5ae4",
       "path": "frontend/app.js",
       "mode": 420
     },
@@ -128,7 +129,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/project-shell.js",
-      "sha256": "6d86b04e97470f3d6cabeab648235bc41a5e719ab906fe4f120ddf96ca063707",
+      "sha256": "463adbb03fe6cc4c868e857e928214ae659db118eeef1ce70f86035c89d93c7d",
       "path": "frontend/project-shell.js",
       "mode": 420
     },
