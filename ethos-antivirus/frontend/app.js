@@ -1068,7 +1068,7 @@ export function render(container, ctx) {
 
     async function loadLogs() {
         try {
-            const data = await ctx.proxy('api/logs?limit=50');
+            const data = await ctx.proxy('api/logs?limit=200');
             state.logs = data.items || [];
             renderLogs();
         } catch {
