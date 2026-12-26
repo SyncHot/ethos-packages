@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "open-webui",
   "name": "Open WebUI",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A ChatGPT-style chat UI that lives on the NAS and talks to OpenAI-compatible models. Open WebUI 0.14.3 keeps users, conversation history, uploads and settings in a data folder that survives updates, and the administrator account is created from the e-mail and password chosen in the install dialog. The default endpoint is the Qwen4 broker on the LAN (http://192.168.50.119:8080/v1, the same models behind ai.myserver.pl): it works with both the Qwen4 model (qwen4-35b-a3b) and the Muse-Glimmer model (muse-glimmer-1.5-30b, loaded from muse-glimmer-30b-iq4r-s-v4-df2-i8vision.rad) — the broker serves whichever mode is active and aliases model names to it, so switching modes needs no package change. The install dialog lets you change the base URL and API key for any other OpenAI-compatible provider. The UI opens in its own EthOS window on port 8210 with its own login. Note: leaving the administrator password empty on a manual container start (outside Package Center) falls back to Open WebUI's first-user onboarding, where the first visitor on the LAN claims the administrator account; set a password in the install dialog.",
   "icon": "💬",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/open-webui/icon.svg",
@@ -76,21 +76,37 @@
       "default": "sk-local",
       "required": false,
       "max_length": 2048
+    },
+    {
+      "key": "model_refresh_interval_seconds",
+      "env": "MODEL_REFRESH_INTERVAL",
+      "label": "Model refresh interval (seconds)",
+      "type": "text",
+      "default": "30",
+      "required": false,
+      "min_length": 1,
+      "max_length": 3
     }
   ],
-  "changelog": "1.0.0: first release — Open WebUI 0.14.3 pinned, Qwen4 broker OpenAI endpoint configured from install settings (default http://192.168.50.119:8080/v1; works with both qwen4-35b-a3b and the Muse-Glimmer model muse-glimmer-1.5-30b from muse-glimmer-30b-iq4r-s-v4-df2-i8vision.rad), administrator account created from the install dialog, persistent data folder, LAN UI on port 8210 (own login), resource caps and rotated logs.",
+  "changelog": "1.1.0: add automatic model refresh interval setting for Qwen4 broker integration.\n\n1.0.0: first release — Open WebUI 0.14.3 pinned, Qwen4 broker OpenAI endpoint configured from install settings (default http://192.168.50.119:8080/v1; works with both qwen4-35b-a3b and the Muse-Glimmer model muse-glimmer-1.5-30b from muse-glimmer-30b-iq4r-s-v4-df2-i8vision.rad), administrator account created from the install dialog, persistent data folder, LAN UI on port 8210 (own login), resource caps and rotated logs.",
   "system_requires": [
     "docker"
   ],
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/open-webui/docker-compose.yml",
-    "sha256": "d369d9236bd31e779571535475efe6acbc7da773cf5de3f49b9ac3ff76c40545"
+    "sha256": "916566ff8eea70d40ec14a7b577fb78386d1da49928afe50b9535f000d46ee22"
   },
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/open-webui/icon.svg",
       "sha256": "6d2ddb30679be4eed9a951f1179541817a6d515642fd12bb0038e9b6ede9ae24",
       "path": "icon.svg",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/open-webui/model-poller.py",
+      "sha256": "b4817f33eb903900e56bc001ad1e3e12b991c6edddb6dba67584e78667a207f3",
+      "path": "model-poller.py",
       "mode": 420
     }
   ]
