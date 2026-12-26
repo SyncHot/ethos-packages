@@ -1,0 +1,123 @@
+{
+ "steps": [
+  {
+   "step": "login",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "package-center-card",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "detail-dialog",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "installed-row",
+   "ok": true,
+   "detail": "badge='running healthy'"
+  },
+  {
+   "step": "window-maximize",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "open-in-new-tab",
+   "ok": true,
+   "detail": "chrome-error://chromewebdata/"
+  },
+  {
+   "step": "window-close",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "settings-dialog",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "ethos-dark-package-center",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "uninstall",
+   "ok": true,
+   "detail": "confirm_label='Delete everything' 3s"
+  },
+  {
+   "step": "install-dialog",
+   "ok": false,
+   "detail": "setup dialog did not open"
+  },
+  {
+   "step": "install-job",
+   "ok": true,
+   "detail": "21s, health=ok"
+  },
+  {
+   "step": "installed-row-reinstall",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "aurral-onboarding",
+   "ok": false,
+   "detail": "Page.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"button:has-text('Next')\")\n    - locator resolved to <button disabled type=\"bu"
+  },
+  {
+   "step": "aurral-views-light",
+   "ok": true,
+   "detail": "0 views; nav=[]"
+  },
+  {
+   "step": "theme-param-probe",
+   "ok": true,
+   "detail": "honoured=False"
+  },
+  {
+   "step": "aurral-settings",
+   "ok": false,
+   "detail": "no Settings nav entry"
+  },
+  {
+   "step": "cleanup-uninstall",
+   "ok": true,
+   "detail": "DELETE 200"
+  }
+ ],
+ "notes": [
+  "Open-in-new-tab \u2192 chrome-error://chromewebdata/",
+  "theme param: light={'bg': 'rgb(229, 231, 235)', 'scheme': 'light'} dark={'bg': 'rgb(229, 231, 235)', 'scheme': 'light'} honoured=False"
+ ],
+ "console_errors": [
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+ ],
+ "page_errors": [],
+ "detail_dialog_text": "Aurral\n            \u00d7\n        \n        \n        \n            \n            \n                Aurral\n                v1.1.0 \u00b7 SyncHot \u00b7 signed\n                \n            \n        \n        Self-hosted music discovery, downloads and playback \u2014 one container, no API keys. Runs the official Aurral container (ghcr.io/lklynet/aurral:2.10.0) with its own config folder that survives up",
+ "status_badge": "running healthy",
+ "placeholder_text": "AurralAurralRunning\ud83d\udd17Open this UI in a browser tabThis app does not allow being embedded in another page. The page opens at http://192.168.50.119:3092/.Open in new tab",
+ "open_tab_popup_url": "chrome-error://chromewebdata/",
+ "reinstall_seconds": 21,
+ "health_payload": "{\"status\":\"ok\",\"authRequired\":false,\"proxyAuthEnabled\":false,\"oidcEnabled\":false,\"oidcLogoutUrl\":null,\"onboardingRequired\":true,\"dateTimeFormat\":\"browser\",\"time",
+ "lan_reachable_from_host": {
+  "status": 0,
+  "body": "<urlopen error [Errno 111] Connection refused>"
+ },
+ "aurral_nav": [],
+ "theme_param_probe": {
+  "light": {
+   "bg": "rgb(229, 231, 235)",
+   "scheme": "light"
+  },
+  "dark": {
+   "bg": "rgb(229, 231, 235)",
+   "scheme": "light"
+  }
+ }
+}

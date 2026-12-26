@@ -1,0 +1,47 @@
+{
+ "steps": [
+  {
+   "step": "reinstall",
+   "ok": true,
+   "detail": "already installed"
+  },
+  {
+   "step": "onboarding",
+   "ok": true,
+   "detail": "url=http://localhost:13092/"
+  },
+  {
+   "step": "views-light",
+   "ok": true,
+   "detail": "nav buttons clicked=0; dom='Step 2 of 2\\nConnect Lidarr\\nLidarr URL\\nAPI key\\n\\nFind your API key in Lidarr under Settings \u2192 General \u2192 Security.\\n\\nBack\\nTe'"
+  }
+ ],
+ "notes": [
+  "initial Next state: {'found': True, 'disabled': True, 'cls': 'btn btn-primary btn--bold btn--grow', 'aria': None}",
+  "after username: {'found': True, 'disabled': True, 'cls': 'btn btn-primary btn--bold btn--grow', 'aria': None}",
+  "after password: {'found': True, 'disabled': True, 'cls': 'btn btn-primary btn--bold btn--grow', 'aria': None}",
+  "after confirm: {'found': True, 'disabled': False, 'cls': 'btn btn-primary btn--bold btn--grow', 'aria': None}",
+  "hints: ['Skip the login screen from devices on your LAN. You can change this later in Settings \u2192 Users.']",
+  "step2 buttons: [{'t': 'Back', 'disabled': False}, {'t': 'Test connection', 'disabled': True}]",
+  "post-onboarding DOM: title='Setup - Aurral' navA=0 navB=0"
+ ],
+ "step2_text": "Step 2 of 2Connect LidarrLidarr URLAPI keyFind your API key in Lidarr under Settings \u2192 General \u2192 Security.BackTest connection",
+ "step2_buttons": [
+  {
+   "t": "Back",
+   "disabled": false
+  },
+  {
+   "t": "Test connection",
+   "disabled": true
+  }
+ ],
+ "post_url": "http://localhost:13092/",
+ "post_onboarding_dom": {
+  "title": "Setup - Aurral",
+  "url": "http://localhost:13092/",
+  "navAnchors": [],
+  "navButtons": [],
+  "bodySnippet": "Step 2 of 2\nConnect Lidarr\nLidarr URL\nAPI key\n\nFind your API key in Lidarr under Settings \u2192 General \u2192 Security.\n\nBack\nTest connection"
+ }
+}
