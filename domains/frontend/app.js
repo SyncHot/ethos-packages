@@ -610,6 +610,8 @@ export function render(container, ctx) {
         // #197 — client-side table sorting (package-ui standard).
         routeSort: { key: '', dir: 1 },
         certSort: { key: '', dir: 1 },
+        // #298 — the staging checkbox keeps a local tick until it is saved.
+        settingsDirty: false,
     };
 
     // ── Plumbing ────────────────────────────────────────────────────────────
@@ -808,8 +810,12 @@ export function render(container, ctx) {
         if (document.activeElement !== email && state.tab === 'settings') {
             email.value = settings.acme_email || '';
         }
-        settingsForm.querySelector('[name="staging"]').checked = !!settings.staging;
-        $('[data-staging-warning]').hidden = !settings.staging;
+        // #298 — never fight the user: keep a local tick until it is saved
+        // (the 15s poll used to reset it silently). The warning callout
+        // follows the checkbox state the user actually sees.
+        const stagingBox = settingsForm.querySelector('[name="staging"]');
+        if (!state.settingsDirty) stagingBox.checked = !!settings.staging;
+        $('[data-staging-warning]').hidden = !stagingBox.checked;
     }
 
     function renderDiagnostics() {
@@ -981,6 +987,7 @@ export function render(container, ctx) {
                 staging: settingsForm.querySelector('[name="staging"]').checked,
             });
             if (response.state) state.data = response.state;
+            state.settingsDirty = false;  // #298 — server value wins again after a save
             showNotice('');
             setStatus('Settings saved. Caddy re-issues certificates when the CA changes.');
             notify('Settings saved', 'success');
@@ -1066,6 +1073,12 @@ export function render(container, ctx) {
         if (isCerts) renderCertificates();
         else renderRoutes();
     }));
+
+    // #298 — mark the settings form dirty as soon as the staging tick changes,
+    // so loadState() polls do not reset it before Save settings is pressed.
+    settingsForm.querySelector('[name="staging"]').addEventListener('change', () => {
+        state.settingsDirty = true;
+    });
 
     $$('[data-action="dns"]').forEach((button) => button.addEventListener('click', runDns));
     dnsInput.addEventListener('keydown', (event) => {
