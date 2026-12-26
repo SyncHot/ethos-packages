@@ -3,7 +3,8 @@
 Native Package Center window for the EthOS Download Station engine.
 
 - Live queue with drag-and-drop ordering, pause/resume/reset/delete and details.
-- Add downloads from an HTTP(S) URL, a magnet link or uploaded `.torrent` files.
+- Add downloads from an HTTP(S) URL, a magnet link, uploaded `.torrent` files or uploaded `.nzb` files (#260).
+- Usenet / NZB support (#260): `.nzb` uploads are parsed on the NAS (nzb 1.0, stdlib XML — no external tooling) into `kind="nzb"` queue tasks carrying their file/segment metadata; queue rows show an **NZB** kind tag plus the category tag. Per-file parse errors are reported individually (a batch never fails silently). The NNTP segment downloader is not implemented yet — a queued task surfaces that readable status until it lands.
 - Archives (`.zip`, `.tar.*`, `.rar`, `.7z`, …) unpack themselves into a folder next to the download and the source volumes are removed after a successful extraction — both switches are on by default and can be turned off in Settings.
 - Categories with their own destination, daily start window, global/per-task speed limits.
 - Seeding management for torrents (#252): per-task and per-category max share ratio / max seeding time with a pause-or-remove action when a limit is reached; queue rows show the live seeding ratio and uploaded bytes.
@@ -51,6 +52,27 @@ Query params: `status` (exact match, e.g. `downloading`, `paused`, `waiting`, `e
 ```
 
 `GET /api/downloads/tasks/{id}` returns a single task object (same shape) or **404**.
+
+### NZB upload — `POST /api/downloads/tasks/nzb`
+
+Multipart upload of one or more `.nzb` files (field `files`), or queue an `.nzb`
+already on the NAS via the `path` query parameter. Optional `folder` / `category`
+query parameters pick the destination (same precedence as `POST /api/downloads/tasks`).
+Each file is parsed locally (nzb 1.0) into a `kind="nzb"` task:
+
+```json
+{
+  "queued": [{"id": "t-77", "name": "ethos-sample", "kind": "nzb",
+              "nzb": {"file_count": 1, "segment_count": 2, "total_bytes": 858704,
+                      "files": [{"name": "…", "groups": ["…"], "size": 858704, "segment_count": 2}]}}],
+  "errors": [{"file": "broken.nzb", "error": "not valid XML: …"}]
+}
+```
+
+Files that fail to parse are listed in `errors` without aborting the rest of the
+batch; if nothing could be queued the endpoint answers **400** with the per-file
+details folded into `detail`. The window renders both paths — see the *NZB files*
+step of the add form.
 
 Torrent/debrid tasks additionally carry the seeding fields (#252): `uploaded` (bytes),
 `ratio` (uploaded/downloaded), `max_ratio`, `max_seed_minutes` and `seed_action`
