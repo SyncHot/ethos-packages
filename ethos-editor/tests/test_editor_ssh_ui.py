@@ -103,8 +103,9 @@ class SshPanelMarkupTests(unittest.TestCase):
         self.assertIn('type="password"', body)
         self.assertIn("apiFetch('/api/editor/ssh/hosts', {", body)
         self.assertIn("method: 'POST'", body)
-        # Remove: unified confirm dialog + DELETE.
+        # Remove: unified confirm dialog + DELETE; the confirm names user@host:port (#306).
         self.assertIn("showConfirmModal('Remove SSH host'", body)
+        self.assertIn("_sshHostTarget(host)", body)
         self.assertIn("{ method: 'DELETE' }", body)
         # No bespoke dialogs anywhere in the SSH panel.
         self.assertNotIn("window.confirm", body)
@@ -133,7 +134,7 @@ class SshNodeLogicTests(unittest.TestCase):
 
     def _script(self, assertions):
         parts = [_body(self.source, name)
-                 for name in ("_sshHostLabel", "_sshErrorText", "_sshProjectBadges")]
+                 for name in ("_sshHostLabel", "_sshHostTarget", "_sshErrorText", "_sshProjectBadges")]
         return "\n".join(parts) + "\n" + assertions
 
     def _run_node(self, assertions):
@@ -167,6 +168,11 @@ assert(!label.includes(keyLeak), 'label must never contain the private key');
 assert(_sshHostLabel({ name: 'n', user: 'u', hostname: 'h' }) === 'n · u@h', 'no-port label');
 assert(_sshHostLabel({ name: 'solo' }) === 'solo', 'name-only label');
 assert(_sshHostLabel(null).includes('(unnamed)'), 'null host must not crash');
+
+// #306: the remove confirm shows the full user@host:port target.
+assert(_sshHostTarget({ user: 'marcin', hostname: '192.168.50.9', port: 2222 }) === 'marcin@192.168.50.9:2222', 'target with port');
+assert(_sshHostTarget({ user: 'qa', hostname: 'localhost' }) === 'qa@localhost', 'target without port');
+assert(typeof _sshHostTarget(null) === 'string', 'null host must not crash');
 console.log('OK');
 """)
 

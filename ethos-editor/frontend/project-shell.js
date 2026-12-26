@@ -350,6 +350,13 @@ function _sshHostLabel(host) {
     return user && hostname ? `${name} · ${user}@${hostname}${port}` : name;
 }
 
+/** Pure: user@hostname[:port] target — shown in the remove-host dialog (#306). */
+function _sshHostTarget(host) {
+    const h = host || {};
+    const port = h.port ? `:${h.port}` : '';
+    return `${h.user || ''}@${h.hostname || ''}${port}`;
+}
+
 /** Pure: readable message for a failed SSH call (400 detail / network error). */
 function _sshErrorText(err) {
     if (!err) return 'Connection failed';
@@ -570,7 +577,7 @@ function _initSshPanel(content) {
         const host = selectedHost();
         if (!host) return;
         const ok = await showConfirmModal('Remove SSH host',
-            `Remove "${host.name}" (${host.user}@${host.hostname})? The stored key/password is deleted too.`);
+            `Remove "${host.name}" (${_sshHostTarget(host)})? The stored key/password is deleted too.`);
         if (!ok) return;
         try {
             const resp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}`, { method: 'DELETE' });
