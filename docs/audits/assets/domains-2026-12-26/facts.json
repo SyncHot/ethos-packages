@@ -1,0 +1,62 @@
+{
+  "steps": [
+    {
+      "step": "api-login",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "step": "window-open",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "proxy-health",
+      "ok": true,
+      "detail": "Proxy running"
+    },
+    {
+      "step": "route-add",
+      "ok": true,
+      "detail": "rows=1"
+    },
+    {
+      "step": "route-toggle",
+      "ok": true,
+      "detail": "toggled first route"
+    },
+    {
+      "step": "route-delete-dialog",
+      "ok": true,
+      "detail": "native_confirm=True in_page_modal=1"
+    },
+    {
+      "step": "dns-check",
+      "ok": true,
+      "detail": "nas.myserver.pl: 195.93.143.124"
+    },
+    {
+      "step": "window-close",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "uninstall-api",
+      "ok": false,
+      "detail": "status=405 {'detail': 'Method Not Allowed'}"
+    }
+  ],
+  "dialogs": [
+    {
+      "type": "confirm",
+      "message": "Delete the route for audit.example.com?"
+    }
+  ],
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "page_errors": []
+}
