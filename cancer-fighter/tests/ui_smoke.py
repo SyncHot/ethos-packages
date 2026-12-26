@@ -8,6 +8,15 @@ actually moves, jumps, collects a leukocyte, defeats a tumour with the action
 button (#266) and picks up a power-up (#266). Captures console errors + a
 screenshot.
 
+#290 (cancer-fighter 3.0 final release) extends the smoke with:
+  - a no-external-requests guard: every request must stay on the local server
+    (no CDN/telemetry/fonts),
+  - a functional light/dark theme flip (renderer + board survive both themes,
+    zero JS errors — not only screenshots),
+  - a mobile-viewport pass driving the whole 3D arc through touch: tap-driven
+    story overlays, virtual joystick movement, right-half tap jump, the
+    bottom-right action button, chapters, boss arena and the ending.
+
 Run with an interpreter that has playwright, e.g.:
   ~/apps/compose/ethos-nas/.venv/bin/python tests/ui_smoke.py
 """
@@ -52,6 +61,237 @@ def serve():
     raise RuntimeError("no free port found for the smoke-test server")
 
 
+def run_mobile(p, port, errors, requests_seen):
+    """#290 AC2 — the full 3D arc on a mobile viewport with touch controls.
+
+    A phone-sized context (has_touch) drives the same campaign as the desktop
+    pass, but through touch: tap-driven story overlays, the virtual joystick for
+    movement, a right-half tap to jump and the bottom-right action button for
+    attacks. WebGL must stay active throughout.
+    """
+    browser = p.chromium.launch()
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    page = ctx.new_page()
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda r: requests_seen.append(r.url))
+    try:
+        page.goto(f"http://127.0.0.1:{port}/tests/smoke.html")
+        page.wait_for_function("window.__franekGame !== undefined", timeout=5000)
+        page.wait_for_timeout(600)
+        assert page.evaluate("() => window.__franekGame.is3D()"), \
+            "mobile: the WebGL 3D renderer must be active (no 2D fallback)"
+
+        rect = page.evaluate(
+            "() => { const r = document.querySelector('canvas').getBoundingClientRect();"
+            " return {w: r.width, h: r.height, left: r.left, top: r.top}; }"
+        )
+        assert rect["w"] > 300 and rect["h"] > 500, f"mobile: canvas should fill the viewport: {rect}"
+
+        cdp = ctx.new_cdp_session(page)
+
+        def touch(kind, pts):
+            cdp.send(
+                "Input.dispatchTouchEvent",
+                {"type": kind, "touchPoints": [{"x": x, "y": y} for (x, y) in pts]},
+            )
+
+        def tap(x, y):
+            touch("touchStart", [(x, y)])
+            page.wait_for_timeout(50)
+            touch("touchEnd", [])
+
+        def story_visible():
+            return page.evaluate(
+                "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }"
+            )
+
+        def tap_center():
+            # The story overlay covers the viewport; a center tap advances it
+            # (the overlay listens for click, and Chromium synthesizes click
+            # from touchstart+touchend).
+            tap(rect["left"] + rect["w"] / 2, rect["top"] + rect["h"] * 0.4)
+
+        def tap_through_story(max_rounds=80):
+            for _ in range(max_rounds):
+                if not story_visible():
+                    page.wait_for_timeout(150)
+                    if not story_visible():
+                        return True
+                tap_center()
+                page.wait_for_timeout(80)
+            return not story_visible()
+
+        def franek():
+            return page.evaluate(
+                "() => { const f = window.__franekGame.getFranek();"
+                " return {x: f.x, y: f.y, vy: f.vy, z: f.z, onGround: f.onGround}; }"
+            )
+
+        # --- intro ----------------------------------------------------------------
+        page.wait_for_function(
+            "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }",
+            timeout=8000,
+        )
+        assert tap_through_story(), "mobile: the intro should dismiss with taps"
+        page.wait_for_function("() => window.__franekGame.getFranek().onGround", timeout=5000)
+
+        # --- virtual joystick movement (3D) ----------------------------------------
+        start = franek()
+        jx = rect["left"] + rect["w"] * 0.25
+        jy = rect["top"] + rect["h"] * 0.75
+        touch("touchStart", [(jx, jy)])
+        for step in range(1, 8):
+            touch("touchMove", [(jx + step * 9, jy)])
+            page.wait_for_timeout(60)
+        page.wait_for_timeout(500)
+        touch("touchEnd", [])
+        moved = franek()
+        assert moved["x"] > start["x"] + 30, \
+            f"mobile: the joystick must move Franek through the 3D world: {start['x']} -> {moved['x']}"
+
+        # --- tap-to-jump (right half, outside the action circle) --------------------
+        tap(rect["left"] + rect["w"] * 0.72, rect["top"] + rect["h"] * 0.25)
+        page.wait_for_timeout(130)
+        air = franek()
+        assert (not air["onGround"]) or abs(air["vy"]) > 1, f"mobile: a right-half tap should jump: {air}"
+        page.wait_for_timeout(600)
+
+        # --- landmark dialogue (#288): teleport into the zone, tap through ----------
+        page.evaluate("""() => {
+            const g = window.__franekGame;
+            const f = g.getFranek();
+            const w3 = g.getRun().world3d;
+            const z = (w3.zones || []).find(z => z.name === "Kępy krzepów");
+            if (!z) throw new Error("naczynia world must expose the Kępy krzepów zone");
+            f.x = z.x; f.y = w3.terrainHeight(z.x, z.z); f.z = z.z;
+            f.vx = 0; f.vy = 0; f.vz = 0;
+        }""")
+        page.wait_for_function(
+            "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }",
+            timeout=5000,
+        )
+        lm_title = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
+        assert "Kępy krzepów" in lm_title, f"mobile: landmark dialogue expected, got {lm_title!r}"
+        assert tap_through_story(), "mobile: the landmark scene should dismiss with taps"
+        page.wait_for_function("() => window.__franekGame.getFranek().onGround", timeout=5000)
+
+        # --- combat via the action button -------------------------------------------
+        if story_visible():
+            assert tap_through_story(), "no story overlay may block the mobile combat step"
+        placed = page.evaluate("""() => {
+            const g = window.__franekGame;
+            const e = g.getRun().enemies.find(en => en.alive);
+            if (!e) return null;
+            const f = g.getFranek();
+            const w3 = g.getRun().world3d;
+            const z = e.z || 0;
+            f.x = e.x - 34; f.y = w3.terrainHeight(e.x - 34, z); f.z = z;
+            f.vx = 0; f.vy = 0; f.vz = 0; f.facing = 0;
+            return { x: e.x };
+        }""")
+        assert placed is not None, "mobile: level 1 should contain a tumour"
+        tap(rect["left"] + rect["w"] - 90, rect["top"] + rect["h"] - 110)  # action-button circle
+        page.wait_for_timeout(450)
+        defeated = page.evaluate(
+            "() => window.__franekGame.getRun().enemies.map(e => ({alive: e.alive, lastDefeat: e.lastDefeat}))"
+        )
+        assert any((not d["alive"]) and d["lastDefeat"] == "attack" for d in defeated), \
+            f"mobile: the action button should defeat a tumour: {defeated}"
+
+        # --- chapters 2-3 via goal teleports (tap-driven dialogs) --------------------
+        def teleport_to_goal():
+            if story_visible():
+                assert tap_through_story(), "no story overlay may block the mobile goal teleport"
+            before = page.evaluate("() => window.__franekGame.getRun().levelIndex")
+            for _ in range(8):
+                page.wait_for_function("() => window.__franekGame.getRun().deathTimer <= 0", timeout=5000)
+                page.evaluate("""() => {
+                    const g = window.__franekGame;
+                    const f = g.getFranek();
+                    const goal = g.getRun().world3d.goal;
+                    f.x = goal.x; f.y = Math.max(0, goal.y - 32); f.z = goal.z || 0;
+                    f.vx = 0; f.vy = 0; f.vz = 0;
+                }""")
+                page.wait_for_timeout(300)
+                hit = page.evaluate(
+                    "(before) => { const g = window.__franekGame; const o = document.querySelector('.cf-story');"
+                    " return !!(o && !o.hidden) || g.getRun().levelIndex !== before; }",
+                    before,
+                )
+                if hit:
+                    return
+            raise AssertionError("mobile: teleporting onto the goal never triggered a transition")
+
+        for expected_index in (1, 2):
+            teleport_to_goal()
+            page.wait_for_function(
+                "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }",
+                timeout=5000,
+            )
+            assert tap_through_story(), "mobile: after-board + chapter scenes should dismiss with taps"
+            idx = page.evaluate("() => window.__franekGame.getRun().levelIndex")
+            assert idx == expected_index, f"mobile: goal should advance to level {expected_index}, got {idx}"
+
+        # --- boss arena intro + ending ------------------------------------------------
+        teleport_to_goal()
+        for _ in range(40):
+            if not story_visible():
+                break
+            t = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
+            if "Stawka czoła" in t:
+                break
+            tap_center()
+            page.wait_for_timeout(80)
+        page.wait_for_function(
+            "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }",
+            timeout=5000,
+        )
+        boss_title = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
+        assert "Stawka czoła" in boss_title, f"mobile: boss duel intro expected, got {boss_title!r}"
+        assert tap_through_story(), "mobile: the boss intro should dismiss with taps"
+        page.wait_for_function("() => window.__franekGame.getBoss() !== null", timeout=5000)
+        assert page.evaluate("() => window.__franekGame.is3D()"), \
+            "mobile: the WebGL renderer must stay active in the boss arena"
+        # The duel resolves through the test hooks (the desktop pass proves the
+        # organic fight); the mobile pass pins touch-driven victory → ending.
+        page.evaluate("() => window.__franekGame.testHooks.damageBoss(999)")
+        page.wait_for_function(
+            "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }",
+            timeout=5000,
+        )
+        for _ in range(60):  # victory dialogue → ending
+            if not story_visible():
+                break
+            t = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
+            if "Powrót do domu" in t:
+                break
+            tap_center()
+            page.wait_for_timeout(80)
+        page.wait_for_function(
+            "() => { const o = document.querySelector('.cf-story'); return !!(o && !o.hidden); }",
+            timeout=5000,
+        )
+        ending_title = page.evaluate("() => document.querySelector('.cf-story-title')?.textContent || ''")
+        assert "Powrót do domu" in ending_title, f"mobile: ending overlay expected, got {ending_title!r}"
+        for _ in range(60):  # advance to the action buttons, then tap "Zakończ"
+            btn = page.locator("button.cf-story-btn", has_text="Zakończ")
+            if btn.count() > 0 and btn.first.is_visible():
+                btn.first.tap()
+                break
+            tap_center()
+            page.wait_for_timeout(80)
+        else:
+            raise AssertionError("mobile: ending 'Zakończ' button never appeared")
+        page.wait_for_timeout(250)
+        assert page.evaluate("() => window.__franekGame.getRun().finished"), \
+            "mobile: reaching the ending should finish the run"
+        page.screenshot(path=os.path.join(tempfile.gettempdir(), "cancer-fighter-mobile-ending.png"))
+    finally:
+        ctx.close()
+        browser.close()
+
+
 def main():
     httpd, port = serve()
     errors = []
@@ -67,6 +307,10 @@ def main():
             page = browser.new_page(viewport={"width": 900, "height": 600})
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda e: errors.append(str(e)))
+            # No-external-requests guard (#290 AC2): record every request the
+            # bundle makes — the assertion below runs after the whole arc.
+            requests_seen = []
+            page.on("request", lambda r: requests_seen.append(r.url))
             page.goto(f"http://127.0.0.1:{port}/tests/smoke.html")
             page.wait_for_function("window.__franekGame !== undefined", timeout=5000)
             # Let the embedded atlas decode + a few frames run.
@@ -467,15 +711,42 @@ def main():
             board = page.evaluate("() => window.__franekGame.getBoard()")
             assert board["w"] >= 1000 and board["h"] >= 500, f"board should follow the resize: {board}"
 
-            # Theme reactivity (#267 AC3): the HUD must stay readable when EthOS
-            # flips to the dark theme — capture both variants on the same scene.
+            # Theme reactivity (#267 AC3 + #290 AC2): flipping the EthOS light/dark
+            # theme must keep the HUD readable and the renderer alive in BOTH
+            # themes — a functional check (no JS errors, WebGL still driving),
+            # not only screenshots.
+            errs_before_theme = len(errors)
             if shots_dir:
-                page.evaluate("() => window.__franekGame.getRun().levelIndex")  # no-op keepalive
                 page.screenshot(path=os.path.join(shots_dir, "hud-light.png"))
-                page.evaluate("() => document.documentElement.classList.add('dark')")
-                page.wait_for_timeout(250)
+            page.evaluate("() => document.documentElement.classList.add('dark')")
+            page.wait_for_timeout(300)
+            assert page.evaluate("() => window.__franekGame.is3D()"), \
+                "the WebGL renderer must stay active in the dark theme"
+            board_dark = page.evaluate("() => window.__franekGame.getBoard()")
+            assert board_dark["w"] > 0 and board_dark["h"] > 0, \
+                f"board must keep its geometry in dark theme: {board_dark}"
+            if shots_dir:
                 page.screenshot(path=os.path.join(shots_dir, "hud-dark.png"))
-                page.evaluate("() => document.documentElement.classList.remove('dark')")
+            page.evaluate("() => document.documentElement.classList.remove('dark')")
+            page.wait_for_timeout(200)
+            theme_errors = [e for e in errors[errs_before_theme:] if "favicon" not in e.lower()]
+            assert not theme_errors, f"light/dark flip must not raise JS errors: {theme_errors}"
+
+            # Mobile viewport + touch controls (#290 AC2): the whole 3D arc is
+            # also playable on a phone — joystick, tap jump, action button and
+            # tap-driven story overlays, WebGL active at a mobile viewport.
+            run_mobile(p, port, errors, requests_seen)
+
+            # No-external-requests guard (#290 AC2): everything the bundle fetched
+            # (desktop + mobile passes) came from the local server or is an inline
+            # data:/blob: resource — no CDN, no telemetry, no external fonts.
+            external = [
+                u for u in requests_seen
+                if not (u.startswith(f"http://127.0.0.1:{port}/")
+                        or u.startswith(("data:", "blob:", "about:")))
+            ]
+            assert not external, \
+                f"the bundle must make no external requests/CDN calls (#290 AC2): {external[:5]}"
 
             page.screenshot(path=shot)
             browser.close()
@@ -491,6 +762,8 @@ def main():
             f"all 3 levels traversed, boss duel entered after board 3 (hp {boss0['maxHp']}→{hp_mid}, phase {phase_mid}), "
             f"3D boss roams depth (spawn z {z_spawn:.0f} → closes on Franek), defeat→respawn at checkpoint with boss HP kept ({hp_before_defeat}), "
             f"victory dialogue → ending, progress persisted, resize board={board['w']}x{board['h']}, "
+            f"light/dark flip clean in both themes, mobile touch arc (joystick/tap-jump/action button) "
+            f"through boss + ending, {len(requests_seen)} requests all local — no CDN/external calls, "
             f"no JS errors (screenshot: {shot})"
         )
         return 0
