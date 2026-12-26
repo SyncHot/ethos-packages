@@ -209,5 +209,88 @@ console.log('OK');
 """)
 
 
+class SshTerminalTargetTests(unittest.TestCase):
+    """#314 — saved SSH hosts as bottom-terminal targets. Static anchors keep
+    the menu group, the dedicated WS route and the token-only styles honest;
+    node-logic checks cover the target label shape."""
+
+    def setUp(self):
+        self.source = _read_app()
+
+    def _script(self, assertions):
+        parts = [_body(self.source, name)
+                 for name in ("_termSshLabel", "_termTargetLabel")]
+        return "\n".join(parts) + "\n" + assertions
+
+    def _run_node(self, assertions):
+        if not shutil.which("node"):
+            self.skipTest("node not available")
+        script = self._script(assertions)
+        with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False, encoding="utf-8") as handle:
+            handle.write(script)
+            path = handle.name
+        try:
+            result = subprocess.run(["node", path], capture_output=True, text=True, timeout=30)
+        finally:
+            os.unlink(path)
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+        self.assertIn("OK", result.stdout)
+
+    def test_target_menu_offers_the_ssh_hosts_group(self):
+        # The target menu carries an «SSH hosts» head plus one item per saved
+        # host; the empty state and head use the shared token-only classes.
+        self.assertIn("SSH hosts", self.source)
+        self.assertIn("ed-tree-menu-head", self.source)
+        self.assertIn("ed-tree-menu-empty", self.source)
+        # Items are addressed as ssh:<id> so routing never collides with the
+        # local target kinds (host/sudo/container:/user:).
+        self.assertIn("ssh:", self.source)
+
+    def test_ssh_targets_route_to_the_dedicated_ws_endpoint(self):
+        # ssh:<id> opens /ws/terminal-ssh/<id> — never the local PTY endpoint.
+        connect = _body(self.source, "_termConnectWs")
+        self.assertIn("terminal-ssh/", connect)
+        self.assertIn("st.target.slice(4)", connect)
+
+    def test_menu_styles_use_only_ed_tokens(self):
+        # The injected stylesheet for the new menu classes may only reference
+        # --ed-* design tokens (app-ui rule: no hardcoded colours).
+        with open(os.path.join(FRONTEND, "app.js"), encoding="utf-8") as handle:
+            app_src = handle.read()
+        for cls in ("ed-tree-menu-head", "ed-tree-menu-empty"):
+            self.assertIn(cls, app_src)
+        # No raw hex colours anywhere in the new style rules.
+        hex_re = re.compile(r"#[0-9a-fA-F]{3,8}\b")
+        for cls in ("ed-tree-menu-head", "ed-tree-menu-empty"):
+            for match in re.finditer(re.escape(cls) + r"[^{]*\{[^}]*\}", app_src):
+                self.assertIsNone(
+                    hex_re.search(match.group(0)),
+                    f"hardcoded colour in .{cls} style: {match.group(0)[:80]!r}",
+                )
+
+    def test_ssh_target_label_shape(self):
+        self._run_node("""
+function assert(cond, msg) { if (!cond) { console.error(msg); process.exit(1); } }
+const hosts = {
+  h1: { name: 'build box', user: 'marcin', hostname: '10.0.0.5' },
+  h2: { user: 'qa', hostname: 'vm.local' }
+};
+// Named host: the name wins.
+assert(_termSshLabel('h1', hosts) === 'build box', 'named host label');
+// Unnamed host: user@hostname.
+assert(_termSshLabel('h2', hosts) === 'qa@vm.local', 'user@host fallback');
+// Unknown host id: readable placeholder, never undefined.
+assert(_termSshLabel('gone', hosts) === 'ssh gone', 'unknown host fallback');
+assert(_termSshLabel('gone', null) === 'ssh gone', 'null host map');
+// Target label appends the (SSH) marker for menu/pane display.
+const label = _termTargetLabel('ssh:h1', 'root', hosts);
+assert(label === 'build box (SSH)', 'target label mismatch: ' + label);
+// Local targets keep their existing labels.
+assert(_termTargetLabel('host', 'qa', hosts) === 'qa (server)', 'host target');
+assert(_termTargetLabel('sudo', 'qa', hosts) === 'sudo terminal', 'sudo target');
+console.log('OK');
+""")
+
+
 if __name__ == "__main__":
     unittest.main()
