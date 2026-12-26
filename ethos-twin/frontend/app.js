@@ -10,12 +10,12 @@ const STYLE = `
 `;
 export function render(container, ctx) {
   container.replaceChildren();
-  const style = document.createElement(style);
+  const style = document.createElement('style');
   style.textContent = STYLE;
-  const root = document.createElement(div);
-  root.className = twin-root;
+  const root = document.createElement('div');
+  root.className = 'twin-root';
   root.innerHTML = `
-    <div class="twin-rail"><div>EthOS Twin</div><div class="twin-muted">v${ctx?.pkg?.version || 0.1.0}</div></div>
+    <div class="twin-rail"><div>EthOS Twin</div><div class="twin-muted">v${ctx?.pkg?.version || '0.1.0'}</div></div>
     <div class="twin-main"><h2 style="margin-top:0">Pair status</h2><div class="twin-card">
       <div><strong>My role:</strong> <span id="my-role">-</span></div>
       <div><strong>Peer role:</strong> <span id="peer-role">-</span></div>
@@ -24,28 +24,28 @@ export function render(container, ctx) {
       <div class="twin-muted">Peer reachable: <span id="peer-reach">-</span></div>
     </div></div>`;
   container.append(style, root);
-  const myRoleEl = root.querySelector(#my-role);
-  const peerRoleEl = root.querySelector(#peer-role);
-  const statusPill = root.querySelector(#status-pill);
-  const heartbeatEl = root.querySelector(#heartbeat);
-  const peerReachEl = root.querySelector(#peer-reach);
+  const myRoleEl = root.querySelector('#my-role');
+  const peerRoleEl = root.querySelector('#peer-role');
+  const statusPill = root.querySelector('#status-pill');
+  const heartbeatEl = root.querySelector('#heartbeat');
+  const peerReachEl = root.querySelector('#peer-reach');
   async function load() {
     try {
-      const res = await fetch(/api/twin/status);
-      if (!res.ok) throw new Error(fetch failed);
+      const res = await fetch('/api/twin/status');
+      if (!res.ok) throw new Error('fetch failed');
       const data = await res.json();
-      myRoleEl.textContent = data.my_role || -;
-      peerRoleEl.textContent = data.peer_role || -;
-      statusPill.textContent = data.status || unknown;
-      const ts = data.last_heartbeat ? new Date(data.last_heartbeat * 1000).toLocaleString() : -;
+      myRoleEl.textContent = data.my_role || '-';
+      peerRoleEl.textContent = data.peer_role || '-';
+      statusPill.textContent = data.status || 'unknown';
+      const ts = data.last_heartbeat ? new Date(data.last_heartbeat * 1000).toLocaleString() : '-';
       heartbeatEl.textContent = ts;
-      peerReachEl.textContent = data.peer_reachable === true ? yes : data.peer_reachable === false ? no : -;
+      peerReachEl.textContent = data.peer_reachable === true ? 'yes' : data.peer_reachable === false ? 'no' : '-';
     } catch (e) {
-      myRoleEl.textContent = -;
-      peerRoleEl.textContent = -;
-      statusPill.textContent = error;
-      heartbeatEl.textContent = —;
-      peerReachEl.textContent = —;
+      myRoleEl.textContent = '-';
+      peerRoleEl.textContent = '-';
+      statusPill.textContent = 'error';
+      heartbeatEl.textContent = '—';
+      peerReachEl.textContent = '—';
     }
   }
   load();

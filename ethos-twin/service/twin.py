@@ -28,10 +28,20 @@ def heartbeat_loop():
         now = time.time()
         peer_host = cfg.get("peer_host", "")
         peer_port = int(cfg.get("peer_port", 80))
+        # Load previous state for degradation tracking
+        prev_state = {}
+        if os.path.exists(STATE_PATH):
+            try:
+                with open(STATE_PATH, "r") as f:
+                    prev_state = json.load(f)
+            except Exception:
+                prev_state = {}
+        last_success = prev_state.get("last_successful_heartbeat", now)
         state = {
             "my_role": cfg.get("role", "active"),
             "peer_role": "passive",
             "last_heartbeat": now,
+            "last_successful_heartbeat": last_success,
             "status": "active",
             "peer_reachable": False,
             "peer_host": peer_host,
@@ -45,18 +55,15 @@ def heartbeat_loop():
                 s.close()
                 state["peer_reachable"] = True
                 state["status"] = "active"
+                state["last_successful_heartbeat"] = now
             except Exception as e:
                 state["peer_reachable"] = False
-                # degrade after 3 periods (~90s)
-                if os.path.exists(STATE_PATH):
-                    try:
-                        with open(STATE_PATH, "r") as f:
-                            prev = json.load(f)
-                        age = now - prev.get("last_heartbeat", now)
-                        if age > 90:
-                            state["status"] = "degraded"
-                    except Exception:
-                        pass
+                # degrade after 3 periods (~90s) without successful probe
+                age = now - last_success
+                if age > 90:
+                    state["status"] = "degraded"
+                else:
+                    state["status"] = prev_state.get("status", "active")
         save_state(state)
         time.sleep(30)
 
