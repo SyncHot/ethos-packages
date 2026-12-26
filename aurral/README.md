@@ -30,6 +30,11 @@ EthOS package; the web UI opens in a browser tab.
 
 ## Notes and limits
 
+- **First run needs a reachable Lidarr on the pinned 2.10.0.** The 2.10.0 setup wizard has no skip
+  for the “Connect Lidarr” step, so without a Lidarr instance (URL + API key) you cannot reach the
+  main UI. Upstream made Lidarr optional in **2.11.0** (and removed Lidarr mode entirely later);
+  the package pin moves with the container update — change `image:` in `aurral/docker-compose.yml`
+  (see follow-up #302). Tracked in #301 / audit F-02.
 - **No host networking** (EthOS policy). Aurral is a web app, so nothing is lost; point the browser
   or Subsonic apps at `http://<nas>:3092`.
 - The port has **no EthOS login**: Aurral authenticates its own users (local, SSO/OIDC). Keep the
