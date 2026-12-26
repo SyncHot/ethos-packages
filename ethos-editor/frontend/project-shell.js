@@ -268,6 +268,7 @@ async function _renderWelcome(content) {
                     <button class="btn-ghost" data-testid="ed-ssh-connect" title="Test the connection">Connect</button>
                     <button class="btn-ghost" data-testid="ed-ssh-add">Add host…</button>
                     <button class="btn-ghost" data-testid="ed-ssh-remove">Remove</button>
+                    <button class="btn-ghost" data-testid="ed-ssh-open-terminal" title="Open terminal on this host">Open terminal</button>
                 </div>
                 <div class="ed-ssh-banner" data-testid="ed-ssh-banner" hidden></div>
                 <div class="ed-ssh-projects" data-testid="ed-ssh-projects" hidden>
@@ -408,6 +409,7 @@ function _initSshPanel(content) {
     const connectBtn = panel.querySelector('[data-testid="ed-ssh-connect"]');
     const addBtn = panel.querySelector('[data-testid="ed-ssh-add"]');
     const removeBtn = panel.querySelector('[data-testid="ed-ssh-remove"]');
+    const openTerminalBtn = panel.querySelector('[data-testid="ed-ssh-open-terminal"]');
     const projectsBox = panel.querySelector('[data-testid="ed-ssh-projects"]');
     const dirInput = panel.querySelector('[data-testid="ed-ssh-dir"]');
     const browseBtn = panel.querySelector('[data-testid="ed-ssh-browse"]');
@@ -449,6 +451,7 @@ function _initSshPanel(content) {
         }
         connectBtn.disabled = !hosts.length;
         removeBtn.disabled = !hosts.length;
+        if (openTerminalBtn) openTerminalBtn.disabled = !hosts.length;
         projectsBox.hidden = true;
     }
 
@@ -588,6 +591,44 @@ function _initSshPanel(content) {
         }
         await loadHosts();
     };
+
+    if (openTerminalBtn) {
+        openTerminalBtn.onclick = () => {
+            const host = selectedHost();
+            if (!host) return;
+            const shell = content.closest('.ed-shell');
+            const termStates = H._termStates;
+            let st = null;
+            if (termStates && shell) st = termStates.get(shell);
+            if (!st) {
+                // Open terminal panel first
+                const toggle = shell.querySelector('[data-testid="ed-panel-toggle"]');
+                if (toggle) toggle.click();
+                // Re-query after toggle
+                st = termStates && termStates.get(shell);
+            }
+            if (st) {
+                const target = `ssh:${host.id}`;
+                try { localStorage.setItem('ethos_editor_term_target', target); } catch {}
+                st.target = target;
+                // Sync button label
+                const btn = st.panel.querySelector('[data-testid="ed-term-target"]');
+                if (btn) {
+                    const label = _termSshLabel(host.id, st.sshHosts);
+                    btn.textContent = label;
+                    btn.title = `Shell target: ${st.target} — click to change`;
+                }
+                // Reconnect sessions
+                for (const sess of st.sessions) {
+                    if (sess.ws) { try { sess.ws.close(); } catch {} sess.ws = null; }
+                    if (sess.reconnectTimer) { clearTimeout(sess.reconnectTimer); sess.reconnectTimer = 0; }
+                    // _termConnectWs is defined in terminal module, call via H
+                    if (H._termConnectWs) H._termConnectWs(sess);
+                }
+            }
+            addNotification(`Terminal opened on ${host.name}`, 'success');
+        };
+    }
 
     loadHosts();
 }

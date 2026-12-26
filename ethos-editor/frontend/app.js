@@ -85,7 +85,7 @@ function _initSubmodules() {
                 // (#222) and joins the host from there; `_eventRow` moved
                 // to shell-menus.js (#221) and joins the host from there.
                 fetchLogs, _shellOnDispose, connectWs, resolveDefaultTerminalTarget,
-                TERM_HEIGHT_KEY, TERM_MIN_H, TERM_DEFAULT_H, TERM_MAX_SPLITS,
+                TERM_HEIGHT_KEY, TERM_MIN_H, TERM_DEFAULT_H, TERM_MAX_SPLITS, TERM_TARGET_KEY,
             });
             // chat.js (#222): `_ctx` is reassigned on every render() call (one
             // editor window per render), so the host exposes a live getter —
@@ -393,6 +393,7 @@ const TERM_HEIGHT_KEY = 'ethos_editor_term_height';
 const TERM_MIN_H = 120;
 const TERM_DEFAULT_H = 240;
 const TERM_MAX_SPLITS = 4;
+const TERM_TARGET_KEY = 'ethos_editor_term_target';
 const SETTINGS_KEY = 'ethos_editor_settings';
 const DEFAULT_SETTINGS = {
     fontSize: 13,

@@ -23,7 +23,7 @@ export function createTerminalModule(H) {
     const {
         _el, apiFetch, addNotification, fetchLogs, _shellOnDispose,
         connectWs, resolveDefaultTerminalTarget,
-        TERM_HEIGHT_KEY, TERM_MIN_H, TERM_DEFAULT_H, TERM_MAX_SPLITS,
+        TERM_HEIGHT_KEY, TERM_MIN_H, TERM_DEFAULT_H, TERM_MAX_SPLITS, TERM_TARGET_KEY,
     } = H;
     // Owned by app.js and attached to the host after this module is created.
     const _eventRow = (...args) => H._eventRow(...args);
@@ -120,6 +120,10 @@ export function createTerminalModule(H) {
         resolveDefaultTerminalTarget().then((target) => {
             if (st.disposed) return;
             st.target = target;
+            try {
+                const saved = localStorage.getItem(TERM_TARGET_KEY);
+                if (saved) st.target = saved;
+            } catch {}
             _termSyncTargetBtn(st);
             _termAddSession(st);
         });
@@ -663,9 +667,15 @@ export function createTerminalModule(H) {
 
     function _termSetTarget(st, target) {
         if (st.disposed || st.target === target) return;
+        try { localStorage.setItem(TERM_TARGET_KEY, target); } catch {}
         st.target = target;
         _termSyncTargetBtn(st);
-        _termRestartAll(st);
+        // Reconnect existing sessions in place instead of killing panes
+        for (const sess of st.sessions) {
+            if (sess.ws) { try { sess.ws.close(); } catch {} sess.ws = null; }
+            if (sess.reconnectTimer) { clearTimeout(sess.reconnectTimer); sess.reconnectTimer = 0; }
+            _termConnectWs(sess);
+        }
     }
 
     // Output / Problems panel data (App Events store)
