@@ -6,6 +6,21 @@
 // plane. The layout follows the EthOS AntiVirus package: a left rail with the
 // sections, one pane per section, and the same panels/pills/tables/forms.
 
+/* #296 — one compact ruleset feeds both at-rules (window-width container
+   query + short-viewport @media), no duplication. Pattern: backup-manager
+   #170 (`bm-window`), skill package-ui "Window-width responsiveness". */
+const COMPACT_RULES = `
+    .dm-root { flex-direction: column; }
+    .dm-side { width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--dm-border); overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+    .dm-brand { padding: 0; }
+    .dm-brand small, .dm-side-note { display: none; }
+    .dm-nav { flex-direction: row; }
+    .dm-nav-item { white-space: nowrap; }
+    .dm-side-foot { margin: 0 0 0 auto; padding: 0; }
+    .dm-main { padding: 16px; }
+    .dm-cards, .dm-summary { grid-template-columns: 1fr; }
+`;
+
 const STYLE = `
 .dm-root {
     color-scheme: light;
@@ -79,6 +94,9 @@ const STYLE = `
     --dm-icon-2: rgba(2, 132, 199, 0.16);
 }
 .dm-root, .dm-root * { box-sizing: border-box; }
+/* #296 — notch/home-indicator safe area (pattern: backup-manager shell root) —
+   the shell keeps its edges clear when the window is fullscreen on a phone. */
+.dm-root { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .dm-root [hidden] { display: none !important; }
 .dm-root button, .dm-root input, .dm-root select, .dm-root textarea { font-family: inherit; }
 .dm-root :focus-visible { outline: 2px solid var(--dm-accent); outline-offset: 2px; }
@@ -200,17 +218,16 @@ const STYLE = `
 .dm-advanced > *:last-child { margin-bottom: 12px; }
 .dm-pre { margin: 10px 0 0; padding: 11px 12px; border: 1px solid var(--dm-border); border-radius: 10px; background: var(--dm-surface); color: var(--dm-text); font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
 .dm-select { padding: 8px 10px; border: 1px solid var(--dm-border); border-radius: 9px; background: var(--dm-input-bg); color: var(--dm-text); font-size: 11px; }
-@container dm-window (max-width: 780px) {
-    .dm-root { flex-direction: column; }
-    .dm-side { width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--dm-border); overflow-x: auto; }
-    .dm-brand { padding: 0; }
-    .dm-brand small, .dm-side-note { display: none; }
-    .dm-nav { flex-direction: row; }
-    .dm-nav-item { white-space: nowrap; }
-    .dm-side-foot { margin: 0 0 0 auto; padding: 0; }
-    .dm-main { padding: 16px; }
-    .dm-cards, .dm-summary { grid-template-columns: 1fr; }
+/* #296 — touch devices get the 44 px hit-target minimum (desktop metrics
+   unchanged). */
+@media (hover: none) {
+    .dm-btn, .dm-btn.small { min-height: 44px; }
+    .dm-nav-item { min-height: 44px; display: flex; align-items: center; }
 }
+/* #173/#296: narrow WINDOW (not viewport) → horizontal strip; short viewport
+   (landscape phone, fullscreen) → same compact layout via @media. */
+@container dm-window (max-width: 780px) {${COMPACT_RULES}}
+@media (max-height: 500px) {${COMPACT_RULES}}
 `;
 
 const VIEWS = {
