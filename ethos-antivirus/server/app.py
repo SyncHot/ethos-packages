@@ -73,7 +73,7 @@ def _resolve_version() -> str:
             version = str(json.load(handle).get("version") or "").strip()
     except (OSError, ValueError):
         version = ""
-    return version or "2.1.18"
+    return version or "2.1.19"
 
 
 VERSION = _resolve_version()

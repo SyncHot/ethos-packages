@@ -231,6 +231,19 @@ function errorText(err) {
     return err?.detail || err?.message || String(err);
 }
 
+// #277 — destructive confirms go through the shared EthOS modal
+// (ctx.modal.confirm, unified-confirm dialog); native browser confirms are
+// forbidden by the package-ui contract.
+function confirmDialog({ title, message, okText = 'Confirm', cancelText = 'Cancel' }) {
+    return new Promise((resolve) => {
+        ctx.modal.confirm({
+            title, message, okText, cancelText,
+            onConfirm: () => resolve(true),
+            onCancel: () => resolve(false),
+        });
+    });
+}
+
 // #282 — pollHealth runs every 5 s and must not erase transient status messages
 // (scan completion, "Settings applied.", "Virus definitions reloaded."). The idle
 // status line is refreshed only when the health state actually transitions
@@ -1369,7 +1382,12 @@ export function render(container, ctx) {
         if (event.key === 'Enter') runScan([pathEl.value], 'Custom scan');
     });
     quarantineClear.addEventListener('click', async () => {
-        if (!window.confirm('Delete every quarantined copy?')) return;
+        const ok = await confirmDialog({
+            title: 'Delete all quarantined files?',
+            message: 'Every file in quarantine will be deleted permanently. This cannot be undone.',
+            okText: 'Delete all',
+        });
+        if (!ok) return;
         try {
             await ctx.proxy('api/quarantine/clear', { method: 'POST' });
             await Promise.all([loadQuarantine(), loadStatus()]);
@@ -1379,7 +1397,12 @@ export function render(container, ctx) {
         }
     });
     logsClear.addEventListener('click', async () => {
-        if (!window.confirm('Clear the scan log?')) return;
+        const ok = await confirmDialog({
+            title: 'Clear the scan log?',
+            message: 'The scan history will be removed. This cannot be undone.',
+            okText: 'Clear log',
+        });
+        if (!ok) return;
         try {
             await ctx.proxy('api/logs/clear', { method: 'POST' });
             await loadLogs();
