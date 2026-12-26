@@ -313,6 +313,19 @@ function sortCerts(list, sort) {
     return [...list].sort((a, b) => compareValues(value(a), value(b)) * dir);
 }
 
+// #295 — destructive confirms go through the shared EthOS modal
+// (ctx.modal.confirm, unified-confirm dialog); native browser confirms are
+// forbidden by the package-ui contract. Pattern: ethos-antivirus #277.
+function confirmDialog(ctx, { title, message, okText = 'Confirm', cancelText = 'Cancel' }) {
+    return new Promise((resolve) => {
+        ctx.modal.confirm({
+            title, message, okText, cancelText,
+            onConfirm: () => resolve(true),
+            onCancel: () => resolve(false),
+        });
+    });
+}
+
 export function render(container, ctx) {
     // #173 — window-width responsiveness: the package renders as a blob module
     // inside a resizable ethos-nas window (MIN_WIN_W = 400 px), so the compact
@@ -975,7 +988,13 @@ export function render(container, ctx) {
         if (state.busy) return;
         const route = routes().find((item) => item.id === routeId);
         const label = domainsOf(route).join(', ') || 'this route';
-        if (!window.confirm(`Delete the route for ${label}?`)) return;
+        const ok = await confirmDialog(ctx, {
+            title: 'Delete route',
+            message: `Delete the route for ${label}?`,
+            okText: 'Delete',
+            cancelText: 'Cancel',
+        });
+        if (!ok) return;
         state.busy = true;
         setStatus('Deleting route…');
         try {
