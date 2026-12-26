@@ -69,6 +69,18 @@ From the Open WebUI window:
    the broker to the currently served one, so existing chats keep working across mode switches.
 4. Start a chat.
 
+### Automatic model change detection (since v1.1.0)
+
+Since version 1.1.0 the package includes a `model-poller` sidecar that polls the Qwen4 broker
+`http://192.168.50.119:8080/v1/models` every `MODEL_REFRESH_INTERVAL` seconds (default 30 s) and
+logs detected changes to the model list. The poller stores the last known state in the data folder
+and can be used for monitoring or automation.
+
+**Current limitation:** Open WebUI 0.14.3 does not expose a documented API to force a UI refresh of
+the model list. The poller therefore detects changes but cannot automatically update the UI — the
+user still needs to manually refresh the model list in Open WebUI after switching modes on the Qwen4
+box. A follow-up feature to trigger an automatic UI refresh is tracked separately.
+
 To use another provider (OpenAI, DeepSeek, a local OpenAI-compatible server, etc.), change the
 base URL and API key in the install/settings dialog. For multiple endpoints use `;` between URLs
 and matching `;` between keys, e.g. `http://192.168.50.119:8080/v1;https://api.example.com/v1`.
