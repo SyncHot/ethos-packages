@@ -60,7 +60,7 @@ services:
       # (regression test: tests/test_antivirus_version_sync.py). The manifest is
       # not mounted into this container, so /api/info and /api/status report the
       # version from here (#280).
-      AV_VERSION: 2.1.17
+      AV_VERSION: 2.1.18
     depends_on:
       - clamav
     restart: unless-stopped

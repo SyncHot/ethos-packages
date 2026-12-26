@@ -231,6 +231,15 @@ function errorText(err) {
     return err?.detail || err?.message || String(err);
 }
 
+// #282 — pollHealth runs every 5 s and must not erase transient status messages
+// (scan completion, "Settings applied.", "Virus definitions reloaded."). The idle
+// status line is refreshed only when the health state actually transitions
+// (first observation, ready ↔ starting/offline); a repeated identical health
+// result leaves whatever setStatus() last wrote untouched.
+function shouldRefreshIdleStatus(prevHealth, nextHealth) {
+    return prevHealth !== nextHealth;
+}
+
 function formatTime(value) {
     if (!value) return '—';
     const date = new Date(value);
@@ -704,6 +713,8 @@ export function render(container, ctx) {
         logs: [],
         schedules: [],
         threats: [],
+        // Last observed health state for idle-status transition gating (#282).
+        health: null,
         // Table sorting state (#196): same key toggles direction, new key ascends.
         threatsSort: { key: 'file', dir: 1 },
         quarantineSort: { key: 'file', dir: 1 },
@@ -773,6 +784,8 @@ export function render(container, ctx) {
     async function pollHealth() {
         try {
             const data = await ctx.proxy('api/health');
+            const healthChanged = shouldRefreshIdleStatus(state.health, 'ready');
+            state.health = 'ready';
             state.ready = data.status === 'ready';
             healthEl.className = 'av-pill ready';
             healthEl.textContent = 'Scanner ready';
@@ -781,7 +794,7 @@ export function render(container, ctx) {
             readyIcon.className = 'av-check';
             readyIcon.textContent = '✓';
             readyTitle.textContent = 'Ready to scan';
-            if (!state.scanning) setStatus('Ready.');
+            if (!state.scanning && healthChanged) setStatus('Ready.');
             if (data.mounts) {
                 state.mounts = data.mounts;
                 updateMountWarning();
@@ -789,6 +802,9 @@ export function render(container, ctx) {
         } catch (err) {
             state.ready = false;
             const starting = err?.status === 503;
+            const nextHealth = starting ? 'starting' : 'offline';
+            const healthChanged = shouldRefreshIdleStatus(state.health, nextHealth);
+            state.health = nextHealth;
             healthEl.className = `av-pill ${starting ? 'starting' : 'offline'}`;
             healthEl.textContent = starting ? 'Starting scanner…' : 'Scanner offline';
             healthEl.title = '';
@@ -796,7 +812,7 @@ export function render(container, ctx) {
             readyIcon.className = 'av-check waiting';
             readyIcon.textContent = '…';
             readyTitle.textContent = 'Waiting for ClamAV';
-            if (!state.scanning) {
+            if (!state.scanning && healthChanged) {
                 setStatus(starting
                     ? (err?.detail || 'ClamAV is starting. The first run downloads signatures and can take a few minutes.')
                     : `Waiting for the scanner: ${errorText(err)}`, starting ? 'warn' : 'error');
