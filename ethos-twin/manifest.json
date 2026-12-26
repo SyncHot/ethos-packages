@@ -23,10 +23,9 @@
     "port": 8110,
     "path": "/health"
   },
-  "changelog": "0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
+  "changelog": "0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: self-contained — drop unused openssh-client host requirement (Package Center rejected it as unknown); heartbeat uses Python socket only. fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
   "system_requires": [
-    "docker",
-    "openssh-client"
+    "docker"
   ],
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/docker-compose.yml",
@@ -47,7 +46,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/service/twin.py",
-      "sha256": "4c683a2a139f3303bd94fe5656935453ae423bd2501510a4c9cd40fa83e6954d",
+      "sha256": "a52ce9424471e101c58026728fb3314bf71ff499dc68952c58520fdc6af1d0ff",
       "path": "service/twin.py",
       "mode": 420
     }

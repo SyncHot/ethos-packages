@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-26T17:07:18+00:00",
+  "generated_at": "2026-12-26T17:10:38+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -735,13 +735,12 @@
         "compose"
       ],
       "system_requires": [
-        "docker",
-        "openssh-client"
+        "docker"
       ],
       "screenshots": [],
-      "changelog": "0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
+      "changelog": "0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: self-contained — drop unused openssh-client host requirement (Package Center rejected it as unknown); heartbeat uses Python socket only. fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/manifest.json",
-      "manifest_sha256": "94960fe47592ba2132c5d4422d9697982e9e34273170f2c45a7310e92ca8839e",
+      "manifest_sha256": "2e8c60892bc3b8a8cb81eea29ce27582eacc55ba62c2783012db249f7fb6f001",
       "size_bytes": 10621
     },
     {
