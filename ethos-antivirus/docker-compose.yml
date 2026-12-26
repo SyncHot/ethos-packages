@@ -56,6 +56,11 @@ services:
       CLAMD_HOST: clamav
       CLAMD_PORT: "3310"
       AV_DATA_DIR: /data
+      # Keep in sync with manifest.json "version" — bump BOTH on every release
+      # (regression test: tests/test_antivirus_version_sync.py). The manifest is
+      # not mounted into this container, so /api/info and /api/status report the
+      # version from here (#280).
+      AV_VERSION: 2.1.15
     depends_on:
       - clamav
     restart: unless-stopped

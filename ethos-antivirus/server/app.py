@@ -53,7 +53,30 @@ BATCH_SIZE = 100
 # after the first file (#274). Every file gets its own bounded reconnect loop.
 SCAN_ATTEMPTS = 3
 SCHEDULER_INTERVAL = 30
-VERSION = "2.1.0"
+
+
+def _resolve_version() -> str:
+    """Package version, kept in sync with manifest.json (#280).
+
+    ``docker-compose.yml`` injects ``AV_VERSION`` into the ui container (the
+    manifest itself is not mounted there); in the source repo the manifest sits
+    next to ``server/``. The literal is only a last-resort fallback when neither
+    source is readable — ``tests/test_antivirus_version_sync.py`` locks the env,
+    the literal and the manifest together so a release cannot desync them again.
+    """
+    env_version = os.environ.get("AV_VERSION", "").strip()
+    if env_version:
+        return env_version
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        with open(os.path.join(here, os.pardir, "manifest.json"), encoding="utf-8") as handle:
+            version = str(json.load(handle).get("version") or "").strip()
+    except (OSError, ValueError):
+        version = ""
+    return version or "2.1.15"
+
+
+VERSION = _resolve_version()
 
 DEFAULT_SETTINGS = {
     "processing": "quarantine",          # "quarantine" (copy) | "report"
@@ -853,7 +876,7 @@ def scheduler_loop() -> None:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "EthOS-AntiVirus/2.1"
+    server_version = f"EthOS-AntiVirus/{VERSION}"
 
     def log_message(self, format: str, *args) -> None:  # noqa: A002 — match BaseHTTPRequestHandler
         sys.stderr.write("%s - %s\n" % (self.address_string(), format % args))

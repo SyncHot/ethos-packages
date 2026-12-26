@@ -1393,7 +1393,10 @@ export function render(container, ctx) {
     scheduleForm.addEventListener('submit', addSchedule);
     $('[data-defs-reload]').addEventListener('click', reloadDefinitions);
 
-    versionEl.textContent = `v${String(ctx?.pkg?.version || '2.1.0')}`;
+    // No hardcoded fallback: a stale literal once reported 2.1.0 long after the
+    // manifest moved on (#280). Without ctx.pkg.version show nothing.
+    const pkgVersion = String(ctx?.pkg?.version || '').trim();
+    versionEl.textContent = pkgVersion ? `v${pkgVersion}` : '';
     renderQuickPaths();
     showTab('overview');
 
