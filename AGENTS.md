@@ -52,9 +52,8 @@ repo.pub            publisher public key (private key never committed)
 - **Every native window uses the shared package shell.** A package with `ui.mode: "native"` must
   follow `.github/skills/package-ui/SKILL.md` — the same layout and tokens as `backup-manager`,
   `ethos-antivirus`, `domains` and `vmm` (218 px rail, text-only nav, panels, summary tiles,
-  tables, tags, status pill). A one-off layout is a review blocker. Only the documented legacy
-  exceptions (`ethos-welcome`, `tic-tac-toe`) and the two media apps (`ethos-video`, `ethos-music`)
-  may differ; do not extend the exception.
+  tables, tags, status pill). A one-off layout is a review blocker. Only the two media apps
+  (`ethos-video`, `ethos-music`) may differ; do not extend the exception.
 - **Both yt-dlp engines share one pin.** `ethos-music-engine` and `ethos-download-engine` must pin
   the same `yt-dlp==X` and identical wheel URL/sha256 in `manifest.json` `python.requirements` +
   `python.wheels[]`. Never bump just one; there is no core auto-updater. Guard:
@@ -92,6 +91,18 @@ repo.pub            publisher public key (private key never committed)
   `:stable`, `:edge`, any tag without a version number, an untagged image, or a compose service
   without a `restart:` policy. Add a `healthcheck:` whenever the image makes one possible — it is a
   warning today and the EthOS package-health monitor reports unhealthy containers from it.
+- **Images come from official sources only.** Every docker-based package must reference an image
+  published by the project itself or its official org/registry — never forks, unofficial mirrors or
+  third-party rebuilds. Official means: Docker Official Images on Docker Hub (`library/*`), or the
+  image the project publishes from its own repository/org (e.g. `ghcr.io/<project-org>/…`).
+  **Verify before adding:** open the project's homepage or source repo and confirm it documents the
+  exact registry/repo that publishes the image you reference (the 2026-12-13 audit confirmed e.g.
+  `ghcr.io/lklynet/aurral` is official — published from the author's own repo linked from aurral.org).
+  **LinuxServer.io exception:** `lscr.io/linuxserver/*` images are allowed only when upstream
+  publishes no official image of its own (e.g. WireGuard, Lidarr, Chromium). The exception requires
+  explicit approval recorded in the package's Forgejo ticket and a note in the package README saying
+  why no official image exists. Everything else — random Docker Hub mirrors, renamed forks, "optimized"
+  rebuilds — is rejected at review.
 - **Every container is minimized and capped.** A compose service must declare the smallest
   `mem_limit` that still works, a `cpus` cap, a `pids_limit`, and `json-file` log rotation
   (`max-size: 10m`, `max-file: 3`). A package must never be able to OOM the NAS or fill the root
@@ -154,7 +165,6 @@ Inventory of manifests without the `ethos-` prefix (15, audited 2026-12-24 — i
 | `mail-server` | EthOS native (legacy) | frozen exception — EthOS-branded product over docker-mailserver |
 | `plex` | external integration | keep upstream name (permanent exception) |
 | `task-scheduler` | EthOS native (legacy) | frozen exception — no rename without core alias support |
-| `tic-tac-toe` | EthOS native (sample, legacy) | frozen exception — already a documented UI-shell exception |
 | `vmm` | EthOS native (legacy) | frozen exception — “EthOS VM Manager”, no rename without core alias support |
 | `webbrowser` | external image wrapper | keep generic name (permanent exception) |
 
@@ -175,8 +185,8 @@ reachable by the browser and EthOS cannot authenticate it. Say so in the manifes
   conscious decision, never a default.
 - Never publish a port that collides with the EthOS core (`9000`, `9001`, `9002`) or with another
   official package. Known in-use ports: antivirus `8092`, domains `80/443/8093`, vmm `8095` +
-  `18190-18194` (console `8094` is a container-only mapping, Docker picks the host port), welcome
-  `8090`, kanban `8098`, sticky notes `8099`, books `8089`, monitor `3091`, rss `8085`, sync
+  `18190-18194` (console `8094` is a container-only mapping, Docker picks the host port),
+  kanban `8098`, sticky notes `8099`, books `8089`, monitor `3091`, rss `8085`, sync
   `8384/22000/21027`, git `3005/2222`, influxdb `8086`, mail-server webmail `8200`
   (kept above the dynamic package-remap window 8080–8184).
 - **Stay off the ports dev servers expect.** A package UI on `3000`, `3001`, `3008`, `8080`, `8081`
@@ -263,9 +273,8 @@ contract, a copyable skeleton and the class inventory live in
 - **Definition of done**: rail 218 px with a text-only nav, status pill in the foot, panels/summary/
   tables/tags only, `ctx.progress` for long work, `ctx.modal` for confirms, responsive ≤780 px, light
   **and** dark screenshots checked. The checklist in `package-ui/SKILL.md` is the review gate.
-- **Legacy exceptions**: `ethos-welcome` (static page), `tic-tac-toe` (single-card game) and
-`ethos-video` (cinema/media exception) keep their layouts. New packages and redesigns must not
-copy any of these exceptions.
+- **Legacy exceptions**: `ethos-video` (cinema/media exception) keeps its layout. New packages and
+redesigns must not copy this exception.
 - **`ethos-video` cinema exception**: a media library is browsed as artwork, not as a table. The
 window may use a full-bleed top nav (or a bottom tab bar on phones), a backdrop hero, poster
 shelves, a detail page and an immersive player. It must still use the EthOS theme variables,

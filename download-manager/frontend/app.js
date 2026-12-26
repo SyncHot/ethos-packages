@@ -195,7 +195,7 @@ const STYLE = `
 const VIEWS = {
     overview: ['Overview', 'Live queue, speed and recent activity.'],
     downloads: ['Downloads', 'Order the queue, inspect progress and act on tasks.'],
-    add: ['Add download', 'URL, magnet link or .torrent files.'],
+    add: ['Add download', 'URL, magnet link, .torrent or .nzb files.'],
     settings: ['Settings', 'Destination, schedule, providers, categories and RSS.'],
 };
 
@@ -252,7 +252,7 @@ export async function render(container, ctx) {
     const state = {
         view: 'overview', tasks: [], config: null, providers: null, filter: 'all', search: '',
         sort: 'newest', dragId: '', timer: null, fatal: '', busy: false, loaded: false,
-        quickUrl: '', expanded: new Set(),
+        quickUrl: '', expanded: new Set(), nzbErrors: [],
     };
 
     const style = document.createElement('style');
@@ -576,6 +576,12 @@ export async function render(container, ctx) {
             </div></td>`;
         const src = sourceInfo(task);
         const landingWarn = task.source === 'direct' && isKnownHosterUrl(task.url);
+        // NZB (#260): Usenet tasks carry the parsed file/segment metadata —
+        // a kind tag so the queue distinguishes them from HTTP/torrent rows.
+        const nzbInfo = task.kind === 'nzb' ? (task.nzb || null) : null;
+        const nzbTag = nzbInfo
+            ? `<span class="dm-tag is-info" title="${escAttr(`Usenet (NZB) — ${Number(nzbInfo.file_count || 0)} files · ${Number(nzbInfo.segment_count || 0)} segments · ${fmtBytes(Number(nzbInfo.total_bytes || 0))}`)}" data-testid="dm-task-kind-nzb-${escAttr(task.id)}">NZB</span>`
+            : '';
         // Seeding stats (#252): torrent/debrid tasks carry uploaded/ratio plus
         // the enforced limits; show the live ratio while seeding, else the set limit.
         const uploaded = Number(task.uploaded || 0);
@@ -595,7 +601,7 @@ export async function render(container, ctx) {
             <td>
                 <div class="dm-name">${escHtml(task.name)}
                     <span class="dm-tag ${tone}">${escHtml(label)}</span>
-                    <span class="dm-tag ${src.tone}" title="${escAttr(src.title)}" data-testid="dm-task-source-${escAttr(task.id)}">${escHtml(src.text)}</span>${landingWarn ? '<span class="dm-tag is-warn" title="Direct HTTP on a known file hoster saves the HTML landing page, not the file — pick Auto or a provider for the real download." data-testid="dm-task-landing">⚠ Landing page</span>' : ''}
+                    <span class="dm-tag ${src.tone}" title="${escAttr(src.title)}" data-testid="dm-task-source-${escAttr(task.id)}">${escHtml(src.text)}</span>${nzbTag}${landingWarn ? '<span class="dm-tag is-warn" title="Direct HTTP on a known file hoster saves the HTML landing page, not the file — pick Auto or a provider for the real download." data-testid="dm-task-landing">⚠ Landing page</span>' : ''}
                     ${waiting && task.queue_position ? `<span class="dm-tag is-info">#${task.queue_position}</span>` : ''}
                     ${task.category ? `<span class="dm-tag">${escHtml(task.category)}</span>` : ''}
                     ${seedingTag}
@@ -792,9 +798,9 @@ export async function render(container, ctx) {
                 <p class="dm-muted">A category destination wins over the default folder; an explicit folder wins over both.</p>
                 <div class="dm-field full"><label for="dm-add-category">Category</label>
                     <select class="dm-input" id="dm-add-category" name="category" data-testid="dm-add-category"><option value="">— None —</option>
-                        ${categories.map((c) => `<option value="${escAttr(c.name)}">${escHtml(c.name)}${c.save_path ? ` — ${escHtml(c.save_path)}` : ''}</option>`).join('')}
+                        ${categories.map((c) => `<option value="${escAttr(c.name)}">${escHtml(c.name)}${c.save_path ? ` — ${escHtml(c.save_path)}` : ''}${c.name_pattern ? ` · ${escHtml(c.name_pattern)}` : ''}</option>`).join('')}
                     </select>
-                    <p class="dm-hint">Applies to the URL above and to every .torrent uploaded below.</p></div>
+                    <p class="dm-hint">Applies to the URL above and to every .torrent/.nzb uploaded below.</p></div>
                 <div class="dm-field full"><label for="dm-add-folder">Folder (optional)</label>
                     <div class="dm-row"><input class="dm-input" id="dm-add-folder" name="folder" placeholder="Leave blank for the default folder" data-testid="dm-add-folder">
                         <button type="button" class="dm-btn" data-action="pick-folder" data-target="dm-add-folder">Browse…</button></div>
@@ -824,6 +830,15 @@ export async function render(container, ctx) {
                     <button class="dm-btn primary" type="button" data-action="upload-torrents" data-testid="dm-upload-torrents">Queue torrents</button>
                 </div>
             </section>
+            <section class="dm-panel">
+                <h2>5 · NZB files (Usenet)</h2>
+                <p class="dm-muted">Upload one or more .nzb files; they are parsed on the NAS and queued into the category or folder selected in step 2. The NNTP segment downloader lands in a follow-up release — until then a queued task reports that its transfer is not implemented yet.</p>
+                <div class="dm-row" style="margin-top:12px">
+                    <input type="file" id="dm-add-nzb" accept=".nzb" multiple aria-label="NZB files" data-testid="dm-add-nzb">
+                    <button class="dm-btn primary" type="button" data-action="upload-nzb" data-testid="dm-upload-nzb">Queue NZB files</button>
+                </div>
+                ${state.nzbErrors.length ? `<div class="dm-startup error" data-testid="dm-nzb-errors" role="alert"><strong>${state.nzbErrors.length} file${state.nzbErrors.length === 1 ? '' : 's'} could not be queued:</strong><ul style="margin:6px 0 0; padding-left:18px">${state.nzbErrors.map((e) => `<li>${escHtml(e)}</li>`).join('')}</ul></div>` : ''}
+            </section>
             <div class="dm-form-actions">
                 <button class="dm-btn" type="button" data-view="downloads">Cancel</button>
                 <button class="dm-btn primary" type="submit" data-testid="dm-add-submit">⬇ Start download</button>
@@ -834,6 +849,7 @@ export async function render(container, ctx) {
     const categoryRows = (categories) => categories.map((c, i) => `<tr data-cat-row="${i}">
         <td><input class="dm-input" data-cat-name value="${escAttr(c.name || '')}" placeholder="Name" aria-label="Category name"></td>
         <td><input class="dm-input" data-cat-path value="${escAttr(c.save_path || '')}" placeholder="Blank = download dir / name" aria-label="Category destination"></td>
+        <td><input class="dm-input" data-cat-pattern value="${escAttr(c.name_pattern || '')}" placeholder="{name}_[{category}]" aria-label="Completed file name pattern" data-testid="dm-cat-pattern"></td>
         <td><input class="dm-input" data-cat-max-ratio type="number" min="0" max="1000" step="0.1" value="${c.max_ratio ?? ''}" placeholder="0 = unlimited" aria-label="Max share ratio" data-testid="dm-cat-max-ratio"></td>
         <td><input class="dm-input" data-cat-max-seed type="number" min="0" max="43200" step="1" value="${c.max_seed_minutes ?? ''}" placeholder="Minutes" aria-label="Max seeding time in minutes" data-testid="dm-cat-max-seed"></td>
         <td><select class="dm-input" data-cat-seed-action aria-label="Action when a seeding limit is reached" data-testid="dm-cat-seed-action">
@@ -970,7 +986,7 @@ export async function render(container, ctx) {
                     <button class="dm-btn primary" type="button" data-action="save-cats" data-testid="dm-save-cats">Save categories</button></div>
             </div>
             <div class="dm-scroll"><table class="dm-table">
-                <thead><tr><th>Name</th><th>Destination</th><th>Max ratio</th><th>Max seed (min)</th><th>On limit</th><th></th></tr></thead>
+                <thead><tr><th>Name</th><th>Destination</th><th>Name pattern</th><th>Max ratio</th><th>Max seed (min)</th><th>On limit</th><th></th></tr></thead>
                 <tbody id="dm-cat-list">${categoryRows(cfg.categories || [])}</tbody></table></div>
         </section>
         <section class="dm-panel">
@@ -1167,6 +1183,53 @@ export async function render(container, ctx) {
         }
     }
 
+    async function uploadNzb() {
+        const input = $('#dm-add-nzb');
+        const files = Array.from(input?.files || []);
+        if (!files.length) return notify('Choose at least one .nzb file', 'error');
+        const folder = $('#dm-add-folder')?.value.trim() || '';
+        const category = $('#dm-add-category')?.value || '';
+        const job = ctx.progress?.startTask
+            ? ctx.progress.startTask({ title: files.length === 1 ? files[0].name : `${files.length} NZB files`, total: files.length, detail: 'Uploading…' })
+            : null;
+        state.nzbErrors = [];
+        try {
+            const formData = new FormData();
+            for (const file of files) formData.append('files', file);
+            // folder/category are query parameters on the nzb endpoint; a
+            // multipart field would be ignored by FastAPI.
+            const query = new URLSearchParams();
+            if (folder) query.set('folder', folder);
+            if (category) query.set('category', category);
+            const suffix = query.toString() ? `?${query}` : '';
+            const response = await ctx.apiFetch(`/api/downloads/tasks/nzb${suffix}`, { method: 'POST', body: formData });
+            const body = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                // Whole batch failed — the API folds the per-file parse errors
+                // into `detail`; surface them verbatim, never a bare HTTP code.
+                throw new Error(body?.detail || `HTTP ${response.status}`);
+            }
+            const errors = Array.isArray(body.errors) ? body.errors : [];
+            const queued = Array.isArray(body.queued) ? body.queued.length : 0;
+            // Per-file parse failures stay visible under the upload button (#260):
+            // a partial batch must never fail silently.
+            state.nzbErrors = errors.map((e) => `${e?.file || 'unknown'}: ${e?.error || 'parse failed'}`);
+            job?.finish?.(errors.length && !queued ? 'failed' : 'done',
+                { percent: 100, detail: errors.length ? `${queued} queued, ${errors.length} failed` : 'Queued' });
+            notify(errors.length
+                ? `${queued} queued, ${errors.length} failed — see the list under the upload button`
+                : 'NZB files queued', errors.length ? 'warning' : 'success');
+            input.value = '';
+            renderView();
+            await refresh();
+        } catch (error) {
+            state.nzbErrors = [error.message || 'Upload failed'];
+            job?.finish?.('failed', { detail: error.message });
+            notify(error.message || 'NZB upload failed', 'error');
+            renderView();
+        }
+    }
+
     function settingsPayload() {
         const dir = $('#dm-set-dir')?.value.trim();
         const concurrent = Number($('#dm-set-concurrent')?.value || 3);
@@ -1252,6 +1315,11 @@ export async function render(container, ctx) {
                 name: row.querySelector('[data-cat-name]').value.trim(),
                 save_path: row.querySelector('[data-cat-path]').value.trim(),
             };
+            // Per-category name pattern (#254) — the core renames a completed
+            // download with it; blank keeps the downloaded file name, so only
+            // send what carries one.
+            const namePattern = (row.querySelector('[data-cat-pattern]')?.value || '').trim();
+            if (namePattern) cat.name_pattern = namePattern;
             // Seeding-limit defaults (#252) ride along per category; the core
             // drops unusable values, so only send what carries one.
             const maxRatio = (row.querySelector('[data-cat-max-ratio]')?.value || '').trim();
@@ -1498,11 +1566,12 @@ export async function render(container, ctx) {
                 || name === 'skip' || name === 'unskip') { taskAction(name, id); return; }
             if (name === 'pick-folder') { pickFolder(target || id); return; }
             if (name === 'upload-torrents') { uploadTorrents(); return; }
+            if (name === 'upload-nzb') { uploadNzb(); return; }
             if (name === 'verify-debrid') { verifyDebrid(action.dataset.provider || ''); return; }
             if (name === 'save-cats') { saveCategories(); return; }
             if (name === 'add-cat') {
                 const list = $('#dm-cat-list');
-                if (list) list.insertAdjacentHTML('beforeend', categoryRows([{ name: '', save_path: '' }]).replace('data-cat-row="0"', `data-cat-row="${list.children.length}"`));
+                if (list) list.insertAdjacentHTML('beforeend', categoryRows([{ name: '', save_path: '', name_pattern: '' }]).replace('data-cat-row="0"', `data-cat-row="${list.children.length}"`));
                 return;
             }
             if (name === 'remove-cat') { action.closest('[data-cat-row]')?.remove(); return; }

@@ -97,6 +97,16 @@ class StaticContractTest(unittest.TestCase):
         self.assertNotIn("new Notification(", self.js)
         self.assertNotIn("addEventListener('notificationclick'", self.js)
 
+    def test_dialogs_via_ctx_modal(self):
+        # The New/Edit job dialog goes through the shared EthOS modal
+        # (ctx.modal.form → core/modal.js showFormModal: portal, z-index 10000,
+        # focus trap, ESC) — no hand-rolled overlay behind the window (#520).
+        self.assertIn("_ctx.modal.form", self.js)
+        self.assertNotIn("rp-form-overlay", self.js)
+        self.assertNotIn(".rp-overlay", self.js)
+        # Design-system field classes inside the modal body.
+        self.assertIn('class="ethos-modal-input"', self.js)
+
     def test_self_contained_blob_module(self):
         # Loaded as a blob: no relative imports, one exported render(container, ctx).
         self.assertIsNone(re.search(r"^\s*import\s.+from\s+['\"]\.", self.js, re.M))
@@ -299,6 +309,27 @@ class BrowserSmokeTest(unittest.TestCase):
                 page.locator('[data-testid="rp-history"]').wait_for(timeout=10000)
                 page.locator('[data-testid="rp-history"] tbody tr').first.wait_for(timeout=10000)
                 check("history panel renders runs", page.locator('[data-testid="rp-history"] tbody tr').count() >= 1)
+
+                # New Job dialog (#520): opens through the shared EthOS modal —
+                # portal above every window, design-system fields — and ESC
+                # closes it without creating anything.
+                page.locator('[data-testid="rp-new-job"]').first.click()
+                modal = page.locator('[data-testid="ethos-modal"]')
+                modal.wait_for(timeout=10000)
+                check("new-job dialog opens in shared EthOS modal", modal.is_visible())
+                z = page.evaluate(
+                    "getComputedStyle(document.querySelector('[data-testid=\"ethos-modal\"]')).zIndex")
+                check("dialog layer above windows (z-index 10000)", z == "10000", f"z={z}")
+                check("dialog uses design-system inputs",
+                      page.locator('[data-testid="ethos-modal"] input.ethos-modal-input').count() >= 5)
+                # Inline validation: submitting empty keeps the dialog open.
+                page.locator('[data-testid="modal-form-ok"]').click()
+                page.wait_for_timeout(200)
+                check("empty submit blocked by inline validation",
+                      page.locator('[data-testid="ethos-modal"]').count() == 1)
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(200)
+                check("ESC closes the dialog", page.locator('[data-testid="ethos-modal"]').count() == 0)
 
                 # Dark tokens: the :root.dark override changes color-scheme.
                 scheme_light = page.evaluate(

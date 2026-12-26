@@ -1,0 +1,97 @@
+{
+ "steps": [
+  {
+   "step": "login",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "package-center-card",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "install-job",
+   "ok": true,
+   "detail": "already installed from a previous run"
+  },
+  {
+   "step": "open-window",
+   "ok": true,
+   "detail": "pill=Ready"
+  },
+  {
+   "step": "create-schedule",
+   "ok": true,
+   "detail": "id=3527c07a"
+  },
+  {
+   "step": "run-backup",
+   "ok": true,
+   "detail": "status=success"
+  },
+  {
+   "step": "snapshot-browser",
+   "ok": true,
+   "detail": "3 entries"
+  },
+  {
+   "step": "views-light",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "views-dark",
+   "ok": true,
+   "detail": "dark=True"
+  },
+  {
+   "step": "error-card",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "error-retry-recovery",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "window-maximize",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "window-close",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "cleanup-schedule",
+   "ok": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "step": "uninstall",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "console_errors": [
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+ ],
+ "page_errors": [],
+ "boot_pill": "Ready",
+ "schedule_id": "3527c07a",
+ "run_status": "success",
+ "generations": 1,
+ "snapshot_rows": 3,
+ "dark_class": true,
+ "bm_root_bg_dark": "rgb(8, 17, 29)",
+ "bm_root_bg_light": "rgb(238, 242, 247)",
+ "error_retry_btn": 1,
+ "error_pill": "Offline"
+}

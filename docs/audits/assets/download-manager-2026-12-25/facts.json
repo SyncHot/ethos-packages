@@ -1,0 +1,80 @@
+{
+ "steps": [
+  {
+   "step": "login",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "package-center-available",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "install",
+   "ok": true,
+   "detail": "native package registered"
+  },
+  {
+   "step": "open-window",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "ready-pill",
+   "ok": true,
+   "detail": "Ready"
+  },
+  {
+   "step": "views-light",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "quick-add-completed",
+   "ok": true,
+   "detail": "sw.js downloaded via same-origin URL"
+  },
+  {
+   "step": "error-row",
+   "ok": false,
+   "detail": "no error task in 45s"
+  },
+  {
+   "step": "error-resume-requeues",
+   "ok": true,
+   "detail": "resume control present (state transition not caught)"
+  },
+  {
+   "step": "views-dark",
+   "ok": true,
+   "detail": "dark=True"
+  },
+  {
+   "step": "window-maximize",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "window-close",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "uninstall",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "console_errors": [
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+ ],
+ "page_errors": [],
+ "pill": "Ready",
+ "dm_root_bg_light": "rgb(238, 242, 247)",
+ "quick_add_completed": true,
+ "error_row": false,
+ "resume_requeues_error": false,
+ "dark_class": true,
+ "dm_root_bg_dark": "rgb(8, 17, 29)"
+}

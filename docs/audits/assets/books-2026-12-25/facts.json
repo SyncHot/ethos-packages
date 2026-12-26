@@ -1,0 +1,113 @@
+{
+ "steps": [
+  {
+   "step": "login",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "package-center-available",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "install",
+   "ok": true,
+   "detail": "package registered"
+  },
+  {
+   "step": "open-window",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "ready-pill",
+   "ok": true,
+   "detail": "Loading\u2026"
+  },
+  {
+   "step": "empty-state",
+   "ok": true,
+   "detail": "startup empty state captured"
+  },
+  {
+   "step": "folder-picker",
+   "ok": true,
+   "detail": "picked ~/Books-audit"
+  },
+  {
+   "step": "scan",
+   "ok": true,
+   "detail": "titles=['Audit Manual', 'Sample Tales', 'The Audit Novel']"
+  },
+  {
+   "step": "reader-escape-toc",
+   "ok": true,
+   "detail": "toc_open=False reader_open=False"
+  },
+  {
+   "step": "epub-reader",
+   "ok": true,
+   "detail": "title=Sample Tales"
+  },
+  {
+   "step": "continue-view",
+   "ok": true,
+   "detail": "1 card(s); seeded=True; progress={'bk_ddc67e1b616e': {'percent': 0.0, 'finished': False}}"
+  },
+  {
+   "step": "audiobooks-view",
+   "ok": true,
+   "detail": "empty state captured (no audio fixtures)"
+  },
+  {
+   "step": "pdf-reader",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "views-dark",
+   "ok": true,
+   "detail": "dark=True"
+  },
+  {
+   "step": "window-maximize",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "step": "uninstall",
+   "ok": true,
+   "detail": "package removed"
+  }
+ ],
+ "console_errors": [
+  "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "Permissions policy violation: unload is not allowed in this document."
+ ],
+ "page_errors": [],
+ "pill": "Loading\u2026",
+ "library_books": [
+  "Audit Manual",
+  "Sample Tales",
+  "The Audit Novel"
+ ],
+ "bk_root_bg_light": "rgb(238, 242, 247)",
+ "reader_title": "Sample Tales",
+ "escape_with_toc_open": {
+  "toc_still_open": false,
+  "reader_still_open": false
+ },
+ "progress_after_open": {
+  "bk_ddc67e1b616e": {
+   "percent": 0.0,
+   "finished": false
+  }
+ },
+ "continue_seeded": {
+  "book": "bk_5204532fc6e8",
+  "status": 200
+ },
+ "dark_class": true,
+ "bk_root_bg_dark": "rgb(8, 17, 29)"
+}

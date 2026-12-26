@@ -183,22 +183,30 @@ const STYLES = `
 .rp-history td { padding: 4px 8px; border-top: 1px solid var(--rp-border); }
 .rp-history .rp-msg { color: var(--rp-text-2); max-width: 340px; word-break: break-word; }
 
-.rp-overlay { position: fixed; inset: 0; background: rgba(10, 15, 30, 0.55); display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; z-index: 60; overflow: auto; }
-.rp-form { background: var(--rp-surface-0); border: 1px solid var(--rp-border); border-radius: 14px; box-shadow: var(--rp-shadow); width: 100%; max-width: 560px; padding: 18px; }
-.rp-form h3 { margin: 0 0 12px; font-size: 15px; }
+// Job form fields live inside the shared EthOS modal (ctx.modal.form →
+// core/modal.js showFormModal, portal at z-index 10000): inputs carry the
+// design-system .ethos-modal-input class; these rules only add layout and the
+// toggle switch / key textarea looks.
 .rp-field { margin-bottom: 10px; }
 .rp-field label { display: block; font-size: 12px; color: var(--rp-text-2); margin-bottom: 4px; }
-.rp-field input[type="text"], .rp-field input[type="number"], .rp-field textarea, .rp-field select {
-    width: 100%; padding: 8px 10px; font-size: 13px; border-radius: 8px;
-    border: 1px solid var(--rp-border); background: var(--rp-surface-1); color: var(--rp-text-1);
-}
-.rp-field textarea { min-height: 84px; resize: vertical; font-family: ui-monospace, monospace; font-size: 12px; }
 .rp-field .rp-hint { font-size: 11px; color: var(--rp-text-3); margin-top: 3px; }
 .rp-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.rp-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--rp-text-1); margin-bottom: 10px; }
-.rp-form-error { color: var(--rp-danger-strong); font-size: 12px; min-height: 16px; margin: 4px 0 8px; }
-:root.dark .rp-form-error { color: #fca5a5; }
-.rp-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.rp-keyarea { min-height: 84px; resize: vertical; font-family: ui-monospace, monospace; font-size: 12px; }
+.rp-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--rp-text-1); margin-bottom: 10px; cursor: pointer; }
+.rp-check input[type="checkbox"] {
+    appearance: none; -webkit-appearance: none; flex: none; margin: 0;
+    width: 34px; height: 19px; border-radius: 999px; cursor: pointer;
+    background: var(--rp-surface-2); border: 1px solid var(--rp-border);
+    position: relative; transition: background 0.15s ease, border-color 0.15s ease;
+}
+.rp-check input[type="checkbox"]::after {
+    content: ''; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px;
+    border-radius: 50%; background: var(--rp-text-3);
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+.rp-check input[type="checkbox"]:checked { background: var(--rp-accent-soft); border-color: var(--rp-accent); }
+.rp-check input[type="checkbox"]:checked::after { transform: translateX(15px); background: var(--rp-accent); }
+.rp-check input[type="checkbox"]:focus-visible { outline: 2px solid var(--rp-accent); outline-offset: 2px; }
 
 @container (max-width: 760px) {
     .rp-table thead { display: none; }
@@ -364,51 +372,48 @@ function schedulePoll() {
     _pollTimer = setTimeout(() => { loadJobs().catch(() => {}); }, 4000);
 }
 
-// ── Job form (create / edit) ────────────────────────────────────────────────
+// ── Job form (create / edit) — shared EthOS modal ─────────────────────────
+// The dialog goes through ctx.modal.form (core/modal.js showFormModal): portal
+// above every window (z-index 10000), focus trap, ESC / backdrop close, inline
+// validation and a busy state. A failed submit keeps the dialog open with the
+// filled data and shows the backend error inline (#520).
 
-function openJobForm(job) {
-    closeJobForm();
-    const editing = Boolean(job && job.id);
-    const target = (job && job.target) || {};
-    const overlay = document.createElement('div');
-    overlay.className = 'rp-overlay';
-    overlay.id = 'rp-form-overlay';
+function jobFormBodyHtml(job, editing, target) {
     // pi-lens-ignore: ast-grep:no-inner-html-js -- form values escaped via escapeHtml() on interpolation
-    overlay.innerHTML = `
-<form class="rp-form" novalidate data-testid="rp-form">
-  <h3>${editing ? 'Edit sync job' : 'New sync job'}</h3>
+    return `
+<div data-testid="rp-form">
   <div class="rp-field">
     <label for="rp-f-name">Name</label>
-    <input id="rp-f-name" type="text" maxlength="80" value="${escapeHtml(editing ? job.name : '')}" placeholder="e.g. Photos → backup NAS">
+    <input id="rp-f-name" name="name" class="ethos-modal-input" type="text" maxlength="80" value="${escapeHtml(editing ? job.name : '')}" placeholder="e.g. Photos → backup NAS" data-testid="rp-f-name">
   </div>
   <div class="rp-field">
     <label for="rp-f-source">Source folder</label>
-    <input id="rp-f-source" type="text" value="${escapeHtml(editing ? job.source : '')}" placeholder="/mnt/photos">
+    <input id="rp-f-source" name="source" class="ethos-modal-input" type="text" value="${escapeHtml(editing ? job.source : '')}" placeholder="/mnt/photos" data-testid="rp-f-source">
     <div class="rp-hint">Must be an existing folder inside /mnt or /media.</div>
   </div>
   <div class="rp-row2">
     <div class="rp-field">
       <label for="rp-f-host">Target host</label>
-      <input id="rp-f-host" type="text" value="${escapeHtml(target.host || '')}" placeholder="192.168.1.10 or nas2.local">
+      <input id="rp-f-host" name="host" class="ethos-modal-input" type="text" value="${escapeHtml(target.host || '')}" placeholder="192.168.1.10 or nas2.local" data-testid="rp-f-host">
     </div>
     <div class="rp-field">
       <label for="rp-f-port">SSH port</label>
-      <input id="rp-f-port" type="number" min="1" max="65535" value="${escapeHtml(target.port || 22)}">
+      <input id="rp-f-port" name="port" class="ethos-modal-input" type="number" min="1" max="65535" value="${escapeHtml(target.port || 22)}" data-testid="rp-f-port">
     </div>
   </div>
   <div class="rp-row2">
     <div class="rp-field">
       <label for="rp-f-user">Target user</label>
-      <input id="rp-f-user" type="text" value="${escapeHtml(target.user || '')}" placeholder="backup">
+      <input id="rp-f-user" name="user" class="ethos-modal-input" type="text" value="${escapeHtml(target.user || '')}" placeholder="backup" data-testid="rp-f-user">
     </div>
     <div class="rp-field">
       <label for="rp-f-remote">Remote path</label>
-      <input id="rp-f-remote" type="text" value="${escapeHtml(target.remote_path || '')}" placeholder="/volume1/backup/photos">
+      <input id="rp-f-remote" name="remote_path" class="ethos-modal-input" type="text" value="${escapeHtml(target.remote_path || '')}" placeholder="/volume1/backup/photos" data-testid="rp-f-remote">
     </div>
   </div>
   <div class="rp-field">
     <label for="rp-f-key">${editing && target.has_key ? 'Replace SSH private key (optional)' : 'SSH private key'}</label>
-    <textarea id="rp-f-key" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" ${editing && target.has_key ? '' : 'required'}></textarea>
+    <textarea id="rp-f-key" name="key_pem" class="ethos-modal-input rp-keyarea" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" ${editing && target.has_key ? '' : 'required'} data-testid="rp-f-key"></textarea>
     <div class="rp-hint">${editing && target.has_key
         ? `A key is stored (${escapeHtml(target.key_name || '')}); leave empty to keep it. The key is stored with mode 0600 and never returned by the API.`
         : 'Paste the private key that may access the target account. Stored with mode 0600, never exposed via the API. Password auth is not supported.'}</div>
@@ -416,79 +421,77 @@ function openJobForm(job) {
   <div class="rp-row2">
     <div class="rp-field">
       <label for="rp-f-cron">Schedule (cron, 5 fields)</label>
-      <input id="rp-f-cron" type="text" value="${escapeHtml(editing ? job.cron : '0 3 * * *')}" placeholder="0 3 * * *">
+      <input id="rp-f-cron" name="cron" class="ethos-modal-input" type="text" value="${escapeHtml(editing ? job.cron : '0 3 * * *')}" placeholder="0 3 * * *" data-testid="rp-f-cron">
       <div class="rp-hint">minute hour day-of-month month day-of-week — e.g. nightly at 03:00.</div>
     </div>
     <div class="rp-field">
       <label for="rp-f-excludes">Exclude patterns (comma-separated, optional)</label>
-      <input id="rp-f-excludes" type="text" value="${escapeHtml(editing ? (job.excludes || []).join(', ') : '')}" placeholder="@ea-dir, .cache/*">
+      <input id="rp-f-excludes" name="excludes" class="ethos-modal-input" type="text" value="${escapeHtml(editing ? (job.excludes || []).join(', ') : '')}" placeholder="@ea-dir, .cache/*" data-testid="rp-f-excludes">
     </div>
   </div>
-  <label class="rp-check"><input id="rp-f-dry" type="checkbox" ${editing && job.dry_run ? 'checked' : ''}> Dry run (simulate, change nothing on the target)</label>
-  <label class="rp-check"><input id="rp-f-enabled" type="checkbox" ${!editing || job.enabled ? 'checked' : ''}> Enabled (runs on schedule)</label>
-  <div class="rp-form-error" id="rp-form-error" role="alert"></div>
-  <div class="rp-form-actions">
-    <button type="button" class="rp-btn" data-action="form-cancel">Cancel</button>
-    <button type="submit" class="rp-btn primary" data-testid="rp-save">${editing ? 'Save changes' : 'Create job'}</button>
-  </div>
-</form>`;
-    document.body.appendChild(overlay);
-    overlay.addEventListener('click', (event) => {
-        if (event.target === overlay) closeJobForm();
-    });
-    const form = overlay.querySelector('form');
-    form.addEventListener('submit', (event) => {
-        event.preventDefault();
-        submitJobForm(job).catch((err) => { showFormError(err.message || String(err)); });
-    });
-    overlay.querySelector('[data-action="form-cancel"]').addEventListener('click', closeJobForm);
-    document.getElementById('rp-f-name').focus();
+  <label class="rp-check"><input id="rp-f-dry" name="dry_run" type="checkbox" ${editing && job.dry_run ? 'checked' : ''} data-testid="rp-f-dry"> Dry run (simulate, change nothing on the target)</label>
+  <label class="rp-check"><input id="rp-f-enabled" name="enabled" type="checkbox" ${!editing || job.enabled ? 'checked' : ''} data-testid="rp-f-enabled"> Enabled (runs on schedule)</label>
+</div>`;
 }
 
-function closeJobForm() {
-    const overlay = document.getElementById('rp-form-overlay');
-    if (overlay) overlay.remove();
+function validateJobForm(values, editing) {
+    const req = (key, label) => (String(values[key] ?? '').trim() ? null : `${label} is required.`);
+    const port = Number(values.port);
+    const cronFields = String(values.cron || '').trim().split(/\s+/);
+    return req('name', 'Name')
+        || req('source', 'Source folder')
+        || (/^\/(mnt|media)\//.test(String(values.source || '').trim()) ? null : 'Source must be a folder inside /mnt or /media.')
+        || req('host', 'Target host')
+        || req('user', 'Target user')
+        || (String(values.remote_path || '').trim().startsWith('/') ? null : 'Remote path must be absolute (e.g. /volume1/backup/photos).')
+        || (Number.isInteger(port) && port >= 1 && port <= 65535 ? null : 'SSH port must be a number between 1 and 65535.')
+        || (cronFields.length === 5 && cronFields.every(Boolean) ? null : 'Schedule needs exactly 5 cron fields (minute hour day-of-month month day-of-week).')
+        || (editing || String(values.key_pem ?? '').trim() ? null : 'SSH private key is required.');
 }
 
-function showFormError(message) {
-    const el = document.getElementById('rp-form-error');
-    if (el) el.textContent = String(message);
-}
-
-async function submitJobForm(existing) {
-    const value = (id) => {
-        const el = document.getElementById(id);
-        return el ? el.value.trim() : '';
-    };
-    const checked = (id) => {
-        const el = document.getElementById(id);
-        return Boolean(el && el.checked);
-    };
-    const payload = {
-        name: value('rp-f-name'),
-        source: value('rp-f-source'),
-        host: value('rp-f-host'),
-        port: Number(value('rp-f-port') || 22),
-        user: value('rp-f-user'),
-        remote_path: value('rp-f-remote'),
-        cron: value('rp-f-cron'),
-        excludes: value('rp-f-excludes'),
-        dry_run: checked('rp-f-dry'),
-        enabled: checked('rp-f-enabled'),
-    };
-    const key = value('rp-f-key');
-    if (key) payload.key_pem = key;
-    showFormError('');
-    const editing = Boolean(existing && existing.id);
-    const resp = editing
-        ? await api(`jobs/${encodeURIComponent(existing.id)}`, {
-            method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-        })
-        : await api('jobs', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+async function openJobForm(job) {
+    const editing = Boolean(job && job.id);
+    const target = (job && job.target) || {};
+    let values = null;
+    try {
+        values = await _ctx.modal.form({
+            title: editing ? 'Edit sync job' : 'New sync job',
+            bodyHtml: jobFormBodyHtml(job, editing, target),
+            confirmLabel: editing ? 'Save changes' : 'Create job',
+            width: '620px',
+            validate: (v) => validateJobForm(v, editing),
+            onSubmit: async (v) => {
+                const payload = {
+                    name: String(v.name || '').trim(),
+                    source: String(v.source || '').trim(),
+                    host: String(v.host || '').trim(),
+                    port: Number(v.port || 22),
+                    user: String(v.user || '').trim(),
+                    remote_path: String(v.remote_path || '').trim(),
+                    cron: String(v.cron || '').trim(),
+                    excludes: String(v.excludes || '').trim(),
+                    dry_run: Boolean(v.dry_run),
+                    enabled: Boolean(v.enabled),
+                };
+                const key = String(v.key_pem ?? '').trim();
+                if (key) payload.key_pem = key;
+                const resp = editing
+                    ? await api(`jobs/${encodeURIComponent(job.id)}`, {
+                        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+                    })
+                    : await api('jobs', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+                    });
+                if (!resp.ok) throw new Error(await readError(resp));
+                return true;
+            },
         });
-    if (!resp.ok) throw new Error(await readError(resp));
-    closeJobForm();
+    } catch (_) {
+        // showFormModal already surfaced the error inline and kept the dialog
+        // open with the filled data — nothing else to do here.
+        return;
+    }
+    if (!values) return; // cancelled
     toast(editing ? 'Sync job updated.' : 'Sync job created.', 'success');
     log('info', editing ? 'sync job updated' : 'sync job created');
     await loadJobs();

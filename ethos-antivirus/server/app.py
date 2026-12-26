@@ -48,8 +48,35 @@ MAX_BODY = 64 * 1024
 LOG_LIMIT = 200
 QUARANTINE_LIMIT = 500
 BATCH_SIZE = 100
+# clamav/clamav:1.5.5 closes the TCP connection after servicing a single
+# command, so a sequential multi-command connection truncates directory scans
+# after the first file (#274). Every file gets its own bounded reconnect loop.
+SCAN_ATTEMPTS = 3
 SCHEDULER_INTERVAL = 30
-VERSION = "2.1.0"
+
+
+def _resolve_version() -> str:
+    """Package version, kept in sync with manifest.json (#280).
+
+    ``docker-compose.yml`` injects ``AV_VERSION`` into the ui container (the
+    manifest itself is not mounted there); in the source repo the manifest sits
+    next to ``server/``. The literal is only a last-resort fallback when neither
+    source is readable — ``tests/test_antivirus_version_sync.py`` locks the env,
+    the literal and the manifest together so a release cannot desync them again.
+    """
+    env_version = os.environ.get("AV_VERSION", "").strip()
+    if env_version:
+        return env_version
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        with open(os.path.join(here, os.pardir, "manifest.json"), encoding="utf-8") as handle:
+            version = str(json.load(handle).get("version") or "").strip()
+    except (OSError, ValueError):
+        version = ""
+    return version or "2.1.19"
+
+
+VERSION = _resolve_version()
 
 DEFAULT_SETTINGS = {
     "processing": "quarantine",          # "quarantine" (copy) | "report"
@@ -165,16 +192,25 @@ def default_state() -> dict:
     }
 
 
-def _clean_whitelist(raw) -> list[str]:
+def _clean_whitelist(raw) -> tuple[list[str], list[str]]:
+    """Return ``(accepted, rejected)`` whitelist paths.
+
+    Rejected entries are reported back so the UI can tell the user which
+    paths the server refused instead of dropping them silently (#278).
+    """
     cleaned: list[str] = []
+    dropped: list[str] = []
     for item in raw if isinstance(raw, list) else []:
+        value = str(item).strip()
         try:
-            path = safe_host_path(str(item))
+            path = safe_host_path(value)
         except ValueError:
+            if value and value not in dropped:
+                dropped.append(value)
             continue
         if path not in cleaned:
             cleaned.append(path)
-    return cleaned[:100]
+    return cleaned[:100], dropped[:100]
 
 
 def _clean_extensions(raw) -> list[str]:
@@ -193,7 +229,7 @@ def normalize_settings(raw) -> dict:
         return settings
     if raw.get("processing") in ("quarantine", "report"):
         settings["processing"] = raw["processing"]
-    settings["whitelist"] = _clean_whitelist(raw.get("whitelist"))
+    settings["whitelist"] = _clean_whitelist(raw.get("whitelist"))[0]
     settings["only_extensions"] = _clean_extensions(raw.get("only_extensions"))
     for key in ("max_file_mb", "max_quarantine_mb"):
         try:
@@ -367,29 +403,76 @@ def _classify(host_file: str, reply: str) -> tuple[str, str]:
     return "error", f"{host_file}: {status}"
 
 
-def scan_files(files: list[tuple[str, str]]) -> tuple[list[dict], int, list[str]]:
-    """Scan files in batches over a single ClamD connection per batch."""
+def scan_files(files: list[tuple[str, str]],
+               cancel: threading.Event | None = None,
+               on_progress=None) -> tuple[list[dict], int, list[str]]:
+    """Scan files over ClamD, reconnecting whenever the server drops us.
+
+    clamav/clamav:1.5.5 closes the connection after a single command, so the
+    old one-connection-per-batch loop silently truncated every directory scan
+    after the first file (#274). Each file now gets a bounded attempt loop:
+    an empty reply or broken pipe reconnects and retries; a file that still
+    fails is recorded as an error. Every collected file ends up counted in
+    ``clean``, ``infected`` or ``errors`` — truncation can never be silent.
+
+    ``cancel`` (optional) is checked between files so a running scan job can
+    be stopped without waiting for the whole tree (#281). ``on_progress(done,
+    current_file)`` fires after every processed file — clean, infected or
+    error — so the UI can report real per-file percent.
+    """
     infected: list[dict] = []
     errors: list[str] = []
     clean = 0
-    for start in range(0, len(files), BATCH_SIZE):
-        batch = files[start:start + BATCH_SIZE]
-        try:
-            with socket.create_connection((CLAMD_HOST, CLAMD_PORT),
-                                          timeout=SCAN_TIMEOUT) as sock:
-                sock.settimeout(SCAN_TIMEOUT)
-                for host_file, container_file in batch:
-                    sock.sendall(b"zSCAN " + container_file.encode("utf-8") + b"\0")
-                    kind, detail = _classify(host_file, _read_reply(sock).strip())
-                    if kind == "clean":
-                        clean += 1
-                    elif kind == "infected":
-                        infected.append({"file": host_file, "signature": detail})
-                    else:
-                        errors.append(detail)
-        except OSError as exc:
-            errors.append(f"scanner unavailable: {exc}")
-            break
+    done = 0
+    sock: socket.socket | None = None
+    try:
+        for host_file, container_file in files:
+            if cancel is not None and cancel.is_set():
+                break
+            payload = b"zSCAN " + container_file.encode("utf-8") + b"\0"
+            reply = ""
+            last_error: Exception | None = None
+            for attempt in range(SCAN_ATTEMPTS):
+                try:
+                    if sock is None:
+                        sock = socket.create_connection(
+                            (CLAMD_HOST, CLAMD_PORT), timeout=SCAN_TIMEOUT)
+                        sock.settimeout(SCAN_TIMEOUT)
+                    sock.sendall(payload)
+                    reply = _read_reply(sock).strip()
+                    if not reply:
+                        raise ConnectionError("empty scanner reply")
+                    last_error = None
+                    break
+                except (OSError, RuntimeError) as exc:
+                    last_error = exc
+                    if sock is not None:
+                        try:
+                            sock.close()
+                        except OSError:
+                            pass
+                        sock = None
+            if last_error is not None:
+                errors.append(
+                    f"{host_file}: scanner unavailable after "
+                    f"{SCAN_ATTEMPTS} attempts: {last_error}")
+            else:
+                kind, detail = _classify(host_file, reply)
+                if kind == "clean":
+                    clean += 1
+                elif kind == "infected":
+                    infected.append({"file": host_file, "signature": detail})
+                else:
+                    errors.append(detail)
+            done += 1
+            if on_progress is not None:
+                on_progress(done, host_file)
+    finally:
+        if sock is not None:
+            try:
+                sock.close()
+            except OSError:
+                pass
     return infected, clean, errors
 
 
@@ -435,7 +518,18 @@ def _mark_cutoff(host_path: str, marks: dict) -> float | None:
     return marks.get(best) if best else None
 
 
-def run_scan(raw_paths: list[str], trigger: str = "manual") -> dict:
+def run_scan(raw_paths: list[str], trigger: str = "manual",
+             cancel: threading.Event | None = None,
+             on_progress=None) -> dict:
+    """Scan ``raw_paths`` and record the result in the scan log.
+
+    Manual scans arrive as background jobs (#281): ``cancel`` is checked
+    between roots and files, and ``on_progress(done_files, total_files,
+    current_file)`` reports per-file progress. Scheduled scans keep the plain
+    synchronous internal path (no cancel/progress). A cancelled run is logged
+    with ``cancelled: true`` — never as a clean success — and only fully
+    scanned roots update the smart-scan marks.
+    """
     with STATE_LOCK:
         state_snapshot = load_state()
     settings = state_snapshot["settings"]
@@ -453,7 +547,14 @@ def run_scan(raw_paths: list[str], trigger: str = "manual") -> dict:
     infected: list[dict] = []
     errors: list[str] = []
     scanned: list[str] = []
+    complete_paths: list[str] = []
+    files_done = 0
+    collected_total = 0
+    cancelled = False
     for raw in raw_paths:
+        if cancel is not None and cancel.is_set():
+            cancelled = True
+            break
         try:
             host_path = safe_host_path(raw)
         except ValueError as exc:
@@ -464,10 +565,24 @@ def run_scan(raw_paths: list[str], trigger: str = "manual") -> dict:
         files, skip_count, walk_errors = collect_files(host_path, settings, cutoff)
         skipped += skip_count
         errors.extend(walk_errors)
-        batch_infected, batch_clean, scan_errors = scan_files(files)
+        collected_total += len(files)
+        seen = {"done": 0}
+
+        def report(done: int, current: str, _base: int = files_done) -> None:
+            seen["done"] = done
+            if on_progress is not None:
+                on_progress(_base + done, collected_total, current)
+
+        batch_infected, batch_clean, scan_errors = scan_files(
+            files, cancel=cancel, on_progress=report if on_progress else None)
         infected.extend(batch_infected)
         clean += batch_clean
         errors.extend(scan_errors)
+        files_done += seen["done"]
+        if cancel is not None and cancel.is_set():
+            cancelled = True
+            break
+        complete_paths.append(host_path)
     if reload_error:
         errors.append(reload_error)
     quarantined = _quarantine_records(infected, settings)
@@ -487,6 +602,7 @@ def run_scan(raw_paths: list[str], trigger: str = "manual") -> dict:
         "skipped": skipped,
         "quarantined": sum(1 for item in quarantined if item["stored"]),
         "engine": engine,
+        "cancelled": cancelled,
     }
 
     def mutate(state: dict) -> None:
@@ -494,7 +610,9 @@ def run_scan(raw_paths: list[str], trigger: str = "manual") -> dict:
         state["last_scan"] = entry
         state["quarantine"] = (quarantined + state["quarantine"])[:QUARANTINE_LIMIT]
         if settings["smart_scan"]:
-            for path in scanned:
+            # Only roots that finished completely may update the marks — a
+            # cancelled root must not make the next scan skip unscanned files.
+            for path in complete_paths:
                 state["scan_marks"][path] = finished.timestamp()
 
     update_state(mutate)
@@ -509,7 +627,144 @@ def run_scan(raw_paths: list[str], trigger: str = "manual") -> dict:
         "started_at": entry["started_at"],
         "finished_at": entry["finished_at"],
         "duration_s": duration,
+        "cancelled": cancelled,
+        "scanned_files": files_done,
+        "total_files": collected_total,
     }
+
+
+# ── Scan jobs (#281) ───────────────────────────────────────────────────────
+# Manual scans run as in-memory background jobs so the UI can poll real
+# per-file progress and cancel between files. A running job does not need to
+# survive a container restart; scheduled scans keep the synchronous path.
+
+SCAN_JOBS: dict[str, dict] = {}
+SCAN_JOBS_LOCK = threading.Lock()
+SCAN_JOB_LIMIT = 50
+
+
+def _prune_scan_jobs() -> None:
+    """Drop the oldest finished jobs once the registry exceeds the limit."""
+    if len(SCAN_JOBS) <= SCAN_JOB_LIMIT:
+        return
+    finished = sorted(
+        (job for job in SCAN_JOBS.values() if job["state"] != "running"),
+        key=lambda job: job["started_at"])
+    for job in finished[:len(SCAN_JOBS) - SCAN_JOB_LIMIT]:
+        SCAN_JOBS.pop(job["id"], None)
+
+
+def start_scan_job(raw_paths: list[str], trigger: str = "manual") -> dict:
+    """Validate paths, register a job and run the scan in a worker thread."""
+    paths = [safe_host_path(str(item)) for item in raw_paths][:8]
+    if not paths:
+        raise ValueError("At least one scan path is required")
+    job_id = uuid.uuid4().hex[:16]
+    job = {
+        "id": job_id,
+        "state": "running",
+        "trigger": trigger,
+        "paths": paths,
+        "started_at": _utcnow(),
+        "finished_at": "",
+        "total": 0,
+        "scanned": 0,
+        "current": "",
+        "clean": 0,
+        "threats": 0,
+        "errors": 0,
+        "skipped": 0,
+        "detail": "",
+        "cancel": threading.Event(),
+        "result": None,
+    }
+    with SCAN_JOBS_LOCK:
+        SCAN_JOBS[job_id] = job
+        _prune_scan_jobs()
+    threading.Thread(target=_run_scan_job, args=(job_id,),
+                     name=f"av-scan-{job_id}", daemon=True).start()
+    return {"job_id": job_id, "state": "running"}
+
+
+def _update_scan_job(job_id: str, **fields) -> None:
+    with SCAN_JOBS_LOCK:
+        job = SCAN_JOBS.get(job_id)
+        if job is not None:
+            job.update(fields)
+
+
+def _run_scan_job(job_id: str) -> None:
+    with SCAN_JOBS_LOCK:
+        job = SCAN_JOBS.get(job_id)
+    if job is None:
+        return
+    cancel: threading.Event = job["cancel"]
+
+    def on_progress(done: int, total: int, current: str) -> None:
+        _update_scan_job(job_id, scanned=done, total=total, current=current)
+
+    try:
+        result = run_scan(job["paths"], trigger=job["trigger"],
+                          cancel=cancel, on_progress=on_progress)
+    except Exception as exc:  # noqa: BLE001 - a failed job must not kill the thread
+        sys.stderr.write("anti virus: scan job failed\n" + traceback.format_exc())
+        _update_scan_job(job_id, state="failed", finished_at=_utcnow(),
+                         detail=str(exc) or "scan failed")
+        return
+    scanned_files = result.get("scanned_files", 0)
+    _update_scan_job(
+        job_id,
+        state="cancelled" if result.get("cancelled") else "done",
+        finished_at=result.get("finished_at") or _utcnow(),
+        clean=result.get("clean", 0),
+        threats=len(result.get("infected") or []),
+        errors=len(result.get("errors") or []),
+        skipped=result.get("skipped", 0),
+        scanned=scanned_files,
+        total=max(result.get("total_files", 0), scanned_files),
+        current="",
+        result=result)
+
+
+def scan_job_payload(job_id: str) -> dict:
+    """Progress snapshot of one scan job (raises KeyError when unknown)."""
+    with SCAN_JOBS_LOCK:
+        job = SCAN_JOBS.get(job_id)
+        if job is None:
+            raise KeyError(job_id)
+        total = job["total"]
+        scanned = job["scanned"]
+        percent = round(scanned * 100 / total) if total else None
+        return {
+            "id": job["id"],
+            "state": job["state"],
+            "trigger": job["trigger"],
+            "paths": list(job["paths"]),
+            "started_at": job["started_at"],
+            "finished_at": job["finished_at"],
+            "total": total,
+            "scanned": scanned,
+            "percent": percent,
+            "current": job["current"],
+            "clean": job["clean"],
+            "threats": job["threats"],
+            "errors": job["errors"],
+            "skipped": job["skipped"],
+            "detail": job["detail"],
+            "result": job["result"],
+        }
+
+
+def cancel_scan_job(job_id: str) -> dict:
+    """Ask a running job to stop between files (idempotent)."""
+    with SCAN_JOBS_LOCK:
+        job = SCAN_JOBS.get(job_id)
+        if job is None:
+            raise KeyError(job_id)
+        running = job["state"] == "running"
+        if running:
+            job["cancel"].set()
+        return {"id": job_id, "state": job["state"], "cancelling": running}
 
 
 # ── Scheduled scans ────────────────────────────────────────────────────────
@@ -621,10 +876,10 @@ def scheduler_loop() -> None:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "EthOS-AntiVirus/2.1"
+    server_version = f"EthOS-AntiVirus/{VERSION}"
 
-    def log_message(self, fmt: str, *args) -> None:
-        sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
+    def log_message(self, format: str, *args) -> None:  # noqa: A002 — match BaseHTTPRequestHandler
+        sys.stderr.write("%s - %s\n" % (self.address_string(), format % args))
 
     def _json(self, status: int, payload: dict) -> None:
         body = json.dumps(payload).encode("utf-8")
@@ -694,7 +949,14 @@ class Handler(BaseHTTPRequestHandler):
         elif route == "/api/definitions":
             self._json(200, definitions_info())
         else:
-            self._asset(self.path)
+            scan_job = re.fullmatch(r"/api/scan/([A-Za-z0-9]{1,40})", route)
+            if scan_job:
+                try:
+                    self._json(200, scan_job_payload(scan_job.group(1)))
+                except KeyError:
+                    self.send_error(404)
+            else:
+                self._asset(self.path)
 
     def _delete_quarantine(self, qid: str) -> None:
         shutil.rmtree(QUARANTINE_DIR / qid, ignore_errors=True)
@@ -724,7 +986,8 @@ class Handler(BaseHTTPRequestHandler):
                  "/api/quarantine/clear", "/api/schedules", "/api/definitions/reload"}
         action = re.fullmatch(
             r"/api/(?:quarantine|schedules)/[A-Za-z0-9]{1,40}/(?:delete|toggle)", route)
-        if route not in known and not action:
+        scan_cancel = re.fullmatch(r"/api/scan/([A-Za-z0-9]{1,40})/cancel", route)
+        if route not in known and not action and not scan_cancel:
             self.send_error(404)
             return
         try:
@@ -734,17 +997,21 @@ class Handler(BaseHTTPRequestHandler):
                 if raw is None:
                     raise ValueError("A scan path is required")
                 raw_paths = raw if isinstance(raw, list) else [raw]
-                paths = [safe_host_path(str(item)) for item in raw_paths][:8]
-                if not paths:
-                    raise ValueError("At least one scan path is required")
                 trigger = "schedule" if payload.get("trigger") == "schedule" else "manual"
-                self._json(200, run_scan(paths, trigger=trigger))
+                # Manual scans start a background job and answer immediately
+                # (#281); the UI polls /api/scan/{id} for progress.
+                self._json(202, start_scan_job(raw_paths, trigger=trigger))
             elif route == "/api/settings":
                 if not payload:
                     raise ValueError("Missing settings payload")
-                settings = normalize_settings(payload.get("settings", payload))
+                raw_settings = payload.get("settings", payload)
+                settings = normalize_settings(raw_settings)
+                raw_whitelist = (raw_settings.get("whitelist")
+                                 if isinstance(raw_settings, dict) else None)
+                _, dropped_whitelist = _clean_whitelist(raw_whitelist)
                 update_state(lambda state: state.update(settings=settings))
-                self._json(200, {"settings": settings})
+                self._json(200, {"settings": settings,
+                                 "dropped_whitelist": dropped_whitelist})
             elif route == "/api/settings/reset":
                 settings = default_settings()
                 update_state(lambda state: state.update(settings=settings))
@@ -764,6 +1031,11 @@ class Handler(BaseHTTPRequestHandler):
                 reply = clamd("zRELOAD", timeout=120)
                 self._json(200, {"detail": reply.strip() or "reloading",
                                  "definitions": definitions_info()})
+            elif scan_cancel:
+                try:
+                    self._json(200, cancel_scan_job(scan_cancel.group(1)))
+                except KeyError:
+                    self.send_error(404)
             else:
                 parts = route.strip("/").split("/")
                 item_id = parts[2] if len(parts) > 3 else ""

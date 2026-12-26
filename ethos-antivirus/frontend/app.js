@@ -202,6 +202,7 @@ const STYLE = `
 .av-def-grid span { display: block; margin-bottom: 4px; font-size: 9px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--av-muted); }
 .av-def-grid strong { font-size: 12px; font-weight: 600; word-break: break-word; }
 .av-warn { color: var(--av-amber); }
+[data-whitelist-warning] { margin-top: 6px; font-size: 11px; line-height: 1.5; }
 @container av-window (max-width: 780px) {
     .av-root { flex-direction: column; }
     .av-side { width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--av-border); overflow-x: auto; }
@@ -230,10 +231,43 @@ function errorText(err) {
     return err?.detail || err?.message || String(err);
 }
 
+// #277 — destructive confirms go through the shared EthOS modal
+// (ctx.modal.confirm, unified-confirm dialog); native browser confirms are
+// forbidden by the package-ui contract.
+function confirmDialog({ title, message, okText = 'Confirm', cancelText = 'Cancel' }) {
+    return new Promise((resolve) => {
+        ctx.modal.confirm({
+            title, message, okText, cancelText,
+            onConfirm: () => resolve(true),
+            onCancel: () => resolve(false),
+        });
+    });
+}
+
+// #282 — pollHealth runs every 5 s and must not erase transient status messages
+// (scan completion, "Settings applied.", "Virus definitions reloaded."). The idle
+// status line is refreshed only when the health state actually transitions
+// (first observation, ready ↔ starting/offline); a repeated identical health
+// result leaves whatever setStatus() last wrote untouched.
+function shouldRefreshIdleStatus(prevHealth, nextHealth) {
+    return prevHealth !== nextHealth;
+}
+
 function formatTime(value) {
     if (!value) return '—';
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+}
+
+function formatBytes(bytes) {
+    if (bytes == null || bytes === '') return '—';
+    const value = Number(bytes);
+    if (!Number.isFinite(value) || value < 0) return '—';
+    const k = 1024, sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let i = 0;
+    let n = value;
+    while (n >= k && i < sizes.length - 1) { n /= k; i++; }
+    return parseFloat(n.toFixed(1)) + ' ' + sizes[i];
 }
 
 function formatDuration(seconds) {
@@ -319,6 +353,33 @@ function sortSchedules(items, sort) {
         return cmp * sort.dir;
     });
     return list;
+}
+
+// Mirror of the server's safe_host_path() so invalid whitelist entries are
+// rejected inline instead of vanishing silently on Apply (#278).
+export function normalizeHostPath(raw) {
+    const parts = [];
+    for (const part of String(raw || '').split('/')) {
+        if (!part || part === '.') continue;
+        if (part === '..') { parts.pop(); continue; }
+        parts.push(part);
+    }
+    return `/${parts.join('/')}`;
+}
+
+export function whitelistPathProblem(value, allowedRoots) {
+    const roots = Array.isArray(allowedRoots) && allowedRoots.length
+        ? allowedRoots : ['/home', '/mnt', '/media'];
+    if (!String(value || '').startsWith('/')) return 'Path must be absolute (start with /).';
+    const path = normalizeHostPath(value);
+    if (!roots.some((root) => path === root || path.startsWith(`${root}/`))) {
+        // Same wording as the server's safe_host_path() ValueError.
+        const label = roots.length > 1
+            ? `${roots.slice(0, -1).join(', ')} or ${roots[roots.length - 1]}`
+            : roots[0];
+        return `Path must be under ${label}.`;
+    }
+    return '';
 }
 
 export function render(container, ctx) {
@@ -488,6 +549,7 @@ export function render(container, ctx) {
                             <input id="av-whitelist" class="av-input" data-whitelist-input placeholder="/home/user/backup" spellcheck="false">
                             <button class="av-btn" type="button" data-whitelist-add>Add path</button>
                         </div>
+                        <div class="av-warn" data-whitelist-warning hidden></div>
                     </div>
                     <div class="av-field">
                         <label for="av-extensions">Only scan these file types</label>
@@ -636,6 +698,7 @@ export function render(container, ctx) {
     const settingsForm = $('[data-settings-form]');
     const whitelistTags = $('[data-whitelist-tags]');
     const whitelistInput = $('[data-whitelist-input]');
+    const whitelistWarning = $('[data-whitelist-warning]');
     const extensionsInput = $('[data-extensions]');
     const maxFileInput = $('[data-max-file]');
     const maxQuarantineInput = $('[data-max-quarantine]');
@@ -663,6 +726,8 @@ export function render(container, ctx) {
         logs: [],
         schedules: [],
         threats: [],
+        // Last observed health state for idle-status transition gating (#282).
+        health: null,
         // Table sorting state (#196): same key toggles direction, new key ascends.
         threatsSort: { key: 'file', dir: 1 },
         quarantineSort: { key: 'file', dir: 1 },
@@ -732,6 +797,8 @@ export function render(container, ctx) {
     async function pollHealth() {
         try {
             const data = await ctx.proxy('api/health');
+            const healthChanged = shouldRefreshIdleStatus(state.health, 'ready');
+            state.health = 'ready';
             state.ready = data.status === 'ready';
             healthEl.className = 'av-pill ready';
             healthEl.textContent = 'Scanner ready';
@@ -740,7 +807,7 @@ export function render(container, ctx) {
             readyIcon.className = 'av-check';
             readyIcon.textContent = '✓';
             readyTitle.textContent = 'Ready to scan';
-            if (!state.scanning) setStatus('Ready.');
+            if (!state.scanning && healthChanged) setStatus('Ready.');
             if (data.mounts) {
                 state.mounts = data.mounts;
                 updateMountWarning();
@@ -748,6 +815,9 @@ export function render(container, ctx) {
         } catch (err) {
             state.ready = false;
             const starting = err?.status === 503;
+            const nextHealth = starting ? 'starting' : 'offline';
+            const healthChanged = shouldRefreshIdleStatus(state.health, nextHealth);
+            state.health = nextHealth;
             healthEl.className = `av-pill ${starting ? 'starting' : 'offline'}`;
             healthEl.textContent = starting ? 'Starting scanner…' : 'Scanner offline';
             healthEl.title = '';
@@ -755,7 +825,7 @@ export function render(container, ctx) {
             readyIcon.className = 'av-check waiting';
             readyIcon.textContent = '…';
             readyTitle.textContent = 'Waiting for ClamAV';
-            if (!state.scanning) {
+            if (!state.scanning && healthChanged) {
                 setStatus(starting
                     ? (err?.detail || 'ClamAV is starting. The first run downloads signatures and can take a few minutes.')
                     : `Waiting for the scanner: ${errorText(err)}`, starting ? 'warn' : 'error');
@@ -821,16 +891,6 @@ export function render(container, ctx) {
         engineEl.textContent = data.engine || '';
     }
 
-    function mergeResults(target, data) {
-        target.clean += data.clean || 0;
-        target.skipped += data.skipped || 0;
-        target.infected.push(...(data.infected || []));
-        target.errors.push(...(data.errors || []));
-        target.quarantined.push(...(data.quarantined || []));
-        target.engine = data.engine || target.engine;
-        return target;
-    }
-
     async function chooseFolder(input, title) {
         if (typeof ctx.pickFolder !== 'function') {
             setStatus('The EthOS folder picker is unavailable in this version — type the path instead.', 'warn');
@@ -853,7 +913,7 @@ export function render(container, ctx) {
         }
     }
 
-    async function runScan(paths, label, options = {}) {
+    async function runScan(paths, label) {
         if (state.scanning) return;
         if (!state.ready) {
             setStatus('Scanner is not ready yet — wait for ClamAV to finish starting.', 'warn');
@@ -866,51 +926,78 @@ export function render(container, ctx) {
             setStatus('Enter a folder or file to scan.', 'warn');
             return;
         }
-        const groups = options.sequential ? targets.map((path) => [path]) : [targets];
-        const merged = { clean: 0, skipped: 0, infected: [], errors: [], quarantined: [], engine: '' };
         state.scanning = true;
         updateBusy();
-        setStatus(`${label}: scanning ${targets.join(', ')}… this can take a while.`);
-        // Long scans report through the shared progress panel (core/progress.js).
+        setStatus(`${label}: scanning ${targets.join(', ')}…`);
+        // Scans run as server-side jobs (#281): POST returns immediately, the
+        // progress panel shows real per-file percent and Cancel stops the scan
+        // between files.
+        let jobId = '';
         const task = ctx.progress?.startTask
             ? ctx.progress.startTask({
                 appId: 'pkg-ethos-antivirus',
                 title: label,
-                total: groups.length,
                 detail: `Scanning ${targets.join(', ')}…`,
                 testIdPrefix: 'av-scan',
+                onCancel: () => {
+                    if (jobId) {
+                        ctx.proxy(`api/scan/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' })
+                            .catch(() => { /* the job may have finished already */ });
+                    }
+                },
             })
             : null;
         try {
-            for (let index = 0; index < groups.length; index += 1) {
-                if (options.sequential) {
-                    setStatus(`${label}: scanning ${groups[index][0]}… (${index + 1}/${groups.length})`);
-                }
-                task?.update({
-                    index,
-                    percent: groups.length ? Math.round((index / groups.length) * 100) : null,
-                    detail: `Scanning ${groups[index].join(', ')} (${index + 1}/${groups.length})`,
-                });
-                const data = await ctx.proxy('api/scan', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ paths: groups[index], trigger: 'manual' }),
-                });
-                renderResults(mergeResults(merged, data));
-            }
-            const threats = merged.infected.length;
-            setStatus(threats
-                ? `${label} finished: ${threats} threat${threats === 1 ? '' : 's'} found.`
-                : `${label} finished: ${merged.clean} clean file${merged.clean === 1 ? '' : 's'} checked${merged.skipped ? `, ${merged.skipped} skipped` : ''}.`,
-                threats ? 'error' : '');
-            task?.finish('done', {
-                percent: 100,
-                detail: threats
-                    ? `${threats} threat${threats === 1 ? '' : 's'} found`
-                    : `${merged.clean} clean, ${merged.skipped} skipped`,
+            const started = await ctx.proxy('api/scan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ paths: targets, trigger: 'manual' }),
             });
-            if (threats) {
+            jobId = started.job_id || '';
+            let job = null;
+            while (jobId) {
+                await new Promise((resolve) => setTimeout(resolve, 400));
+                job = await ctx.proxy(`api/scan/${encodeURIComponent(jobId)}`);
+                const running = job.state === 'running';
+                task?.update({
+                    percent: running
+                        ? (job.total ? Math.min(99, Math.round((job.scanned / job.total) * 100)) : null)
+                        : (job.state === 'cancelled' ? null : 100),
+                    detail: job.current
+                        ? `Scanning ${job.current}… (${job.scanned}/${job.total || '?'})`
+                        : `Scanning ${targets.join(', ')}…`,
+                });
+                if (!running) break;
+            }
+            const data = (job && job.result) || {};
+            renderResults(data);
+            const threats = (data.infected || []).length;
+            const errorCount = (data.errors || []).length;
+            const wasCancelled = Boolean(job && job.state === 'cancelled');
+            if (wasCancelled) {
+                const checked = data.clean || 0;
+                setStatus(`${label} cancelled — ${checked} file${checked === 1 ? '' : 's'} checked before stopping.`, 'warn');
+                task?.finish('cancelled', { detail: 'Cancelled by the user' });
+            } else {
+                // A scan that finished with errors is not a plain success: surface the
+                // error count in the status line (warn styling) and raise a toast (#275).
+                setStatus(threats
+                    ? `${label} finished: ${threats} threat${threats === 1 ? '' : 's'} found.`
+                    : `${label} finished: ${data.clean || 0} clean file${(data.clean || 0) === 1 ? '' : 's'} checked`
+                        + `${data.skipped ? `, ${data.skipped} skipped` : ''}`
+                        + `${errorCount ? `, ${errorCount} error${errorCount === 1 ? '' : 's'}` : ''}.`,
+                    threats ? 'error' : (errorCount ? 'warn' : ''));
+                task?.finish('done', {
+                    percent: 100,
+                    detail: threats
+                        ? `${threats} threat${threats === 1 ? '' : 's'} found`
+                        : `${data.clean || 0} clean, ${data.skipped || 0} skipped${errorCount ? `, ${errorCount} error${errorCount === 1 ? '' : 's'}` : ''}`,
+                });
+            }
+            if (!wasCancelled && threats) {
                 notify(`AntiVirus: ${threats} threat${threats === 1 ? '' : 's'} found`, 'error');
+            } else if (!wasCancelled && errorCount) {
+                notify(`AntiVirus: ${label.toLowerCase()} finished with ${errorCount} error${errorCount === 1 ? '' : 's'}`, 'warning');
             }
             await Promise.all([loadStatus(), loadLogs(), loadQuarantine()]);
         } catch (err) {
@@ -940,7 +1027,7 @@ export function render(container, ctx) {
             detected.textContent = formatTime(item.detected_at);
             const size = document.createElement('td');
             size.className = 'num';
-            size.textContent = item.stored ? `${Math.max(1, Math.round((item.size || 0) / 1024))} KB` : 'not stored';
+            size.textContent = item.stored ? formatBytes(item.size || 0) : 'not stored';
             const actions = document.createElement('td');
             actions.className = 'actions';
             const remove = document.createElement('button');
@@ -984,7 +1071,10 @@ export function render(container, ctx) {
             const started = document.createElement('td');
             started.textContent = formatTime(entry.started_at);
             const trigger = document.createElement('td');
-            trigger.textContent = entry.trigger === 'schedule' ? 'Scheduled' : 'Manual';
+            const triggerLabel = entry.trigger === 'schedule' ? 'Scheduled' : 'Manual';
+            // A cancelled job is recorded as cancelled, never as a clean run (#281).
+            trigger.textContent = entry.cancelled ? `${triggerLabel} · cancelled` : triggerLabel;
+            if (entry.cancelled) trigger.className = 'av-warn';
             const target = document.createElement('td');
             target.className = 'path';
             target.textContent = (entry.paths || []).join(', ') || '—';
@@ -1007,7 +1097,7 @@ export function render(container, ctx) {
 
     async function loadLogs() {
         try {
-            const data = await ctx.proxy('api/logs?limit=50');
+            const data = await ctx.proxy('api/logs?limit=200');
             state.logs = data.items || [];
             renderLogs();
         } catch {
@@ -1076,8 +1166,14 @@ export function render(container, ctx) {
             });
             state.settings = data.settings;
             fillSettingsForm(state.settings);
-            setStatus('Settings applied.');
-            notify('AntiVirus: settings saved', 'success');
+            const dropped = Array.isArray(data.dropped_whitelist) ? data.dropped_whitelist : [];
+            if (dropped.length) {
+                setStatus(`Settings applied — the server rejected ${dropped.length} whitelist path(s): ${dropped.join(', ')}.`, 'warn');
+                notify('AntiVirus: some whitelist paths were rejected by the server', 'error');
+            } else {
+                setStatus('Settings applied.');
+                notify('AntiVirus: settings saved', 'success');
+            }
         } catch (err) {
             setStatus(`Could not save settings: ${errorText(err)}`, 'error');
         }
@@ -1258,7 +1354,7 @@ export function render(container, ctx) {
                     setStatus('No shares are visible in the scanner container — update or reinstall the package.', 'warn');
                     return;
                 }
-                runScan(roots, 'Full scan', { sequential: true });
+                runScan(roots, 'Full scan');
             } else if (button.dataset.scan === 'quick') {
                 const home = state.allowedRoots.includes('/home') ? '/home' : state.allowedRoots[0];
                 if (state.mounts?.[home] === false) {
@@ -1286,7 +1382,12 @@ export function render(container, ctx) {
         if (event.key === 'Enter') runScan([pathEl.value], 'Custom scan');
     });
     quarantineClear.addEventListener('click', async () => {
-        if (!window.confirm('Delete every quarantined copy?')) return;
+        const ok = await confirmDialog({
+            title: 'Delete all quarantined files?',
+            message: 'Every file in quarantine will be deleted permanently. This cannot be undone.',
+            okText: 'Delete all',
+        });
+        if (!ok) return;
         try {
             await ctx.proxy('api/quarantine/clear', { method: 'POST' });
             await Promise.all([loadQuarantine(), loadStatus()]);
@@ -1296,7 +1397,12 @@ export function render(container, ctx) {
         }
     });
     logsClear.addEventListener('click', async () => {
-        if (!window.confirm('Clear the scan log?')) return;
+        const ok = await confirmDialog({
+            title: 'Clear the scan log?',
+            message: 'The scan history will be removed. This cannot be undone.',
+            okText: 'Clear log',
+        });
+        if (!ok) return;
         try {
             await ctx.proxy('api/logs/clear', { method: 'POST' });
             await loadLogs();
@@ -1313,11 +1419,23 @@ export function render(container, ctx) {
     $('[data-whitelist-add]').addEventListener('click', () => {
         const value = whitelistInput.value.trim();
         if (!value) return;
+        const problem = whitelistPathProblem(value, state.allowedRoots);
+        if (problem) {
+            whitelistWarning.textContent = problem;
+            whitelistWarning.hidden = false;
+            return;
+        }
+        whitelistWarning.hidden = true;
+        whitelistWarning.textContent = '';
         const current = state.settings || {};
         current.whitelist = Array.from(new Set([...(current.whitelist || []), value]));
         state.settings = current;
         whitelistInput.value = '';
         fillSettingsForm(current);
+    });
+    whitelistInput.addEventListener('input', () => {
+        whitelistWarning.hidden = true;
+        whitelistWarning.textContent = '';
     });
     schedFrequency.addEventListener('change', () => {
         schedWeekdayWrap.hidden = schedFrequency.value !== 'weekly';
@@ -1325,7 +1443,10 @@ export function render(container, ctx) {
     scheduleForm.addEventListener('submit', addSchedule);
     $('[data-defs-reload]').addEventListener('click', reloadDefinitions);
 
-    versionEl.textContent = `v${String(ctx?.pkg?.version || '2.1.0')}`;
+    // No hardcoded fallback: a stale literal once reported 2.1.0 long after the
+    // manifest moved on (#280). Without ctx.pkg.version show nothing.
+    const pkgVersion = String(ctx?.pkg?.version || '').trim();
+    versionEl.textContent = pkgVersion ? `v${pkgVersion}` : '';
     renderQuickPaths();
     showTab('overview');
 

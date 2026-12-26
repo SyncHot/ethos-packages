@@ -2131,7 +2131,12 @@ function openReaderShell(book, extraActions = '') {
         btn.addEventListener('click', () => downloadBook(book));
     });
     overlay.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') closeReader();
+        if (event.key !== 'Escape') return;
+        // ethos-packages#272 — two-step Escape: with the TOC popover open the
+        // first Escape removes only the popover; the second closes the reader.
+        const toc = overlay.querySelector('.bk-toc');
+        if (toc) { toc.remove(); return; }
+        closeReader();
     });
     _state.reading = { book, kind: book.format, overlay, cleanup: null };
     try { overlay.focus({ preventScroll: true }); } catch { /* not focusable yet */ }

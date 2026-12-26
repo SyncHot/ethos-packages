@@ -323,6 +323,7 @@ export async function render(container, ctx) {
             resultPath: '', crumbs: [], tree: null, files: null,
             totalSize: 0, fileCount: 0, truncated: false, entries: 0,
             current: '', error: '', sort: 'size', filter: '',
+            cache: {},
         },
         cleanup: { filter: 'all', selected: new Set() },
         scanTimer: null,
@@ -929,6 +930,27 @@ export async function render(container, ctx) {
         return [...state.cleanup.selected].map((path) => itemByPath(path)).filter(Boolean);
     }
 
+    // Single source of truth for the Cleanup safety filter — used both to render
+    // the rows and to prune the selection when the filter changes (#247).
+    function matchesSafetyFilter(item, filter) {
+        if (filter === 'safe') return item.safety === 'safe';
+        if (filter === 'caution') return item.safety !== 'safe';
+        return true;
+    }
+
+    // #247 (audit F-04): the selection used to survive safety-filter switches,
+    // so "Delete selected" could permanently delete rows hidden by the current
+    // filter. Auto-clear: dropping those selections on switch makes the hazard
+    // impossible instead of merely visible.
+    function pruneHiddenSelections() {
+        for (const path of [...state.cleanup.selected]) {
+            const item = itemByPath(path);
+            if (!item || !matchesSafetyFilter(item, state.cleanup.filter)) {
+                state.cleanup.selected.delete(path);
+            }
+        }
+    }
+
     function cleanupHtml() {
         if (state.suggestionsLoading && !state.suggestions) {
             return `<section class="dc-panel"><div class="dc-loading">Scanning trash, temporary files, caches and logs…</div></section>`;
@@ -962,11 +984,7 @@ export async function render(container, ctx) {
 
         const categoryHtml = categories.map((category) => {
             const meta = CATEGORY_META[category];
-            const items = (data.categories[category] || []).filter((item) => {
-                if (filter === 'safe') return item.safety === 'safe';
-                if (filter === 'caution') return item.safety !== 'safe';
-                return true;
-            });
+            const items = (data.categories[category] || []).filter((item) => matchesSafetyFilter(item, filter));
             if (!items.length) return '';
             const bytes = items.reduce((sum, item) => sum + Number(item.size || 0), 0);
             const rows = items.map((item, index) => `
@@ -1249,13 +1267,43 @@ export async function render(container, ctx) {
         if (scanBtn) scanBtn.disabled = state.scan.running;
     }
 
-    async function runScan(path, { mode = state.scan.mode } = {}) {
+    // Scan starts are serialized behind a generation counter (#246): a fast
+    // mode toggle must never orphan the job whose POST /scans has not returned
+    // its job_id yet — only the newest intent may reach the server.
+    let scanGeneration = 0;
+    let scanStartChain = Promise.resolve();
+
+    function runScan(path, opts = {}) {
+        const generation = ++scanGeneration;
+        const run = scanStartChain.then(() => {
+            if (generation !== scanGeneration) return undefined; // superseded before it started
+            return startScan(path, opts);
+        });
+        scanStartChain = run.catch(() => {});
+        return run;
+    }
+
+    async function cancelRunningScan() {
+        if (!state.scan.running || !state.scan.jobId) return;
+        const jobId = state.scan.jobId;
+        try {
+            await post(`/api/disk-clean/scans/${encodeURIComponent(jobId)}/cancel`, {});
+        } catch (error) {
+            // Best effort: the job may have just finished or been evicted
+            // server-side already; the replacement scan proceeds regardless.
+        }
+    }
+
+    async function startScan(path, { mode = state.scan.mode } = {}) {
         const target = String(path || '').trim();
         if (!target) {
             setStatus('Choose a folder first.', 'warn');
             return;
         }
+        // A replacement scan must never orphan the previous job: cancel it
+        // (cooperative, idempotent) before starting the new one (#246).
         clearScanTimer();
+        await cancelRunningScan();
         state.scan = {
             ...state.scan,
             path: target, mode, running: true, cancelling: false, jobId: '',
@@ -1292,13 +1340,16 @@ export async function render(container, ctx) {
     async function pollScan() {
         state.scanTimer = null;
         if (!root.isConnected || !state.scan.jobId) return;
+        const jobId = state.scan.jobId;
         let job;
         try {
-            job = await api(`/api/disk-clean/scans/${encodeURIComponent(state.scan.jobId)}`);
+            job = await api(`/api/disk-clean/scans/${encodeURIComponent(jobId)}`);
         } catch (error) {
+            if (state.scan.jobId !== jobId) return; // superseded while polling (#246)
             finishScanError(error);
             return;
         }
+        if (state.scan.jobId !== jobId) return; // superseded while polling (#246)
         if (job.state === 'running') {
             state.scan.entries = Number(job.progress?.entries || 0);
             state.scan.current = job.progress?.current || state.scan.current;
@@ -1346,6 +1397,7 @@ export async function render(container, ctx) {
             state.scan.tree = result.tree || null;
             state.scan.files = null;
         }
+        cacheScanResult();
         state.scan.task?.update({ percent: 100 });
         state.scan.task?.finish('done', {
             percent: 100,
@@ -1379,6 +1431,65 @@ export async function render(container, ctx) {
         } catch (error) {
             setStatus(loadErrorText(error), 'error');
         }
+    }
+
+    // ── scan result cache (#246) ───────────────────────────────────────────
+    // Completed results are cached per (path, mode, depth) so toggling
+    // Folders↔Biggest files back restores instantly instead of rescanning.
+    // Bounded LRU; Scan/Rescan still forces a fresh run and overwrites it.
+    const SCAN_CACHE_LIMIT = 4;
+
+    function scanCacheKey(path, mode) {
+        return `${path}\u0000${mode}\u0000${state.scan.depth}`;
+    }
+
+    function cacheScanResult() {
+        const scan = state.scan;
+        if (!scan.resultPath) return;
+        const key = scanCacheKey(scan.path, scan.mode);
+        delete scan.cache[key]; // refresh recency
+        scan.cache[key] = {
+            path: scan.resultPath,
+            tree: scan.tree,
+            files: scan.files,
+            totalSize: scan.totalSize,
+            fileCount: scan.fileCount,
+            truncated: scan.truncated,
+            entries: scan.entries,
+        };
+        const keys = Object.keys(scan.cache);
+        for (const stale of keys.slice(0, Math.max(0, keys.length - SCAN_CACHE_LIMIT))) {
+            delete scan.cache[stale];
+        }
+    }
+
+    function applyCachedScan(cached) {
+        const scan = state.scan;
+        clearScanTimer();
+        scan.running = false;
+        scan.cancelling = false;
+        scan.jobId = '';
+        if (scan.task) {
+            scan.task.finish('cancelled', { detail: 'Superseded by a cached result' });
+            scan.task = null;
+        }
+        scan.resultPath = cached.path || scan.path;
+        scan.crumbs = buildCrumbs(scan.resultPath);
+        scan.totalSize = Number(cached.totalSize || 0);
+        scan.fileCount = Number(cached.fileCount || 0);
+        scan.truncated = !!cached.truncated;
+        scan.entries = Number(cached.entries || 0);
+        scan.current = '';
+        scan.error = '';
+        if (scan.mode === 'files') {
+            scan.files = cached.files || [];
+            scan.tree = null;
+        } else {
+            scan.tree = cached.tree || null;
+            scan.files = null;
+        }
+        setPill('Ready');
+        setStatus(scanLine());
     }
 
     async function scanTo(path) {
@@ -1424,7 +1535,9 @@ export async function render(container, ctx) {
                         detail: snap?.current || `${index + 1} / ${chunks.length}`,
                     });
                 });
-                freed += Number(started.estimated_bytes || 0);
+                // Prefer the actual op bytes_done; fall back to the server's du estimate.
+                const doneBytes = Number(snapshot?.bytes_done);
+                freed += Number.isFinite(doneBytes) ? doneBytes : Number(started.estimated_bytes || 0);
                 failed += Number(snapshot?.failed || 0);
             }
         } catch (error) {
@@ -1590,8 +1703,19 @@ export async function render(container, ctx) {
         } else if (action === 'analyze-mode') {
             const mode = trigger.dataset.mode;
             if (mode === state.scan.mode) return;
+            const cached = state.scan.cache[scanCacheKey(state.scan.path, mode)];
             state.scan.mode = mode;
             if (mode === 'files') state.scan.view = 'list';
+            if (cached) {
+                // A completed result for the target mode exists: show it
+                // instead of rescanning, and drop any running/queued scan
+                // whose result would be discarded (#246).
+                scanGeneration += 1;
+                await cancelRunningScan();
+                applyCachedScan(cached);
+                if (state.view === 'analyze') renderView();
+                return;
+            }
             state.scan.tree = null;
             state.scan.files = null;
             state.scan.resultPath = '';
@@ -1618,6 +1742,7 @@ export async function render(container, ctx) {
             await loadSuggestions(true);
         } else if (action === 'cleanup-filter') {
             state.cleanup.filter = trigger.dataset.filter;
+            pruneHiddenSelections();
             renderView();
             syncSelection();
         } else if (action === 'select-safe') {

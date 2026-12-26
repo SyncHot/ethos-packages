@@ -1,0 +1,12 @@
+{
+  "clamav_ready": true,
+  "custom_done": true,
+  "custom_status": "Custom scan finished: 1 clean file checked.",
+  "status_before_quick": "Custom scan finished: 1 clean file checked.",
+  "quick_timeline": [
+    "Quick scan: scanning /home\u2026 this can take a while.",
+    "Ready."
+  ],
+  "quick_started": true,
+  "quick_finished": false
+}

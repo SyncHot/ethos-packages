@@ -281,8 +281,8 @@ Guards pin the pattern as source assertions (`tests/test_mobile_p3.py`,
 
 ## Legacy exceptions
 
-`ethos-welcome` (static welcome page), `tic-tac-toe` (single-card game), `ethos-video` (cinema
-media layout) and `ethos-music` (Spotify-style media layout) may keep their own layout. Any **new**
+`ethos-video` (cinema media layout) and `ethos-music` (Spotify-style media layout) may keep their
+own layout. Any **new**
 native package or redesign must follow this skill; do not extend the exception.
 
 `ethos-video` is the documented media exception: full-bleed top nav / bottom tab bar on phones,
