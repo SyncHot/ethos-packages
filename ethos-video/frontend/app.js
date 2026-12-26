@@ -1396,7 +1396,8 @@ class VideoStation {
                     <div class="vd-field"><label>Playback</label>
                         <label class="vd-check"><input type="checkbox" data-setting="auto_subtitles" ${o.auto_subtitles !== false ? 'checked' : ''}> Auto-load sibling subtitles</label>
                         <label class="vd-check"><input type="checkbox" data-setting="autoplay_next" ${o.autoplay_next !== false ? 'checked' : ''}> Autoplay next episode</label>
-                        <label class="vd-check"><input type="checkbox" data-setting="hardware_decode" ${o.hardware_decode !== false ? 'checked' : ''}> Hardware decode when supported</label>                    </div>
+                        <label class="vd-check"><input type="checkbox" data-setting="hardware_decode" ${o.hardware_decode !== false ? 'checked' : ''}> Hardware decode when supported</label>
+                        <label class="vd-check"><input type="checkbox" data-setting="disable_transcoding" ${o.disable_transcoding ? 'checked' : ''}> Wyłącz transkodowanie / Direct play only</label>                    </div>
                 </div>
             </section>
 
@@ -1492,6 +1493,7 @@ class VideoStation {
             auto_subtitles: !!get('auto_subtitles')?.checked,
             autoplay_next: !!get('autoplay_next')?.checked,
             hardware_decode: !!get('hardware_decode')?.checked,
+            disable_transcoding: !!get('disable_transcoding')?.checked,
             download_quality: get('download_quality')?.value || s.downloadQuality || 'balanced',
             sort: s.sort,
             view: s.layout,
@@ -1877,6 +1879,10 @@ class VideoStation {
             player.base = Math.max(0, start || 0);
 
             let mode = info.playback_mode || (info.needs_transcode ? 'transcode' : 'direct');
+            // Disable transcoding option forces direct play
+            if (this.state.cfg?.options?.disable_transcoding) {
+                mode = 'direct';
+            }
             // Multiple audio tracks: browsers cannot switch tracks in direct mode.
             if (mode === 'direct' && player.audioTracks.length > 1) mode = 'remux';
             player.mode = mode;
