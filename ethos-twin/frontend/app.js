@@ -6,7 +6,11 @@ const STYLE = `
 .twin-main { flex:1; padding:24px 28px; color:var(--twin-text); }
 .twin-card { background:var(--twin-panel); border:1px solid var(--twin-border); border-radius:12px; padding:16px; }
 .twin-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:var(--twin-accent); color:white; }
+.twin-pill.ok { background:#16a34a; }
+.twin-pill.warn { background:#f59e0b; }
+.twin-pill.err { background:#dc2626; }
 .twin-muted { color:var(--twin-muted); font-size:13px; }
+.twin-icon { margin-right:6px; }
 `;
 export function render(container, ctx) {
   container.replaceChildren();
@@ -14,21 +18,86 @@ export function render(container, ctx) {
   style.textContent = STYLE;
   const root = document.createElement('div');
   root.className = 'twin-root';
-  root.innerHTML = `
-    <div class="twin-rail"><div>EthOS Twin</div><div class="twin-muted">v${ctx?.pkg?.version || '0.1.0'}</div></div>
-    <div class="twin-main"><h2 style="margin-top:0">Pair status</h2><div class="twin-card">
-      <div><strong>My role:</strong> <span id="my-role">-</span></div>
-      <div><strong>Peer role:</strong> <span id="peer-role">-</span></div>
-      <div><strong>Status:</strong> <span id="status-pill" class="twin-pill">unknown</span></div>
-      <div class="twin-muted" style="margin-top:8px">Last heartbeat: <span id="heartbeat">-</span></div>
-      <div class="twin-muted">Peer reachable: <span id="peer-reach">-</span></div>
-    </div></div>`;
+
+  const rail = document.createElement('div');
+  rail.className = 'twin-rail';
+  const railTitle = document.createElement('div');
+  railTitle.textContent = 'EthOS Twin';
+  const railVersion = document.createElement('div');
+  railVersion.className = 'twin-muted';
+  railVersion.textContent = `v${ctx?.pkg?.version || '0.1.0'}`;
+  rail.append(railTitle, railVersion);
+
+  const main = document.createElement('div');
+  main.className = 'twin-main';
+  const h2 = document.createElement('h2');
+  h2.style.marginTop = '0';
+  h2.textContent = 'Pair status';
+  main.appendChild(h2);
+
+  const card = document.createElement('div');
+  card.className = 'twin-card';
+
+  const rowMy = document.createElement('div');
+  rowMy.innerHTML = '<strong>My role:</strong> ';
+  const myRoleEl = document.createElement('span');
+  myRoleEl.id = 'my-role';
+  myRoleEl.textContent = '-';
+  rowMy.appendChild(myRoleEl);
+
+  const rowPeer = document.createElement('div');
+  rowPeer.innerHTML = '<strong>Peer role:</strong> ';
+  const peerRoleEl = document.createElement('span');
+  peerRoleEl.id = 'peer-role';
+  peerRoleEl.textContent = '-';
+  rowPeer.appendChild(peerRoleEl);
+
+  const statusIcon = document.createElement('span');
+  statusIcon.id = 'status-icon';
+  statusIcon.className = 'twin-icon';
+  statusIcon.textContent = '🔍';
+
+  const statusPill = document.createElement('span');
+  statusPill.id = 'status-pill';
+  statusPill.className = 'twin-pill';
+  statusPill.textContent = 'unknown';
+
+  const rowStatus = document.createElement('div');
+  const statusLabel = document.createElement('strong');
+  statusLabel.textContent = 'Status:';
+  rowStatus.append(statusLabel, statusIcon, statusPill);
+
+  const heartbeatWrap = document.createElement('div');
+  heartbeatWrap.className = 'twin-muted';
+  heartbeatWrap.style.marginTop = '8px';
+  heartbeatWrap.textContent = 'Last heartbeat: ';
+  const heartbeatEl = document.createElement('span');
+  heartbeatEl.id = 'heartbeat';
+  heartbeatEl.textContent = '-';
+  heartbeatWrap.appendChild(heartbeatEl);
+
+  const peerWrap = document.createElement('div');
+  peerWrap.className = 'twin-muted';
+  const peerLabel = document.createElement('span');
+  peerLabel.textContent = 'Peer reachable: ';
+  const peerReachIcon = document.createElement('span');
+  peerReachIcon.id = 'peer-reach-icon';
+  peerReachIcon.className = 'twin-icon';
+  peerReachIcon.textContent = '-';
+  const peerReachEl = document.createElement('span');
+  peerReachEl.id = 'peer-reach';
+  peerReachEl.textContent = '-';
+  peerWrap.append(peerLabel, peerReachIcon, peerReachEl);
+
+  const reasonEl = document.createElement('div');
+  reasonEl.id = 'degradation-reason';
+  reasonEl.className = 'twin-muted';
+  reasonEl.style.marginTop = '4px';
+
+  card.append(rowMy, rowPeer, rowStatus, heartbeatWrap, peerWrap, reasonEl);
+  main.appendChild(card);
+  root.append(rail, main);
   container.append(style, root);
-  const myRoleEl = root.querySelector('#my-role');
-  const peerRoleEl = root.querySelector('#peer-role');
-  const statusPill = root.querySelector('#status-pill');
-  const heartbeatEl = root.querySelector('#heartbeat');
-  const peerReachEl = root.querySelector('#peer-reach');
   async function load() {
     try {
       const res = await fetch('/api/twin/status');
@@ -36,16 +105,33 @@ export function render(container, ctx) {
       const data = await res.json();
       myRoleEl.textContent = data.my_role || '-';
       peerRoleEl.textContent = data.peer_role || '-';
-      statusPill.textContent = data.status || 'unknown';
+      const status = data.status || 'unknown';
+      statusPill.textContent = status;
+      statusPill.className = 'twin-pill';
+      if (status === 'active') { statusPill.classList.add('ok'); statusIcon.textContent = '✅'; }
+      else if (status === 'degraded') { statusPill.classList.add('warn'); statusIcon.textContent = '⚠️'; }
+      else if (status === 'error' || status === 'unknown') { statusPill.classList.add('err'); statusIcon.textContent = '❌'; }
       const ts = data.last_heartbeat ? new Date(data.last_heartbeat * 1000).toLocaleString() : '-';
       heartbeatEl.textContent = ts;
-      peerReachEl.textContent = data.peer_reachable === true ? 'yes' : data.peer_reachable === false ? 'no' : '-';
+      const reachable = data.peer_reachable;
+      peerReachEl.textContent = reachable === true ? 'yes' : reachable === false ? 'no' : '-';
+      peerReachIcon.textContent = reachable === true ? '✅' : reachable === false ? '❌' : '🔍';
+      if (status === 'degraded') {
+        const age = (Date.now()/1000 - (data.last_successful_heartbeat || 0));
+        reasonEl.textContent = `Peer unreachable for ${Math.round(age)}s (>90s threshold).`;
+      } else {
+        reasonEl.textContent = '';
+      }
     } catch (e) {
       myRoleEl.textContent = '-';
       peerRoleEl.textContent = '-';
       statusPill.textContent = 'error';
+      statusPill.className = 'twin-pill err';
+      statusIcon.textContent = '❌';
       heartbeatEl.textContent = '—';
       peerReachEl.textContent = '—';
+      peerReachIcon.textContent = '❌';
+      reasonEl.textContent = 'Failed to fetch status.';
     }
   }
   load();

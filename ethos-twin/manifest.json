@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-twin",
   "name": "EthOS Twin",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Active/passive HA pair with automatic failover monitoring for EthOS NAS.",
   "icon": "🔗",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/icon.svg",
@@ -23,21 +23,25 @@
     "port": 8110,
     "path": "/health"
   },
-  "changelog": "0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
+  "changelog": "0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
   "system_requires": [
+    "docker",
     "openssh-client"
   ],
-  "compose": null,
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/docker-compose.yml",
+    "sha256": "deddf14d0aa0f4dc7484ab4f225e69acbf0aaa0fb664e467b69743e77c415860"
+  },
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/icon.svg",
-      "sha256": "c35ddf8ae865e6e7925582b6f04691916bf357c02a0b6f20ad1db383f4c3dd2c",
+      "sha256": "8803cb6c71d5ed400babc5b5f611c08494c8307e5198e83d32d4c3e912439e73",
       "path": "icon.svg",
       "mode": 420
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/frontend/app.js",
-      "sha256": "117a7d611cbe17264266f6977157835b200b69c174fd909b3cea83ddfd921a37",
+      "sha256": "eacf2a81150bfdc830823c33c06b05cb13da6f12deca1e8bff4ecd53cbe14937",
       "path": "frontend/app.js",
       "mode": 420
     },
