@@ -910,6 +910,10 @@ export async function render(container, ctx) {
                 </div></td>
             </tr>`).join('');
         const hasProblem = summary.recent_failures || summary.recent_skips;
+        // #299 (audit #8 F-01): the "first backup" CTA only belongs to the empty
+        // state — once destinations or schedules exist, "+ New backup" in the
+        // Destinations toolbar is the primary action.
+        const hasBackups = targets.length > 0 || (summary.schedules ?? 0) > 0;
         const readyText = hasProblem
             ? `${summary.recent_failures || 0} failed · ${summary.recent_skips || 0} skipped in recent runs.`
             : 'Schedules are healthy. Run a backup now or create a new schedule.';
@@ -966,9 +970,9 @@ export async function render(container, ctx) {
             <div class="bm-panel">
                 <h2>How it works</h2>
                 <p class="bm-muted" style="margin-top:6px">Every run creates a dated snapshot. Unchanged files are hardlinks, so keeping several restore points costs little extra space. Old generations are pruned with the 7 daily / 4 weekly / 6 monthly policy.</p>
-                <div class="bm-row" style="margin-top:12px">
+                ${hasBackups ? '' : `<div class="bm-row" style="margin-top:12px">
                     <button class="bm-btn primary" type="button" data-action="new-schedule">Create your first backup</button>
-                </div>
+                </div>`}
             </div>`;
     }
 

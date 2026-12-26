@@ -123,7 +123,11 @@ class BackupManagerReplicationStatusStaticTests(unittest.TestCase):
         self.assertIn("verify.status", self.readme)
 
     def test_manifest_bumped_with_changelog(self):
-        self.assertEqual(self.manifest["version"], "1.2.2")
+        self.assertEqual(self.manifest["version"], "1.2.3")
+        # the #299 changelog entry leads; older entries stay in the history
+        self.assertIn('1.2.3: the Overview "How it works" panel no longer offers a '
+                      '"Create your first backup" CTA',
+                      self.manifest["changelog"])
         self.assertIn("1.2.2: rclone is declared as an optional system_requires dependency",
                       self.manifest["changelog"])
         # the #240 / #243 changelog entries stay in the history
