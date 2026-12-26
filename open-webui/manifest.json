@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "id": "open-webui",
+  "name": "Open WebUI",
+  "version": "1.0.0",
+  "description": "A ChatGPT-style chat UI that lives on the NAS and talks to OpenAI-compatible models. Open WebUI 0.14.3 keeps users, conversation history, uploads and settings in a data folder that survives updates, and the administrator account is created from the e-mail and password chosen in the install dialog. The default endpoint is the Qwen4 broker on the LAN (http://192.168.50.119:8080/v1, the same models behind ai.myserver.pl): it works with both the Qwen4 model (qwen4-35b-a3b) and the Muse-Glimmer model (muse-glimmer-1.5-30b, loaded from muse-glimmer-30b-iq4r-s-v4-df2-i8vision.rad) — the broker serves whichever mode is active and aliases model names to it, so switching modes needs no package change. The install dialog lets you change the base URL and API key for any other OpenAI-compatible provider. The UI opens in its own EthOS window on port 8110 with its own login. Note: leaving the administrator password empty on a manual container start (outside Package Center) falls back to Open WebUI's first-user onboarding, where the first visitor on the LAN claims the administrator account; set a password in the install dialog.",
+  "icon": "💬",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/open-webui/icon.svg",
+  "category": "productivity",
+  "author": "SyncHot",
+  "homepage": "https://openwebui.com/",
+  "license": "Open WebUI License",
+  "channel": "stable",
+  "min_ethos_version": "2.42.0",
+  "ui": {
+    "mode": "window",
+    "scheme": "http",
+    "port": 8110,
+    "path": "/",
+    "expose": "lan",
+    "auth": "package",
+    "embed_note": "framing allowed by default — Open WebUI 0.14.3 sends no X-Frame-Options or CSP frame-ancestors on /"
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8110,
+    "path": "/health"
+  },
+  "data": {
+    "mount": "/app/backend/data",
+    "label": "Open WebUI data folder"
+  },
+  "settings": [
+    {
+      "key": "tz",
+      "env": "TZ",
+      "label": "Timezone",
+      "default": "Europe/Warsaw",
+      "required": true,
+      "max_length": 64
+    },
+    {
+      "key": "admin_email",
+      "env": "WEBUI_ADMIN_EMAIL",
+      "label": "Administrator e-mail",
+      "type": "text",
+      "default": "admin@ethos.local",
+      "required": true,
+      "min_length": 3,
+      "max_length": 120
+    },
+    {
+      "key": "admin_password",
+      "env": "WEBUI_ADMIN_PASSWORD",
+      "label": "Administrator password",
+      "type": "password",
+      "required": true,
+      "min_length": 8,
+      "max_length": 128
+    },
+    {
+      "key": "openai_base_url",
+      "env": "OPENAI_API_BASE_URLS",
+      "label": "OpenAI-compatible API base URL(s), ';'-separated (default: Qwen4 broker)",
+      "type": "text",
+      "default": "http://192.168.50.119:8080/v1",
+      "required": true,
+      "min_length": 1,
+      "max_length": 2048
+    },
+    {
+      "key": "openai_api_key",
+      "env": "OPENAI_API_KEYS",
+      "label": "API key(s) matching the base URL(s), ';'-separated (Qwen4 LAN broker ignores the key)",
+      "type": "password",
+      "default": "sk-local",
+      "required": false,
+      "max_length": 2048
+    }
+  ],
+  "changelog": "1.0.0: first release — Open WebUI 0.14.3 pinned, Qwen4 broker OpenAI endpoint configured from install settings (default http://192.168.50.119:8080/v1; works with both qwen4-35b-a3b and the Muse-Glimmer model muse-glimmer-1.5-30b from muse-glimmer-30b-iq4r-s-v4-df2-i8vision.rad), administrator account created from the install dialog, persistent data folder, LAN UI on port 8110 (own login), resource caps and rotated logs.",
+  "system_requires": [
+    "docker"
+  ],
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/open-webui/docker-compose.yml",
+    "sha256": "6ce6e834c4fe9771a5972212241682682ff6bdd2f7372c7371d2fdc7f8ab0d08"
+  },
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/open-webui/icon.svg",
+      "sha256": "6d2ddb30679be4eed9a951f1179541817a6d515642fd12bb0038e9b6ede9ae24",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
+}

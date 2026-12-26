@@ -1,0 +1,111 @@
+# Open WebUI
+
+A self-hosted ChatGPT-style interface for your models, running on the NAS. This Package Center app
+wraps the official **Open WebUI 0.14.3** container (`ghcr.io/open-webui/open-webui:v0.14.3`) and
+connects it by default to the Qwen4 broker on the LAN — the same models that serve
+`ai.myserver.pl` (`http://192.168.50.119:8080/v1`, no API key required on the LAN). It works with
+both model families on that box:
+
+- **Qwen4** — `qwen4-35b-a3b` (Radiance `qwen4` profile);
+- **Muse-Glimmer 1.5 30B** — `muse-glimmer-1.5-30b`, loaded from
+  `muse-glimmer-30b-iq4r-s-v4-df2-i8vision.rad` (Radiance `radiance-muse` profile).
+
+The broker serves whichever mode is active on the Qwen4 box and aliases model names to the
+served model, so the same Open WebUI connection works after switching between the Qwen4 and Muse
+modes — no package reconfiguration is needed.
+
+- **Package id:** `open-webui` · **Runtime:** compose · **UI:** window on `:8110`
+- **Data:** package data folder mounted at `/app/backend/data` (SQLite database, users, chats,
+  uploads, RAG cache and the session secret) — survives package updates.
+- **Host requirements:** Docker (installed automatically through Package Center when missing).
+- **Network:** port 8110 is reachable on the LAN and protected by Open WebUI's own login.
+- **License:** Open WebUI License (BSD-3-Clause style with a branding clause). The package does not
+  modify or remove Open WebUI branding.
+
+## Install settings
+
+The install dialog (and later **Installed → Settings**) exposes:
+
+| Setting | Environment | Default | Notes |
+|---|---|---|---|
+| Timezone | `TZ` | `Europe/Warsaw` | Container timezone |
+| Administrator e-mail | `WEBUI_ADMIN_EMAIL` | `admin@ethos.local` | Account created on first start |
+| Administrator password | `WEBUI_ADMIN_PASSWORD` | — (required) | Minimum 8 characters; set a strong password |
+| OpenAI-compatible base URL(s) | `OPENAI_API_BASE_URLS` | `http://192.168.50.119:8080/v1` | `;`-separated list for multiple endpoints |
+| API key(s) | `OPENAI_API_KEYS` | `sk-local` | Matching `;`-separated list; ignored by the Qwen4 LAN broker |
+
+When both administrator values are present, Open WebUI creates the admin account during first start
+and disables further self-registration. Changing the password in Package Center settings after the
+first start does **not** overwrite the already-created account — change it inside Open WebUI
+(**Settings → Administrator → Users** / profile menu).
+
+If you run `docker compose up` manually without EthOS and leave `WEBUI_ADMIN_PASSWORD` empty,
+Open WebUI falls back to its first-user onboarding: the first visitor on the LAN claims the
+administrator account. Always set a password for a LAN-reachable instance.
+
+## Connecting to models on Qwen4 / ai.myserver.pl
+
+The default endpoint is the Qwen4 broker:
+
+```text
+http://192.168.50.119:8080/v1
+```
+
+From the Open WebUI window:
+
+1. Sign in with the administrator credentials from the install dialog.
+2. Open **Settings → Admin Settings → Connections** (or the model selector) and confirm the
+   OpenAI-compatible connection points at the base URL above.
+3. Select the model served by Qwen4:
+   - `qwen4-35b-a3b` when the box runs the Qwen4 Radiance profile, or
+   - `muse-glimmer-1.5-30b` (the model in
+     `muse-glimmer-30b-iq4r-s-v4-df2-i8vision.rad`) when the box runs `radiance-muse`.
+
+   The broker exposes whichever model the active mode serves; refresh the model list in Open
+   WebUI if you switch modes on the Qwen4 box. Requests that name the other model are aliased by
+   the broker to the currently served one, so existing chats keep working across mode switches.
+4. Start a chat.
+
+To use another provider (OpenAI, DeepSeek, a local OpenAI-compatible server, etc.), change the
+base URL and API key in the install/settings dialog. For multiple endpoints use `;` between URLs
+and matching `;` between keys, e.g. `http://192.168.50.119:8080/v1;https://api.example.com/v1`.
+
+The package does **not** run any model on the NAS — it is a web client for models already served
+by `192.168.50.119` (Qwen4 `qwen4-35b-a3b`, Muse-Glimmer `muse-glimmer-1.5-30b` from
+`muse-glimmer-30b-iq4r-s-v4-df2-i8vision.rad`, or any future model exposed by the broker) or any
+other compatible endpoint.
+
+## Resource guard
+
+The container is capped so a heavy conversation or upload cannot take the NAS down:
+
+| Limit | Value |
+|---|---|
+| Memory | 2 GB (`mem_limit`) |
+| CPU | 1.5 cores (`cpus`) |
+| Processes | 512 (`pids_limit`) |
+| Container logs | 10 MB × 3 files (`json-file`, 30 MB max) |
+
+## Backups
+
+Everything Open WebUI needs is in the package data folder (`/app/backend/data` inside the
+container): SQLite `webui.db`, uploads, cache and the session secret. Back it up with the standard
+EthOS packages backup or copy the data folder while the container is stopped. The container runs as
+root by default (upstream image); EthOS' default ACL on the package data folder keeps the files
+readable for backups, the same way Home Assistant's `/config` works.
+
+## Updates and uninstall
+
+Package updates keep the data folder. Uninstalling stops and removes the container; Package Center
+asks separately about removing the data folder and image, so data survives a reinstall unless you
+confirm cleanup.
+
+## Limits and caveats
+
+- Single container: Open WebUI's built-in SQLite is used; no external database is required.
+- The UI is plain HTTP on port 8110. If EthOS itself is served over HTTPS, the browser may block
+  the embedded page — use the window's **Open in new tab** button.
+- RAG/document uploads and local embedding models are Open WebUI features; large documents and
+  models increase memory use, so raise `mem_limit` in the compose file only if you need them.
+- The default Qwen4 broker has no API key on the LAN; if you expose another endpoint, set its key
+  in the settings and restrict network access.

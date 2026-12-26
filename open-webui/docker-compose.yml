@@ -1,0 +1,54 @@
+services:
+  open-webui:
+    # Pinned on purpose: the signed compose file must describe exactly what runs.
+    image: ghcr.io/open-webui/open-webui:v0.14.3
+    container_name: ethos-open-webui
+    environment:
+      # Chosen in the Package Center install dialog (Installed -> Settings later).
+      TZ: "${TZ:-Europe/Warsaw}"
+      # Open WebUI talks to the Qwen4 broker (same models behind ai.myserver.pl).
+      # Both the singular and plural variables are set so older and newer
+      # Open WebUI releases read the same values. Semicolon-separated lists
+      # support multiple OpenAI-compatible endpoints.
+      ENABLE_OPENAI_API: "true"
+      ENABLE_OLLAMA_API: "false"
+      OPENAI_API_BASE_URL: "${OPENAI_API_BASE_URLS:-http://192.168.50.119:8080/v1}"
+      OPENAI_API_BASE_URLS: "${OPENAI_API_BASE_URLS:-http://192.168.50.119:8080/v1}"
+      OPENAI_API_KEY: "${OPENAI_API_KEYS:-sk-local}"
+      OPENAI_API_KEYS: "${OPENAI_API_KEYS:-sk-local}"
+      # Own login. When both admin values are set, Open WebUI creates the
+      # administrator on first start and disables further self-registration.
+      WEBUI_AUTH: "true"
+      WEBUI_ADMIN_EMAIL: "${WEBUI_ADMIN_EMAIL:-admin@ethos.local}"
+      WEBUI_ADMIN_PASSWORD: "${WEBUI_ADMIN_PASSWORD:-}"
+      WEBUI_ADMIN_NAME: "Admin"
+      # Quiet self-hosted defaults: no update pings or usage analytics.
+      ENABLE_VERSION_UPDATE_CHECK: "false"
+      DO_NOT_TRACK: "true"
+      SCARF_NO_ANALYTICS: "true"
+    ports:
+      # Web UI + API (own login); container listens on 8080, host on 8110.
+      - "8110:8080"
+    volumes:
+      # SQLite database, users, chats, uploads, cache and the session secret
+      # live in the folder chosen at install time and survive updates.
+      - "${ETHOS_PACKAGE_DATA_DIR:-./data}:/app/backend/data"
+    restart: unless-stopped
+    # Keep the chat service bounded: 2 GB fits the backend plus a few
+    # conversations and RAG metadata without letting it starve the NAS.
+    mem_limit: 2g
+    cpus: 1.5
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      # The image ships Python (no curl guaranteed), so probe /health with urllib.
+      # Open WebUI answers {"status": true} with 200 once startup completes.
+      test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8080/health\", timeout=5)'"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
