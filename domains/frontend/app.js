@@ -81,6 +81,7 @@ const STYLE = `
 .dm-root, .dm-root * { box-sizing: border-box; }
 .dm-root [hidden] { display: none !important; }
 .dm-root button, .dm-root input, .dm-root select, .dm-root textarea { font-family: inherit; }
+.dm-root :focus-visible { outline: 2px solid var(--dm-accent); outline-offset: 2px; }
 .dm-side {
     flex: none; width: 218px; display: flex; flex-direction: column; gap: 16px;
     padding: 20px 14px; border-right: 1px solid var(--dm-border);
