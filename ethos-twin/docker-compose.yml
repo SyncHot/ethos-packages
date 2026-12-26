@@ -1,0 +1,29 @@
+version: "3.8"
+services:
+  twin:
+    image: python:3.12-alpine
+    container_name: ethos-twin
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8110:8110"
+    volumes:
+      - ./service:/app
+      - twin-data:/data
+    working_dir: /app
+    command: ["python", "twin.py"]
+    mem_limit: 128m
+    cpus: 0.3
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8110/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+volumes:
+  twin-data:
