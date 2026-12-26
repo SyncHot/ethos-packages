@@ -707,5 +707,6 @@ export function createTerminalModule(H) {
         _termStates, _initTermPanel, _termSyncCwd, _termSetView, _termToggle,
         _termAddSession, _termRestartAll, _disposeTermState, _termShowTargetMenu,
         _termFlushPendingCommand,
+        _termConnectWs,
     };
 }

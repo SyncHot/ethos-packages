@@ -609,7 +609,7 @@ function _initSshPanel(content) {
             }
             if (st) {
                 const target = `ssh:${host.id}`;
-                try { localStorage.setItem('ethos_editor_term_target', target); } catch {}
+                try { localStorage.setItem(H.TERM_TARGET_KEY, target); } catch {}
                 st.target = target;
                 // Sync button label
                 const btn = st.panel.querySelector('[data-testid="ed-term-target"]');
