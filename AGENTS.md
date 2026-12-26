@@ -92,6 +92,18 @@ repo.pub            publisher public key (private key never committed)
   `:stable`, `:edge`, any tag without a version number, an untagged image, or a compose service
   without a `restart:` policy. Add a `healthcheck:` whenever the image makes one possible — it is a
   warning today and the EthOS package-health monitor reports unhealthy containers from it.
+- **Images come from official sources only.** Every docker-based package must reference an image
+  published by the project itself or its official org/registry — never forks, unofficial mirrors or
+  third-party rebuilds. Official means: Docker Official Images on Docker Hub (`library/*`), or the
+  image the project publishes from its own repository/org (e.g. `ghcr.io/<project-org>/…`).
+  **Verify before adding:** open the project's homepage or source repo and confirm it documents the
+  exact registry/repo that publishes the image you reference (the 2026-12-13 audit confirmed e.g.
+  `ghcr.io/lklynet/aurral` is official — published from the author's own repo linked from aurral.org).
+  **LinuxServer.io exception:** `lscr.io/linuxserver/*` images are allowed only when upstream
+  publishes no official image of its own (e.g. WireGuard, Lidarr, Chromium). The exception requires
+  explicit approval recorded in the package's Forgejo ticket and a note in the package README saying
+  why no official image exists. Everything else — random Docker Hub mirrors, renamed forks, "optimized"
+  rebuilds — is rejected at review.
 - **Every container is minimized and capped.** A compose service must declare the smallest
   `mem_limit` that still works, a `cpus` cap, a `pids_limit`, and `json-file` log rotation
   (`max-size: 10m`, `max-file: 3`). A package must never be able to OOM the NAS or fill the root
