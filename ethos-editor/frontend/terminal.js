@@ -129,6 +129,14 @@ export function createTerminalModule(H) {
             st.serverUser = opts.server_user || '';
             _termSyncTargetBtn(st);
         }).catch(() => {});
+        // Saved SSH hosts (#314) — target-picker group + pane labels. The list
+        // is refreshed every time the target menu opens (_termShowTargetMenu).
+        apiFetch('/api/editor/ssh/hosts').then((r) => (r.ok ? r.json() : null)).then((data) => {
+            if (st.disposed || !data) return;
+            st.sshHosts = {};
+            for (const h of data.hosts || []) st.sshHosts[h.id] = h;
+            _termSyncTargetBtn(st);
+        }).catch(() => {});
     }
 
     function _termSyncTargetBtn(st) {
@@ -138,12 +146,13 @@ export function createTerminalModule(H) {
             if (st.target === 'host') label = st.serverUser || 'host';
             else if (st.target.startsWith('container:')) label = st.target.slice(10);
             else if (st.target.startsWith('user:')) label = st.target.slice(5);
+            else if (st.target.startsWith('ssh:')) label = _termSshLabel(st.target.slice(4), st.sshHosts);
             btn.textContent = label;
             btn.title = `Shell target: ${st.target} — click to change`;
         }
         for (const sess of st.sessions || []) {
             const labelEl = sess.paneEl && sess.paneEl.querySelector('.ed-term-pane-label');
-            if (labelEl) labelEl.textContent = _termTargetLabel(st.target, st.serverUser);
+            if (labelEl) labelEl.textContent = _termTargetLabel(st.target, st.serverUser, st.sshHosts);
         }
     }
 
@@ -237,11 +246,19 @@ export function createTerminalModule(H) {
         _termThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     }
 
-    function _termTargetLabel(target, serverUser = '') {
+    /** Label for a saved SSH host target (#314): name, else user@host, else the raw id. */
+    function _termSshLabel(hostId, sshHosts) {
+        const h = sshHosts && sshHosts[hostId];
+        if (!h) return `ssh ${hostId}`;
+        return h.name || `${h.user}@${h.hostname}`;
+    }
+
+    function _termTargetLabel(target, serverUser = '', sshHosts = null) {
         if (target === 'host') return serverUser ? `${serverUser} (server)` : 'host terminal';
         if (target === 'sudo') return 'sudo terminal';
         if (target.startsWith('container:')) return `container "${target.slice(10)}"`;
         if (target.startsWith('user:')) return `${target.slice(5)} (password)`;
+        if (target.startsWith('ssh:')) return `${_termSshLabel(target.slice(4), sshHosts)} (SSH)`;
         return target;
     }
 
@@ -257,7 +274,10 @@ export function createTerminalModule(H) {
             return;
         }
 
-        const cwd = _currentCwdFor(st.shell);
+        // SSH targets run on a remote box — the local project cwd is meaningless
+        // there, so panes skip cwd tracking entirely (#314).
+        const isSsh = st.target.startsWith('ssh:');
+        const cwd = isSsh ? '' : _currentCwdFor(st.shell);
         st.cwd = cwd;
         _termShowCwd(st);
 
@@ -265,7 +285,7 @@ export function createTerminalModule(H) {
         const paneEl = _el('div', 'ed-term-pane');
         paneEl.appendChild(_el('div', 'ed-term-body'));
         const panebar = _el('div', 'ed-term-panebar');
-        panebar.appendChild(_el('span', 'ed-term-pane-label', _termTargetLabel(st.target, st.serverUser)));
+        panebar.appendChild(_el('span', 'ed-term-pane-label', _termTargetLabel(st.target, st.serverUser, st.sshHosts)));
         const kill = _el('button', 'ed-term-pane-kill', '✕');
         kill.title = 'Kill terminal';
         panebar.appendChild(kill);
@@ -367,8 +387,8 @@ export function createTerminalModule(H) {
         sess.ro = ro;
 
         term.write(cwd
-            ? `\x1b[90mStarting ${_termTargetLabel(st.target, st.serverUser)} in ${cwd}…\x1b[0m\r\n`
-            : `\x1b[90mStarting ${_termTargetLabel(st.target, st.serverUser)}…\x1b[0m\r\n`);
+            ? `\x1b[90mStarting ${_termTargetLabel(st.target, st.serverUser, st.sshHosts)} in ${cwd}…\x1b[0m\r\n`
+            : `\x1b[90mStarting ${_termTargetLabel(st.target, st.serverUser, st.sshHosts)}…\x1b[0m\r\n`);
         _termConnectWs(sess);
     }
 
@@ -406,6 +426,12 @@ export function createTerminalModule(H) {
     /** Upload images one by one and type their quoted server-side paths into the prompt. */
     async function _termPasteImages(sess, files) {
         const st = sess.st;
+        // Image paste uploads to a LOCAL target dir (#314) — an SSH pane has no
+        // server-side path to paste, so say so instead of failing obscurely.
+        if (st.target.startsWith('ssh:')) {
+            addNotification('Image paste is not available for SSH terminal targets', 'warning');
+            return;
+        }
         const paths = [];
         try {
             for (const file of files) {
@@ -439,8 +465,13 @@ export function createTerminalModule(H) {
     function _termConnectWs(sess) {
         const st = sess.st;
         if (sess.disposed) return;
-        let url = `/ws/terminal/${encodeURIComponent(st.target)}`;
-        if (sess.cwd) url += `?cwd=${encodeURIComponent(sess.cwd)}`;
+        // SSH targets go to the dedicated proxy endpoint (#314); local targets
+        // keep /ws/terminal with its cwd param.
+        const isSsh = st.target.startsWith('ssh:');
+        let url = isSsh
+            ? `/ws/terminal-ssh/${encodeURIComponent(st.target.slice(4))}`
+            : `/ws/terminal/${encodeURIComponent(st.target)}`;
+        if (!isSsh && sess.cwd) url += `?cwd=${encodeURIComponent(sess.cwd)}`;
         _termStatus(st, 'connecting', 'Connecting…');
 
         // Shared controller: token attachment, backoff/jitter, auth-close handling
@@ -524,6 +555,7 @@ export function createTerminalModule(H) {
         if (!shell) return;
         const st = _termStates.get(shell);
         if (!st || !st.sessions.length) return;
+        if (st.target.startsWith('ssh:')) return; // remote shells ignore the local project cwd
         const cwd = _currentCwdFor(shell);
         if (cwd === st.cwd) return;
         _termRestartAll(st);
@@ -563,6 +595,18 @@ export function createTerminalModule(H) {
                 }
             }
         } catch {}
+        // Saved SSH hosts (#314) — refreshed on every menu open; also cached on
+        // st for the pane labels. The backend enforces the allowlist itself.
+        let sshHosts = [];
+        try {
+            const resp = await apiFetch('/api/editor/ssh/hosts');
+            if (resp.ok) {
+                const data = await resp.json();
+                sshHosts = data.hosts || [];
+                st.sshHosts = {};
+                for (const h of sshHosts) st.sshHosts[h.id] = h;
+            }
+        } catch {}
 
         for (const t of targets) {
             const item = document.createElement('button');
@@ -578,6 +622,28 @@ export function createTerminalModule(H) {
             item.textContent = label + (t === st.target ? '  ✓' : '');
             item.onclick = () => { _termHideTargetMenu(); _termSetTarget(st, t); };
             menu.appendChild(item);
+        }
+
+        // SSH hosts group (#314) — saved hosts only; no arbitrary remote targets.
+        const sshHead = document.createElement('div');
+        sshHead.className = 'ed-tree-menu-head';
+        sshHead.textContent = 'SSH hosts';
+        menu.appendChild(sshHead);
+        if (!sshHosts.length) {
+            const empty = document.createElement('div');
+            empty.className = 'ed-tree-menu-empty';
+            empty.textContent = 'No saved SSH hosts';
+            menu.appendChild(empty);
+        } else {
+            for (const h of sshHosts) {
+                const t = `ssh:${h.id}`;
+                const item = document.createElement('button');
+                item.className = `ed-tree-menu-item${t === st.target ? ' active' : ''}`;
+                const who = `${h.user}@${h.hostname}`;
+                item.textContent = `${h.name || who} — ${who}${t === st.target ? '  ✓' : ''}`;
+                item.onclick = () => { _termHideTargetMenu(); _termSetTarget(st, t); };
+                menu.appendChild(item);
+            }
         }
         document.body.appendChild(menu);
         const r = anchor.getBoundingClientRect();

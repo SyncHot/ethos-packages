@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -21,6 +21,7 @@
     "port": 8107
   },
   "changelog": [
+    "1.10.0: the bottom terminal panel can target a saved SSH host — pick one from the target menu («SSH hosts» group), type on the remote machine through a real PTY (key or password auth), resize with the pane, and see readable disconnect/exit states; per-user session cap with a clear notice (#314).",
     "1.9.1: the SSH host remove dialog now names the full user@host:port target, matching the dropdown label (#306).",
     "1.9.0: SSH remote-host panel on the welcome screen (#305) — pick a saved host, «Connect» runs the connection test (server banner/version or a readable error), browse its project directories read-only with .git/package.json/pyproject.toml/ethos-nas marker badges and open one as a read-only panel view; add/remove hosts via the shared EthOS modal (secrets entered once, never shown back). Backend: ethos-nas#525.",
     "1.8.15: assistant store hardened (#210) — load-modify-save under one lock (no lost updates from concurrent requests), unique temp file + os.replace on save, corrupt assistant.json quarantined as *.corrupt-<ts> instead of a silent reseed, save errors answer 500 {\"error\": ...} per the streaming contract.",
@@ -58,7 +59,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/app.js",
-      "sha256": "23feed186b5baa135f99358c014782fbf62f2372481ee3a26f482d4978bd5ae4",
+      "sha256": "fe518b8576b9f486de86e170a41e404738f6557164b1ae896fff1db0990fd8d6",
       "path": "frontend/app.js",
       "mode": 420
     },
@@ -76,7 +77,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/terminal.js",
-      "sha256": "3eddbb8de0e84a7712206116285da7eb976d9b5ac55f6e3a63528ae3d1b4e5c4",
+      "sha256": "0ccda16842a0525eab55ad4eaf794f8285bd7960471dd4f6e91b027abb7ffc82",
       "path": "frontend/terminal.js",
       "mode": 420
     },
