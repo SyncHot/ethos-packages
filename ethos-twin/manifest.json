@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-twin",
   "name": "EthOS Twin",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Active/passive HA pair with automatic failover monitoring for EthOS NAS.",
   "icon": "🔗",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/icon.svg",
@@ -23,10 +23,8 @@
     "port": 8110,
     "path": "/health"
   },
-  "changelog": "0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
-  "system_requires": [
-    "openssh-client"
-  ],
+  "changelog": "0.1.1: self-contained — drop unused openssh-client host requirement (Package Center rejected it as unknown); heartbeat uses Python socket only. 0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
+  "system_requires": [],
   "compose": null,
   "files": [
     {
@@ -43,7 +41,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/service/twin.py",
-      "sha256": "4c683a2a139f3303bd94fe5656935453ae423bd2501510a4c9cd40fa83e6954d",
+      "sha256": "a52ce9424471e101c58026728fb3314bf71ff499dc68952c58520fdc6af1d0ff",
       "path": "service/twin.py",
       "mode": 420
     }
