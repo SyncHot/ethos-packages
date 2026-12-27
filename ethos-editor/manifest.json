@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.11.5",
+  "version": "1.11.6",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -21,6 +21,7 @@
     "port": 8107
   },
   "changelog": [
+    "1.11.6: SSH remote project browsing — drill-in with breadcrumbs and read-only file preview (#308).",
     "1.11.5: SSH sudo elevation UI polish — tooltip for Allow sudo checkbox, unified banner messages (#391).",
     "1.11.4: SSH sudo elevation UI toggle — Allow sudo checkbox with warning in host modal and elevated command banner (#324).",
     "1.11.3: SSH connection lost state with retry affordance and silent auto-retry (#343).",
@@ -137,7 +138,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/project-shell.js",
-      "sha256": "79b4eb68fd8390d59ed48582d112d348544d44200261a637e236e6b2bcc76214",
+      "sha256": "2aa80ff7b1fe8a0536cb31283d0f12be9d76a0eb2ee0aba47e8a577160998c36",
       "path": "frontend/project-shell.js",
       "mode": 420
     },

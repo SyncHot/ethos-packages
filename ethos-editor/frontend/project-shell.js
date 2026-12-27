@@ -407,6 +407,59 @@ function _renderRemoteProject(content, host, entry) {
             </div>
         </div>`));
     content.querySelector('[data-testid="ed-remote-back"]').onclick = () => _renderWelcome(content);
+    // drill-in: load children asynchronously
+    (async () => {
+        try {
+            const resp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/tree?path=${encodeURIComponent(entry.path)}`);
+            if (!resp.ok) return;
+            const data = await resp.json();
+            const entries = data.entries || [];
+            if (!entries.length) return;
+            const main = content.querySelector('.ed-remote-main');
+            const listDiv = _el('div', 'ed-remote-list');
+            for (const child of entries) {
+                const row = _el('div', 'ed-remote-row');
+                row.dataset.testid = 'ed-remote-row';
+                row.tabIndex = 0;
+                row.setAttribute('role', 'button');
+                row.appendChild(_el('span', 'ed-remote-row-name', escapeHtml(child.name)));
+                const open = async () => {
+                    // try file preview first
+                    try {
+                        const fileResp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/file?path=${encodeURIComponent(child.path)}`);
+                        if (fileResp.ok) {
+                            const fileData = await fileResp.json();
+                            content.replaceChildren(_frag(`
+                                <div class="ed-root ed-remote-file" data-testid="ed-remote-file">
+                                    <div class="ed-breadcrumbs" data-testid="ed-breadcrumbs">
+                                        <span class="ed-crumb">${escapeHtml(host.name)}</span>
+                                        <span class="ed-crumb-sep">›</span>
+                                        <span class="ed-crumb current">${escapeHtml(entry.name)}</span>
+                                        <span class="ed-crumb-sep">›</span>
+                                        <span class="ed-crumb current">${escapeHtml(child.name)}</span>
+                                        <span class="ed-crumb-actions">
+                                            <button class="ed-tb-btn" data-testid="ed-remote-back">← Back</button>
+                                        </span>
+                                    </div>
+                                    <div class="ed-main ed-remote-main">
+                                        <pre class="ed-remote-file-content">${escapeHtml(fileData.content)}</pre>
+                                        <div class="ed-ssh-ro-note" data-testid="ed-remote-readonly">Read-only preview</div>
+                                    </div>
+                                </div>`));
+                            content.querySelector('[data-testid="ed-remote-back"]').onclick = () => _renderRemoteProject(content, host, entry);
+                            return;
+                        }
+                    } catch {}
+                    // treat as directory
+                    _renderRemoteProject(content, host, child);
+                };
+                row.onclick = open;
+                row.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } };
+                listDiv.appendChild(row);
+            }
+            main.appendChild(listDiv);
+        } catch {}
+    })();
 }
 
 /** Wires the welcome-screen SSH panel; called on every `_renderWelcome`. */
