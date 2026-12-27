@@ -190,6 +190,8 @@ const STYLE = `
     .dm-input.dm-search { flex: 1 1 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .dm-root * { transition: none !important; animation: none !important; } }
+.dm-table tr:focus-visible { outline: 2px solid var(--dm-accent); outline-offset: -2px; }
+.sr-only { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 `;
 
 const VIEWS = {
@@ -230,6 +232,16 @@ export async function render(container, ctx) {
     const notify = (message, kind = 'info') => {
         if (ctx.notifications?.toast) ctx.notifications.toast(message, kind);
         else if (ctx.notify) ctx.notify(message, kind);
+    };
+    const announceReorder = (taskId, direction) => {
+        const el = root.querySelector('#dm-reorder-announce');
+        if (!el) return;
+        const task = state.tasks.find(t => t.id === taskId);
+        const name = task ? task.name : '';
+        const dirText = direction === -1 ? 'w górę' : direction === 1 ? 'w dół' : '';
+        el.textContent = `Zadanie ${name} przesunięte ${dirText}`;
+        // clear after a short delay to allow re-announcement
+        setTimeout(() => { el.textContent = ''; }, 2000);
     };
     // ctx.modal.confirm is callback-based and returns the dialog element, so it must
     // be wrapped in a promise; ctx.modal.alert takes (title, message).
@@ -288,6 +300,11 @@ export async function render(container, ctx) {
             </header>
             <div class="dm-view" id="dm-view"></div>
         </main>`;
+    const announce = document.createElement('div');
+    announce.id = 'dm-reorder-announce';
+    announce.setAttribute('aria-live', 'polite');
+    announce.className = 'sr-only';
+    root.appendChild(announce);
     container.append(style, root);
     const version = $('[data-version]');
     if (version) version.textContent = `v${ctx.pkg?.version || '1.0.0'}`;
@@ -596,7 +613,7 @@ export async function render(container, ctx) {
             : hasSeedLimits
                 ? `<span class="dm-tag" title="Seeding limit: ${escAttr(seedLimitText)} → ${seedActionText}" data-testid="dm-task-seedlimit-${escAttr(task.id)}">⇡ Limit ${maxRatio > 0 ? `×${maxRatio}` : `${maxSeedMinutes}m`}</span>`
                 : '';
-        return `<tr data-task-id="${escAttr(task.id)}" data-status="${escAttr(task.status)}" data-testid="dm-task-${escAttr(task.id)}"${orderable && !compact ? ' draggable="true"' : ''}>
+        return `<tr data-task-id="${escAttr(task.id)}" data-status="${escAttr(task.status)}" data-testid="dm-task-${escAttr(task.id)}"${orderable && !compact ? ' draggable="true" tabindex="0"' : ''}>
             <td class="dm-handle">${!compact && orderable ? '<span data-drag-handle title="Drag this row to reorder the queue">⣿</span>' : ''}</td>
             <td>
                 <div class="dm-name">${escHtml(task.name)}
@@ -1428,6 +1445,8 @@ export async function render(container, ctx) {
         order.splice(from, 1);
         order.splice(to, 0, movingId);
         await sendOrder(order);
+        const direction = from > to ? -1 : 1;
+        announceReorder(movingId, direction);
     }
 
     // Buttons are the fallback for browsers/touch where HTML5 drag does not start.
@@ -1438,6 +1457,7 @@ export async function render(container, ctx) {
         if (from < 0 || to < 0 || to >= order.length) return;
         order.splice(to, 0, order.splice(from, 1)[0]);
         await sendOrder(order);
+        announceReorder(id, delta);
     }
 
     async function sendOrder(order) {
@@ -1695,7 +1715,26 @@ export async function render(container, ctx) {
         for (const row of root.querySelectorAll('tbody tr[data-task-id]')) row.classList.remove('is-drag-source', 'is-drop-target');
     }
 
+    function onKeyDown(event) {
+        const active = document.activeElement;
+        if (!active || !root.contains(active)) return;
+        // ignore inputs/buttons/selects
+        if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(active.tagName)) return;
+        const row = active.closest('tr[data-task-id]');
+        if (!row) return;
+        const id = row.dataset.taskId;
+        if (!ORDERABLE.has(row.dataset.status)) return;
+        if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            moveTask(id, -1);
+        } else if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            moveTask(id, 1);
+        }
+    }
+
     root.addEventListener('click', onClick);
+    root.addEventListener('keydown', onKeyDown);
     root.addEventListener('change', onChange);
     root.addEventListener('input', onInput);
     root.addEventListener('submit', onSubmit);
@@ -1726,6 +1765,7 @@ export async function render(container, ctx) {
     return () => {
         clearInterval(state.timer);
         root.removeEventListener('click', onClick);
+        root.removeEventListener('keydown', onKeyDown);
         root.removeEventListener('change', onChange);
         root.removeEventListener('input', onInput);
         root.removeEventListener('submit', onSubmit);
