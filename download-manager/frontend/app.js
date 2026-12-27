@@ -576,9 +576,15 @@ export async function render(container, ctx) {
         const mirrorCount = Number(task.mirror_count || 1);
         const mirrorInfo = mirrorCount > 1
             ? ` · <span${Number(task.mirror_index || 0) > 0 ? ' class="dm-danger"' : ''}>mirror ${Number(task.mirror_index || 0) + 1}/${mirrorCount}</span>` : '';
+        // NZB info early for meta
+        const nzbInfo = task.kind === 'nzb' ? (task.nzb || null) : null;
+        const segmentDownloaded = Number(nzbInfo?.segment_downloaded || 0);
+        const segmentTotal = Number(nzbInfo?.segment_total || 0);
+        const hasSegments = segmentTotal > 0 && segmentDownloaded >= 0;
+        const segmentMeta = hasSegments ? `segments ${segmentDownloaded}/${segmentTotal}` : '';
         const meta = extracting
             ? `Extracting… · ${fmtBytes(task.downloaded)} / ${fmtBytes(task.size)}`
-            : `${percent}% · ${fmtBytes(task.downloaded)} / ${fmtBytes(task.size)} · ${fmtSpeed(task.speed)} · ETA ${eta}${retryInfo}${mirrorInfo}${extractInfo}${task.error ? ` · <span class="dm-danger">${escHtml(task.error)}</span>` : ''}`;
+            : `${hasSegments ? segmentMeta + ' · ' : ''}${percent}% · ${fmtBytes(task.downloaded)} / ${fmtBytes(task.size)} · ${fmtSpeed(task.speed)} · ETA ${eta}${retryInfo}${mirrorInfo}${extractInfo}${task.error ? ` · <span class="dm-danger">${escHtml(task.error)}</span>` : ''}`;
         const actions = compact ? '' : `<td class="actions"><div class="dm-row end">
                 ${canPause ? `<button class="dm-btn small" type="button" data-action="pause" data-id="${escAttr(task.id)}" data-testid="dm-pause-${escAttr(task.id)}">Pause</button>` : ''}
                 ${canResume ? `<button class="dm-btn small" type="button" data-action="resume" data-id="${escAttr(task.id)}" data-testid="dm-resume-${escAttr(task.id)}">Resume</button>` : ''}
@@ -595,7 +601,6 @@ export async function render(container, ctx) {
         const landingWarn = task.source === 'direct' && isKnownHosterUrl(task.url);
         // NZB (#260): Usenet tasks carry the parsed file/segment metadata —
         // a kind tag so the queue distinguishes them from HTTP/torrent rows.
-        const nzbInfo = task.kind === 'nzb' ? (task.nzb || null) : null;
         const nzbTag = nzbInfo
             ? `<span class="dm-tag is-info" title="${escAttr(`Usenet (NZB) — ${Number(nzbInfo.file_count || 0)} files · ${Number(nzbInfo.segment_count || 0)} segments · ${fmtBytes(Number(nzbInfo.total_bytes || 0))}`)}" data-testid="dm-task-kind-nzb-${escAttr(task.id)}">NZB</span>`
             : '';
@@ -624,7 +629,7 @@ export async function render(container, ctx) {
                     ${seedingTag}
                     ${extracting ? '<span class="dm-tag is-info">Extracting…</span>' : ''}
                 </div>
-                <div class="dm-bar ${barClass}" role="progressbar" aria-busy="${extracting ? 'true' : 'false'}"><i style="width:${percent}%"></i></div>
+                <div class="dm-bar ${barClass}" role="progressbar" aria-busy="${extracting ? 'true' : 'false'}"${hasSegments ? ` aria-label="segments ${segmentDownloaded}/${segmentTotal}"` : ''}><i style="width:${percent}%"></i></div>
                 <div class="dm-meta">${meta}</div>
             </td>
             <td class="path" title="${escAttr(task.path || '')}">${escHtml(task.path || '—')}</td>
@@ -849,7 +854,7 @@ export async function render(container, ctx) {
             </section>
             <section class="dm-panel">
                 <h2>5 · NZB files (Usenet)</h2>
-                <p class="dm-muted">Upload one or more .nzb files; they are parsed on the NAS and queued into the category or folder selected in step 2. The NNTP segment downloader lands in a follow-up release — until then a queued task reports that its transfer is not implemented yet.</p>
+                <p class="dm-muted">Upload one or more .nzb files; they are parsed on the NAS and queued into the category or folder selected in step 2. Zadania NZB są śledzone w kolejce z postępem segmentów, statusami downloading/error/completed oraz błędami per-file.</p>
                 <div class="dm-row" style="margin-top:12px">
                     <input type="file" id="dm-add-nzb" accept=".nzb" multiple aria-label="NZB files" data-testid="dm-add-nzb">
                     <button class="dm-btn primary" type="button" data-action="upload-nzb" data-testid="dm-upload-nzb">Queue NZB files</button>
@@ -1086,6 +1091,27 @@ export async function render(container, ctx) {
                 `Source: ${task.url || '—'}`,
             ];
             if (task.error) lines.push(`Error: ${task.error}`);
+            // NZB per-file errors
+            if (task.kind === 'nzb' && task.nzb) {
+                const nzbErrs = [];
+                if (Array.isArray(task.nzb.errors)) {
+                    for (const e of task.nzb.errors) {
+                        if (typeof e === 'string') nzbErrs.push({ name: '', error: e });
+                        else if (e && typeof e === 'object') nzbErrs.push({ name: e.name || e.file || '', error: e.error || e.message || '' });
+                    }
+                } else if (Array.isArray(task.nzb.files)) {
+                    for (const f of task.nzb.files) {
+                        if (f.error) nzbErrs.push({ name: f.name || '', error: f.error });
+                    }
+                }
+                if (nzbErrs.length) {
+                    lines.push('', 'Błędy per-file:');
+                    for (const e of nzbErrs.slice(0, 30)) {
+                        const name = e.name ? `${e.name}: ` : '';
+                        lines.push(`  ${name}${e.error}`);
+                    }
+                }
+            }
             if (Array.isArray(task.files) && task.files.length) {
                 lines.push('', `Files (${task.files.filter((f) => f.downloaded_to_nas).length}/${task.files.length} on NAS):`);
                 for (const f of task.files.slice(0, 30)) lines.push(`  ${f.downloaded_to_nas ? '✓' : '·'} ${f.name} (${fmtBytes(f.size)})`);
