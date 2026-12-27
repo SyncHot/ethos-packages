@@ -62,7 +62,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/app.js",
-      "sha256": "0c2e4b96f2cd9abc9810dab4e11479c02403b4edd9cdc4fa5527864d96ed1bd9",
+      "sha256": "a22fffe52c85d011c6fd88b5224babdeaeb9c4c81080bc75ebdd522ec8a0c94a",
       "path": "frontend/app.js",
       "mode": 420
     },
@@ -80,7 +80,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/terminal.js",
-      "sha256": "d534718db9be199ae02fe3a8c9d69111323ef28433c5335d212112307124b697",
+      "sha256": "fbf22d51f6ca799a92873980c102a970b512cff8d1830d3dece5a78f5f754a9a",
       "path": "frontend/terminal.js",
       "mode": 420
     },
@@ -134,7 +134,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/project-shell.js",
-      "sha256": "901c851274cf221188cf1229b8cd26adcb3a132d4717a85ffe50374fc934f5ce",
+      "sha256": "cbd19d6aca50c1634ef6961fa0b671784b6b68a63358b48e883ae28fa1e2e4dd",
       "path": "frontend/project-shell.js",
       "mode": 420
     },
