@@ -297,9 +297,32 @@ class RunFlowTest(unittest.TestCase):
                 return fake_proc(0, stdout=f"{a}  ./a.txt\n{b}  ./b.txt\n")
             return fake_proc(1, stderr="unexpected argv")
 
+        # Mock subprocess.Popen for rsync calls (new implementation uses Popen)
+        class FakePopen:
+            def __init__(self, argv, **kwargs):
+                self.argv = argv
+                self.returncode = 0
+            def communicate(self, timeout=None):
+                if self.argv and self.argv[0] == "rsync":
+                    idx = min(calls["rsync"], len(rsync_results) - 1)
+                    res = rsync_results[idx]
+                    calls["rsync"] += 1
+                    self.returncode = res.returncode
+                    return res.stdout or "", res.stderr or ""
+                return "", ""
+            def poll(self):
+                return self.returncode
+            def terminate(self):
+                pass
+            def kill(self):
+                pass
+            def wait(self, timeout=None):
+                return self.returncode
+
         with mock.patch.object(self.mod, "_run_argv", side_effect=fake_run_argv):
-            run_id = self.mod.start_run(self.target, self.gen, self.generation)
-            return wait_for_run(self.mod, run_id), calls["rsync"]
+            with mock.patch("subprocess.Popen", side_effect=lambda *a, **kw: FakePopen(a[0], **kw)):
+                run_id = self.mod.start_run(self.target, self.gen, self.generation)
+                return wait_for_run(self.mod, run_id), calls["rsync"]
 
     def test_successful_replication_verified_ok(self):
         run, rsync_calls = self._run([fake_proc(0, stdout="done")])
@@ -360,12 +383,31 @@ class RunFlowTest(unittest.TestCase):
                 return fake_proc(0, stdout="done")
             return fake_proc(1, stderr="no verify in this test")
 
+        class FakePopen:
+            def __init__(self, argv, **kwargs):
+                self.argv = argv
+                self.returncode = 0
+            def communicate(self, timeout=None):
+                if self.argv and self.argv[0] == "rsync":
+                    gate.wait(timeout=5)
+                    return "done", ""
+                return "", ""
+            def poll(self):
+                return None
+            def terminate(self):
+                pass
+            def kill(self):
+                pass
+            def wait(self, timeout=None):
+                return self.returncode
+
         with mock.patch.object(self.mod, "_run_argv", side_effect=blocking):
-            self.mod.start_run(self.target, self.gen, self.generation)
-            time.sleep(0.05)  # let the worker pick up the gate
-            with self.assertRaises(self.mod.BusyError):
+            with mock.patch("subprocess.Popen", side_effect=lambda *a, **kw: FakePopen(a[0], **kw)):
                 self.mod.start_run(self.target, self.gen, self.generation)
-            gate.set()
+                time.sleep(0.05)  # let the worker pick up the gate
+                with self.assertRaises(self.mod.BusyError):
+                    self.mod.start_run(self.target, self.gen, self.generation)
+                gate.set()
 
     def test_invalid_source_rejected_before_queueing(self):
         with self.assertRaises(self.mod.ValidationError):
