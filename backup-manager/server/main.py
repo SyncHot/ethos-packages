@@ -103,7 +103,7 @@ TOOL_VERSION = _resolve_version()
 PORT = int(os.environ.get("ETHOS_PACKAGE_PORT", "8109"))
 STATE_DIR = os.environ.get("ETHOS_PACKAGE_DATA_DIR") or os.getcwd()
 STORE_FILE = os.path.join(STATE_DIR, "replication.json")
-KEYS_DIR = os.path.join(STATE_DIR, "keys")
+KEYS_DIR = "/var/lib/ethos/backup-manager/ssh-keys"
 
 MAX_BODY = 256 * 1024          # a private key PEM fits comfortably below this
 MAX_RUNS = 50                  # run history kept (newest first)
@@ -836,6 +836,12 @@ def create_target(payload: dict, user: str = "") -> dict:
             **key_info,
         }
         targets.append(target)
+        store.setdefault("key_audit", []).append({
+            "action": "create",
+            "target_id": target_id,
+            "user": user,
+            "timestamp": _now(),
+        })
         return target
 
     with _LOCK:
@@ -855,6 +861,12 @@ def update_target(target_id: str, payload: dict, user: str = "") -> dict:
         key_pem = prepared.pop("_key_pem", None)
         if key_pem:
             prepared.update(_store_key(target_id, key_pem))
+            store.setdefault("key_audit", []).append({
+                "action": "rotate",
+                "target_id": target_id,
+                "user": user,
+                "timestamp": _now(),
+            })
         target.update(prepared)
         target["updated_at"] = _now()
         target["updated_by"] = user or None
@@ -875,6 +887,12 @@ def delete_target(target_id: str, user: str = "") -> None:
         if len(remaining) == len(targets):
             raise KeyError(target_id)
         store["targets"] = remaining
+        store.setdefault("key_audit", []).append({
+            "action": "delete",
+            "target_id": target_id,
+            "user": user,
+            "timestamp": _now(),
+        })
 
     with _LOCK:
         store = _load_store()
@@ -1094,6 +1112,25 @@ def main() -> None:
     except OSError:
         logger.error("could not create data directory %s", STATE_DIR, exc_info=True)
         raise
+    # migrate SSH keys out of package data dir
+    old_keys_dir = os.path.join(STATE_DIR, "keys")
+    if os.path.isdir(old_keys_dir):
+        try:
+            os.makedirs(KEYS_DIR, exist_ok=True)
+            os.chmod(KEYS_DIR, 0o700)
+            for name in os.listdir(old_keys_dir):
+                src = os.path.join(old_keys_dir, name)
+                dst = os.path.join(KEYS_DIR, name)
+                if os.path.isfile(src):
+                    shutil.move(src, dst)
+                    os.chmod(dst, 0o600)
+            try:
+                os.rmdir(old_keys_dir)
+            except OSError:
+                pass
+            logger.info("migrated SSH keys from %s to %s", old_keys_dir, KEYS_DIR)
+        except OSError as exc:
+            logger.error("key migration failed: %s", exc, exc_info=True)
     # setup rotating file log
     try:
         log_dir = os.path.join(STATE_DIR, "logs")

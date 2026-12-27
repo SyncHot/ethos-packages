@@ -134,6 +134,21 @@ The backup engine and schedules live in EthOS core. Removing this package only
 removes the window and desktop icon — scheduled backups keep running. Reinstall
 the package to get the UI back.
 
+## Security notes
+
+### SSH keys
+Private keys for SSH replication targets are stored outside the package data directory
+to avoid inclusion in a full package backup. On first start the service migrates existing
+keys from `<STATE_DIR>/keys` to `/var/lib/ethos/backup-manager/ssh-keys` (mode 0700,
+files 0600) and removes the old directory. Key create/rotate/delete actions are
+recorded in `replication.json` under `key_audit` with user and timestamp.
+
+### Per-plan encryption
+The UI now offers an *Encryption key* field per backup schedule. The key is stored
+locally in the package state (`encryption_keys.json`) and displayed as a tag
+`encrypted` in the Schedules list. Full AES-256 generation encryption requires core
+engine support; this release prepares the UI and key storage only.
+
 ## Development
 
 `frontend/app.js` is a self-contained ES module exporting

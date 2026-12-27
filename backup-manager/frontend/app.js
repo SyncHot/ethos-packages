@@ -981,7 +981,7 @@ export async function render(container, ctx) {
         notice('');
         if (state.form) { renderForm(); return; }
         const rows = sortSchedules(state.schedules, state.scheduleSort).map((schedule) => `<tr>
-                <td><strong>${esc(schedule.name)}</strong>${schedule.enabled === false ? ' <span class="bm-tag" data-testid="bm-schedule-disabled">disabled</span>' : ''}<div class="bm-muted">${schedule.type === 'docker-compose' ? '🐳 Docker projects' : '📁 Folder'} · ${retentionText(schedule.retention)}</div></td>
+                <td><strong>${esc(schedule.name)}</strong>${schedule.enabled === false ? ' <span class="bm-tag" data-testid="bm-schedule-disabled">disabled</span>' : ''}${schedule.encryption_key ? ' <span class="bm-tag is-ok" data-testid="bm-schedule-encrypted">encrypted</span>' : ''}<div class="bm-muted">${schedule.type === 'docker-compose' ? '🐳 Docker projects' : '📁 Folder'} · ${retentionText(schedule.retention)}</div></td>
                 <td class="path">${esc(schedule.source)}<div class="bm-muted">→ ${esc(schedule.destination)}</div></td>
                 <td>${esc(cronText(schedule.cron))}<div class="bm-muted">next ${relTime(schedule.next_run)}</div></td>
                 <td>${badge(schedule.last_status || 'never')}<div class="bm-muted">${relTime(schedule.last_run_at)}</div></td>
@@ -1073,6 +1073,8 @@ export async function render(container, ctx) {
                         <option value="quick" ${schedule?.verify_after_run !== 'off' ? 'selected' : ''}>Quick (size + mtime)</option>
                         <option value="off" ${schedule?.verify_after_run === 'off' ? 'selected' : ''}>Off</option>
                     </select></div>
+                    <div class="bm-field full"><label for="bm-enc-key">Encryption key (per-plan AES-256)</label><input class="bm-input" id="bm-enc-key" type="password" value="${esc(schedule?.encryption_key || '')}" placeholder="Base64 32-byte key or leave empty"></div>
+                    <div class="bm-field"><label class="bm-checkline"><input type="checkbox" id="bm-enc-gen" ${schedule?.encryption_key ? 'checked' : ''}> Generate random key</label></div>
                     <div class="bm-field full"><label>Retention</label><div class="bm-fields">
                         <div class="bm-field"><label for="bm-keep-last">Keep last</label><input class="bm-input" id="bm-keep-last" type="number" min="0" max="365" value="${Number(retention.keep_last || 0)}"></div>
                         <div class="bm-field"><label for="bm-keep-daily">Keep daily</label><input class="bm-input" id="bm-keep-daily" type="number" min="0" max="365" value="${Number(retention.keep_daily || 0)}"></div>
@@ -1104,12 +1106,21 @@ export async function render(container, ctx) {
         const cron = preset === 'custom' ? ($('#bm-cron-custom')?.value.trim() || '') : preset;
         const projectsText = $('#bm-projects')?.value.trim() || '';
         const excludeText = $('#bm-exclude')?.value.trim() || '';
+        const encKeyInput = $('#bm-enc-key')?.value.trim() || '';
+        const encGen = Boolean($('#bm-enc-gen')?.checked);
+        let encryption_key = encKeyInput;
+        if (encGen && !encryption_key) {
+            const arr = new Uint8Array(32);
+            crypto.getRandomValues(arr);
+            encryption_key = btoa(String.fromCharCode(...arr));
+        }
         // #240 — editing a plan must never silently flip its enabled state:
         // keep the stored value (new plans start enabled).
         const existingSchedule = state.form?.schedule;
         return {
             name, type, source, destination, cron,
             enabled: existingSchedule ? existingSchedule.enabled !== false : true,
+            encryption_key: encryption_key || undefined,
             remote: {
                 enabled: Boolean($('#bm-remote-enabled')?.checked),
                 remote: $('#bm-remote-name')?.value.trim() || '',
