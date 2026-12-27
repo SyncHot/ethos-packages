@@ -2,7 +2,7 @@
 const STYLE = `
 .twin-root { color-scheme: light; --twin-bg:#f3f4f6; --twin-panel:#fff; --twin-text:#111827; --twin-muted:#6b7280; --twin-accent:#2563eb; --twin-border:#e5e7eb; height:100%; display:flex; font-family:ui-sans-serif,system-ui,sans-serif; }
 :root.dark .twin-root { color-scheme:dark; --twin-bg:#0f172a; --twin-panel:rgba(15,23,42,0.6); --twin-text:#e2e8f0; --twin-muted:#94a3b8; --twin-accent:#38bdf8; --twin-border:rgba(148,163,184,0.2); }
-.twin-rail { width:218px; border-right:1px solid var(--twin-border); padding:16px; background:var(--twin-bg); }
+.twin-rail { width:218px; border-right:1px solid var(--twin-border); padding:20px 14px; overflow-y:auto; background:var(--twin-bg); }
 .twin-main { flex:1; padding:24px 28px; color:var(--twin-text); }
 .twin-card { background:var(--twin-panel); border:1px solid var(--twin-border); border-radius:12px; padding:16px; }
 .twin-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:var(--twin-accent); color:white; }
@@ -28,6 +28,7 @@ export function render(container, ctx) {
   railVersion.textContent = `v${ctx?.pkg?.version || '0.1.0'}`;
   const nav = document.createElement('div');
   nav.className = 'twin-nav';
+  nav.dataset.testid = 'twin-nav';
   const navBtn = document.createElement('button');
   navBtn.className = 'twin-nav-item is-active';
   navBtn.dataset.testid = 'twin-nav-pair-status';
