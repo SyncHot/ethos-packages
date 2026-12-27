@@ -1,4 +1,7 @@
 // ── Project shell & single-file rendering (extracted from app.js — #224, P3-04d-5) ──
+/* global restoreWindowWin, _termSshLabel */
+const restoreWindowWin = window.restoreWindowWin || function(){};
+const _termSshLabel = window._termSshLabel || function(){ return ''; };
 // The EthOS core imports a native package entry as a blob module, so static
 // relative imports cannot resolve here. app.js fetches this file through the
 // package UI asset endpoint (`/api/packages/<id>/ui/frontend/project-shell.js`),
@@ -270,10 +273,10 @@ async function _renderWelcome(content) {
                     <button class="btn-ghost" data-testid="ed-ssh-remove">Remove</button>
                     <button class="btn-ghost" data-testid="ed-ssh-open-terminal" title="Open terminal on this host">Open terminal</button>
                 </div>
-                <div class="ed-ssh-banner" data-testid="ed-ssh-banner" hidden></div>
+                <div class="ed-ssh-banner" data-testid="ed-ssh-banner" aria-live="polite" hidden></div>
                 <div class="ed-ssh-projects" data-testid="ed-ssh-projects" hidden>
                     <div class="ed-ssh-dir-row">
-                        <input class="ethos-modal-input ed-ssh-dir" data-testid="ed-ssh-dir"
+                        <input class="ethos-modal-input ed-ssh-dir" data-testid="ed-ssh-dir" aria-label="Project directory"
                                placeholder="/home/user/projects" spellcheck="false" autocomplete="off">
                         <button class="btn-ghost" data-testid="ed-ssh-browse">List projects</button>
                     </div>
@@ -431,6 +434,8 @@ function _initSshPanel(content) {
     function setBanner(kind, text) {
         banner.hidden = false;
         banner.className = `ed-ssh-banner ${kind}`.trim();
+        banner.dataset.status = kind || 'info';
+        if (!banner.getAttribute('aria-live')) banner.setAttribute('aria-live','polite');
         banner.textContent = text;
     }
 
@@ -510,6 +515,7 @@ function _initSshPanel(content) {
     }
 
     async function loadHosts() {
+        const prev = select.value;
         try {
             const resp = await apiFetch('/api/editor/ssh/hosts');
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -531,6 +537,9 @@ function _initSshPanel(content) {
                 const opt = _el('option', '', _sshHostLabel(h));
                 opt.value = h.id;
                 select.appendChild(opt);
+            }
+            if (prev && hosts.some(h => h.id === prev)) {
+                select.value = prev;
             }
         }
         connectBtn.disabled = !hosts.length;
@@ -563,7 +572,16 @@ function _initSshPanel(content) {
         } catch (e) {
             projectsBox.hidden = true;
             if (forwardsBox) forwardsBox.hidden = true;
-            setBanner('err', _sshErrorText(e));
+            const errText = _sshErrorText(e);
+            let kind = 'err';
+            let msg = errText;
+            if (errText.includes('Authentication')) {
+                kind = 'err';
+                msg = `${errText} — Sprawdź klucz/hasło i użytkownika`;
+            } else if (/refused|timeout|unreachable|resolved/i.test(errText)) {
+                kind = 'warn';
+            }
+            setBanner(kind, msg);
         } finally {
             connectBtn.disabled = false;
         }
@@ -772,6 +790,8 @@ function _sshRenderProjects(content, host, listEl, path, entries) {
         const row = _el('div', 'ed-ssh-proj');
         row.dataset.testid = 'ed-ssh-proj-row';
         row.title = entry.path;
+        row.tabIndex = 0;
+        row.setAttribute('role','button');
         row.appendChild(_el('span', 'ed-ssh-proj-name', entry.name));
         const badges = _el('span', 'ed-ssh-badges');
         for (const m of _sshProjectBadges(entry)) {
@@ -780,7 +800,9 @@ function _sshRenderProjects(content, host, listEl, path, entries) {
             badges.appendChild(b);
         }
         row.appendChild(badges);
-        row.onclick = () => _renderRemoteProject(content, host, entry);
+        const open = () => _renderRemoteProject(content, host, entry);
+        row.onclick = open;
+        row.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } };
         listEl.appendChild(row);
     }
 }

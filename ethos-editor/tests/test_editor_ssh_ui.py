@@ -55,6 +55,18 @@ class SshPanelMarkupTests(unittest.TestCase):
         # (which can return early when there are no recents).
         self.assertIn("_initSshPanel(content);", welcome)
 
+    def test_accessibility_anchors_present(self):
+        welcome = _body(self.source, "_renderWelcome")
+        # Banner must be live region for error messages
+        self.assertIn('aria-live="polite"', welcome)
+        # Directory input must have an accessible label
+        self.assertIn('aria-label="Project directory"', welcome)
+        # Project rows are focusable and keyboard operable
+        render = _body(self.source, "_sshRenderProjects")
+        self.assertIn('row.tabIndex = 0', render)
+        self.assertIn("row.setAttribute('role','button')", render)
+        self.assertIn('onkeydown', render)
+
     def test_host_list_is_fed_by_the_ssh_hosts_endpoint(self):
         body = _body(self.source, "_initSshPanel")
         self.assertIn("apiFetch('/api/editor/ssh/hosts')", body)
@@ -68,7 +80,8 @@ class SshPanelMarkupTests(unittest.TestCase):
         # Success: banner + server version; failure: readable detail, never a crash.
         self.assertIn("data.server_version", body)
         self.assertIn("setBanner('ok'", body)
-        self.assertIn("setBanner('err', _sshErrorText(e))", body)
+        self.assertIn("_sshErrorText(e)", body)
+        self.assertIn("setBanner(kind, msg)", body)
         # The project browser only unlocks after a successful test.
         self.assertIn("projectsBox.hidden = false;", body)
 
