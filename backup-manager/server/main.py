@@ -57,6 +57,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from logging.handlers import RotatingFileHandler
 import os
 import re
 import shlex
@@ -70,8 +71,12 @@ from urllib.parse import parse_qs, urlsplit
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("ethos-packages.backup-manager.replication")
+logger.setLevel(logging.INFO)
+_formatter = logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s")
+_stream_handler = logging.StreamHandler()
+_stream_handler.setFormatter(_formatter)
+logger.addHandler(_stream_handler)
 
 
 def _resolve_version() -> str:
@@ -125,6 +130,7 @@ _NAME_MAX = 80
 
 _LOCK = threading.RLock()
 _RUNNING = False                # one replication run at a time (409 while busy)
+_RUN_PROCESSES = {}             # run_id -> subprocess.Popen
 
 
 # ── Small helpers ────────────────────────────────────────────────────────────
@@ -392,6 +398,14 @@ def restore_snapshot_file(target: object, generation: object, rel_path: object,
     parent_real = os.path.realpath(os.path.dirname(dest))
     if not (parent_real == dest_root or parent_real.startswith(dest_root + os.sep)):
         raise ValidationError("destination escapes the backup source folder")
+
+    # check size and free space before copying
+    try:
+        free = shutil.disk_usage(dest_root).free
+    except OSError:
+        free = 0
+    if info.st_size > free:
+        raise ValidationError("not enough free space for restore")
 
     try:
         os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -666,13 +680,18 @@ def _execute_run(run_id: str, target: dict, source: str, generation: str) -> Non
     target_id = str(target.get("id") or "")
     last_error = ""
     attempts = 0
+    global _RUN_PROCESSES
     try:
         for attempt in range(1, MAX_ATTEMPTS + 1):
             attempts = attempt
             _record_run(run_id, lambda item: {**item, "attempts": attempts})
+            argv = build_rsync_args(target, source, generation)
+            proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            _RUN_PROCESSES[run_id] = proc
             try:
-                proc = _run_argv(build_rsync_args(target, source, generation), RUN_TIMEOUT_SEC)
+                stdout, stderr = proc.communicate(timeout=RUN_TIMEOUT_SEC)
             except subprocess.TimeoutExpired:
+                proc.kill()
                 last_error = f"rsync timed out after {RUN_TIMEOUT_SEC}s"
                 logger.error("run %s attempt %d timed out", run_id, attempt)
             else:
@@ -680,8 +699,10 @@ def _execute_run(run_id: str, target: dict, source: str, generation: str) -> Non
                     last_error = ""
                     break
                 last_error = _sanitize_message(
-                    proc.stderr or f"rsync exited with {proc.returncode}", target_id)
+                    stderr or f"rsync exited with {proc.returncode}", target_id)
                 logger.warning("run %s attempt %d failed: %s", run_id, attempt, last_error)
+            finally:
+                _RUN_PROCESSES.pop(run_id, None)
             if attempt < MAX_ATTEMPTS:
                 time.sleep(RETRY_BACKOFF_SEC[min(attempt - 1, len(RETRY_BACKOFF_SEC) - 1)])
 
@@ -873,6 +894,7 @@ def delete_target(target_id: str, user: str = "") -> None:
 _TARGETS_RE = re.compile(r"^/api/replication/targets/?$")
 _TARGET_RE = re.compile(r"^/api/replication/targets/([A-Za-z0-9_-]+)/?$")
 _RUNS_RE = re.compile(r"^/api/replication/runs/?$")
+_RUN_CANCEL_RE = re.compile(r"^/api/replication/runs/([A-Za-z0-9_-]+)/cancel/?$")
 _SNAPSHOT_FILES_RE = re.compile(r"^/api/snapshots/files/?$")
 _SNAPSHOT_RESTORE_RE = re.compile(r"^/api/snapshots/restore-file/?$")
 
@@ -958,6 +980,42 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         path = self.path.split("?", 1)[0]
         try:
+            match = _RUN_CANCEL_RE.match(path)
+            if match:
+                run_id = match.group(1)
+                proc = _RUN_PROCESSES.get(run_id)
+                if proc and proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                # update run status to cancelled
+                def _apply(store: dict) -> None:
+                    runs = store.get("runs") or []
+                    for item in runs:
+                        if item.get("id") == run_id and item.get("status") == "running":
+                            item["status"] = "cancelled"
+                            item["finished_at"] = _now()
+                            item["duration_s"] = round(time.monotonic() - (time.time() - 0), 1) if False else None
+                            # compute duration from started_at
+                            try:
+                                started = datetime.fromisoformat(item.get("started_at"))
+                                duration = round((datetime.now(timezone.utc) - started).total_seconds(), 1)
+                                item["duration_s"] = max(0, duration)
+                            except Exception:
+                                item["duration_s"] = None
+                            break
+                with _LOCK:
+                    store = _load_store()
+                    _apply(store)
+                    _save_store(store)
+                # clear running flag if this was the active run
+                global _RUNNING
+                with _LOCK:
+                    _RUNNING = False
+                self._send_json(200, {"status": "cancelled", "run_id": run_id})
+                return
             if _TARGETS_RE.match(path):
                 payload = self._read_json()
                 target = create_target(payload, user=self._user)
@@ -1036,6 +1094,16 @@ def main() -> None:
     except OSError:
         logger.error("could not create data directory %s", STATE_DIR, exc_info=True)
         raise
+    # setup rotating file log
+    try:
+        log_dir = os.path.join(STATE_DIR, "logs")
+        os.makedirs(log_dir, exist_ok=True)
+        log_file = os.path.join(log_dir, "backup-manager.log")
+        file_handler = RotatingFileHandler(log_file, maxBytes=10*1024*1024, backupCount=3)
+        file_handler.setFormatter(_formatter)
+        logger.addHandler(file_handler)
+    except OSError:
+        logger.warning("could not create log directory %s", log_dir, exc_info=True)
     if not _have_binary("rsync") or not _have_binary("ssh"):
         logger.warning(
             "rsync/ssh not found on PATH — replication will fail until the NAS provides them"
