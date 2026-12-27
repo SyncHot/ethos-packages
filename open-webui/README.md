@@ -76,10 +76,14 @@ Since version 1.1.0 the package includes a `model-poller` sidecar that polls the
 logs detected changes to the model list. The poller stores the last known state in the data folder
 and can be used for monitoring or automation.
 
-**Current limitation:** Open WebUI 0.14.3 does not expose a documented API to force a UI refresh of
-the model list. The poller therefore detects changes but cannot automatically update the UI — the
-user still needs to manually refresh the model list in Open WebUI after switching modes on the Qwen4
-box. A follow-up feature to trigger an automatic UI refresh is tracked separately.
+**Automatic UI refresh trigger (since v1.2.0):** The poller now attempts a best-effort refresh trigger
+when a change is detected. It logs the timestamp and model count, then tries an HTTP POST to the
+configured `MODEL_REFRESH_TRIGGER_URL` (default empty; can be set to an internal Open WebUI
+endpoint such as `http://open-webui:8080/api/models/reload`). Open WebUI 0.14.3 does not expose a
+documented API for forcing a UI refresh, so the trigger is expected to fail with a logged
+`trigger unavailable` message in most installations. The attempt is non-blocking and does not
+affect poller operation. When a supported endpoint becomes available, it can be configured via
+the environment variable without code changes.
 
 To use another provider (OpenAI, DeepSeek, a local OpenAI-compatible server, etc.), change the
 base URL and API key in the install/settings dialog. For multiple endpoints use `;` between URLs

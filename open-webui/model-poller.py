@@ -8,12 +8,14 @@ a refresh of the Open WebUI model list via internal API or EthOS notification.
 import json
 import os
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 BROKER_URL = "http://192.168.50.119:8080/v1/models"
 INTERVAL = int(os.getenv("MODEL_REFRESH_INTERVAL", "30"))
 STATE_FILE = "/app/backend/data/model_state.json"
+TRIGGER_URL = os.getenv("MODEL_REFRESH_TRIGGER_URL", "http://open-webui:8080/api/models/reload")
 
 def fetch_models():
     try:
@@ -42,6 +44,20 @@ def save_state(state):
     except Exception as e:
         print(f"[model-poller] Error saving state: {e}")
 
+def trigger_refresh():
+    if not TRIGGER_URL:
+        print("[model-poller] No trigger URL configured, skipping refresh trigger")
+        return
+    try:
+        req = urllib.request.Request(TRIGGER_URL, method="POST")
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            code = resp.getcode()
+            print(f"[model-poller] Refresh trigger succeeded: {TRIGGER_URL} -> HTTP {code}")
+    except urllib.error.HTTPError as e:
+        print(f"[model-poller] Refresh trigger HTTP error: {TRIGGER_URL} -> {e.code} {e.reason}")
+    except Exception as e:
+        print(f"[model-poller] Refresh trigger unavailable: {TRIGGER_URL} -> {e}")
+
 def main():
     print(f"[model-poller] Starting poller with interval {INTERVAL}s")
     last = None
@@ -49,9 +65,13 @@ def main():
         models = fetch_models()
         if models is not None:
             if models != last:
-                print(f"[model-poller] Model list changed: {models}")
-                # Placeholder for refresh trigger
-                # e.g., curl http://open-webui:8080/api/models/refresh
+                now = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
+                try:
+                    count = len(models) if isinstance(models, list) else 1
+                except Exception:
+                    count = "?"
+                print(f"[model-poller] Model list changed at {now}: {count} models")
+                trigger_refresh()
                 last = models
                 save_state(models)
             else:

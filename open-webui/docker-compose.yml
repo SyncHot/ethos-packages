@@ -63,6 +63,7 @@ services:
     container_name: ethos-open-webui-poller
     environment:
       MODEL_REFRESH_INTERVAL: "${MODEL_REFRESH_INTERVAL:-30}"
+      MODEL_REFRESH_TRIGGER_URL: "${MODEL_REFRESH_TRIGGER_URL:-}"
     volumes:
       - "${ETHOS_PACKAGE_DATA_DIR:-./data}:/app/backend/data"
       - ./model-poller.py:/app/model-poller.py
