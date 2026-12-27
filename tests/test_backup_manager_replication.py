@@ -416,10 +416,25 @@ class RunFlowTest(unittest.TestCase):
             self.mod.start_run(self.target, self.gen, "../escape")
 
     def test_run_history_is_bounded(self):
+        class FakePopen:
+            def __init__(self, argv, **kwargs):
+                self.argv = argv
+                self.returncode = 1
+            def communicate(self, timeout=None):
+                return "", "x"
+            def poll(self):
+                return self.returncode
+            def terminate(self):
+                pass
+            def kill(self):
+                pass
+            def wait(self, timeout=None):
+                return self.returncode
         for _ in range(self.mod.MAX_RUNS + 5):
             with mock.patch.object(self.mod, "_run_argv", return_value=fake_proc(1, stderr="x")):
-                run_id = self.mod.start_run(self.target, self.gen, self.generation)
-                wait_for_run(self.mod, run_id)
+                with mock.patch("subprocess.Popen", side_effect=lambda *a, **kw: FakePopen(a[0], **kw)):
+                    run_id = self.mod.start_run(self.target, self.gen, self.generation)
+                    wait_for_run(self.mod, run_id)
         with self.mod._LOCK:
             store = self.mod._load_store()
         self.assertLessEqual(len(store["runs"]), self.mod.MAX_RUNS)
