@@ -559,7 +559,15 @@ function _initSshPanel(content) {
     }
 
     // A different host invalidates the previous connection + project list.
-    select.onchange = () => { banner.hidden = true; projectsBox.hidden = true; if (forwardsBox) forwardsBox.hidden = true; };
+    select.onchange = () => {
+        banner.hidden = true;
+        projectsBox.hidden = true;
+        if (forwardsBox) forwardsBox.hidden = true;
+        const host = selectedHost();
+        if (host && host.allow_sudo) {
+            setBanner('warn', 'Sudo elevation is enabled for this host — commands will run with elevated privileges.');
+        }
+    };
 
     connectBtn.onclick = async () => {
         const host = selectedHost();
@@ -573,7 +581,11 @@ function _initSshPanel(content) {
                 const data = await resp.json().catch(() => ({}));
                 if (!resp.ok) throw Object.assign(new Error(data.detail || `HTTP ${resp.status}`), { detail: data.detail });
                 const version = data.server_version ? ` · ${data.server_version}` : '';
-                setBanner('ok', `Connected to ${host.name}${version}${data.banner ? ` (${data.banner})` : ''}.`);
+                let msg = `Connected to ${host.name}${version}${data.banner ? ` (${data.banner})` : ''}.`;
+                if (host.allow_sudo) {
+                    msg += ' Sudo elevation is enabled — commands will run with elevated privileges.';
+                }
+                setBanner('ok', msg);
                 dirInput.placeholder = `/home/${host.user || 'user'}`;
                 projectsBox.hidden = false;
                 if (forwardsBox) {
@@ -692,6 +704,10 @@ function _initSshPanel(content) {
                               placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false"></textarea>
                     <input class="ethos-modal-input" name="password" data-testid="ed-ssh-add-password" type="password"
                            placeholder="Password (stored encrypted, never shown again)" autocomplete="new-password">
+                    <label class="ed-np-check" style="margin-top:12px">Allow sudo elevation
+                        <input type="checkbox" name="allow_sudo" data-testid="ed-ssh-add-sudo">
+                    </label>
+                    <div class="ed-ssh-sudo-warning" style="font-size:11px;color:var(--ed-text-dim);margin-top:4px">Warning: enabling sudo allows commands to run with elevated privileges. Use only on trusted hosts. No password is stored.</div>
                 </div>`,
             onReady: (body) => {
                 const sel = body.querySelector('[name="auth_type"]');
@@ -713,6 +729,7 @@ function _initSshPanel(content) {
                     port: parseInt(vals.port, 10) || 22,
                     user: (vals.user || '').trim(),
                     auth_type: authType,
+                    allow_sudo: !!vals.allow_sudo,
                 };
                 if (!body.name || !body.hostname || !body.user) { setError('Name, hostname and user are required'); return false; }
                 if (authType === 'key') {
@@ -795,6 +812,9 @@ function _initSshPanel(content) {
                 }
             }
             addNotification(`Terminal opened on ${host.name}`, 'success');
+            if (host.allow_sudo) {
+                setBanner('warn', 'Sudo elevation is enabled for this host — commands will run with elevated privileges.');
+            }
         };
     }
 
