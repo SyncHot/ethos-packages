@@ -123,8 +123,11 @@ class BackupManagerReplicationStatusStaticTests(unittest.TestCase):
         self.assertIn("verify.status", self.readme)
 
     def test_manifest_bumped_with_changelog(self):
-        self.assertEqual(self.manifest["version"], "1.2.3")
-        # the #299 changelog entry leads; older entries stay in the history
+        self.assertEqual(self.manifest["version"], "1.2.4")
+        # the #425 changelog entry leads; older entries stay in the history
+        self.assertIn('1.2.4: SSH keys isolated outside backup scope with migration to /var/lib/ethos/backup-manager/ssh-keys',
+                      self.manifest["changelog"])
+        # the #299 changelog entry follows
         self.assertIn('1.2.3: the Overview "How it works" panel no longer offers a '
                       '"Create your first backup" CTA',
                       self.manifest["changelog"])

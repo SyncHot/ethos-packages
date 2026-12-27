@@ -153,6 +153,8 @@ class KeyStorageTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="bm-repl-key-")
         self.mod = load_module(self.tmp)
+        # Redirect KEYS_DIR to tmp for isolated tests after #425 key isolation change
+        self.mod.KEYS_DIR = os.path.join(self.tmp, "keys")
 
     def test_key_stored_0600_and_never_public(self):
         target = self.mod.create_target({
@@ -203,6 +205,8 @@ class RsyncArgsTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="bm-repl-args-")
         self.mod = load_module(self.tmp)
+        # Redirect KEYS_DIR to tmp for isolated tests after #425 key isolation change
+        self.mod.KEYS_DIR = os.path.join(self.tmp, "keys")
         self.target = self.mod.create_target({
             "name": "offsite", "host": "nas.local", "port": 2222,
             "user": "backup", "remote_path": "/backups/ethos", "key_pem": FAKE_PEM,
@@ -269,6 +273,8 @@ class RunFlowTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="bm-repl-run-")
         self.mod = load_module(self.tmp)
+        # Redirect KEYS_DIR to tmp for isolated tests after #425 key isolation change
+        self.mod.KEYS_DIR = os.path.join(self.tmp, "keys")
         self.target = self.mod.create_target({
             "name": "offsite", "host": "nas.local", "user": "backup",
             "remote_path": "/backups/ethos", "key_pem": FAKE_PEM,
