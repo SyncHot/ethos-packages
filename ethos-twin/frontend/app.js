@@ -26,7 +26,14 @@ export function render(container, ctx) {
   const railVersion = document.createElement('div');
   railVersion.className = 'twin-muted';
   railVersion.textContent = `v${ctx?.pkg?.version || '0.1.0'}`;
-  rail.append(railTitle, railVersion);
+  const nav = document.createElement('div');
+  nav.className = 'twin-nav';
+  const navBtn = document.createElement('button');
+  navBtn.className = 'twin-nav-item is-active';
+  navBtn.dataset.testid = 'twin-nav-pair-status';
+  navBtn.textContent = 'Pair status';
+  nav.appendChild(navBtn);
+  rail.append(railTitle, railVersion, nav);
 
   const main = document.createElement('div');
   main.className = 'twin-main';
@@ -131,7 +138,10 @@ export function render(container, ctx) {
       heartbeatEl.textContent = '—';
       peerReachEl.textContent = '—';
       peerReachIcon.textContent = '❌';
-      reasonEl.textContent = 'Failed to fetch status.';
+      reasonEl.textContent = '';
+      if (ctx && ctx.notifications && typeof ctx.notifications.toast === 'function') {
+        ctx.notifications.toast('Failed to fetch status', 'error');
+      }
     }
   }
   load();

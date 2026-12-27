@@ -642,7 +642,9 @@ export function render(container, ctx) {
             state.accountsDirty = true;
             await loadAccounts();
         } catch (error) {
-            state.accountsError = String(error?.detail || error?.message || error || 'błąd zapisu');
+            if (ctx && ctx.notifications && typeof ctx.notifications.toast === 'function') {
+                ctx.notifications.toast(String(error?.detail || error?.message || error || 'błąd zapisu'), 'error');
+            }
         }
         renderAccounts();
     }
@@ -671,7 +673,9 @@ export function render(container, ctx) {
             }, 8000);
         } catch (error) {
             state.restarting = false;
-            state.accountsError = String(error?.detail || error?.message || error || 'błąd restartu');
+            if (ctx && ctx.notifications && typeof ctx.notifications.toast === 'function') {
+                ctx.notifications.toast(String(error?.detail || error?.message || error || 'błąd restartu'), 'error');
+            }
             renderAccounts();
         }
     }
