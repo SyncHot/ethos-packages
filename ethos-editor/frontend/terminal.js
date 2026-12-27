@@ -46,6 +46,13 @@ export function createTerminalModule(H) {
     // ── Bottom panel (terminal splits, Output, Problems, Debug Console) ────────
     const _termStates = new WeakMap();
 
+    // i18n placeholders for terminal target menu (#316)
+    const I18N = {
+        sshHostsHead: 'SSH hosts',
+        sshHostsEmpty: 'No saved SSH hosts',
+        sshPasteWarn: 'Image paste is not available for SSH terminal targets',
+    };
+
     function _initTermPanel(winBody) {
         const shell = winBody.querySelector('.ed-shell');
         if (!shell) return;
@@ -433,7 +440,7 @@ export function createTerminalModule(H) {
         // Image paste uploads to a LOCAL target dir (#314) — an SSH pane has no
         // server-side path to paste, so say so instead of failing obscurely.
         if (st.target.startsWith('ssh:')) {
-            addNotification('Image paste is not available for SSH terminal targets', 'warning');
+            addNotification(I18N.sshPasteWarn, 'warning');
             return;
         }
         const paths = [];
@@ -631,12 +638,12 @@ export function createTerminalModule(H) {
         // SSH hosts group (#314) — saved hosts only; no arbitrary remote targets.
         const sshHead = document.createElement('div');
         sshHead.className = 'ed-tree-menu-head';
-        sshHead.textContent = 'SSH hosts';
+        sshHead.textContent = I18N.sshHostsHead;
         menu.appendChild(sshHead);
         if (!sshHosts.length) {
             const empty = document.createElement('div');
             empty.className = 'ed-tree-menu-empty';
-            empty.textContent = 'No saved SSH hosts';
+            empty.textContent = I18N.sshHostsEmpty;
             menu.appendChild(empty);
         } else {
             for (const h of sshHosts) {
@@ -653,12 +660,53 @@ export function createTerminalModule(H) {
         const r = anchor.getBoundingClientRect();
         menu.style.left = `${Math.max(4, r.left - 130)}px`;
         menu.style.top = `${r.bottom + 4}px`;
-        setTimeout(() => {
+        // Keyboard navigation for the target menu (#316)
+        const items = Array.from(menu.querySelectorAll('.ed-tree-menu-item'));
+        if (items.length) {
+            items[0].tabIndex = 0;
+            for (let i = 1; i < items.length; i++) items[i].tabIndex = -1;
+            const onKey = (e) => {
+                const idx = items.indexOf(document.activeElement);
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    const next = items[(idx + 1) % items.length];
+                    next.focus();
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    const prev = items[(idx - 1 + items.length) % items.length];
+                    prev.focus();
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (document.activeElement && document.activeElement.classList.contains('ed-tree-menu-item')) {
+                        document.activeElement.click();
+                    }
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    _termHideTargetMenu();
+                }
+            };
+            menu.addEventListener('keydown', onKey);
+            // Remove key handler when menu is hidden
+            const origHide = _termHideTargetMenu;
+            const hideWithCleanup = () => {
+                menu.removeEventListener('keydown', onKey);
+                origHide();
+            };
+            // Override hide for this instance
             const onDoc = (e) => {
-                if (!menu.contains(e.target)) { _termHideTargetMenu(); document.removeEventListener('mousedown', onDoc, true); }
+                if (!menu.contains(e.target)) { hideWithCleanup(); document.removeEventListener('mousedown', onDoc, true); }
             };
             document.addEventListener('mousedown', onDoc, true);
-        }, 0);
+            // Focus first item for immediate keyboard use
+            setTimeout(() => items[0]?.focus(), 0);
+        } else {
+            setTimeout(() => {
+                const onDoc = (e) => {
+                    if (!menu.contains(e.target)) { _termHideTargetMenu(); document.removeEventListener('mousedown', onDoc, true); }
+                };
+                document.addEventListener('mousedown', onDoc, true);
+            }, 0);
+        }
     }
 
     function _termHideTargetMenu() {
