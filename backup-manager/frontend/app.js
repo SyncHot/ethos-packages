@@ -1589,7 +1589,7 @@ export async function render(container, ctx) {
                     <div class="bm-row"><button class="bm-btn" type="button" data-action="refresh-ssh">Refresh</button></div>
                 </div>
                 ${state.sshRuns.length ? `<div class="bm-scroll"><table class="bm-table">
-                    <thead><tr><th>Generation</th><th>Target</th><th>Status</th><th>Attempts</th><th>sha256 verify</th><th>Finished</th><th>Details</th></tr></thead>
+                    <thead><tr><th>Generation</th><th>Target</th><th>Status</th><th>Attempts</th><th>sha256 verify</th><th>Finished</th><th>Details</th><th></th></tr></thead>
                     <tbody>${state.sshRuns.map((run) => `<tr data-testid="bm-ssh-run-row-${esc(run.id)}">
                         <td><strong>${esc(run.generation)}</strong><div class="bm-muted">${esc(run.remote || '')}</div></td>
                         <td>${esc(run.target_name || run.target_id || '')}</td>
@@ -1598,6 +1598,7 @@ export async function render(container, ctx) {
                         <td>${sshVerifyTag(run.verify)}</td>
                         <td>${relTime(run.finished_at)}<div class="bm-muted">${fmtTime(run.finished_at || run.started_at)}</div></td>
                         <td class="path">${esc(run.error || (run.verify?.detail || ''))}</td>
+                        <td class="actions"><div class="bm-row" style="justify-content:flex-end">${run.status === 'running' ? `<button class="bm-btn small danger" type="button" data-action="ssh-cancel-run" data-id="${esc(run.id)}">Cancel</button>` : ''}</div></td>
                     </tr>`).join('')}</tbody></table></div>` : '<div class="bm-empty"><strong>No replications yet</strong>Use *Replicate…* on a generation in the Restore view.</div>'}
             </section>`;
     }
@@ -1899,6 +1900,17 @@ export async function render(container, ctx) {
                 if (!ok) return;
                 await sshApi(`/targets/${encodeURIComponent(scheduleId)}`, { method: 'DELETE' });
                 notify('SSH target deleted', 'success');
+                await loadSshReplication();
+                renderView();
+                return;
+            }
+            if (action === 'ssh-cancel-run') {
+                const runId = button.dataset.id;
+                const ok = await confirmDialog('Cancel replication?',
+                    'The running rsync process will be terminated and the run marked as cancelled.', 'Cancel');
+                if (!ok) return;
+                await sshApi(`/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' });
+                notify('Replication cancellation requested', 'info');
                 await loadSshReplication();
                 renderView();
                 return;
