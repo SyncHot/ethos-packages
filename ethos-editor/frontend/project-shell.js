@@ -583,7 +583,7 @@ function _initSshPanel(content) {
                 const version = data.server_version ? ` · ${data.server_version}` : '';
                 let msg = `Connected to ${host.name}${version}${data.banner ? ` (${data.banner})` : ''}.`;
                 if (host.allow_sudo) {
-                    msg += ' Sudo elevation is enabled — commands will run with elevated privileges.';
+                    msg += ' Sudo elevation is enabled for this host — commands will run with elevated privileges.';
                 }
                 setBanner('ok', msg);
                 dirInput.placeholder = `/home/${host.user || 'user'}`;
@@ -705,7 +705,7 @@ function _initSshPanel(content) {
                     <input class="ethos-modal-input" name="password" data-testid="ed-ssh-add-password" type="password"
                            placeholder="Password (stored encrypted, never shown again)" autocomplete="new-password">
                     <label class="ed-np-check" style="margin-top:12px">Allow sudo elevation
-                        <input type="checkbox" name="allow_sudo" data-testid="ed-ssh-add-sudo">
+                        <input type="checkbox" name="allow_sudo" data-testid="ed-ssh-add-sudo" title="Enabling sudo allows commands to run with elevated privileges on this host. Use only on trusted hosts.">
                     </label>
                     <div class="ed-ssh-sudo-warning" style="font-size:11px;color:var(--ed-text-dim);margin-top:4px">Warning: enabling sudo allows commands to run with elevated privileges. Use only on trusted hosts. No password is stored.</div>
                 </div>`,
