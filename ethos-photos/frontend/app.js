@@ -408,12 +408,14 @@ let _token, _rawUrl, _extOf;
 
 // Private items live on disk as ciphertext — they are only served through the
 // session-gated gallery endpoints (PIN-unlocked), never via /api/files/*.
+/* AUDIT #427: token przekazywany w query string – ryzyko wycieku do logów; wymaga przeniesienia do nagłówka/cookie w backendzie */
 function _privMediaUrl(it) {
     return `/api/gallery/private-media?path=${encodeURIComponent(it.path)}&ps=${encodeURIComponent(_psToken || '')}&token=${_token()}`;
 }
 
 // Download URL for one item. Private items use the session-gated endpoint,
 // which serves the PIN-encrypted blob (a copied file is useless without the PIN).
+/* AUDIT #427: token przekazywany w query string – ryzyko wycieku do logów; wymaga przeniesienia do nagłówka/cookie w backendzie */
 function _downloadUrlFor(it) {
     if (it.private) {
         return `/api/gallery/private-download?path=${encodeURIComponent(it.path)}&ps=${encodeURIComponent(_psToken || '')}&token=${_token()}`;
@@ -431,6 +433,7 @@ function _triggerDownload(url, filename) {
     a.click();
     setTimeout(() => a.remove(), 4000);
 }
+/* AUDIT #427: token przekazywany w query string – ryzyko wycieku do logów; wymaga przeniesienia do nagłówka/cookie w backendzie */
 function _thumbUrl(it, size) {
     // /api/files/video-thumbnail rejects sizes below 64 px (422), so clamp —
     // the calendar/strip ask for 48/72 px thumbs.
