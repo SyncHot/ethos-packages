@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-editor",
   "name": "Code Editor",
-  "version": "1.11.2",
+  "version": "1.11.3",
   "description": "A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split terminals, Problems/Output panels and an AI chat dock (VS Code Chat layout) that talks to any OpenAI-, Anthropic-, Gemini- or Ollama-compatible endpoint with the file or selection as context. File access stays in EthOS behind its path scope; the chat service is a small loopback Python process.",
   "icon": "⌨️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/icon.svg",
@@ -21,6 +21,7 @@
     "port": 8107
   },
   "changelog": [
+    "1.11.3: SSH connection lost state with retry affordance and silent auto-retry (#343).",
     "1.11.2: SSH forwards UI for ethos-editor (#341).",
     "1.11.1: Editor terminal SSH UX follow-ups (#317) polish — export _termConnectWs for reconnect via quick action and use TERM_TARGET_KEY constant for localStorage persistence (#340).",
     "1.11.0: Editor terminal SSH UX follow-ups (#317) — persist last SSH terminal target across reloads, switch host in panel without closing/recreating panes (reconnect in place), and quick action from welcome SSH panel to open terminal on selected host.",
@@ -62,7 +63,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/app.js",
-      "sha256": "a22fffe52c85d011c6fd88b5224babdeaeb9c4c81080bc75ebdd522ec8a0c94a",
+      "sha256": "20bba89cf7cc53c779b05a1d5ae0b306cac0f1e26e3eba1e5b721d7f257de558",
       "path": "frontend/app.js",
       "mode": 420
     },
@@ -134,7 +135,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/frontend/project-shell.js",
-      "sha256": "cbd19d6aca50c1634ef6961fa0b671784b6b68a63358b48e883ae28fa1e2e4dd",
+      "sha256": "78f7429f3632d112da3574d012bdc893fb3310d8a97e5e87d20e03579a26870d",
       "path": "frontend/project-shell.js",
       "mode": 420
     },

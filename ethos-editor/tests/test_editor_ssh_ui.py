@@ -81,7 +81,8 @@ class SshPanelMarkupTests(unittest.TestCase):
         self.assertIn("data.server_version", body)
         self.assertIn("setBanner('ok'", body)
         self.assertIn("_sshErrorText(e)", body)
-        self.assertIn("setBanner(kind, msg)", body)
+        self.assertIn("setBanner('lost'", body)
+        self.assertIn("Connection lost — retry", body)
         # The project browser only unlocks after a successful test.
         self.assertIn("projectsBox.hidden = false;", body)
 

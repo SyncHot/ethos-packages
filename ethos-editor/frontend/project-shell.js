@@ -428,15 +428,24 @@ function _initSshPanel(content) {
     const forwardsList = panel.querySelector('[data-testid="ed-ssh-forwards-list"]');
 
     let hosts = [];
+    let attemptCount = 0;
 
     const selectedHost = () => hosts.find((h) => h.id === select.value) || null;
 
-    function setBanner(kind, text) {
+    function setBanner(kind, text, opts={}) {
         banner.hidden = false;
         banner.className = `ed-ssh-banner ${kind}`.trim();
         banner.dataset.status = kind || 'info';
         if (!banner.getAttribute('aria-live')) banner.setAttribute('aria-live','polite');
-        banner.textContent = text;
+        banner.replaceChildren();
+        const txtSpan = _el('span', 'ed-ssh-banner-text', text);
+        banner.appendChild(txtSpan);
+        if (kind === 'lost') {
+            const btn = _el('button', 'btn-ghost ed-ssh-retry', 'Retry');
+            btn.dataset.testid = 'ed-ssh-retry';
+            btn.onclick = opts.onRetry || (()=>{});
+            banner.appendChild(btn);
+        }
     }
 
     async function loadForwards() {
@@ -556,35 +565,48 @@ function _initSshPanel(content) {
         const host = selectedHost();
         if (!host) return;
         connectBtn.disabled = true;
-        setBanner('', `Testing connection to ${host.name}…`);
-        try {
-            const resp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/test`, { method: 'POST' });
-            const data = await resp.json().catch(() => ({}));
-            if (!resp.ok) throw Object.assign(new Error(data.detail || `HTTP ${resp.status}`), { detail: data.detail });
-            const version = data.server_version ? ` · ${data.server_version}` : '';
-            setBanner('ok', `Connected to ${host.name}${version}${data.banner ? ` (${data.banner})` : ''}.`);
-            dirInput.placeholder = `/home/${host.user || 'user'}`;
-            projectsBox.hidden = false;
-            if (forwardsBox) {
-                forwardsBox.hidden = false;
-                await loadForwards();
+        attemptCount = 0;
+        const doTry = async (silent=false) => {
+            if (!silent) setBanner('', `Testing connection to ${host.name}…`);
+            try {
+                const resp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/test`, { method: 'POST' });
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok) throw Object.assign(new Error(data.detail || `HTTP ${resp.status}`), { detail: data.detail });
+                const version = data.server_version ? ` · ${data.server_version}` : '';
+                setBanner('ok', `Connected to ${host.name}${version}${data.banner ? ` (${data.banner})` : ''}.`);
+                dirInput.placeholder = `/home/${host.user || 'user'}`;
+                projectsBox.hidden = false;
+                if (forwardsBox) {
+                    forwardsBox.hidden = false;
+                    await loadForwards();
+                }
+                connectBtn.disabled = false;
+            } catch (e) {
+                projectsBox.hidden = true;
+                if (forwardsBox) forwardsBox.hidden = true;
+                const errText = _sshErrorText(e);
+                let kind = 'err';
+                let msg = errText;
+                if (errText.includes('Authentication')) {
+                    kind = 'err';
+                    msg = `${errText} — Sprawdź klucz/hasło i użytkownika`;
+                } else if (/refused|timeout|unreachable|resolved/i.test(errText)) {
+                    kind = 'warn';
+                }
+                if (kind === 'warn' && attemptCount < 1) {
+                    attemptCount++;
+                    setTimeout(() => doTry(true), 800);
+                    return;
+                }
+                const onRetry = async () => {
+                    attemptCount = 0;
+                    await doTry(false);
+                };
+                setBanner('lost', 'Connection lost — retry', { onRetry });
+                connectBtn.disabled = false;
             }
-        } catch (e) {
-            projectsBox.hidden = true;
-            if (forwardsBox) forwardsBox.hidden = true;
-            const errText = _sshErrorText(e);
-            let kind = 'err';
-            let msg = errText;
-            if (errText.includes('Authentication')) {
-                kind = 'err';
-                msg = `${errText} — Sprawdź klucz/hasło i użytkownika`;
-            } else if (/refused|timeout|unreachable|resolved/i.test(errText)) {
-                kind = 'warn';
-            }
-            setBanner(kind, msg);
-        } finally {
-            connectBtn.disabled = false;
-        }
+        };
+        await doTry(false);
     };
 
     if (forwardsAddBtn) {

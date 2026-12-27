@@ -277,9 +277,11 @@ const _SSH_CSS = `
         .ed-ssh { width:100%; max-width:460px; text-align:left; display:flex; flex-direction:column; gap:8px; }
         .ed-ssh-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
         .ed-ssh-select { flex:1; min-width:150px; background:var(--ed-input); color:var(--ed-text); border:1px solid var(--ed-border); border-radius:2px; padding:5px 8px; font-size:12.5px; }
-        .ed-ssh-banner { font-size:12px; padding:6px 10px; border-radius:3px; line-height:1.5; border:1px solid var(--ed-border); color:var(--ed-text-dim); }
+        .ed-ssh-banner { font-size:12px; padding:6px 10px; border-radius:3px; line-height:1.5; border:1px solid var(--ed-border); color:var(--ed-text-dim); display:flex; align-items:center; gap:8px; }
         .ed-ssh-banner.ok { color:var(--ed-ok); border-color:var(--ed-ok); }
         .ed-ssh-banner.err { color:var(--ed-error); border-color:var(--ed-error); background:var(--ed-error-soft); }
+        .ed-ssh-banner.warn { color:var(--ed-warn); border-color:var(--ed-warn-border); background:var(--ed-warn-soft); }
+        .ed-ssh-banner.lost { color:var(--ed-error); border-color:var(--ed-error); background:var(--ed-error-soft); }
         .ed-ssh-projects { display:flex; flex-direction:column; gap:6px; }
         .ed-ssh-dir-row { display:flex; gap:6px; align-items:center; }
         .ed-ssh-dir { flex:1; min-width:0; }
