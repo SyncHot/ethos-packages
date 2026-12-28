@@ -420,7 +420,8 @@ section is the repo-level summary — a worker that has only read this file must
 - **QA gate before push/release.** Implementation and tests green → label `qa` and verify
   yourself: repo tests per the Tests section below, and for anything runtime-facing the **QA VM
   level-1 gate** (`--wip --changed` + guard/smoke tests + Playwright for the touched surface)
-  through `ethos-nas/scripts/qa-vm-run.sh` / `qa-vm-ctl.sh`. A QA failure returns the ticket to
+  through `ethos-nas/scripts/qa-vm-run.sh` / `qa-vm-ctl.sh` (skill `qa-vm` —
+  `ethos-nas/.github/skills/qa-vm/SKILL.md`). A QA failure returns the ticket to
   `in-progress` with a comment saying what failed.
 - **UI first, then API.** Verify delivered functionality through the real UI (Playwright/browser)
   whenever possible; “it answers via curl” is never a finished QA report.
