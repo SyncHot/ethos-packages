@@ -97,7 +97,10 @@ def main():
     os.makedirs(DATA_DIR, exist_ok=True)
     t = threading.Thread(target=heartbeat_loop, daemon=True)
     t.start()
-    server = HTTPServer(("0.0.0.0", 8110), Handler)
+    # Loopback bind: the manifest declares no ui.expose (loopback is the default)
+    # and EthOS core reaches the service on localhost — same pattern as
+    # ethos-nzb-engine. (Ticket 449: port moved 8110 → 8111.)
+    server = HTTPServer(("127.0.0.1", 8111), Handler)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

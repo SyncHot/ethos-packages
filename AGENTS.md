@@ -196,11 +196,16 @@ reachable by the browser and EthOS cannot authenticate it. Say so in the manifes
   requires the operator to tick a box for `"none"` — shipping an unauthenticated panel is a
   conscious decision, never a default.
 - Never publish a port that collides with the EthOS core (`9000`, `9001`, `9002`) or with another
-  official package. Known in-use ports: antivirus `8092`, domains `80/443/8093`, vmm `8095` +
-  `18190-18194` (console `8094` is a container-only mapping, Docker picks the host port),
-  kanban `8098`, sticky notes `8099`, books `8089`, monitor `3091`, rss `8085`, sync
-  `8384/22000/21027`, git `3005/2222`, influxdb `8086`, mail-server webmail `8200`
-  (kept above the dynamic package-remap window 8080–8184).
+  official package. Known in-use ports (full inventory audited 2026-12-28, #449): git `3005/2222`,
+  grafana `3010`, monitor `3091`, aurral `3092`, plex `32400`, dlna `49494`, rss `8085`,
+  influxdb `8086`, books `8089`, webbrowser `8091`, antivirus `8092`, domains `80/443/8093`,
+  jellyfin `8094`, vmm `8095` + `18190-18194` (console `8094` is a container-only mapping, Docker
+  picks the host port), music-engine `8096`, mail-server `8097` (+ webmail `8200`, kept above the
+  dynamic package-remap window 8080–8184), kanban `8098`, sticky notes `8099`, velvet `8100`,
+  replication `8101`, torrent-engine `8102`, download-engine `8103`, photos-ml `8104`, vpn `8105`,
+  backup-vault `8106`, editor `8107`, media-enhance `8108`, backup-manager `8109`, nzb-engine
+  `8110`, twin `8111` (moved off 8110 in #449 — nzb-engine is the prior owner), homeassistant
+  `8123`, open-webui `8210`, lidarr `8686`, sync `8384/22000/21027`.
 - **Stay off the ports dev servers expect.** A package UI on `3000`, `3001`, `3008`, `8080`, `8081`
   or `9000` collides with whatever the operator already runs (compose projects, framework dev
   servers, other NAS apps). EthOS remaps a busy **compose** host port since 2.28.5, but the manifest,
@@ -483,9 +488,9 @@ section is the repo-level summary — a worker that has only read this file must
   delivered real work gets a linked follow-up `[QA] <scope> (#N)` (labels `task` + `qa`,
   dependency on `#N`) with a full click-through checklist, polish list and feature-planning
   section — create it before ending the session.
-- **Autonomous batches** run through the `ticket-loop` orchestrator (skill `ticket-loop`), one
-  fresh worker session per ticket; never implement tickets inside the loop itself. QA VM runs
-  happen only on qwen4 (`192.168.50.119`) — never on the NAS.
+- **Autonomous batches** implement tickets directly, one at a time (skill `work-issue` Mode F/G);
+  there is no orchestrator — `ticket-loop` was removed at the owner's request (2026-12-28), never
+  recreate or run it. QA VM runs happen only on qwen4 (`192.168.50.119`) — never on the NAS.
 
 ## Tests — two styles, one normalized run (#215)
 

@@ -5,7 +5,7 @@ services:
     container_name: ethos-twin
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8110:8110"
+      - "127.0.0.1:8111:8111"
     volumes:
       - ./service:/app
       - twin-data:/data
@@ -20,7 +20,7 @@ services:
         max-size: "10m"
         max-file: "3"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8110/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:8111/health"]
       interval: 30s
       timeout: 5s
       retries: 3
