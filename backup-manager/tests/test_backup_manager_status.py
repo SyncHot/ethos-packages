@@ -123,12 +123,27 @@ class BackupManagerReplicationStatusStaticTests(unittest.TestCase):
         self.assertIn("verify.status", self.readme)
 
     def test_manifest_bumped_with_changelog(self):
-        self.assertEqual(self.manifest["version"], "1.2.5")
-        # the #447 changelog entry leads; older entries stay in the history
+        self.assertEqual(self.manifest["version"], "1.2.6")
+        # the #446 changelog entry leads; older entries stay in the history
+        self.assertIn('1.2.6: declare openssh-client in system_requires',
+                      self.manifest["changelog"])
         self.assertIn('1.2.5: SSH keys stored under the package data dir',
                       self.manifest["changelog"])
         self.assertIn('1.2.4: SSH keys isolated outside backup scope with migration to /var/lib/ethos/backup-manager/ssh-keys',
                       self.manifest["changelog"])
+
+    def test_openssh_client_declared(self):
+        # #446 — SSH snapshot replication invokes ssh; the id must be declared
+        # so EthOS installs it with the package (closed registry in the core).
+        self.assertIn("openssh-client", self.manifest["system_requires"])
+        self.assertIn("rclone", self.manifest["system_requires"])
+
+    def test_missing_binary_names_the_tool(self):
+        # #446 — a run that cannot start names the missing tool instead of a
+        # raw FileNotFoundError.
+        source = (ROOT / "server" / "main.py").read_text(encoding="utf-8")
+        self.assertIn("_have_binary(tool)", source)
+        self.assertIn("not found on PATH", source)
         # the #299 changelog entry follows
         self.assertIn('1.2.3: the Overview "How it works" panel no longer offers a '
                       '"Create your first backup" CTA',

@@ -720,6 +720,21 @@ def _execute_run(run_id: str, target: dict, source: str, generation: str) -> Non
     attempts = 0
     global _RUN_PROCESSES
     try:
+        missing = [tool for tool in ("rsync", "ssh") if not _have_binary(tool)]
+        if missing:
+            # Name every missing tool up front — retrying a binary that is not
+            # on PATH will not help. EthOS installs declared system_requires
+            # with the package; this path is for hosts outside that flow.
+            last_error = (f"{', '.join(missing)} not found on PATH — replication needs "
+                          "rsync and ssh (openssh-client); EthOS installs declared "
+                          "system_requires with the package")
+            logger.error("run %s: %s", run_id, last_error)
+            _record_run(run_id, lambda item: {
+                **item, "status": "failed", "finished_at": _now(),
+                "duration_s": round(time.monotonic() - started, 1),
+                "attempts": 0, "error": last_error, "verify": None,
+            })
+            return
         for attempt in range(1, MAX_ATTEMPTS + 1):
             attempts = attempt
             _record_run(run_id, lambda item: {**item, "attempts": attempts})

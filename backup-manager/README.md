@@ -123,9 +123,12 @@ up core state while the service runs is not crash-consistent; stop `ethos-nas`
   remotes as the service user, for example
   `sudo -u ethos-nas rclone config`, or point `ETHOS_RCLONE_CONFIG` at a config
   file. Credentials never travel through the EthOS API.
-- `rsync` and the OpenSSH client (`ssh`) for SSH snapshot replication — present
-  on a standard EthOS/NAS install; `/health` of the replication service reports
-  `"rsync": false` / `"ssh": false` when one is missing. The target must accept
+- `rsync` and the OpenSSH client (`ssh`) for SSH snapshot replication:
+  `openssh-client` is declared in `system_requires`, so Package Center installs
+  it automatically with the package (and removes it with the last package that
+  needs it). `/health` of the replication service reports `"rsync": false` /
+  `"ssh": false` when one is missing, and a run that cannot start names the
+  missing tool in its error. The target must accept
   the stored key (public half in the account's `authorized_keys`).
 
 ## Uninstalling the app
