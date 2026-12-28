@@ -1,0 +1,36 @@
+{
+  "schema": 2,
+  "id": "ethos-chrome-downloader",
+  "name": "EthOS NAS Downloader",
+  "version": "1.2.0",
+  "description": "Browser extension that sends links, magnets and downloads from your browser to the EthOS NAS Download Manager. This package is download-only: it carries the signed extension zip for Chrome — unpack it and load it via chrome://extensions (Developer mode). Nothing is installed on the NAS.",
+  "icon": "📥",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-chrome-downloader/icon.svg",
+  "category": "tools",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-nas-chrome-extensions",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.80.0",
+  "runtime": "files",
+  "browser": {
+    "target": "chrome",
+    "artifact": "ethos-nas-downloader-1.2.0.zip"
+  },
+  "changelog": "1.2.0: first catalog release — carries the EthOS NAS Downloader v1.2.0 extension zip (torrent probe for extensionless tracker links, per-site toggle). Download-only package: Package Center shows a browser-download card instead of an install action.",
+  "compose": null,
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-chrome-downloader/icon.svg",
+      "sha256": "9f599f8d0cdaf32978f3e98a6539cb53c8f1226807c8b8f0e18dd7bbe1fb33d1",
+      "path": "icon.svg",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-chrome-downloader/ethos-nas-downloader-1.2.0.zip",
+      "sha256": "56dddc1c4540bf54db65c14eca907895a6961b4f7de8619d16c02f8562096f6e",
+      "path": "ethos-nas-downloader-1.2.0.zip",
+      "mode": 420
+    }
+  ]
+}
