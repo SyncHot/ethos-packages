@@ -3,8 +3,9 @@ const STYLE = `
 .twin-root { color-scheme: light; --twin-bg:#f3f4f6; --twin-panel:#fff; --twin-text:#111827; --twin-muted:#6b7280; --twin-accent:#2563eb; --twin-border:#e5e7eb; height:100%; display:flex; font-family:ui-sans-serif,system-ui,sans-serif; }
 :root.dark .twin-root { color-scheme:dark; --twin-bg:#0f172a; --twin-panel:rgba(15,23,42,0.6); --twin-text:#e2e8f0; --twin-muted:#94a3b8; --twin-accent:#38bdf8; --twin-border:rgba(148,163,184,0.2); }
 .twin-rail { width:218px; border-right:1px solid var(--twin-border); padding:20px 14px; overflow-y:auto; background:var(--twin-bg); }
-.twin-main { flex:1; padding:24px 28px; color:var(--twin-text); }
-.twin-card { background:var(--twin-panel); border:1px solid var(--twin-border); border-radius:12px; padding:16px; }
+.twin-main { flex:1; min-width:0; overflow-y:auto; padding:24px 28px 32px; color:var(--twin-text); }
+.twin-card { background:var(--twin-panel); border:1px solid var(--twin-border); border-radius:12px; padding:16px; margin-bottom:16px; max-width:560px; }
+.twin-card h3 { margin:0 0 14px; font-size:14px; }
 .twin-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:var(--twin-accent); color:white; }
 .twin-pill.ok { background:#16a34a; }
 .twin-pill.warn { background:#f59e0b; }
@@ -15,7 +16,55 @@ const STYLE = `
 .twin-nav-item { text-align:left; width:100%; padding:9px 11px; border:none; border-radius:9px; background:transparent; color:var(--twin-text); font-family:inherit; font-size:12px; font-weight:600; cursor:pointer; }
 .twin-nav-item:hover { background:var(--twin-border); }
 .twin-nav-item.is-active { background:var(--twin-accent); color:white; }
+.twin-field { display:flex; flex-direction:column; gap:5px; margin-bottom:13px; }
+.twin-field label { font-size:12px; font-weight:600; color:var(--twin-muted); }
+.twin-input, .twin-select { padding:8px 10px; border:1px solid var(--twin-border); border-radius:8px; background:var(--twin-bg); color:var(--twin-text); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; }
+.twin-input:focus, .twin-select:focus { outline:2px solid var(--twin-accent); outline-offset:-1px; }
+.twin-btn { padding:9px 18px; border:none; border-radius:8px; background:var(--twin-accent); color:#fff; font-family:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+.twin-btn:hover { opacity:0.9; }
+.twin-btn:disabled { opacity:0.5; cursor:default; }
+.twin-msg { font-size:12px; margin-top:10px; min-height:16px; }
+.twin-msg.ok { color:#16a34a; }
+.twin-msg.err { color:#dc2626; }
 `;
+
+function makeField(labelText, type, testid, placeholder) {
+  const wrap = document.createElement('div');
+  wrap.className = 'twin-field';
+  const label = document.createElement('label');
+  label.textContent = labelText;
+  label.htmlFor = testid;
+  const input = document.createElement('input');
+  input.className = 'twin-input';
+  input.type = type;
+  input.id = testid;
+  input.dataset.testid = testid;
+  if (placeholder) input.placeholder = placeholder;
+  if (type === 'number') { input.min = '1'; input.max = '65535'; }
+  wrap.append(label, input);
+  return { wrap, input };
+}
+
+function makeSelect(labelText, testid, options) {
+  const wrap = document.createElement('div');
+  wrap.className = 'twin-field';
+  const label = document.createElement('label');
+  label.textContent = labelText;
+  label.htmlFor = testid;
+  const select = document.createElement('select');
+  select.className = 'twin-select';
+  select.id = testid;
+  select.dataset.testid = testid;
+  options.forEach((opt) => {
+    const o = document.createElement('option');
+    o.value = opt;
+    o.textContent = opt;
+    select.appendChild(o);
+  });
+  wrap.append(label, select);
+  return { wrap, select };
+}
+
 export function render(container, ctx) {
   container.replaceChildren();
   const style = document.createElement('style');
@@ -108,8 +157,84 @@ export function render(container, ctx) {
 
   card.append(rowMy, rowPeer, rowStatus, heartbeatWrap, peerWrap, reasonEl);
   main.appendChild(card);
+
+  // --- Peer settings card ---
+  const settings = document.createElement('div');
+  settings.className = 'twin-card';
+  settings.dataset.testid = 'twin-settings';
+  const settingsTitle = document.createElement('h3');
+  settingsTitle.textContent = 'Peer settings';
+  settings.appendChild(settingsTitle);
+
+  const fHost = makeField('Peer host', 'text', 'twin-peer-host', '192.168.1.20 or hostname');
+  const fPort = makeField('Peer port', 'number', 'twin-peer-port', '80');
+  const fRole = makeSelect('Role', 'twin-role', ['active', 'passive']);
+  const fMyHost = makeField('My host (optional)', 'text', 'twin-my-host', 'this NAS name / IP');
+  const saveBtn = document.createElement('button');
+  saveBtn.className = 'twin-btn';
+  saveBtn.dataset.testid = 'twin-save';
+  saveBtn.textContent = 'Save';
+  const msg = document.createElement('div');
+  msg.className = 'twin-msg';
+  msg.id = 'twin-msg';
+  settings.append(fHost.wrap, fPort.wrap, fRole.wrap, fMyHost.wrap, saveBtn, msg);
+  main.appendChild(settings);
+
   root.append(rail, main);
   container.append(style, root);
+
+  function toast(kind, message) {
+    if (ctx && ctx.notifications && typeof ctx.notifications.toast === 'function') {
+      ctx.notifications.toast(message, kind);
+    }
+  }
+
+  async function loadConfig() {
+    try {
+      const cfg = await ctx.proxy('/api/twin/config');
+      fHost.input.value = cfg.peer_host || '';
+      fPort.input.value = cfg.peer_port ?? 80;
+      fRole.select.value = cfg.role || 'active';
+      fMyHost.input.value = cfg.my_host || '';
+    } catch {
+      // config endpoint unavailable (older backend) — leave field defaults
+    }
+  }
+
+  async function save() {
+    const portNum = parseInt(fPort.input.value, 10);
+    if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+      msg.textContent = 'Peer port must be a number between 1 and 65535.';
+      msg.className = 'twin-msg err';
+      return;
+    }
+    const cfg = {
+      peer_host: fHost.input.value.trim(),
+      peer_port: portNum,
+      role: fRole.select.value,
+      my_host: fMyHost.input.value.trim(),
+    };
+    saveBtn.disabled = true;
+    try {
+      await ctx.proxy('/api/twin/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cfg),
+      });
+      msg.textContent = 'Saved. Pair status updates within 30 s.';
+      msg.className = 'twin-msg ok';
+      toast('success', 'Peer settings saved');
+    } catch (e) {
+      msg.textContent = `Save failed: ${e?.detail || e?.message || e}`;
+      msg.className = 'twin-msg err';
+      toast('error', 'Failed to save peer settings');
+    } finally {
+      saveBtn.disabled = false;
+    }
+  }
+  saveBtn.addEventListener('click', save);
+
+  let prevStatus = null;
   async function load() {
     try {
       const data = await ctx.proxy('/api/twin/status');
@@ -132,6 +257,11 @@ export function render(container, ctx) {
       } else {
         reasonEl.textContent = '';
       }
+      // Notify once on a live transition into degraded (not on first load, not every poll).
+      if (prevStatus !== null && status === 'degraded' && prevStatus !== 'degraded') {
+        toast('warning', 'Peer unreachable — EthOS Twin pair degraded');
+      }
+      prevStatus = status;
     } catch {
       myRoleEl.textContent = '-';
       peerRoleEl.textContent = '-';
@@ -142,11 +272,10 @@ export function render(container, ctx) {
       peerReachEl.textContent = '—';
       peerReachIcon.textContent = '❌';
       reasonEl.textContent = '';
-      if (ctx && ctx.notifications && typeof ctx.notifications.toast === 'function') {
-        ctx.notifications.toast('Failed to fetch status', 'error');
-      }
+      toast('error', 'Failed to fetch status');
     }
   }
   load();
+  loadConfig();
   setInterval(load, 5000);
 }

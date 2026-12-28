@@ -22,6 +22,15 @@ def save_state(state):
     with open(STATE_PATH, "w") as f:
         json.dump(state, f)
 
+def save_config(cfg):
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(CONFIG_PATH, "w") as f:
+            json.dump(cfg, f)
+        return True
+    except OSError:
+        return False
+
 def heartbeat_loop():
     while True:
         cfg = load_config()
@@ -37,9 +46,11 @@ def heartbeat_loop():
             except Exception:
                 prev_state = {}
         last_success = prev_state.get("last_successful_heartbeat", now)
+        my_role = cfg.get("role", "active")
         state = {
-            "my_role": cfg.get("role", "active"),
-            "peer_role": "passive",
+            "my_role": my_role,
+            # 2-node pair: the peer mirrors our role (active <-> passive).
+            "peer_role": "passive" if my_role == "active" else "active",
             "last_heartbeat": now,
             "last_successful_heartbeat": last_success,
             "status": "active",
@@ -86,9 +97,62 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             self.wfile.write(json.dumps(state).encode())
+        elif self.path == "/api/twin/config":
+            self._send_json(200, load_config())
         else:
             self.send_response(404)
             self.end_headers()
+
+    def do_POST(self):
+        if self.path != "/api/twin/config":
+            self.send_response(404)
+            self.end_headers()
+            return
+        length = int(self.headers.get("Content-Length", 0) or 0)
+        raw = self.rfile.read(length) if length else b""
+        try:
+            data = json.loads(raw.decode("utf-8")) if raw else {}
+        except (ValueError, UnicodeDecodeError):
+            self._send_json(400, {"ok": False, "error": "invalid JSON body"})
+            return
+        if not isinstance(data, dict):
+            self._send_json(400, {"ok": False, "error": "body must be a JSON object"})
+            return
+        cfg = load_config()
+        peer_host = str(data.get("peer_host", cfg.get("peer_host", ""))).strip()
+        try:
+            peer_port = int(data.get("peer_port", cfg.get("peer_port", 80)))
+        except (TypeError, ValueError):
+            self._send_json(400, {"ok": False, "error": "peer_port must be an integer"})
+            return
+        if not 1 <= peer_port <= 65535:
+            self._send_json(400, {"ok": False, "error": "peer_port must be 1-65535"})
+            return
+        role = data.get("role", cfg.get("role", "active"))
+        if role not in ("active", "passive"):
+            self._send_json(400, {"ok": False, "error": "role must be 'active' or 'passive'"})
+            return
+        my_host = str(data.get("my_host", cfg.get("my_host", ""))).strip()
+        new_cfg = {
+            "peer_host": peer_host,
+            "peer_port": peer_port,
+            "role": role,
+            "my_host": my_host,
+        }
+        if not save_config(new_cfg):
+            self._send_json(500, {"ok": False, "error": "failed to write config"})
+            return
+        self._send_json(200, {"ok": True, "config": new_cfg})
+
+    do_PUT = do_POST
+
+    def _send_json(self, code, obj):
+        body = json.dumps(obj).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def log_message(self, format, *args):
         return

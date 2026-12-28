@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-twin",
   "name": "EthOS Twin",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Active/passive HA pair with automatic failover monitoring for EthOS NAS.",
   "icon": "🔗",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/icon.svg",
@@ -23,7 +23,7 @@
     "port": 8111,
     "path": "/health"
   },
-  "changelog": "0.1.6: fix the pair-status UI — it fetched /api/twin/status with a raw relative fetch that hit the EthOS core (404, no such route) instead of the package service on 127.0.0.1:8111, so the window showed an error pill and a 'Failed to fetch status' toast every 5 s; it now calls ctx.proxy('/api/twin/status'), which the core routes via /api/packages/ethos-twin/proxy/, and adds the missing .twin-nav / .twin-nav-item styles (#460).\n0.1.5: bump requires_python 3.12 → 3.14 to match the EthOS core interpreter — the venv build enforces an exact Python match, so the stale 3.12 pin failed install/update on a 3.14 core (#458).\n0.1.4: drop the contradictory compose deployment — this is a runtime 'venv' package (EthOS runs service/twin.py in a private venv on 127.0.0.1:8111), so the compose field, docker-compose.yml and the auto-added 'docker' system requirement are removed; Package Center no longer shows a misleading 'Docker Engine' requirement (#455).\n0.1.3: move the service port 8110 → 8111 — ethos-nzb-engine owns 8110 (127.0.0.1) and both are venv services EthOS starts directly, so installing both yielded EADDRINUSE; bind tightened to loopback to match the manifest's default ui.expose (#449).\n0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: self-contained — drop unused openssh-client host requirement (Package Center rejected it as unknown); heartbeat uses Python socket only. fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
+  "changelog": "0.1.7: feat — configurable peer settings. The HA pair could not be configured from the UI (config.json had to be edited by hand over SSH); added a 'Peer settings' card (peer host / port / role / my host) with a Save button, backed by new GET/POST /api/twin/config endpoints in the service; fixed peer_role, which was hard-coded to 'passive' (it now mirrors the local role for a 2-node pair); the UI raises a one-time toast when the pair transitions into 'degraded' (#462).\n0.1.6: fix the pair-status UI — it fetched /api/twin/status with a raw relative fetch that hit the EthOS core (404, no such route) instead of the package service on 127.0.0.1:8111, so the window showed an error pill and a 'Failed to fetch status' toast every 5 s; it now calls ctx.proxy('/api/twin/status'), which the core routes via /api/packages/ethos-twin/proxy/, and adds the missing .twin-nav / .twin-nav-item styles (#460).\n0.1.5: bump requires_python 3.12 → 3.14 to match the EthOS core interpreter — the venv build enforces an exact Python match, so the stale 3.12 pin failed install/update on a 3.14 core (#458).\n0.1.4: drop the contradictory compose deployment — this is a runtime 'venv' package (EthOS runs service/twin.py in a private venv on 127.0.0.1:8111), so the compose field, docker-compose.yml and the auto-added 'docker' system requirement are removed; Package Center no longer shows a misleading 'Docker Engine' requirement (#455).\n0.1.3: move the service port 8110 → 8111 — ethos-nzb-engine owns 8110 (127.0.0.1) and both are venv services EthOS starts directly, so installing both yielded EADDRINUSE; bind tightened to loopback to match the manifest's default ui.expose (#449).\n0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: self-contained — drop unused openssh-client host requirement (Package Center rejected it as unknown); heartbeat uses Python socket only. fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
   "system_requires": [],
   "compose": null,
   "files": [
@@ -35,13 +35,13 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/frontend/app.js",
-      "sha256": "70ddca4effdd99a640cd64274e0d681bd462b5ed767f8e668e1bdcfe20bf86a7",
+      "sha256": "72f71fa6df85e2e4f2d0ca1ec0bd855228a7f76458a8219b14da82e4262f73f9",
       "path": "frontend/app.js",
       "mode": 420
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/service/twin.py",
-      "sha256": "a4b98e46c0f18710ba36ad26a872fb0ea23e0122aeae4d75165b905391b80aec",
+      "sha256": "03665538a92f626f2b71c31b4c9feec4f52eebd46f7f5e305c17a88c010e2649",
       "path": "service/twin.py",
       "mode": 420
     }
