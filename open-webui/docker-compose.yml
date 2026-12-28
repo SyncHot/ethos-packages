@@ -38,6 +38,8 @@ services:
       # SQLite database, users, chats, uploads, cache and the session secret
       # live in the folder chosen at install time and survive updates.
       - "${ETHOS_PACKAGE_DATA_DIR:-./data}:/app/backend/data"
+      # Plugin directory mounted for language profile selector
+      - ./plugins:/app/backend/plugins
     restart: unless-stopped
     # Keep the chat service bounded: 2 GB fits the backend plus a few
     # conversations and RAG metadata without letting it starve the NAS.

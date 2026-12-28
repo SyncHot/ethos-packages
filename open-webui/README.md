@@ -171,3 +171,14 @@ Per-user configuration is exposed through **UserValves**:
 - **Self-contained constraint**: keep the plugin inside `ethos-packages/open-webui`, ship via `files[]`, do not modify core EthOS. The plugin can be enabled/disabled per instance without changing the pinned image `ghcr.io/open-webui/open-webui:v0.14.3`.
 
 Sources: Open WebUI docs `reference/plugins`, `reference/plugins/arguments-and-valves`, `reference/database-schema`; CHANGELOG 0.14.3; community plugin examples for UserValves.
+
+## Language profile selector plugin (v1.3.0)
+
+A self-contained Open WebUI Function plugin is now shipped with this package:
+- **Location**: `open-webui/plugins/lang-selector/plugin.py`
+- **Type**: Filter with `UserValves` exposing a dropdown for language profile (`Polish` / `English`).
+- **Persistence**: Valve value is stored per user in `webui.db` (`user.settings.functions.valves`), so selection survives restarts and is not tied to browser LocalStorage.
+- **Activation**: After first install/update, restart the container once. In Open WebUI, go to **Settings > Functions**, enable the *Language profile selector* filter, and optionally set **Start enabled in new chats** under the model. The control appears under **Controls > Valves** in each chat.
+- **Behavior**: On each user turn, `inlet` prepends a system prompt (`Odpowiadaj zawsze po polsku…` / `Answer always in English…`) to the conversation before it reaches the model. Changing the valve value applies immediately to new chats without container restart; the first plugin load requires a restart.
+- **Limitations**: No native Settings UI dropdown (Open WebUI 0.14.3 has no frontend plugin hooks). The selector lives under Controls > Valves per chat. First activation requires container restart; subsequent value changes are hot.
+- **Docs**: Plugin code is in `plugins/lang-selector/plugin.py`. The compose file mounts `./plugins:/app/backend/plugins`. Manifest version bumped to 1.3.0 and files list updated accordingly.
