@@ -11,6 +11,10 @@ const STYLE = `
 .twin-pill.err { background:#dc2626; }
 .twin-muted { color:var(--twin-muted); font-size:13px; }
 .twin-icon { margin-right:6px; }
+.twin-nav { display:flex; flex-direction:column; gap:4px; margin-top:16px; }
+.twin-nav-item { text-align:left; width:100%; padding:9px 11px; border:none; border-radius:9px; background:transparent; color:var(--twin-text); font-family:inherit; font-size:12px; font-weight:600; cursor:pointer; }
+.twin-nav-item:hover { background:var(--twin-border); }
+.twin-nav-item.is-active { background:var(--twin-accent); color:white; }
 `;
 export function render(container, ctx) {
   container.replaceChildren();
@@ -108,9 +112,7 @@ export function render(container, ctx) {
   container.append(style, root);
   async function load() {
     try {
-      const res = await fetch('/api/twin/status');
-      if (!res.ok) throw new Error('fetch failed');
-      const data = await res.json();
+      const data = await ctx.proxy('/api/twin/status');
       myRoleEl.textContent = data.my_role || '-';
       peerRoleEl.textContent = data.peer_role || '-';
       const status = data.status || 'unknown';
@@ -130,7 +132,7 @@ export function render(container, ctx) {
       } else {
         reasonEl.textContent = '';
       }
-    } catch (e) {
+    } catch {
       myRoleEl.textContent = '-';
       peerRoleEl.textContent = '-';
       statusPill.textContent = 'error';
