@@ -94,7 +94,7 @@ function _initSubmodules() {
             Object.defineProperty(_host, '_currentFolder', { get: () => _currentFolder, set: (v) => { _currentFolder = v; }, configurable: true });
             Object.defineProperty(_host, '_calMonth', { get: () => _calMonth, set: (v) => { _calMonth = v; }, configurable: true });
             Object.defineProperty(_host, '_selected', { get: () => _selected, configurable: true });
-            Object.defineProperty(_host, '_psToken', { get: () => _psToken, set: (v) => { _psToken = v; }, configurable: true });
+            Object.defineProperty(_host, '_psToken', { get: () => _psToken, set: (v) => { _psToken = v; if (v) { _setPrivateCookies(); } else { _clearPrivateCookies(); } }, configurable: true });
             // Grid/selection live state (#250) — reassigned per view load or by
             // user actions; getters/setters keep the submodules fresh (#222).
             Object.defineProperty(_host, '_calDays', { get: () => _calDays, set: (v) => { _calDays = v; }, configurable: true });
@@ -406,11 +406,26 @@ let _durationCache = new Map();   // path → seconds (filled from items or /met
 // locally; everything else resolves through the host (#254).
 let _token, _rawUrl, _extOf;
 
+function _setPrivateCookies() {
+    if (_psToken) {
+        document.cookie = `ps_token=${encodeURIComponent(_psToken)}; Path=/; SameSite=Lax`;
+    }
+    const jwt = _token ? _token() : '';
+    if (jwt) {
+        document.cookie = `token=${encodeURIComponent(jwt)}; Path=/; SameSite=Lax`;
+    }
+}
+
+function _clearPrivateCookies() {
+    document.cookie = 'ps_token=; Path=/; SameSite=Lax; Max-Age=0';
+    document.cookie = 'token=; Path=/; SameSite=Lax; Max-Age=0';
+}
+
 // Private items live on disk as ciphertext — they are only served through the
 // session-gated gallery endpoints (PIN-unlocked), never via /api/files/*.
 /* AUDIT #427: token przekazywany w query string – ryzyko wycieku do logów; wymaga przeniesienia do nagłówka/cookie w backendzie */
 function _privMediaUrl(it) {
-    return `/api/gallery/private-media?path=${encodeURIComponent(it.path)}&ps=${encodeURIComponent(_psToken || '')}&token=${_token()}`;
+    return `/api/gallery/private-media?path=${encodeURIComponent(it.path)}`;
 }
 
 // Download URL for one item. Private items use the session-gated endpoint,
@@ -418,7 +433,7 @@ function _privMediaUrl(it) {
 /* AUDIT #427: token przekazywany w query string – ryzyko wycieku do logów; wymaga przeniesienia do nagłówka/cookie w backendzie */
 function _downloadUrlFor(it) {
     if (it.private) {
-        return `/api/gallery/private-download?path=${encodeURIComponent(it.path)}&ps=${encodeURIComponent(_psToken || '')}&token=${_token()}`;
+        return `/api/gallery/private-download?path=${encodeURIComponent(it.path)}`;
     }
     return _rawUrl(it.path);
 }
@@ -439,7 +454,7 @@ function _thumbUrl(it, size) {
     // the calendar/strip ask for 48/72 px thumbs.
     const px = Math.max(64, Math.round(Number(size) || 64));
     if (it.private && _psToken) {
-        return `/api/gallery/private-thumb?path=${encodeURIComponent(it.path)}&size=${px}&ps=${encodeURIComponent(_psToken)}&token=${_token()}`;
+        return `/api/gallery/private-thumb?path=${encodeURIComponent(it.path)}&size=${px}`;
     }
     const ep = _isVideo(it) ? '/api/files/video-thumbnail' : '/api/files/thumbnail';
     return `${ep}?path=${encodeURIComponent(it.path)}&size=${px}&token=${_token()}`;
@@ -530,6 +545,7 @@ function renderGallery(winBody) {
     _wasScanning = false;
     _items = []; _offset = 0; _total = 0; _facets = []; _query = ''; _privateView = false;
     _psToken = null; _pinSet = null;
+    _clearPrivateCookies();
     _psViewMode = 'grid'; _monthMeta = {}; _lastMonthKey = null; _lastDayKey = null;
     _momentsView = false; _momentsExpanded = null; _momentsTotal = 0; _momentsHighlights = [];
     _calendarView = false; _calMonth = ''; _calDay = null; _calDays = []; _favView = false; _albumView = null; _albums = [];
