@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import time
 import threading
@@ -7,6 +8,12 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 DATA_DIR = os.environ.get("ETHOS_PACKAGE_DATA_DIR", "/data")
 CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 STATE_PATH = os.path.join(DATA_DIR, "state.json")
+
+# EthOS assigns the effective service port via ETHOS_PACKAGE_PORT and re-maps a
+# busy/reserved declared port to a free one nearby (package_runtime
+# plan_service_port, #375); every runtime:venv package must bind it. Fall back to
+# the manifest port for manual runs where EthOS did not set the variable.
+PORT = int(os.environ.get("ETHOS_PACKAGE_PORT", "8111"))
 
 def load_config():
     if os.path.exists(CONFIG_PATH):
@@ -164,7 +171,15 @@ def main():
     # Loopback bind: the manifest declares no ui.expose (loopback is the default)
     # and EthOS core reaches the service on localhost — same pattern as
     # ethos-nzb-engine. (Ticket 449: port moved 8110 → 8111.)
-    server = HTTPServer(("127.0.0.1", 8111), Handler)
+    try:
+        server = HTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError as exc:
+        # A busy port is a misconfiguration, not a crash: exit with a readable
+        # message instead of a traceback the supervisor would restart-loop on (#207).
+        print(f"ethos-twin cannot bind 127.0.0.1:{PORT}: {exc} — another process holds "
+              f"this port; EthOS re-maps busy ports automatically, so a manual "
+              f"ETHOS_PACKAGE_PORT must point at a free one.", file=sys.stderr, flush=True)
+        raise SystemExit(2) from None
     try:
         server.serve_forever()
     except KeyboardInterrupt:
