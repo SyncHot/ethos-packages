@@ -1,0 +1,82 @@
+{
+  "checks": [
+    {
+      "name": "no uncaught JS errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rail is 218px",
+      "ok": true,
+      "detail": "218px"
+    },
+    {
+      "name": "summary has 4 tiles",
+      "ok": true,
+      "detail": "4"
+    },
+    {
+      "name": "status tag 'active' is-ok (no emoji)",
+      "ok": true,
+      "detail": "active/tw-tag is-ok"
+    },
+    {
+      "name": "reachability tag 'yes'",
+      "ok": true,
+      "detail": "yes"
+    },
+    {
+      "name": "foot pill ready",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "name": "h1 header present",
+      "ok": true,
+      "detail": "Failover"
+    },
+    {
+      "name": "status line role=status",
+      "ok": true,
+      "detail": "status"
+    },
+    {
+      "name": "no emoji in main content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "standard font stack",
+      "ok": true,
+      "detail": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+    },
+    {
+      "name": "dark theme applies (bg not light)",
+      "ok": true,
+      "detail": "rgb(8, 17, 29)"
+    },
+    {
+      "name": "@container: 400px window -> rail becomes horizontal strip",
+      "ok": true,
+      "detail": "row"
+    },
+    {
+      "name": "@media (max-height:500px): landscape -> compact rail",
+      "ok": true,
+      "detail": "row"
+    },
+    {
+      "name": "still no JS errors after interactions",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "screenshots": [
+    "failover-light-1280.png",
+    "failover-dark-1280.png",
+    "failover-400px-window-vw1280.png",
+    "failover-landscape-812x375.png"
+  ],
+  "passed": 14,
+  "total": 14
+}
