@@ -21,13 +21,25 @@ repo.pub            publisher public key (private key never committed)
 
 - **Self-contained package / thin core (mandatory).** Keep the UI, service/engine, private
   venv/wheels, package-specific state, schedules/automation and icons inside `ethos-packages`;
-  EthOS core stays as thin as possible. Never ask core to grow a package-specific endpoint, state
-  store, dependency or core-baseline apt tool for one package. Talk to core only through documented
-  generic HTTP APIs with the caller's JWT (never import core Python, never modify the core venv or
-  core data stores); declare host software in `system_requires`. If an API is missing, prefer a
+  EthOS core stays as thin as possible. A package must not depend on ethos-core beyond the
+  documented generic interfaces below — never ask core to grow a package-specific endpoint, state
+  store, dependency or core-baseline apt tool for one package. If an API is missing, prefer a
   package-private service/UI; propose a generic shared core API only when it is truly
   cross-package or security-owned. Core boundary policy: `ethos-nas/docs/app-store.md` →
-  “Thin core / self-contained packages”.
+  “Thin core / self-contained packages”. What EthOS installs with the package and removes after it
+  (refcounted): see *Dependency lifecycle (install / uninstall)* below.
+  - **Allowed core interfaces** — the only sanctioned ways a package touches EthOS: documented
+    generic HTTP APIs called with the caller's JWT (Files, Shares status, notifications, progress,
+    logs, desktop icons, catalog preflight…), the `ctx.*` shell API for native modules (`ctx.log`,
+    `ctx.notifications`, `ctx.progress`, `ctx.modal`, `ctx.pickFolder`/`pickFile`, …), the signed
+    catalog contract (`min_ethos_version`, `system_requires`, `requires`), and the root-owned core
+    helpers EthOS invokes on the package's behalf (`ethos-system-deps`, `ethos-docker-install`).
+  - **Never:** import core Python, modify the core venv or core data stores, require a
+    package-specific core endpoint/state/cron, or assume host software exists unless it is declared
+    in `system_requires` (or shipped privately inside the package).
+  - **When a core dependency is justified:** only when the operation is security-owned (must run
+    with the service identity / root helper / `path_scope`) or genuinely shared by multiple
+    packages/clients — then keep it generic, minimal and documented in `ethos-nas/docs/packages.md`.
 - **Every package ships an icon.** `manifest.json` must contain an absolute `icon_url` pointing at
   `<package-id>/icon.svg` in this repository, and `"icon.svg"` must be listed in `files[]`. The
   emoji `icon` stays as the desktop-shortcut fallback. See
@@ -152,7 +164,7 @@ today.
 Inventory of manifests without the `ethos-` prefix (15, audited 2026-12-24 — issue #141):
 
 | Id | Kind | Decision |
-|---|---|---|
+| --- | --- | --- |
 | `aurral` | external integration | keep upstream name (permanent exception) |
 | `backup-manager` | EthOS native (legacy) | frozen exception — no rename without core alias support |
 | `domains` | EthOS native (legacy) | frozen exception — no rename without core alias support |
@@ -216,18 +228,28 @@ before the first `compose up`.
 
 - **Allowed ids are a closed registry** in EthOS — source of truth:
   `ethos-nas/backend/services/system_deps.py` (`SYSTEM_REQUIREMENTS`); today: `docker`, `samba`,
-  `archive-tools`, `nfs-kernel-server`. Packages already declare them (`download-manager` →
-  `archive-tools`, `ethos-shares` → `nfs-kernel-server`). An id outside the registry is rejected at
-  manifest validation — that is not “extra safety”, it breaks the install; to add a new id follow
-  the release path below.
-- **Lifecycle guarantees** (EthOS side, do not reimplement):
-  - install/update probes the host and installs a missing requirement through a root-owned helper —
-    `ethos-system-deps <install|remove> <id>` (one exact sudoers rule per `(action, id)` pair) or
-    `ethos-docker-install` for the engine;
-  - what EthOS installed is recorded in `<DATA_DIR>/packages/system_deps.json`;
-  - uninstall removes a requirement **only** when EthOS installed it *and* no remaining installed
-    package declares it (refcount). Software the operator installed by hand is never touched.
-  - `docker` is never auto-removed: it is shared infrastructure for every compose package.
+  `archive-tools`, `nfs-kernel-server`, `openssh-client`, `rclone`. Packages already declare them
+  (`download-manager` → `archive-tools`, `ethos-shares` → `samba` + `nfs-kernel-server`,
+  `backup-manager` → `rclone`). An id outside the registry is rejected at manifest validation —
+  that is not “extra safety”, it breaks the install; to add a new id follow the release path below.
+  Each registry entry carries flags that drive the lifecycle: `optional` (a failed install never
+  blocks the package — `archive-tools`, `rclone`) and `autoremove: false` (shared infrastructure,
+  never auto-removed — `docker`, `nfs-kernel-server`).
+- **Lifecycle guarantees** (EthOS side, do not reimplement; verified against `package_installer.py`
+  + `system_deps.py`):
+  - install/update runs `system_deps.ensure()`: probe the host, install every missing requirement
+    through a root-owned helper — `ethos-system-deps <install|remove> <id>` (one exact sudoers rule
+    per `(action, id)` pair) or `ethos-docker-install` for the engine — and record it as
+    EthOS-owned in `<DATA_DIR>/packages/system_deps.json`;
+  - an `optional` requirement that fails to install only logs a warning; a **required** one that
+    cannot be satisfied fails the install (503) and rolls back staging before anything is deployed,
+    with a visible error naming the tool — the UI must degrade visibly from the preflight (below);
+  - uninstall runs `system_deps.release()`: a requirement is removed **only** when EthOS installed
+    it (`owned_requirements`), the registry marks it `autoremove`, and no remaining installed
+    package declares it (refcount — `required_by_others`). Software the operator installed by hand
+    is never touched, and a failed host cleanup never fails the uninstall; removal emits one
+    Notification Center event (“Removed X — no installed package needs it any more”);
+  - `docker` and `nfs-kernel-server` are never auto-removed: shared infrastructure.
 - **Do not emulate it.** No lifecycle scripts, no `sudo apt` in a service, no “run this command in
   a terminal” as the only plan. If a package needs privileged host work that policy forbids in a
   container (`/var/run/docker.sock`, `smb.conf`, file operations through `path_scope`), ship the
@@ -242,6 +264,31 @@ before the first `compose up`.
   that need the missing tool with a banner naming it. A dead button is a review blocker.
 - **Never instruct the user to `purge`.** Removal keeps config (`apt-get remove`, not `purge`); a
   package must not depend on the host tool's data being deleted.
+
+## Dependency lifecycle (install / uninstall)
+
+A package brings its own weight and takes it back again: **installing a package installs everything
+it declared; uninstalling removes everything no other installed package needs.** EthOS owns the
+whole lifecycle — a package never installs or removes anything itself. Verified against
+`ethos-nas/backend/services/package_installer.py` + `system_deps.py`; do not reimplement any of it.
+
+| Dependency kind | Declared as | Install / update | Uninstall |
+| --- | --- | --- | --- |
+| Host software (`samba`, `rclone`, …) | `system_requires` (closed registry) | `ensure()` probes and installs missing ids via the root helper, recorded as EthOS-owned; `optional` ids never fail the install; an unsatisfiable required id fails with 503 before deploy | `release()` refcount: removed only if EthOS installed it, the registry allows `autoremove`, and no other installed package declares it; `docker`/`nfs-kernel-server` and hand-installed software are never touched |
+| Another package | `requires: ["<package-id>"]` | missing dependencies are installed depth-first inside the same job (max 5 levels; cycles and self-dependency rejected) | **blocked with 409** while any installed package still `requires` this one — uninstall the dependents first; a dependency is never auto-removed with its dependent |
+| Container images / volumes | `docker-compose.yml` | pulled by `compose up` (pinned tags only) | `compose down`; image removal is opt-in and skips images still used by other containers (`package_cleanup.plan`); volumes only with explicit opt-in |
+| Private venv / wheels | `runtime: "venv"` + `python.*` | created inside the package directory | deleted together with the package directory |
+| Package state | `<DATA_DIR>/packages/data/<id>` | created on first run | **kept by default** (settings, scan logs, certificates survive reinstall); removed only when the operator opts into data removal |
+
+Package-level dependency example: `ethos-music` declares `"requires": ["ethos-music-engine"]` —
+installing Music pulls the missing engine in first (one job, depth-first); uninstalling the
+**engine** while Music is installed is refused with 409 (`required by ethos-music; uninstall those
+first`). Uninstalling Music itself leaves the engine installed — package-level dependencies are
+never auto-removed with their dependent.
+
+The author rule that follows: declare every dependency you need (`system_requires`, `requires`,
+pinned compose images) and nothing else — the refcounted lifecycle above is what keeps the NAS
+clean without ever removing something another package still uses.
 
 ## Native package UI shell (mandatory)
 

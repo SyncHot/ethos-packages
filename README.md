@@ -150,6 +150,26 @@ has no login. A service that writes to `/mnt` or `/media` should run as the NAS 
 (`PUID: "${ETHOS_SERVICE_UID:-1000}"`) — EthOS passes `ETHOS_SERVICE_UID`/`ETHOS_SERVICE_GID` to
 `docker compose`.
 
+## Self-contained packages & dependency lifecycle
+
+Every package is **self-contained**: its UI, service/engine, private venv/wheels, state and host
+tools ship in this repository, and EthOS core stays thin — a package talks to core only through
+documented generic APIs with the caller's JWT (`ctx.*` for native modules), never through
+package-specific core code. A dependency on ethos-core is justified only when the operation is
+security-owned (root helper, `path_scope`) or genuinely shared across packages.
+
+Declared dependencies follow the package: **installing a package installs what it declared**
+(`system_requires` host software via the root helper, `requires` package chains depth-first), and
+**uninstalling removes what no other installed package needs** — refcounted host-software cleanup
+(only what EthOS installed itself; hand-installed software and shared infrastructure like `docker`
+are never touched), opt-in image/volume removal that skips images still in use, private venv
+deleted with the package directory, and package state kept by default. Uninstalling a package
+another installed package still `requires` is blocked until the dependents go.
+
+Full rules and the install/uninstall matrix: **[`AGENTS.md`](AGENTS.md)** — *Self-contained package /
+thin core* and *Dependency lifecycle (install / uninstall)*; core-side boundary policy:
+`ethos-nas/docs/app-store.md` → “Thin core / self-contained packages”.
+
 ## Rebuilding and signing
 
 The CLI lives in the EthOS NAS repository. `lint` enforces the catalog rules (pinned images,
