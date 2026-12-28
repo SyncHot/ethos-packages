@@ -403,6 +403,37 @@ Update runbook:
   and `index.json.sig` together.
 - Keep the README catalog table in sync (package, version, UI, description).
 
+## Ticket workflow & QA (mandatory)
+
+Forgejo (`git.myserver.pl`, user `marcin`) is the single backlog and progress dashboard for this
+repo. The full procedure lives in the global `~/.pi/agent/AGENTS.md` and skill `work-issue`; this
+section is the repo-level summary — a worker that has only read this file must still follow it.
+
+- **Ticket before code.** Every non-trivial change (feature, bugfix, refactor, ops, docs plan)
+  gets a Forgejo issue first: Problem/Why, Scope (in/out), acceptance criteria as `- [ ]`
+  checkboxes, File map; label `feature` / `bug` / `task` (`epic` for trackers, never `feature`).
+  Trivial one-liners (typo, single-line config) may skip the ticket — note them in the report.
+- **Claim immediately.** Add `in-progress` as the first action on the ticket — before validating
+  or coding; keep the acceptance checkboxes updated and post progress comments at milestones.
+  A real dependency gets `blocked` + Forgejo dependency links (never `in-progress` together with
+  `blocked`); an owner decision/action gets `owner` + one concrete `BLOCKER(owner):` comment.
+- **QA gate before push/release.** Implementation and tests green → label `qa` and verify
+  yourself: repo tests per the Tests section below, and for anything runtime-facing the **QA VM
+  level-1 gate** (`--wip --changed` + guard/smoke tests + Playwright for the touched surface)
+  through `ethos-nas/scripts/qa-vm-run.sh` / `qa-vm-ctl.sh`. A QA failure returns the ticket to
+  `in-progress` with a comment saying what failed.
+- **UI first, then API.** Verify delivered functionality through the real UI (Playwright/browser)
+  whenever possible; “it answers via curl” is never a finished QA report.
+- **Close on push, then `[QA]` follow-up.** After a green QA pass: commit
+  `feat(<package-id>): … (#N)` / `fix(…): … (#N)` / `docs(…): … (#N)`, push to **both** remotes
+  (`forgejo` + `github`), comment the sha + verification result and close. Every ticket that
+  delivered real work gets a linked follow-up `[QA] <scope> (#N)` (labels `task` + `qa`,
+  dependency on `#N`) with a full click-through checklist, polish list and feature-planning
+  section — create it before ending the session.
+- **Autonomous batches** run through the `ticket-loop` orchestrator (skill `ticket-loop`), one
+  fresh worker session per ticket; never implement tickets inside the loop itself. QA VM runs
+  happen only on qwen4 (`192.168.50.119`) — never on the NAS.
+
 ## Tests — two styles, one normalized run (#215)
 
 The suite mixes two test styles; every `*/tests/test_*.py` must stay runnable through the
