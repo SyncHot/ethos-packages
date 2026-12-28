@@ -393,6 +393,8 @@ Update runbook:
 
 ## Workflow
 
+- **Publishing runbook** — bump → build → readme → lint → sign → verify → commit
+  index+sig → push both remotes, client-visible effects and FAQ: `docs/releasing.md`.
 - **Rollback of a broken package release** — the automated path (since 2026-12-25, #224) is
   `ethos-pack rollback <package-id> --to <good-sha>`: it restores the good content, fix-forward
   bumps the version, prepends a changelog entry and rebuilds/signs the index. There is still **no
