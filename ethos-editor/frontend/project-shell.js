@@ -429,25 +429,158 @@ function _renderRemoteProject(content, host, entry) {
                         const fileResp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/file?path=${encodeURIComponent(child.path)}`);
                         if (fileResp.ok) {
                             const fileData = await fileResp.json();
-                            content.replaceChildren(_frag(`
-                                <div class="ed-root ed-remote-file" data-testid="ed-remote-file">
-                                    <div class="ed-breadcrumbs" data-testid="ed-breadcrumbs">
-                                        <span class="ed-crumb">${escapeHtml(host.name)}</span>
-                                        <span class="ed-crumb-sep">›</span>
-                                        <span class="ed-crumb current">${escapeHtml(entry.name)}</span>
-                                        <span class="ed-crumb-sep">›</span>
-                                        <span class="ed-crumb current">${escapeHtml(child.name)}</span>
-                                        <span class="ed-crumb-actions">
-                                            <button class="ed-tb-btn" data-testid="ed-remote-back">← Back</button>
-                                        </span>
-                                    </div>
-                                    <div class="ed-main ed-remote-main">
-                                        <pre class="ed-remote-file-content">${escapeHtml(fileData.content)}</pre>
-                                        <div class="ed-ssh-ro-note" data-testid="ed-remote-readonly">Read-only preview</div>
-                                    </div>
-                                </div>`));
-                            content.querySelector('[data-testid="ed-remote-back"]').onclick = () => _renderRemoteProject(content, host, entry);
-                            return;
+                            const size = fileData.size ?? fileData.content?.length ?? 0;
+                            const contentStr = fileData.content ?? '';
+                            const isBinary = contentStr.slice(0, BINARY_SNIFF_BYTES).includes('\u0000');
+                            if (size <= MAX_EDIT_SIZE && !isBinary) {
+                                const st = {
+                                    path: child.path,
+                                    hostId: host.id,
+                                    mtime: fileData.mtime ?? null,
+                                    original: contentStr,
+                                    dirty: false,
+                                    sizeBytes: size,
+                                    binary: false,
+                                    readOnly: false,
+                                    encoding: 'utf-8',
+                                    eol: 'lf',
+                                    wrap: _editorSettings.wrap,
+                                };
+                                _states.set(content, st);
+                                content.replaceChildren(_frag(`
+                                    <div class="ed-root ed-remote-file" data-testid="ed-remote-file">
+                                        <div class="ed-breadcrumbs" data-testid="ed-breadcrumbs">
+                                            <span class="ed-crumb">${escapeHtml(host.name)}</span>
+                                            <span class="ed-crumb-sep">›</span>
+                                            <span class="ed-crumb current">${escapeHtml(entry.name)}</span>
+                                            <span class="ed-crumb-sep">›</span>
+                                            <span class="ed-crumb current">${escapeHtml(child.name)}</span>
+                                            <span class="ed-crumb-actions">
+                                                <button class="ed-tb-btn" data-testid="ed-remote-back">← Back</button>
+                                            </span>
+                                        </div>
+                                        <div class="ed-main ed-remote-main">
+                                            <div class="ed-remote-editor" data-testid="ed-remote-editor"></div>
+                                            <div class="ed-ssh-ro-note" data-testid="ed-remote-readonly" hidden>Read-only preview</div>
+                                        </div>
+                                    </div>`));
+                                const backBtn = content.querySelector('[data-testid="ed-remote-back"]');
+                                if (backBtn) backBtn.onclick = () => _renderRemoteProject(content, host, entry);
+                                const editorEl = content.querySelector('[data-testid="ed-remote-editor"]');
+                                if (editorEl) {
+                                    const onDirty = (dirty) => {
+                                        if (dirty) content.dataset.editorDirty = '1';
+                                        else delete content.dataset.editorDirty;
+                                        _updateWindowTitle(content);
+                                    };
+                                    const onSaveRemote = async () => {
+                                        if (!st || st.saving) return;
+                                        st.saving = true;
+                                        try {
+                                            const payload = { content: st.getValue(), mtime: st.mtime };
+                                            const putResp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/file`, {
+                                                method: 'PUT',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({ path: child.path, ...payload }),
+                                            });
+                                            if (putResp.status === 409) {
+                                                const overlay = _el('div', 'ed-unsaved-overlay ed-conflict-overlay');
+                                                const box = _el('div', 'ed-unsaved-box');
+                                                box.appendChild(_el('div', 'ed-unsaved-title', 'File Changed on Remote'));
+                                                box.appendChild(_el('div', 'ed-unsaved-msg', `${_nameOf(child.path)} was modified on the remote host after it was opened.`));
+                                                const actions = _el('div', 'ed-unsaved-actions');
+                                                const reloadBtn = _el('button', 'ed-ask-saveclose', 'Reload');
+                                                reloadBtn.dataset.testid = 'ed-conflict-reload';
+                                                const overwriteBtn = _el('button', 'ed-ask-discard', 'Overwrite');
+                                                overwriteBtn.dataset.testid = 'ed-conflict-overwrite';
+                                                const cancelBtn = _el('button', 'ed-ask-cancel', 'Cancel');
+                                                cancelBtn.dataset.testid = 'ed-conflict-cancel';
+                                                actions.append(reloadBtn, overwriteBtn, cancelBtn);
+                                                box.appendChild(actions);
+                                                overlay.appendChild(box);
+                                                document.body.appendChild(overlay);
+                                                reloadBtn.onclick = async () => {
+                                                    overlay.remove();
+                                                    const freshResp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/file?path=${encodeURIComponent(child.path)}`);
+                                                    if (freshResp.ok) {
+                                                        const freshData = await freshResp.json();
+                                                        st.original = freshData.content;
+                                                        st.mtime = freshData.mtime ?? st.mtime;
+                                                        st.dirty = false;
+                                                        delete content.dataset.editorDirty;
+                                                        _updateWindowTitle(content);
+                                                        _mountEditor(editorEl, st, { onDirty, onSave: onSaveRemote });
+                                                    }
+                                                };
+                                                overwriteBtn.onclick = async () => {
+                                                    overlay.remove();
+                                                    const putResp2 = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/file`, {
+                                                        method: 'PUT',
+                                                        headers: { 'Content-Type': 'application/json' },
+                                                        body: JSON.stringify({ path: child.path, content: st.getValue(), mtime: st.mtime, force: true }),
+                                                    });
+                                                    if (putResp2.ok) {
+                                                        const r = await putResp2.json().catch(() => ({}));
+                                                        if (typeof r.mtime === 'number') st.mtime = r.mtime;
+                                                        st.original = st.getValue();
+                                                        st.dirty = false;
+                                                        delete content.dataset.editorDirty;
+                                                        _updateWindowTitle(content);
+                                                        addNotification('Saved remote file', 'success');
+                                                    } else {
+                                                        addNotification('Save failed', 'error');
+                                                    }
+                                                };
+                                                cancelBtn.onclick = () => overlay.remove();
+                                                return;
+                                            }
+                                            if (!putResp.ok) {
+                                                let d; try { d = await putResp.json(); } catch {}
+                                                throw new Error(d?.detail || `HTTP ${putResp.status}`);
+                                            }
+                                            const r = await putResp.json().catch(() => ({}));
+                                            if (typeof r.mtime === 'number') st.mtime = r.mtime;
+                                            st.original = st.getValue();
+                                            st.dirty = false;
+                                            delete content.dataset.editorDirty;
+                                            _updateWindowTitle(content);
+                                            addNotification('Saved remote file', 'success');
+                                        } catch (e) {
+                                            addNotification(e.message || 'Save failed', 'error');
+                                        } finally {
+                                            st.saving = false;
+                                        }
+                                    };
+                                    _mountEditor(editorEl, st, {
+                                        onDirty,
+                                        onCursor: () => {},
+                                        onSave: onSaveRemote,
+                                        onSaveAs: () => {},
+                                        onWrap: () => {},
+                                    });
+                                }
+                                return;
+                            } else {
+                                content.replaceChildren(_frag(`
+                                    <div class="ed-root ed-remote-file" data-testid="ed-remote-file">
+                                        <div class="ed-breadcrumbs" data-testid="ed-breadcrumbs">
+                                            <span class="ed-crumb">${escapeHtml(host.name)}</span>
+                                            <span class="ed-crumb-sep">›</span>
+                                            <span class="ed-crumb current">${escapeHtml(entry.name)}</span>
+                                            <span class="ed-crumb-sep">›</span>
+                                            <span class="ed-crumb current">${escapeHtml(child.name)}</span>
+                                            <span class="ed-crumb-actions">
+                                                <button class="ed-tb-btn" data-testid="ed-remote-back">← Back</button>
+                                            </span>
+                                        </div>
+                                        <div class="ed-main ed-remote-main">
+                                            <pre class="ed-remote-file-content">${escapeHtml(contentStr)}</pre>
+                                            <div class="ed-ssh-ro-note" data-testid="ed-remote-readonly">Read-only preview</div>
+                                        </div>
+                                    </div>`));
+                                content.querySelector('[data-testid="ed-remote-back"]').onclick = () => _renderRemoteProject(content, host, entry);
+                                return;
+                            }
                         }
                     } catch {}
                     // treat as directory

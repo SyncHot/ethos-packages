@@ -100,10 +100,16 @@ class SshPanelMarkupTests(unittest.TestCase):
         self.assertIn('data-testid="ed-remote-project"', body)
         self.assertIn('data-testid="ed-remote-readonly"', body)
         self.assertIn("Read-only preview", body)
-        # No editing affordances: no save button, no editor mount, no wrap toggle.
-        self.assertNotIn("ed-save", body)
-        self.assertNotIn("_mountEditor", body)
-        self.assertNotIn("ed-wrap", body)
+        # Editing affordances now present for files ≤ MAX_EDIT_SIZE.
+        self.assertIn("MAX_EDIT_SIZE", body)
+        self.assertIn("_mountEditor", body)
+        self.assertIn("dataset.editorDirty", body)
+        self.assertIn("method: 'PUT'", body)  # save endpoint
+        self.assertIn("/api/editor/ssh/hosts/", body)  # save endpoint
+        self.assertIn("File Changed on Remote", body)  # conflict dialog
+        self.assertIn("dataset.testid = 'ed-conflict-reload'", body)
+        self.assertIn("dataset.testid = 'ed-conflict-overwrite'", body)
+        self.assertIn("dataset.testid = 'ed-conflict-cancel'", body)
         # Back returns to the welcome screen (which re-mounts the SSH panel).
         self.assertIn('data-testid="ed-remote-back"', body)
         self.assertIn("_renderWelcome(content)", body)
