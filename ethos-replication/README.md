@@ -10,11 +10,12 @@ that use **backup-manager**; for two-way device sync use **ethos-sync**.
 
 ## Requirements
 
-- **`rsync` and OpenSSH client (`ssh`, `ssh-keygen`)** must be available on the
-  EthOS host. They are not declared via `system_requires` (the closed registry
-  does not list them) — on a standard EthOS/NAS install they are present; if
-  one is missing, `/health` reports `"rsync": false` / `"ssh": false` and jobs
-  will fail with a clear error until the host provides them.
+- **`rsync` and OpenSSH client (`ssh`, `ssh-keygen`)**: `openssh-client` is
+  declared in `system_requires`, so Package Center installs it automatically
+  with the package (and removes it with the last package that needs it).
+  `rsync` ships in the EthOS core baseline. If one is missing, `/health`
+  reports `"rsync": false` / `"ssh": false` and a job that cannot start fails
+  with a clear error naming the missing tool.
 - **SSH key access to the target.** Paste the *private* key into the job form;
   it is stored under the package data directory as `keys/<job>.pem` with mode
   `0600`, is never returned by the API, never logged and never passed on a

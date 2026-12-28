@@ -494,6 +494,19 @@ def _execute_run(job_id: str, dry_run: bool, trigger: str, user: str) -> None:
         if job_snapshot is None:
             return
         args = build_rsync_args(job_snapshot, dry_run)
+        missing = [tool for tool in ("rsync", "ssh") if not _have_binary(tool)]
+        if missing:
+            # Name every missing tool up front — retrying a binary that is not
+            # on PATH will not help. EthOS installs declared system_requires
+            # with the package; this path is for hosts outside that flow.
+            message = (f"{', '.join(missing)} not found on PATH — replication needs rsync "
+                       "and ssh (openssh-client); EthOS installs declared system_requires "
+                       "with the package")
+            _mutate_store(lambda store: _record(store, lambda item: item.update(
+                status="error", finished_at=_now(),
+                duration_s=round(time.monotonic() - started, 1), message=message)))
+            logger.error("run %s job=%s: %s", entry["id"], job_id, message)
+            return
         logger.info("run %s start job=%s trigger=%s user=%s", entry["id"], job_id, trigger, user or "?")
         proc = subprocess.run(  # noqa: S603 — fixed argv list, no shell
             args,
