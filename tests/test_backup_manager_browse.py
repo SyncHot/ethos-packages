@@ -251,7 +251,13 @@ class StaticUiGuardsTest(unittest.TestCase):
         self.assertIn("/api/snapshots/restore-file", self.readme)
 
     def test_manifest_version_bumped_with_changelog(self):
-        self.assertEqual(MANIFEST["version"], "1.2.4")
+        # Guard for the #425 browse feature: the manifest must be at least the
+        # version that shipped it. A tuple comparison (not an exact pin) keeps
+        # this green across later bumps — an exact pin went stale at 1.2.4 when
+        # #446/#447 moved the package to 1.2.6 and repo-level discover was not
+        # re-run (surfaced while wiring #439).
+        version = tuple(int(p) for p in MANIFEST["version"].split("."))
+        self.assertGreaterEqual(version, (1, 2, 4))
         self.assertIn("1.2.2:", MANIFEST["changelog"])
         # the newest entry (#425 SSH key isolation) sits above 1.2.3
         self.assertIn("SSH keys isolated outside backup scope",
