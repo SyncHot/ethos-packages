@@ -1,9 +1,9 @@
-# EthOS Twin
+# Failover
 
 Active/passive HA pair monitoring with automatic failover detection.
 
 ## Installation
-Package Center → Install EthOS Twin.
+Package Center → Install Failover.
 
 ## Pairing
 Configure peer host/port and role in package data dir `config.json`.

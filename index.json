@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-28T12:46:07+00:00",
+  "generated_at": "2026-12-28T13:02:27+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -779,8 +779,8 @@
     },
     {
       "id": "ethos-twin",
-      "name": "EthOS Twin",
-      "version": "0.1.8",
+      "name": "Failover",
+      "version": "0.1.9",
       "description": "Active/passive HA pair with automatic failover monitoring for EthOS NAS.",
       "icon": "🔗",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/icon.svg",
@@ -795,10 +795,10 @@
       "system_requires": [],
       "browser": null,
       "screenshots": [],
-      "changelog": "0.1.8: fix — bind the port EthOS assigns via ETHOS_PACKAGE_PORT instead of hard-coding 8111. EthOS re-maps a busy/reserved venv service port to a free one nearby (#375) and passes it in that env var; every other runtime:venv package reads it, but ethos-twin ignored it, so an update failed with 'Service did not become healthy on 127.0.0.1:<port> within 45s' whenever declared port 8111 was taken (#464). Also exits with a readable message instead of a restart-loop traceback if the bind fails (#207).\n0.1.7: feat — configurable peer settings. The HA pair could not be configured from the UI (config.json had to be edited by hand over SSH); added a 'Peer settings' card (peer host / port / role / my host) with a Save button, backed by new GET/POST /api/twin/config endpoints in the service; fixed peer_role, which was hard-coded to 'passive' (it now mirrors the local role for a 2-node pair); the UI raises a one-time toast when the pair transitions into 'degraded' (#462).\n0.1.6: fix the pair-status UI — it fetched /api/twin/status with a raw relative fetch that hit the EthOS core (404, no such route) instead of the package service on 127.0.0.1:8111, so the window showed an error pill and a 'Failed to fetch status' toast every 5 s; it now calls ctx.proxy('/api/twin/status'), which the core routes via /api/packages/ethos-twin/proxy/, and adds the missing .twin-nav / .twin-nav-item styles (#460).\n0.1.5: bump requires_python 3.12 → 3.14 to match the EthOS core interpreter — the venv build enforces an exact Python match, so the stale 3.12 pin failed install/update on a 3.14 core (#458).\n0.1.4: drop the contradictory compose deployment — this is a runtime 'venv' package (EthOS runs service/twin.py in a private venv on 127.0.0.1:8111), so the compose field, docker-compose.yml and the auto-added 'docker' system requirement are removed; Package Center no longer shows a misleading 'Docker Engine' requirement (#455).\n0.1.3: move the service port 8110 → 8111 — ethos-nzb-engine owns 8110 (127.0.0.1) and both are venv services EthOS starts directly, so installing both yielded EADDRINUSE; bind tightened to loopback to match the manifest's default ui.expose (#449).\n0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: self-contained — drop unused openssh-client host requirement (Package Center rejected it as unknown); heartbeat uses Python socket only. fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
+      "changelog": "0.1.9: rename + reskin — product name 'EthOS Twin' → 'Failover' (standalone, no EthOS prefix, per owner); icon redrawn to the EthOS standard style: 256×256 rx=56 tile, diagonal sky→navy gradient, white radial sheen, a white line pair-of-nodes glyph (two connected rings) and an accessible <title>. Package id stays ethos-twin (stable install identity) — only the display name, README and icon change.\n0.1.8: fix — bind the port EthOS assigns via ETHOS_PACKAGE_PORT instead of hard-coding 8111. EthOS re-maps a busy/reserved venv service port to a free one nearby (#375) and passes it in that env var; every other runtime:venv package reads it, but ethos-twin ignored it, so an update failed with 'Service did not become healthy on 127.0.0.1:<port> within 45s' whenever declared port 8111 was taken (#464). Also exits with a readable message instead of a restart-loop traceback if the bind fails (#207).\n0.1.7: feat — configurable peer settings. The HA pair could not be configured from the UI (config.json had to be edited by hand over SSH); added a 'Peer settings' card (peer host / port / role / my host) with a Save button, backed by new GET/POST /api/twin/config endpoints in the service; fixed peer_role, which was hard-coded to 'passive' (it now mirrors the local role for a 2-node pair); the UI raises a one-time toast when the pair transitions into 'degraded' (#462).\n0.1.6: fix the pair-status UI — it fetched /api/twin/status with a raw relative fetch that hit the EthOS core (404, no such route) instead of the package service on 127.0.0.1:8111, so the window showed an error pill and a 'Failed to fetch status' toast every 5 s; it now calls ctx.proxy('/api/twin/status'), which the core routes via /api/packages/ethos-twin/proxy/, and adds the missing .twin-nav / .twin-nav-item styles (#460).\n0.1.5: bump requires_python 3.12 → 3.14 to match the EthOS core interpreter — the venv build enforces an exact Python match, so the stale 3.12 pin failed install/update on a 3.14 core (#458).\n0.1.4: drop the contradictory compose deployment — this is a runtime 'venv' package (EthOS runs service/twin.py in a private venv on 127.0.0.1:8111), so the compose field, docker-compose.yml and the auto-added 'docker' system requirement are removed; Package Center no longer shows a misleading 'Docker Engine' requirement (#455).\n0.1.3: move the service port 8110 → 8111 — ethos-nzb-engine owns 8110 (127.0.0.1) and both are venv services EthOS starts directly, so installing both yielded EADDRINUSE; bind tightened to loopback to match the manifest's default ui.expose (#449).\n0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: self-contained — drop unused openssh-client host requirement (Package Center rejected it as unknown); heartbeat uses Python socket only. fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/manifest.json",
-      "manifest_sha256": "4beadcbc68b55052708232fa02bd643dd35f57885aaa9ff156b3a0c4a8d0590b",
-      "size_bytes": 19557
+      "manifest_sha256": "303ff28daad7532378b2d2194121d63a9efc98a91bae10f0ba82526e8e471c06",
+      "size_bytes": 20096
     },
     {
       "id": "ethos-velvet",

@@ -1,4 +1,4 @@
-// EthOS Twin UI
+// Failover UI (package: ethos-twin)
 const STYLE = `
 .twin-root { color-scheme: light; --twin-bg:#f3f4f6; --twin-panel:#fff; --twin-text:#111827; --twin-muted:#6b7280; --twin-accent:#2563eb; --twin-border:#e5e7eb; height:100%; display:flex; font-family:ui-sans-serif,system-ui,sans-serif; }
 :root.dark .twin-root { color-scheme:dark; --twin-bg:#0f172a; --twin-panel:rgba(15,23,42,0.6); --twin-text:#e2e8f0; --twin-muted:#94a3b8; --twin-accent:#38bdf8; --twin-border:rgba(148,163,184,0.2); }
@@ -75,7 +75,7 @@ export function render(container, ctx) {
   const rail = document.createElement('div');
   rail.className = 'twin-rail';
   const railTitle = document.createElement('div');
-  railTitle.textContent = 'EthOS Twin';
+  railTitle.textContent = 'Failover';
   const railVersion = document.createElement('div');
   railVersion.className = 'twin-muted';
   railVersion.textContent = `v${ctx?.pkg?.version || '0.1.0'}`;
@@ -259,7 +259,7 @@ export function render(container, ctx) {
       }
       // Notify once on a live transition into degraded (not on first load, not every poll).
       if (prevStatus !== null && status === 'degraded' && prevStatus !== 'degraded') {
-        toast('warning', 'Peer unreachable — EthOS Twin pair degraded');
+        toast('warning', 'Peer unreachable — HA pair degraded');
       }
       prevStatus = status;
     } catch {
