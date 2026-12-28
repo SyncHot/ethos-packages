@@ -131,3 +131,43 @@ confirm cleanup.
   models increase memory use, so raise `mem_limit` in the compose file only if you need them.
 - The default Qwen4 broker has no API key on the LAN; if you expose another endpoint, set its key
   in the settings and restrict network access.
+
+## Research — language profile selector feasibility (2026-12-28)
+
+### Plugin hooks in Open WebUI 0.14.3
+Open WebUI 0.14.3 supports two Python plugin types:
+
+- **Tools** — model-callable functions, managed in Workspace > Tools.
+- **Functions** — server-side plugins managed in Settings > Functions (admin only). Detected classes:
+  - `Pipe` — add a model/provider/agent to the model selector.
+  - `Filter` — `inlet`/`request`/`stream`/`outlet` hooks that rewrite requests/replies.
+  - `Action` — button under assistant messages.
+  - `Event` — react to server events (`system.startup.completed`, user sign-up, etc.).
+
+All hooks are `async def`. There is **no documented frontend plugin hook for injecting a custom page or component into the Settings UI** in 0.14.3. The UI is React-based and plugins are Python-only; frontend extension points are not exposed via the plugin API.
+
+Per-user configuration is exposed through **UserValves**:
+- Define `class UserValves(BaseModel)` inside a `Pipe`/`Filter`/`Action`/`Tools` class.
+- Rendered as form controls under **Controls > Valves** in a chat, not in the main Settings page.
+- Values are stored per user in `user.settings.functions.valves` JSON column of `webui.db`.
+- Admin Valves (`class Valves`) are instance-wide and admin-only.
+
+### Persistence per user
+- `webui.db` (SQLite) holds a `user` table with a `settings` JSON column. UserValves are persisted inside this column, so per-user values survive restarts.
+- LocalStorage in the browser is used for UI state only and is not synchronized across devices; it cannot be relied on for a language profile that must persist server-side.
+- System prompt handling: Open WebUI stores per-chat system prompts in the `chat` table JSON. A Filter's `inlet` hook receives `__user__` dict and can read `__user__["valves"]`; it can rewrite `body["messages"]` to prepend a language-specific system prompt before the request reaches the model.
+
+### Recommendation
+- **Feasible without forking** using a self-contained Python Function plugin:
+  1. Create a `Filter` plugin with `UserValves` exposing a dropdown/select for language profile (e.g., `en`, `pl`, `de`).
+  2. In `inlet`, read `__user__["valves"].language_profile` and inject a predefined system prompt into the first user message or prepend to the chat.
+  3. Mount the plugin via a volume at `/app/backend/plugins` (requires adding a volume to compose; image remains pinned). No custom image build needed.
+- **Limitations**:
+  - No native UI in Settings > Profile; selector lives under Controls > Valves per chat, not a global user preference page.
+  - Hot-reload of plugins requires container restart unless the upstream supports file watch (0.14.3 does not document hot-reload).
+  - Plugin must be delivered as `files[]` in the package manifest and enabled by admin.
+- **Alternative / workaround**:
+  - If a global per-user selector in the Settings UI is required, it is not possible in 0.14.3 without forking the frontend. The only safe path is to wait for a newer Open WebUI release that exposes frontend plugin hooks, or to document the limitation and use an env-var-based default system prompt for all users.
+- **Self-contained constraint**: keep the plugin inside `ethos-packages/open-webui`, ship via `files[]`, do not modify core EthOS. The plugin can be enabled/disabled per instance without changing the pinned image `ghcr.io/open-webui/open-webui:v0.14.3`.
+
+Sources: Open WebUI docs `reference/plugins`, `reference/plugins/arguments-and-valves`, `reference/database-schema`; CHANGELOG 0.14.3; community plugin examples for UserValves.
