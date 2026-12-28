@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-28T12:08:45+00:00",
+  "generated_at": "2026-12-28T12:15:29+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -780,7 +780,7 @@
     {
       "id": "ethos-twin",
       "name": "EthOS Twin",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "description": "Active/passive HA pair with automatic failover monitoring for EthOS NAS.",
       "icon": "🔗",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/icon.svg",
@@ -795,9 +795,9 @@
       "system_requires": [],
       "browser": null,
       "screenshots": [],
-      "changelog": "0.1.4: drop the contradictory compose deployment — this is a runtime 'venv' package (EthOS runs service/twin.py in a private venv on 127.0.0.1:8111), so the compose field, docker-compose.yml and the auto-added 'docker' system requirement are removed; Package Center no longer shows a misleading 'Docker Engine' requirement (#455).\n0.1.3: move the service port 8110 → 8111 — ethos-nzb-engine owns 8110 (127.0.0.1) and both are venv services EthOS starts directly, so installing both yielded EADDRINUSE; bind tightened to loopback to match the manifest's default ui.expose (#449).\n0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: self-contained — drop unused openssh-client host requirement (Package Center rejected it as unknown); heartbeat uses Python socket only. fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
+      "changelog": "0.1.5: bump requires_python 3.12 → 3.14 to match the EthOS core interpreter — the venv build enforces an exact Python match, so the stale 3.12 pin failed install/update on a 3.14 core (#458).\n0.1.4: drop the contradictory compose deployment — this is a runtime 'venv' package (EthOS runs service/twin.py in a private venv on 127.0.0.1:8111), so the compose field, docker-compose.yml and the auto-added 'docker' system requirement are removed; Package Center no longer shows a misleading 'Docker Engine' requirement (#455).\n0.1.3: move the service port 8110 → 8111 — ethos-nzb-engine owns 8110 (127.0.0.1) and both are venv services EthOS starts directly, so installing both yielded EADDRINUSE; bind tightened to loopback to match the manifest's default ui.expose (#449).\n0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: self-contained — drop unused openssh-client host requirement (Package Center rejected it as unknown); heartbeat uses Python socket only. fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/manifest.json",
-      "manifest_sha256": "a8ad3a1503a648e93eefcee207f937f29281dc95490ed9248f2d6ef1ed3d615a",
+      "manifest_sha256": "2b48e14de4bdd2dd6ef600089230d67e2cbeaaceebd249e665b50fa7f8b4d22b",
       "size_bytes": 10717
     },
     {
