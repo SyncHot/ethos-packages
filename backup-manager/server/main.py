@@ -28,7 +28,7 @@ Endpoints (snapshot browser, ethos-packages#242 — under /api/snapshots)
 
 Security model (mirrors ethos-replication#250)
   • the SSH private key is accepted once (create/update), written to
-    ``<data>/keys/<target>.pem`` with mode 0600 and never returned by any
+    ``<data>/ssh-keys/<target>.pem`` with mode 0600 and never returned by any
     endpoint, logged or passed on a command line — only its path reaches
     ``ssh -i``; password auth is impossible (``BatchMode=yes``, no field);
   • rsync/ssh are spawned as argument lists (never ``shell=True``); host, user,
@@ -103,7 +103,11 @@ TOOL_VERSION = _resolve_version()
 PORT = int(os.environ.get("ETHOS_PACKAGE_PORT", "8109"))
 STATE_DIR = os.environ.get("ETHOS_PACKAGE_DATA_DIR") or os.getcwd()
 STORE_FILE = os.path.join(STATE_DIR, "replication.json")
-KEYS_DIR = "/var/lib/ethos/backup-manager/ssh-keys"
+# Keys live inside the package data dir (self-containment boundary, #447):
+# EthOS removes <DATA_DIR>/packages/data/<id> with the package, and the service
+# user can always create it. Legacy locations are drained on startup — see
+# _migrate_legacy_keys().
+KEYS_DIR = os.path.join(STATE_DIR, "ssh-keys")
 
 MAX_BODY = 256 * 1024          # a private key PEM fits comfortably below this
 MAX_RUNS = 50                  # run history kept (newest first)
@@ -499,6 +503,39 @@ def _key_path(target_id: str) -> str:
     return os.path.join(KEYS_DIR, f"{target_id}.pem")
 
 
+def _migrate_legacy_keys(src_dir: str) -> int:
+    """Move key files from a legacy directory into KEYS_DIR (0600 each).
+
+    Returns how many files were moved, or -1 when the source could not be
+    read/written (logged here; the operator re-pastes keys through the UI —
+    has_key reflects what actually exists on disk). A missing source is not
+    an error and returns 0.
+    """
+    if not os.path.isdir(src_dir):
+        return 0
+    moved = 0
+    try:
+        os.makedirs(KEYS_DIR, exist_ok=True)
+        os.chmod(KEYS_DIR, 0o700)
+        for name in os.listdir(src_dir):
+            src = os.path.join(src_dir, name)
+            if not os.path.isfile(src):
+                continue
+            dst = os.path.join(KEYS_DIR, name)
+            shutil.move(src, dst)
+            os.chmod(dst, 0o600)
+            moved += 1
+    except OSError as exc:
+        logger.error("SSH key migration from %s failed (%s) — re-paste keys "
+                     "in the Backup Manager UI", src_dir, exc, exc_info=True)
+        return -1
+    try:
+        os.rmdir(src_dir)
+    except OSError:
+        pass
+    return moved
+
+
 def _store_key(target_id: str, pem: object) -> dict:
     """Write a pasted private key to keys/<target>.pem (mode 0600). Never logged."""
     text = str(pem or "")
@@ -508,6 +545,7 @@ def _store_key(target_id: str, pem: object) -> dict:
         raise ValidationError("SSH key is too large")
     try:
         os.makedirs(KEYS_DIR, exist_ok=True)
+        os.chmod(KEYS_DIR, 0o700)  # keys are private to the service user
     except OSError:
         logger.error("could not create keys directory %s", KEYS_DIR, exc_info=True)
         raise
@@ -1112,28 +1150,21 @@ def main() -> None:
     except OSError:
         logger.error("could not create data directory %s", STATE_DIR, exc_info=True)
         raise
-    # migrate SSH keys out of package data dir
-    old_keys_dir = os.path.join(STATE_DIR, "keys")
-    if os.path.isdir(old_keys_dir):
-        try:
-            os.makedirs(KEYS_DIR, exist_ok=True)
-            os.chmod(KEYS_DIR, 0o700)
-            for name in os.listdir(old_keys_dir):
-                src = os.path.join(old_keys_dir, name)
-                dst = os.path.join(KEYS_DIR, name)
-                if os.path.isfile(src):
-                    shutil.move(src, dst)
-                    os.chmod(dst, 0o600)
-            try:
-                os.rmdir(old_keys_dir)
-            except OSError:
-                pass
-            logger.info("migrated SSH keys from %s to %s", old_keys_dir, KEYS_DIR)
-        except OSError as exc:
-            logger.error("key migration failed: %s", exc, exc_info=True)
+    # One-time key migrations into the package data dir (#447). The pre-1.2.5
+    # release stored keys under a hardcoded /var/lib path that the service user
+    # cannot create on a fresh install; an even older layout used
+    # <STATE_DIR>/keys. Both are drained into KEYS_DIR on startup — an
+    # unreadable source is logged and the operator re-pastes keys through the UI
+    # (has_key goes false, the panel prompts).
+    for legacy_dir in ("/var/lib/ethos/backup-manager/ssh-keys",
+                       os.path.join(STATE_DIR, "keys")):
+        moved = _migrate_legacy_keys(legacy_dir)
+        if moved > 0:
+            logger.info("migrated %d SSH key(s) from %s into %s",
+                        moved, legacy_dir, KEYS_DIR)
     # setup rotating file log
+    log_dir = os.path.join(STATE_DIR, "logs")
     try:
-        log_dir = os.path.join(STATE_DIR, "logs")
         os.makedirs(log_dir, exist_ok=True)
         log_file = os.path.join(log_dir, "backup-manager.log")
         file_handler = RotatingFileHandler(log_file, maxBytes=10*1024*1024, backupCount=3)

@@ -137,11 +137,22 @@ the package to get the UI back.
 ## Security notes
 
 ### SSH keys
-Private keys for SSH replication targets are stored outside the package data directory
-to avoid inclusion in a full package backup. On first start the service migrates existing
-keys from `<STATE_DIR>/keys` to `/var/lib/ethos/backup-manager/ssh-keys` (mode 0700,
-files 0600) and removes the old directory. Key create/rotate/delete actions are
-recorded in `replication.json` under `key_audit` with user and timestamp.
+Private keys for SSH replication targets are stored **inside the package data
+directory** — `<ETHOS_PACKAGE_DATA_DIR>/ssh-keys/<target>.pem` (directory mode
+0700, files 0600) — so the EthOS package lifecycle owns them (#447): uninstall
+removes the data dir together with the keys, and a fresh install can always
+create the directory as the service user. On first start the service drains two
+legacy locations into it: the pre-1.2.5 hardcoded
+`/var/lib/ethos/backup-manager/ssh-keys` and the even older `<STATE_DIR>/keys`.
+A legacy directory that cannot be read (e.g. root-owned) is logged and its keys
+must be re-pasted through the UI — `has_key` then shows false and the target
+prompts for a key. Key create/rotate/delete actions are recorded in
+`replication.json` under `key_audit` with user and timestamp.
+
+**Backup-scope note:** because the keys now live under the package data dir, a
+full backup of the EthOS data directory includes the key material (0600). Protect
+such backups accordingly — this is the documented trade-off of the
+self-containment boundary (#447 reverses the 1.2.4 “outside backup scope” choice).
 
 ### Per-plan encryption
 The UI now offers an *Encryption key* field per backup schedule. The key is stored

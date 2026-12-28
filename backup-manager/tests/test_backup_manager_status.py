@@ -123,8 +123,10 @@ class BackupManagerReplicationStatusStaticTests(unittest.TestCase):
         self.assertIn("verify.status", self.readme)
 
     def test_manifest_bumped_with_changelog(self):
-        self.assertEqual(self.manifest["version"], "1.2.4")
-        # the #425 changelog entry leads; older entries stay in the history
+        self.assertEqual(self.manifest["version"], "1.2.5")
+        # the #447 changelog entry leads; older entries stay in the history
+        self.assertIn('1.2.5: SSH keys stored under the package data dir',
+                      self.manifest["changelog"])
         self.assertIn('1.2.4: SSH keys isolated outside backup scope with migration to /var/lib/ethos/backup-manager/ssh-keys',
                       self.manifest["changelog"])
         # the #299 changelog entry follows
