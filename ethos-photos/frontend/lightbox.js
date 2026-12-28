@@ -244,7 +244,7 @@ export function createLightboxModule(H) {
                 if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
                     if (dx < 0) _lbNext(); else _lbPrev();
                 } else if (dy > 96 && dy > Math.abs(dx) * 1.5) {
-                    _lbTrashCurrent();   // swipe-down delete — no confirmation
+                    // swipe-down delete disabled for safety — requires confirmation via button/key
                 }
             }
             st.dragMode = null; st.downPt = null; st.lastPt = null;
@@ -567,11 +567,16 @@ export function createLightboxModule(H) {
         window.__fmShareCtx = { path: it.path, name: it.name };
         window.openApp('shared-links');
     }
-    // Lightbox 🗑 button — moves the current item straight to trash, no confirmation.
-    function _lbDeleteCurrent() {
+    // Lightbox 🗑 button — moves the current item to trash with confirmation.
+    async function _lbDeleteCurrent() {
         const it = _lbItems()[_lightboxIndex];
         if (!it) return;
-        _lbTrashCurrent();
+        const ok = await H._ctx.modal.confirm(
+            'Move to trash',
+            `Move "${it.name}" to trash?\nYou can restore it later from File Manager → Trash.`
+        );
+        if (!ok) return;
+        await _lbTrashCurrent();
     }
     // Toggle privacy of the current item. If it leaves the current view's scope
     // (made private while browsing normally, or made public inside Private),
