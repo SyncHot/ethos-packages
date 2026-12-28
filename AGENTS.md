@@ -402,6 +402,9 @@ Update runbook:
 - After editing: bump version, rebuild/sign/verify, commit `manifest.json`, `icon.svg`, `index.json`
   and `index.json.sig` together.
 - Keep the README catalog table in sync (package, version, UI, description).
+- **Every change follows the mandatory ticket workflow & QA process** — see the
+  **Ticket workflow & QA (mandatory)** section below: Forgejo issue first, claim `in-progress`,
+  QA gate before push, close on push + linked `[QA]` follow-up.
 
 ## Ticket workflow & QA (mandatory)
 

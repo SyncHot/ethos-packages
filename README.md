@@ -191,6 +191,15 @@ downgraded. Generated archives are immutable history — CI verifies
 reproducibility (`compat_gen.py --check`). Full workflow and guarantees:
 **[docs/compat-repository.md](docs/compat-repository.md)**.
 
+## Maintainer workflow
+
+Every non-trivial change in this repository follows a ticket-first flow: a Forgejo issue first
+(`git.myserver.pl`, user `marcin`), claimed with `in-progress`, a QA gate (repo tests, plus the
+QA VM level-1 gate and UI-first verification for runtime changes), then a commit referencing the
+issue, a push to both remotes and a close with a linked `[QA]` follow-up ticket. Full rules:
+**[`AGENTS.md`](AGENTS.md)** — section *Ticket workflow & QA (mandatory)*; worker/orchestrator
+procedures live in the `work-issue` and `ticket-loop` skills.
+
 ## License
 
 MIT
