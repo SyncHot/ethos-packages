@@ -13,6 +13,10 @@ implementations — **`backup-manager/frontend/app.js`** (newest) and
 Do not invent a second visual language: same rail width, same tokens, same panels, same table and
 button sizes. Only the content and the product emoji change.
 
+Human-readable standard — typography scale, token vocabulary, layout metrics, exception registry
+and the known-deviation audit: **`docs/design-standards.md`**. This skill stays the agent-facing
+contract; the doc is the reviewable summary.
+
 ## Contract
 
 | Part | Rule |

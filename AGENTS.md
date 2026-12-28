@@ -302,6 +302,9 @@ language. Reference implementations: **`backup-manager/frontend/app.js`** (newes
 **`ethos-antivirus/frontend/app.js`** (canonical); `domains` and `vmm` follow it too. The full
 contract, a copyable skeleton and the class inventory live in
 **`.github/skills/package-ui/SKILL.md`** — load it before building or restyling a package window.
+The human-readable standard (typography scale, token vocabulary, layout metrics, exception registry,
+known-deviation audit) is **`docs/design-standards.md`**; deviations found in review are recorded
+there with a ticket.
 
 - **Root**: `display:flex; height:100%; overflow:hidden;` with the package palette scoped to the
   root element (light defaults + `:root.dark` overrides, see the `package-theme` skill). No teal or
