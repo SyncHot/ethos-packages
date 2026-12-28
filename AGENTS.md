@@ -494,6 +494,15 @@ section is the repo-level summary — a worker that has only read this file must
 - **Autonomous batches** implement tickets directly, one at a time (skill `work-issue` Mode F/G);
   there is no orchestrator — `ticket-loop` was removed at the owner's request (2026-12-28), never
   recreate or run it. QA VM runs happen only on qwen4 (`192.168.50.119`) — never on the NAS.
+- **Parity tickets (gap-analysis 2026-12-28 — epic #472 + children):** mandatory QA VM gate —
+  install/update/uninstall exercised through Package Center on the QA VM, full UI click-through
+  (Playwright; zero JS errors, zero error notifications, no `error` log entries during the flow),
+  UI consistent with `package-ui`/`docs/design-standards.md` in both themes, simple to use. Logs
+  are part of QA: container stdout/stderr (`docker compose logs`) + EthOS Logs app during and after
+  the click-through; fix every error and iterate until the package is polished in every detail —
+  close only with clean logs. Two-machine package features get a second VM via the VMM API on qwen4
+  (`http://127.0.0.1:8095`, separate ports). Full rule: global AGENTS.md → "Parity / gap-analysis
+  tickets (2026-12-28)".
 
 ## Tests — two styles, one normalized run (#215)
 
