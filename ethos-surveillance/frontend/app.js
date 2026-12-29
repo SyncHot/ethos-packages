@@ -918,6 +918,7 @@ function cameraEditorHtml(cam) {
     } : cam;
     const record = data.record || {};
     const schedule = record.schedule || { days: [0, 1, 2, 3, 4, 5, 6], from: '00:00', to: '23:59' };
+    const aiClasses = (data.motion && Array.isArray(data.motion.ai_classes)) ? data.motion.ai_classes : [];
     return `<div class="sv-panel" data-testid="sv-camera-editor">
         <h2>${isNew ? 'Add camera' : `Edit ${esc(data.name)}`}</h2>
         <p class="sv-muted">The main stream is recorded; the sub stream drives the live wall and motion detection. Leave the sub stream empty to reuse the main one.</p>
@@ -955,6 +956,16 @@ function cameraEditorHtml(cam) {
             </div>
             <div><span class="sv-label">From</span><input class="sv-input" id="sv-edit-from" value="${escAttr(schedule.from)}" style="width:80px;"></div>
             <div><span class="sv-label">To</span><input class="sv-input" id="sv-edit-to" value="${escAttr(schedule.to)}" style="width:80px;"></div>
+        </div>
+        <div class="sv-row" style="margin-top:10px;">
+            <div><span class="sv-label">AI detection</span>
+                <label class="sv-tag ${aiClasses.includes('person') ? 'ok' : ''}" style="cursor:pointer;">
+                    <input type="checkbox" id="sv-edit-ai-person" ${aiClasses.includes('person') ? 'checked' : ''} style="margin-right:5px;">Person
+                </label>
+                <label class="sv-tag ${aiClasses.includes('vehicle') ? 'ok' : ''}" style="cursor:pointer;">
+                    <input type="checkbox" id="sv-edit-ai-vehicle" ${aiClasses.includes('vehicle') ? 'checked' : ''} style="margin-right:5px;">Vehicle
+                </label>
+            </div>
         </div>
         <div class="sv-row" style="margin-top:14px;">
             <button class="sv-btn" id="sv-edit-test" data-testid="sv-edit-test">Test connection</button>
@@ -995,6 +1006,11 @@ function wireCameraEditor(view) {
         const days = [...view.querySelectorAll('[data-day]')].filter((i) => i.checked)
             .map((i) => Number(i.dataset.day));
         const retention = view.querySelector('#sv-edit-retention').value;
+        const aiPerson = view.querySelector('#sv-edit-ai-person')?.checked ?? false;
+        const aiVehicle = view.querySelector('#sv-edit-ai-vehicle')?.checked ?? false;
+        const aiClasses = [];
+        if (aiPerson) aiClasses.push('person');
+        if (aiVehicle) aiClasses.push('vehicle');
         const payload = {
             name: view.querySelector('#sv-edit-name').value.trim(),
             url: view.querySelector('#sv-edit-main').value.trim(),
@@ -1010,6 +1026,9 @@ function wireCameraEditor(view) {
                     from: view.querySelector('#sv-edit-from').value,
                     to: view.querySelector('#sv-edit-to').value,
                 },
+            },
+            motion: {
+                ai_classes: aiClasses
             },
         };
         const password = view.querySelector('#sv-edit-pass').value;
