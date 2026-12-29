@@ -773,7 +773,8 @@ def _execute_run(run_id: str, target: dict, source: str, generation: str) -> Non
         verify = {"status": "running"}
         try:
             verify = verify_replication(target, source, generation)
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired as exc:
+            logger.error("verification timed out after %ss", VERIFY_TIMEOUT_SEC, exc_info=True)
             verify = {"status": "skipped", "checked": 0, "mismatched": 0,
                       "missing_on_target": 0, "extra_on_target": 0,
                       "detail": f"verification timed out after {VERIFY_TIMEOUT_SEC}s"}

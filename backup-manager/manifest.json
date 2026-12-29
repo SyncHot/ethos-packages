@@ -35,7 +35,7 @@
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/backup-manager/server/main.py",
-      "sha256": "14a1ee4cb5f3c31f00d70c45e7476c7ed44b2d9618419c72df7aa17888b774eb",
+      "sha256": "e47e3a1f9b321bcfab9c1a972f400ac74ebd30a0fac410fa91cd468fde0961b1",
       "path": "server/main.py",
       "mode": 420
     },
