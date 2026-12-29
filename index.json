@@ -7,6 +7,33 @@
   "generated_at": "2026-12-30T01:06:33+00:00",
   "packages": [
     {
+      "id": "adguard-home",
+      "name": "AdGuard Home",
+      "version": "1.0.0",
+      "description": "Network-wide DNS server with ad-blocking, local hostname rewrites and DNS stats. Official AdGuard Home image, DNS on host port 5353 (avoids systemd-resolved :53 collision), web UI on port 8112 with initial setup wizard on 8113.",
+      "icon": "🛡️",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/adguard-home/icon.svg",
+      "category": "network",
+      "author": "SyncHot",
+      "homepage": "https://adguard.com/adguard-home.html",
+      "license": "GPL-3.0",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: initial release — official AdGuard Home v1.0.3, DNS on 5353, UI on 8112, wizard on 8113, resource caps and rotated logs.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/adguard-home/manifest.json",
+      "manifest_sha256": "8704a3002256dd90b0ee9d05b848b98dfdc247ab25aaf7e0c39b151daf242902",
+      "size_bytes": 1510
+    },
+    {
       "id": "aurral",
       "name": "Aurral",
       "version": "1.2.0",
