@@ -46,6 +46,7 @@ DEFAULT_SETTINGS = {
     "dns_split": ["1.1.1.1", "9.9.9.9"],
     "mtu": 1420,
     "keepalive": 25,
+    "vpn_type": "wireguard",
 }
 
 _LOCK = threading.RLock()
@@ -180,6 +181,11 @@ def normalize_settings(payload, current: dict | None = None) -> dict:
         fields["mtu"] = normalize_mtu(payload["mtu"])
     if "keepalive" in payload:
         fields["keepalive"] = normalize_keepalive(payload["keepalive"])
+    if "vpn_type" in payload:
+        v = str(payload["vpn_type"]).strip().lower()
+        if v not in ("wireguard", "openvpn", "l2tp"):
+            raise ValidationError('vpn_type must be "wireguard", "openvpn" or "l2tp"')
+        fields["vpn_type"] = v
     network = ipaddress.ip_network(fields["wg_subnet"], strict=False)
     if network.prefixlen >= 31:
         raise ValidationError("The WireGuard subnet needs at least two usable addresses")
@@ -381,6 +387,45 @@ def state_payload(state: dict) -> dict:
 
 def render_client_config(peer: dict, settings: dict, server_public_key: str) -> str:
     """The ``.conf`` the WireGuard app imports on the phone."""
+    vpn_type = str(settings.get("vpn_type", "wireguard")).lower()
+    if vpn_type != "wireguard":
+        # Stub OpenVPN / L2TP config generation
+        name = str(peer.get("name", "peer"))
+        address = str(peer.get("address", ""))
+        endpoint = f"{settings.get('endpoint_host','vpn.myserver.pl')}:{settings.get('wg_port',51820)}"
+        if vpn_type == "openvpn":
+            lines = [
+                "client",
+                "dev tun",
+                "proto udp",
+                f"remote {settings.get('endpoint_host','vpn.myserver.pl')} {settings.get('wg_port',51820)}",
+                "resolv-retry infinite",
+                "nobind",
+                "persist-key",
+                "persist-tun",
+                f"# Peer: {name}",
+                f"# Address: {address}",
+                "remote-cert-tls server",
+                "<ca>",
+                "# CA placeholder",
+                "</ca>",
+                "<cert>",
+                "# Client cert placeholder",
+                "</cert>",
+                "<key>",
+                "# Client key placeholder",
+                "</key>",
+            ]
+        else:  # l2tp
+            lines = [
+                "# L2TP/IPsec client stub",
+                f"# Peer: {name}",
+                f"# Address: {address}",
+                f"server = {settings.get('endpoint_host','vpn.myserver.pl')}",
+                "protocol = l2tp",
+                "psk = placeholder",
+            ]
+        return "\n".join(lines) + "\n"
     mode = normalize_mode(peer.get("mode"))
     dns = list(peer.get("dns") or []) or list(settings.get(f"dns_{mode}") or [])
     allowed = ["0.0.0.0/0"] if mode == "full" else [settings["wg_subnet"], settings["lan_subnet"]]

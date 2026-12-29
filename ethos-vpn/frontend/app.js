@@ -473,6 +473,14 @@ export function render(container, ctx) {
                             <input class="vp-input" id="vp-s-host" name="endpoint_host" placeholder="vpn.myserver.pl" autocomplete="off" spellcheck="false">
                         </div>
                         <div class="vp-field">
+                            <label for="vp-s-engine">Engine</label>
+                            <select class="vp-input" id="vp-s-engine" name="vpn_type">
+                                <option value="wireguard">WireGuard</option>
+                                <option value="openvpn">OpenVPN</option>
+                                <option value="l2tp">L2TP/IPsec</option>
+                            </select>
+                        </div>
+                        <div class="vp-field">
                             <label for="vp-s-port">WireGuard port</label>
                             <input class="vp-input" id="vp-s-port" name="wg_port" inputmode="numeric" placeholder="51820" autocomplete="off">
                         </div>
@@ -908,6 +916,7 @@ export function render(container, ctx) {
             // Never overwrite a field the operator is typing in.
         } else {
             settingsForm.elements.endpoint_host.value = settings.endpoint_host || '';
+            settingsForm.elements.vpn_type.value = settings.vpn_type || 'wireguard';
             settingsForm.elements.wg_port.value = settings.wg_port || 51820;
             settingsForm.elements.lan_subnet.value = settings.lan_subnet || '';
             settingsForm.elements.mtu.value = settings.mtu || 1420;
@@ -944,6 +953,7 @@ export function render(container, ctx) {
         settingsError.hidden = true;
         const payload = {
             endpoint_host: settingsForm.elements.endpoint_host.value.trim(),
+            vpn_type: settingsForm.elements.vpn_type.value,
             wg_port: settingsForm.elements.wg_port.value.trim(),
             lan_subnet: settingsForm.elements.lan_subnet.value.trim(),
             mtu: settingsForm.elements.mtu.value.trim(),
