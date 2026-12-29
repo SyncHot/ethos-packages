@@ -161,6 +161,12 @@ const STYLE = `
 .tw-tag.is-warn { border-color: var(--tw-amber-border); background: var(--tw-amber-soft); color: var(--tw-amber); }
 .tw-tag.is-info { border-color: var(--tw-accent-border); background: var(--tw-accent-soft); color: var(--tw-accent); }
 
+/* Sparkline */
+.tw-sparkline { margin-top: 12px; }
+.tw-sparkline svg { width: 100%; height: 36px; display: block; }
+.tw-sparkline polyline { stroke: var(--tw-accent); stroke-width: 1.5; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.tw-sparkline-label { font-size: 10px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--tw-muted); margin-bottom: 4px; display: block; }
+
 @container tw-window (max-width: 780px) {${COMPACT_RULES}}
 @media (max-height: 500px) {${COMPACT_RULES}}
 `;
@@ -367,11 +373,24 @@ export function render(container, ctx) {
   kv.className = 'tw-kv';
   const kHeartbeat = makeKvRow('Last heartbeat', 'twin-heartbeat');
   const kEndpoint = makeKvRow('Peer endpoint', 'twin-peer-endpoint');
+  const sparkWrap = document.createElement('div');
+  sparkWrap.className = 'tw-sparkline';
+  sparkWrap.dataset.testid = 'twin-heartbeat-sparkline';
+  const sparkLabel = document.createElement('span');
+  sparkLabel.className = 'tw-sparkline-label';
+  sparkLabel.textContent = 'Heartbeat history';
+  const sparkSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  sparkSvg.setAttribute('viewBox', '0 0 100 20');
+  sparkSvg.setAttribute('preserveAspectRatio', 'none');
+  const sparkPoly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  sparkPoly.setAttribute('points', '');
+  sparkSvg.appendChild(sparkPoly);
+  sparkWrap.append(sparkLabel, sparkSvg);
   const reason = document.createElement('div');
   reason.className = 'tw-callout';
   reason.dataset.testid = 'twin-degradation-reason';
   reason.hidden = true;
-  details.append(detailsTitle, detailsMuted, kv, reason);
+  details.append(detailsTitle, detailsMuted, kv, sparkWrap, reason);
 
   // Peer settings panel.
   const settings = document.createElement('div');
@@ -489,6 +508,21 @@ export function render(container, ctx) {
       kHeartbeat.value = data.last_heartbeat
         ? new Date(data.last_heartbeat * 1000).toLocaleString()
         : '-';
+      // Update heartbeat sparkline
+      const hist = Array.isArray(data.heartbeat_history) ? data.heartbeat_history : [];
+      if (hist.length > 1 && sparkPoly) {
+        const min = Math.min(...hist);
+        const max = Math.max(...hist);
+        const range = max - min || 1;
+        const points = hist.map((ts, i) => {
+          const x = (i / (hist.length - 1)) * 100;
+          const y = 20 - ((ts - min) / range) * 20;
+          return `${x},${y}`;
+        }).join(' ');
+        sparkPoly.setAttribute('points', points);
+      } else if (sparkPoly) {
+        sparkPoly.setAttribute('points', '');
+      }
       if (status === 'degraded') {
         const age = Math.round(Date.now() / 1000 - (data.last_successful_heartbeat || 0));
         reason.textContent = `Peer unreachable for ${age}s (>90s threshold).`;
@@ -511,6 +545,7 @@ export function render(container, ctx) {
       setTag(statusTag, 'error', 'is-bad');
       setTag(reachTag, '—', '');
       kHeartbeat.value = '-';
+      if (sparkPoly) sparkPoly.setAttribute('points', '');
       reason.hidden = true;
       setFootPill('offline', 'offline');
       setStatusLine('Could not reach the Failover service.', 'error');
