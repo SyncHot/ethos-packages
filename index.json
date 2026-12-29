@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-28T13:55:36+00:00",
+  "generated_at": "2026-12-28T01:01:24+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -26,7 +26,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/aurral/screenshots/aurral.png"
       ],
@@ -38,7 +37,7 @@
     {
       "id": "backup-manager",
       "name": "EthOS Backup Manager",
-      "version": "1.2.6",
+      "version": "1.2.4",
       "description": "Versioned backups for folders and Docker Compose projects. Dated hardlink snapshots, GFS retention, quick/deep verify, a restore wizard, SSH snapshot replication with sha256 verification and optional rclone offsite — in a native EthOS window.",
       "icon": "🔄",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/backup-manager/icon.svg",
@@ -51,17 +50,15 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [
-        "rclone",
-        "openssh-client"
+        "rclone"
       ],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/backup-manager/screenshots/backup-manager.png"
       ],
-      "changelog": "1.2.6: declare openssh-client in system_requires — SSH snapshot replication invokes ssh, so EthOS now installs it automatically with the package (refcount-removed with the last package that needs it); a missing binary names the tool in the run error instead of a raw FileNotFoundError (#446). 1.2.5: SSH keys stored under the package data dir (<ETHOS_PACKAGE_DATA_DIR>/ssh-keys, dir 0700 / files 0600) with a one-time startup migration from the legacy /var/lib path and <STATE_DIR>/keys — fixes fresh-install key save and restores the self-containment boundary (#447). 1.2.4: SSH keys isolated outside backup scope with migration to /var/lib/ethos/backup-manager/ssh-keys, audit log for key create/rotate/delete, UI preparation for per-plan AES-256 encryption key with tag \"encrypted\" (#425). 1.2.3: the Overview \"How it works\" panel no longer offers a \"Create your first backup\" CTA once destinations or schedules exist — the Destinations toolbar \"+ New backup\" is the primary action (#299). 1.2.2: rclone is declared as an optional system_requires dependency, so Package Center installs it automatically with the package on hosts with the system-deps helper; the Offsite remotes panel explains this instead of pointing at setup_scripts/install.sh. 1.2.1: snapshot plan enable/disable toggle (#240) — the audit gap behind this ticket was stale: per-plan snapshot schedules (path + cron + keep_last/daily/weekly/monthly retention) already ship in the core backup store and scheduler, and the Schedules view creates them; what was missing was the scope's enable/disable toggle. Every schedule row now carries a Disable/Enable button that flips only the enabled flag through the core API — a disabled plan stops firing on its cron but keeps its path, cron and retention (and can still be snapshotted with Run) — and editing a plan no longer silently re-enables it (readForm preserves the stored state). Regression guard: backup-manager/tests/test_schedule_toggle.py. 1.2.0: snapshot browser & single-file restore (#242) — the DSM File Station snapshot browser step: *Browse…* on any generation in the Restore view walks its file tree read-only (folders first, size + modified time, paginated for large directories) and *Restore* copies a single file back to its current path after a confirmation showing the exact target. The restore is an atomic copy (never a hardlink; mode and mtimes preserved), so editing the restored file can never touch the snapshot and no other generation is ever modified; folder backups only, docker/package payloads keep the full restore wizard. New loopback endpoints GET /api/snapshots/files and POST /api/snapshots/restore-file behind the authenticated package proxy — no core changes. 1.1.0: SSH snapshot replication (#241) — replicate any dated generation to a remote NAS over rsync/SSH (key-only auth, no passwords): configure SSH targets (host, port, user, remote path, private key stored 0600 in the package data dir), *Replicate…* a generation from the Restore view or the Replication panel; the target receives a directory named after the generation. Every run retries connection failures up to 3 times with backoff and records attempts + a sanitized error without ever touching the source; after a successful transfer sha256 manifests are compared local-vs-remote and the ok/mismatch result is stored in the replication status. New loopback service (port 8109, runtime venv, no third-party deps) reached through the authenticated package proxy — no core changes. 1.0.8: replication status & alerts (#243) — new Replication view: per-schedule freshness (age of the last generation), verify result, offsite replication result and target free space; alert thresholds (max age / min free) with a deduplicated alert history recorded in the panel and pushed to the Notification Center via ctx.notifications.emit; Copy status JSON export for monitors. Built entirely on the existing core endpoints GET /api/backup/overview, /schedules and /history — no core changes. 1.0.7: pre-update restore points (#244) — every package update now snapshots the old version's config/compose before the directory swap (hardlink copy of the app dir + installed record, capped at 5 per package, oldest pruned); the Overview gains a *Pre-update points* panel listing them with a Rollback action that stops the service, restores the selected point and starts it again (package data untouched). Backed by the core `GET /api/packages/preupdate-points` and `POST /api/packages/{id}/preupdate-points/{point}/rollback` endpoints. 1.0.6: sortable table headers (#195) — the Destinations, Schedules, Generations and Run-history tables get .bm-sort sortable headers per the package-ui standard (ethos-cleaner .dc-sort reference) with aria-sort on the <th> and a typed focus ring; pure module-scope comparators (sortTargets/sortSchedules/sortGenerations/sortHistory) sort client-side over the loaded rows — a sort click never round-trips to the API — same key toggles direction, new key starts ascending. The compact Overview recent-activity preview (≤5 rows) and the Settings remotes list stay unsorted by design (fixed small lists). 1.0.5: window-width responsiveness (#170) — the compact shell layout now keys on the window width via a container query (@container bm-window, declared on the mount element) instead of the browser viewport, so narrowing the package window on a wide desktop switches the 218 px rail to the horizontal strip; the short-viewport (landscape phone) @media rule is kept and both share one ruleset. 1.0.4: mobile/PWA polish (#171) — safe-area insets on the shell root (notch/home indicator), ≥32 px touch targets on buttons (44 px on touch devices), compact layout now also keys on height so landscape phones (e.g. 812×375) keep the horizontal nav strip, which is scrollable with a visible scrollbar. 1.0.3: requires EthOS 2.0. 1.0.2: legacy generations show their real size and file count after indexing; unknown sizes render as — instead of 0 B. 1.0.1: the window now uses the shared AntiVirus/Domains shell — 218 px rail, text-only nav, panels, summary tiles, tables, tag pills and the same light/dark tokens. 1.0.0: first release — dated rsync hardlink snapshots, 7/4/6 GFS retention, completion manifest, quick and deep verify, cancel and queued runs, restore in place or to another folder, Docker Compose project discovery with volume/image snapshots, and rclone mirror with 30-day remote history.",
+      "changelog": "1.2.4: SSH keys isolated outside backup scope with migration to /var/lib/ethos/backup-manager/ssh-keys, audit log for key create/rotate/delete, UI preparation for per-plan AES-256 encryption key with tag \"encrypted\" (#425). 1.2.3: the Overview \"How it works\" panel no longer offers a \"Create your first backup\" CTA once destinations or schedules exist — the Destinations toolbar \"+ New backup\" is the primary action (#299). 1.2.2: rclone is declared as an optional system_requires dependency, so Package Center installs it automatically with the package on hosts with the system-deps helper; the Offsite remotes panel explains this instead of pointing at setup_scripts/install.sh. 1.2.1: snapshot plan enable/disable toggle (#240) — the audit gap behind this ticket was stale: per-plan snapshot schedules (path + cron + keep_last/daily/weekly/monthly retention) already ship in the core backup store and scheduler, and the Schedules view creates them; what was missing was the scope's enable/disable toggle. Every schedule row now carries a Disable/Enable button that flips only the enabled flag through the core API — a disabled plan stops firing on its cron but keeps its path, cron and retention (and can still be snapshotted with Run) — and editing a plan no longer silently re-enables it (readForm preserves the stored state). Regression guard: backup-manager/tests/test_schedule_toggle.py. 1.2.0: snapshot browser & single-file restore (#242) — the DSM File Station snapshot browser step: *Browse…* on any generation in the Restore view walks its file tree read-only (folders first, size + modified time, paginated for large directories) and *Restore* copies a single file back to its current path after a confirmation showing the exact target. The restore is an atomic copy (never a hardlink; mode and mtimes preserved), so editing the restored file can never touch the snapshot and no other generation is ever modified; folder backups only, docker/package payloads keep the full restore wizard. New loopback endpoints GET /api/snapshots/files and POST /api/snapshots/restore-file behind the authenticated package proxy — no core changes. 1.1.0: SSH snapshot replication (#241) — replicate any dated generation to a remote NAS over rsync/SSH (key-only auth, no passwords): configure SSH targets (host, port, user, remote path, private key stored 0600 in the package data dir), *Replicate…* a generation from the Restore view or the Replication panel; the target receives a directory named after the generation. Every run retries connection failures up to 3 times with backoff and records attempts + a sanitized error without ever touching the source; after a successful transfer sha256 manifests are compared local-vs-remote and the ok/mismatch result is stored in the replication status. New loopback service (port 8109, runtime venv, no third-party deps) reached through the authenticated package proxy — no core changes. 1.0.8: replication status & alerts (#243) — new Replication view: per-schedule freshness (age of the last generation), verify result, offsite replication result and target free space; alert thresholds (max age / min free) with a deduplicated alert history recorded in the panel and pushed to the Notification Center via ctx.notifications.emit; Copy status JSON export for monitors. Built entirely on the existing core endpoints GET /api/backup/overview, /schedules and /history — no core changes. 1.0.7: pre-update restore points (#244) — every package update now snapshots the old version's config/compose before the directory swap (hardlink copy of the app dir + installed record, capped at 5 per package, oldest pruned); the Overview gains a *Pre-update points* panel listing them with a Rollback action that stops the service, restores the selected point and starts it again (package data untouched). Backed by the core `GET /api/packages/preupdate-points` and `POST /api/packages/{id}/preupdate-points/{point}/rollback` endpoints. 1.0.6: sortable table headers (#195) — the Destinations, Schedules, Generations and Run-history tables get .bm-sort sortable headers per the package-ui standard (ethos-cleaner .dc-sort reference) with aria-sort on the <th> and a typed focus ring; pure module-scope comparators (sortTargets/sortSchedules/sortGenerations/sortHistory) sort client-side over the loaded rows — a sort click never round-trips to the API — same key toggles direction, new key starts ascending. The compact Overview recent-activity preview (≤5 rows) and the Settings remotes list stay unsorted by design (fixed small lists). 1.0.5: window-width responsiveness (#170) — the compact shell layout now keys on the window width via a container query (@container bm-window, declared on the mount element) instead of the browser viewport, so narrowing the package window on a wide desktop switches the 218 px rail to the horizontal strip; the short-viewport (landscape phone) @media rule is kept and both share one ruleset. 1.0.4: mobile/PWA polish (#171) — safe-area insets on the shell root (notch/home indicator), ≥32 px touch targets on buttons (44 px on touch devices), compact layout now also keys on height so landscape phones (e.g. 812×375) keep the horizontal nav strip, which is scrollable with a visible scrollbar. 1.0.3: requires EthOS 2.0. 1.0.2: legacy generations show their real size and file count after indexing; unknown sizes render as — instead of 0 B. 1.0.1: the window now uses the shared AntiVirus/Domains shell — 218 px rail, text-only nav, panels, summary tiles, tables, tag pills and the same light/dark tokens. 1.0.0: first release — dated rsync hardlink snapshots, 7/4/6 GFS retention, completion manifest, quick and deep verify, cancel and queued runs, restore in place or to another folder, Docker Compose project discovery with volume/image snapshots, and rclone mirror with 30-day remote history.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/backup-manager/manifest.json",
-      "manifest_sha256": "a6ad6d53a5a6e9d828f9520cb8e8a6118ad2a9d69672d7384a330ec720d34e10",
-      "size_bytes": 174261
+      "manifest_sha256": "901550a0f4d2ae3dcc256bffeabba53aa14ee29e4715f5ac4367e55d08cdbd2a",
+      "size_bytes": 171971
     },
     {
       "id": "domains",
@@ -83,7 +80,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/domains/screenshots/domains.png"
       ],
@@ -110,7 +106,6 @@
       "system_requires": [
         "archive-tools"
       ],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/download-manager/screenshots/download-manager.png"
       ],
@@ -139,7 +134,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-antivirus/screenshots/ethos-antivirus.png"
       ],
@@ -164,7 +158,6 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.0.0: first release — vault directory index of backup generations (complete/incomplete/corrupt verdicts), quick verify against manifest totals, rsync restore (merge/exact) into /mnt|/media with scope + symlink protection, bounded sanitized operation history, native light/dark UI (ethos-packages#249).",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-backup-vault/manifest.json",
@@ -187,7 +180,6 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-books/screenshots/ethos-books.png"
       ],
@@ -195,34 +187,6 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-books/manifest.json",
       "manifest_sha256": "cea67581ecc05875947b06f16f37f0b79fdeabd7697adaebe4eb98aaad2456a6",
       "size_bytes": 2022220
-    },
-    {
-      "id": "ethos-chrome-downloader",
-      "name": "EthOS NAS Downloader",
-      "version": "1.2.0",
-      "description": "Browser extension that sends links, magnets and downloads from your browser to the EthOS NAS Download Manager. This package is download-only: it carries the signed extension zip for Chrome — unpack it and load it via chrome://extensions (Developer mode). Nothing is installed on the NAS.",
-      "icon": "📥",
-      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-chrome-downloader/icon.svg",
-      "category": "tools",
-      "author": "SyncHot",
-      "homepage": "https://github.com/SyncHot/ethos-nas-chrome-extensions",
-      "license": "MIT",
-      "channel": "stable",
-      "requires": [],
-      "runtime": "files",
-      "capabilities": [],
-      "system_requires": [],
-      "browser": {
-        "target": "chrome",
-        "artifact": "ethos-nas-downloader-1.2.0.zip",
-        "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-chrome-downloader/ethos-nas-downloader-1.2.0.zip",
-        "sha256": "56dddc1c4540bf54db65c14eca907895a6961b4f7de8619d16c02f8562096f6e"
-      },
-      "screenshots": [],
-      "changelog": "1.2.0: first catalog release — carries the EthOS NAS Downloader v1.2.0 extension zip (torrent probe for extensionless tracker links, per-site toggle). Download-only package: Package Center shows a browser-download card instead of an install action.",
-      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-chrome-downloader/manifest.json",
-      "manifest_sha256": "79eb28cad0c78b695376269014217f47a4ccf2d09aae9b40e3b5e9af19ab5e56",
-      "size_bytes": 41956
     },
     {
       "id": "ethos-cleaner",
@@ -240,7 +204,6 @@
       "runtime": "files",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-cleaner/screenshots/ethos-cleaner.png"
       ],
@@ -269,7 +232,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.1.0: LAN fix — required 'server address' setting feeds Gerbera virtualURL/externalURL via a first-boot config hook, so DLNA clients + web UI pass Host validation; healthcheck probes the container IP. 1.0.0: first release — Gerbera 3.3.0 pinned, DLNA/UPnP server on port 49494; read-only /home, /mnt, /media auto-scanned; config survives updates. README covers the no-host-network SSDP limit + add-by-address.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-dlna/manifest.json",
@@ -292,7 +254,6 @@
       "runtime": "files",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-docker/screenshots/ethos-docker.png"
       ],
@@ -317,7 +278,6 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.0.4: hardening współbieżności i zadławień pobrań (#208) — pula MAX_CONCURRENT_DOWNLOADS=3 workerów (nadwyżka żądań kolejkowana ze statusem queued zamiast nieograniczonej liczby wątków), socket_timeout yt-dlp (30 s) kinający martwym połączeniem, watchdog braku postępu (pobranie bez ticka progresu 5 min → error) oraz /cancel działające bez ticka progressu. 1.0.3: hardening startu silnika — czytelny komunikat zamiast tracebacku przy zajętym porcie (podpowiedź ETHOS_PACKAGE_PORT) oraz wyciszenie access-logu dla żądań sukcesu 2xx/3xx; błędy 4xx/5xx nadal trafiają do logu (#207). 1.0.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w /resolve i /download (#139). 1.0.1: yt-dlp 2026.10.26 -> 2026.12.12 — keeps the download engine on the same extractor as Music Engine (#135). 1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/manifest.json",
@@ -340,7 +300,6 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-editor/screenshots/ethos-editor.png"
       ],
@@ -369,7 +328,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.0.4: Forgejo is now resource-capped (1 GB memory, CPU and PID limits plus rotated json-file logs) so a busy Git server cannot starve the NAS. 1.0.3: the Git window no longer shows an empty pane — Forgejo answers with X-Frame-Options: SAMEORIGIN and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card with a working button instead of a blank iframe. 1.0.2: fix a crash loop right after install — the forgejo/forgejo image already runs OpenSSH on container port 22, and START_SSH_SERVER=true started a second SSH server that failed with “bind: address already in use”, exited, and kept restarting; the Domains proxy then answered 502. 1.0.1: the web UI moved to host port 3005 — port 3000 is taken by many other compose projects, which made the first install fail with “port is already allocated”. 1.0.0: first release — Forgejo 17.0.2 pinned, SQLite in a package volume, web UI on port 3000 and SSH on 2222 (so it never collides with the NAS sshd). The first visit runs the installer with the database pre-filled; create the administrator account there. Self-registration is disabled.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-git/manifest.json",
@@ -392,7 +350,6 @@
       "runtime": "files",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-git-diff/screenshots/ethos-git-diff.png"
       ],
@@ -417,7 +374,6 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-kanban/screenshots/ethos-kanban.png"
       ],
@@ -442,7 +398,6 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.0.5: the Server header (EthosMediaEnhance/<ver>) now reports the package version — TOOL_VERSION was stale at 1.0.0 since the first release; a regression test locks it to the manifest version (#126). 1.0.4: service port moved from 8106 to 8108 — 8106 can be taken by an auto-remapped ethos-vpn (8105 -> 8106) and venv packages cannot remap their port yet; 8108 is free in the catalog and on ethOS hosts (#119). 1.0.3: service port moved from 8097 to 8106 — 8097 belongs to mail-server, so both packages can be installed side by side (QA rule S06). 1.0.2: description renamed in the EthOS 2.0 naming. 1.0.1: requires EthOS 2.0. 1.0.0: first release. Face detection for movie thumbnails moves out of the EthOS core into this package (OpenCV ~130 MB stays out of the core venv). File Station calls it locally and falls back to the first valid frame when it is not installed.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-media-enhance/manifest.json",
@@ -469,7 +424,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.0.3: fix blank embedded window after first-visit setup — Uptime Kuma sends X-Frame-Options: SAMEORIGIN on every response once its main server is up, so the EthOS window (framed from the NAS origin) stayed blank after the wizard (#125); the container now sets UPTIME_KUMA_DISABLE_FRAME_SAMEORIGIN=1, Kuma's own official opt-out. 1.0.2: Uptime Kuma is now resource-capped (768 MB memory, CPU and PID limits plus rotated json-file logs), and its healthcheck accepts the first-visit setup redirect (302) so a fresh install reports healthy. 1.0.1: the web UI listens on host port 3091 instead of 3001, which collides with common compose projects and dev servers (the container still serves on 3001). 1.0.0: first release — Uptime Kuma 2.5.12 pinned, SQLite in a package volume that survives updates, web UI on port 3001 (own login, created on the first visit) and a container healthcheck. Monitors HTTP, TCP, DNS and ICMP targets and delivers alerts through its own notification integrations.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-monitor/manifest.json",
@@ -494,7 +448,6 @@
       "runtime": "files",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music/screenshots/ethos-music.png"
       ],
@@ -519,7 +472,6 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.2.3: hardening startu silnika — czytelny komunikat zamiast tracebacku przy zajętym porcie (podpowiedź ETHOS_PACKAGE_PORT) oraz wyciszenie access-logu dla żądań sukcesu 2xx/3xx; błędy 4xx/5xx nadal trafiają do logu (#207). 1.2.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w resolve/download (#138). 1.2.1: yt-dlp 2026.10.26 -> 2026.12.12 — fixes YouTube \"Sign in to confirm you are not a bot\" when clicking searched tracks in /music PWA (#134). 1.2.0: odtwarzanie z YouTube przestaje losowo padać — szersza rotacja klientów yt-dlp i automatyczny retry z losową kolejnością klientów, gdy YouTube zgłosi bot-check (#210). 1.1.0: pliki audio są mniejsze — 128 kbps AAC, format zawsze audio (nigdy wideo), a pobrania powyżej 60 MB są przepakowywane do 96 kbps. 1.0.1: requires EthOS 2.0. 1.0.0: first release. yt-dlp moves out of the EthOS core into this package, so Music keeps working while the core install no longer carries the extractor. Updates ship through Package Center.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music-engine/manifest.json",
@@ -542,7 +494,6 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.0.0: first release. NZB/NNTP engine (pure stdlib — nntplib is gone from Python 3.13+, so NNTP runs directly on sockets) behind a loopback HTTP API: /health, /fetch (article body by message-id with per-request host/port/credentials, dot-stuffing undone, command-injection guarded), /decode-yenc (single-segment yEnc decode with size/CRC32 verification).",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-nzb-engine/manifest.json",
@@ -565,7 +516,6 @@
       "runtime": "files",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos/screenshots/ethos-photos.png"
       ],
@@ -590,7 +540,6 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.3.2: fix — a corrupt state.json is quarantined as state.json.corrupt-<stamp> before the fresh start instead of being silently overwritten, sparing a costly full rescan + re-embedding (ethos-packages#217, Audit #152 F-1). 1.3.1: fix — state.json cache writes are batched (~25 new/changed entries or ~2 s, atomic tmp+replace outside the state lock) instead of rewriting the whole file on every sharpness request, with forced flushes at scan/tag-scan end and on SIGTERM shutdown; GET /status now also reports sharpness_cached, last_sharpness_at, models_loaded and tagger_loaded while keeping the existing fields. 1.3.0: fix — engine port moved 8101 → 8104: webbrowser publishes plain HTTP on 8101 and venv services cannot be remapped, so both collided at install (ethos-qa S06); the core reads the port from the install record. 1.2.0: feature — blur detection: GET /sharpness?path=... returns the Laplacian-variance sharpness of a downscaled grayscale photo with a `blurry` flag (threshold env-tunable via PHOTOS_ML_SHARPNESS_MIN, default 100), cached in package state (state.json v3, backward compatible with 1.0.0/1.1.0 state) so the core can filter unclear photos; missing files and undecodable inputs degrade with the same error contract as /tags. 1.1.0: feature — AI tag suggestions: MobileNetV2 (ImageNet-1k, ONNX over the same OpenCV DNN runtime, no new dependencies) proposes up to five tags per photo via GET /tags?path=... and an incremental batch job POST /tag-scan; tags are cached in package state (state.json v2, backward compatible with 1.0.0 state), re-runs skip unchanged photos and never duplicate tags, vanished files are evicted, /status reports tag-job progress. 1.0.0: first release. Face clustering engine for Photos: YuNet detection + SFace embeddings over ONNX models in a private venv (OpenCV stays out of the core), loopback REST API (scan trigger/status, clusters with a representative photo per person), incremental re-runs with a package-owned embedding cache.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/manifest.json",
@@ -600,7 +549,7 @@
     {
       "id": "ethos-replication",
       "name": "Shared Folder Sync",
-      "version": "1.0.2",
+      "version": "1.0.1",
       "description": "DSM Shared Folder Sync equivalent: one-way replication of a /mnt or /media folder to another NAS over rsync/SSH, on a cron schedule, with run history, dry-run and per-job locking. No versioning (that is backup-manager) and no two-way sync (that is ethos-sync).",
       "icon": "🔁",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-replication/icon.svg",
@@ -612,15 +561,12 @@
       "requires": [],
       "runtime": "venv",
       "capabilities": [],
-      "system_requires": [
-        "openssh-client"
-      ],
-      "browser": null,
+      "system_requires": [],
       "screenshots": [],
-      "changelog": "1.0.2: declare openssh-client in system_requires — replication invokes ssh, so EthOS now installs it automatically with the package (refcount-removed with the last package that needs it); a run that cannot start names the missing tool instead of a raw FileNotFoundError (#448). 1.0.1: New/Edit job dialog moved to the shared EthOS modal (ctx.modal.form) — correct layer above windows, design-system fields, inline validation, focus trap + ESC (#520). 1.0.0: first release — one-way folder mirror (/mnt, /media → remote NAS) via rsync -aHA --delete over SSH key auth (no password support by design), 5-field cron scheduler, Run now with dry-run, per-job run lock, bounded run history with sanitized errors, native light/dark UI (ethos-packages#250).",
+      "changelog": "1.0.1: New/Edit job dialog moved to the shared EthOS modal (ctx.modal.form) — correct layer above windows, design-system fields, inline validation, focus trap + ESC (#520). 1.0.0: first release — one-way folder mirror (/mnt, /media → remote NAS) via rsync -aHA --delete over SSH key auth (no password support by design), 5-field cron scheduler, Run now with dry-run, per-job run lock, bounded run history with sanitized errors, native light/dark UI (ethos-packages#250).",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-replication/manifest.json",
-      "manifest_sha256": "99ef2a1444b832234759909877e8de453956d602d195028438f1c7d3ae47ac82",
-      "size_bytes": 67773
+      "manifest_sha256": "ddf4127f9d0462fafb48e2b2e02ec9db97b9b19d6139fd4194720c70adbdb9f6",
+      "size_bytes": 66900
     },
     {
       "id": "ethos-rss",
@@ -642,7 +588,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.0.4: documentation only — the description now states that the UI opens in a browser tab by design (FreshRSS sends frame-ancestors 'none' and refuses framing) and that FreshRSS keeps its own display theme which does not follow the EthOS light/dark toggle (set it under FreshRSS Settings → Display). 1.0.3: FreshRSS is now resource-capped (512 MB memory, CPU and PID limits plus rotated json-file logs). 1.0.2: the RSS window no longer shows an empty pane — FreshRSS sends Content-Security-Policy: frame-ancestors 'none' and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card instead of a blank iframe. 1.0.1: the web UI listens on host port 8085 instead of 8080, which is claimed by many dev servers (the container still serves on 80). 1.0.0: first release — FreshRSS 1.30.4 pinned, SQLite database and feed cache in a package volume that survives updates, web UI on port 8080 (own login, created by the first-visit installer) and a container healthcheck. Needs outbound internet access to fetch feeds.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-rss/manifest.json",
@@ -668,7 +613,6 @@
         "samba",
         "nfs-kernel-server"
       ],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-shares/screenshots/ethos-shares.png"
       ],
@@ -693,7 +637,6 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sticky-notes/screenshots/ethos-sticky-notes.png"
       ],
@@ -718,7 +661,6 @@
       "runtime": "files",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-surveillance/screenshots/ethos-surveillance.png"
       ],
@@ -747,7 +689,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.0.4: Syncthing is now resource-capped (1 GB memory, CPU and PID limits plus rotated json-file logs) so sync bursts stay bounded. 1.0.3: the Syncthing window no longer shows an empty pane — the Syncthing GUI answers with X-Frame-Options: SAMEORIGIN and refuses to be framed, so the manifest now declares ui.embed: false and EthOS shows an “Open this UI in a browser tab” card instead of a blank iframe. The GUI itself is unchanged (port 8384, your own login). 1.0.2: shorter release notes in Package Center (no behaviour change). 1.0.1: Syncthing runs with the NAS service uid/gid, so synced files stay editable by EthOS and share users; the healthcheck uses /rest/noauth/health. 1.0.0: first release — Syncthing 2.1.7 pinned, a config volume that survives updates, /mnt and /media mounted read-write for syncing, the sync protocol on 22000 tcp/udp and local discovery on 21027/udp. The GUI listens on port 8384 so the EthOS window can embed it; set a GUI username and password on the first visit.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-sync/manifest.json",
@@ -770,7 +711,6 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.1.0: upload stats i opcja seed_time (#251) — /status raportuje upload_length (bajty wysłane, aria2 uploadLength) do liczenia share ratio, /add przyjmuje opcjonalne seed_time (minuty, semantyka aria2 --seed-time) obok seed_ratio. 1.0.0: first release. Local torrent engine (aria2c, static binary for x86_64/aarch64) behind a loopback HTTP API: /add, /status, /files, /pause, /resume, /cancel, /limits, per-file progress and session resume.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-torrent-engine/manifest.json",
@@ -779,8 +719,8 @@
     },
     {
       "id": "ethos-twin",
-      "name": "Failover",
-      "version": "0.2.0",
+      "name": "EthOS Twin",
+      "version": "0.1.2",
       "description": "Active/passive HA pair with automatic failover monitoring for EthOS NAS.",
       "icon": "🔗",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/icon.svg",
@@ -791,14 +731,17 @@
       "channel": "stable",
       "requires": [],
       "runtime": "venv",
-      "capabilities": [],
-      "system_requires": [],
-      "browser": null,
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
       "screenshots": [],
-      "changelog": "0.2.0: UI aligned with the EthOS design standard (#469) — full --tw-* token block (light+dark, semantic state variants), shared shell rail with brand + pinned status-pill foot, h1 header + role=status line, summary tiles / panels / tags instead of custom cards (no emoji in content), @container responsive <=780px + landscape phones, ctx.modal.confirm before saving peer settings, poller cleaned up on unmount, error toast only on the ok->fail transition. 0.1.9: rename + reskin — product name 'EthOS Twin' → 'Failover' (standalone, no EthOS prefix, per owner); icon redrawn to the EthOS standard style: 256×256 rx=56 tile, diagonal sky→navy gradient, white radial sheen, a white line pair-of-nodes glyph (two connected rings) and an accessible <title>. Package id stays ethos-twin (stable install identity) — only the display name, README and icon change.\n0.1.8: fix — bind the port EthOS assigns via ETHOS_PACKAGE_PORT instead of hard-coding 8111. EthOS re-maps a busy/reserved venv service port to a free one nearby (#375) and passes it in that env var; every other runtime:venv package reads it, but ethos-twin ignored it, so an update failed with 'Service did not become healthy on 127.0.0.1:<port> within 45s' whenever declared port 8111 was taken (#464). Also exits with a readable message instead of a restart-loop traceback if the bind fails (#207).\n0.1.7: feat — configurable peer settings. The HA pair could not be configured from the UI (config.json had to be edited by hand over SSH); added a 'Peer settings' card (peer host / port / role / my host) with a Save button, backed by new GET/POST /api/twin/config endpoints in the service; fixed peer_role, which was hard-coded to 'passive' (it now mirrors the local role for a 2-node pair); the UI raises a one-time toast when the pair transitions into 'degraded' (#462).\n0.1.6: fix the pair-status UI — it fetched /api/twin/status with a raw relative fetch that hit the EthOS core (404, no such route) instead of the package service on 127.0.0.1:8111, so the window showed an error pill and a 'Failed to fetch status' toast every 5 s; it now calls ctx.proxy('/api/twin/status'), which the core routes via /api/packages/ethos-twin/proxy/, and adds the missing .twin-nav / .twin-nav-item styles (#460).\n0.1.5: bump requires_python 3.12 → 3.14 to match the EthOS core interpreter — the venv build enforces an exact Python match, so the stale 3.12 pin failed install/update on a 3.14 core (#458).\n0.1.4: drop the contradictory compose deployment — this is a runtime 'venv' package (EthOS runs service/twin.py in a private venv on 127.0.0.1:8111), so the compose field, docker-compose.yml and the auto-added 'docker' system requirement are removed; Package Center no longer shows a misleading 'Docker Engine' requirement (#455).\n0.1.3: move the service port 8110 → 8111 — ethos-nzb-engine owns 8110 (127.0.0.1) and both are venv services EthOS starts directly, so installing both yielded EADDRINUSE; bind tightened to loopback to match the manifest's default ui.expose (#449).\n0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: self-contained — drop unused openssh-client host requirement (Package Center rejected it as unknown); heartbeat uses Python socket only. fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
+      "changelog": "0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: self-contained — drop unused openssh-client host requirement (Package Center rejected it as unknown); heartbeat uses Python socket only. fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/manifest.json",
-      "manifest_sha256": "e2e58d3e9b8fb49fcddc27308faa3ce5c765249c4ea9a6146578853ef66f7fad",
-      "size_bytes": 32314
+      "manifest_sha256": "3afe81f978b8553ac835a0a9b017705d9cc5629d4d598e5c3308f79f14583f32",
+      "size_bytes": 11112
     },
     {
       "id": "ethos-velvet",
@@ -816,7 +759,6 @@
       "runtime": "venv",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-velvet/screenshots/ethos-velvet.png"
       ],
@@ -841,7 +783,6 @@
       "runtime": "files",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-video/screenshots/ethos-video.png"
       ],
@@ -871,7 +812,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/screenshots/ethos-vpn.png"
       ],
@@ -900,7 +840,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.3.2: the catalog/install-dialog description warns that leaving the administrator password empty starts Grafana with the default admin/admin account on the LAN-reachable port 3010, and drops the stale package-volume / built-in-admin wording (data lives in a NAS folder since 1.2.0; the account is created from the dialog settings since 1.1.0). 1.3.1: the data folder bind falls back to ./data when the compose file is rendered without EthOS (manual `docker compose down/up` in the package folder no longer fails with \"empty section between colons\"). 1.3.0: fixes a restart loop on the data folder — Grafana 13 runs as uid 472 and cannot write to a folder owned by EthOS, so the package now declares that uid and EthOS grants it a POSIX ACL (requires EthOS 2.35.1). 1.2.0: Grafana keeps its data in a folder on the NAS chosen at install time (default packages/data/grafana; Installed → Settings to change it) instead of a named volume, so it can live on a data disk and is visible in Files. 1.1.0: the administrator login and password can be set in the Package Center install dialog; the values reach the container as GF_SECURITY_ADMIN_USER/PASSWORD and create the account on the first start. 1.0.0: first release — Grafana OSS 13.3.1 pinned, web UI on port 3010 (own login), resource caps and rotated logs.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/grafana/manifest.json",
@@ -927,7 +866,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.0.6: docs correction — the official Home Assistant image does not honour PUID/PGID (live-verified on the QA VM: the container runs as root and writes /config root-owned); packages backups read `.storage` because EthOS grants a default ACL on the data folder, not because of the env vars. Compose comments and README corrected; a compose `user:` was tested and rejected because it breaks existing installs with root-owned config files (audit #34 F4, #94). 1.0.5: run as the EthOS identity — PUID/PGID env vars make the container write /config (above all `.storage`, created 0700 by the image) as `ethos-nas`, so packages backups can read it without the setfacl remedy (#85). [corrected in 1.0.6: PUID/PGID is a no-op on this image; backups work via the EthOS data-folder ACL] 1.0.4: compose healthcheck — the container probes its web UI root with Python urllib, so EthOS can detect a failed Home Assistant start (#2, QA sweep S12). 1.0.3: install-dialog caveat — Home Assistant has no login until the first-run onboarding completes, so anyone on the LAN can claim the administrator account during that window (audit #34 F1). 1.0.2: Backups section in the README — how to make the root-owned config/.storage readable by the packages backup service (setfacl remedy, mask gotcha); the compose-level identity fix is tracked in ethos-packages#85. 1.0.1: the image is pinned to 2026.11.2 (the version the NAS runs) instead of the floating `stable` tag, and the catalog icon is added. 1.0.0: first release — official Home Assistant container (stable), config folder that survives updates, SQLite recorder, LAN UI on port 8123.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/homeassistant/manifest.json",
@@ -954,7 +892,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.0.2: install-dialog caveat — InfluxDB has no login until the first-visit onboarding completes, so anyone on the LAN can claim the admin account during that window. 1.0.1: resource guard — 2 GB memory, 1.5 CPUs, 256 processes and 10 MB × 3 rotated logs so InfluxDB cannot starve or fill the NAS. 1.0.0: first release — InfluxDB OSS 2.10.1 pinned, data and config in volumes that survive updates, the web UI and API on port 8086 (own login on the first visit) and a container healthcheck.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/influxdb/manifest.json",
@@ -983,7 +920,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.0.4: documented the backup identity — the official Jellyfin image runs as root and does not honour PUID/PGID, so compose gains lint-recognised PUID/PGID markers (no-op on this image) and a README Backups section with the setfacl remedy, keeping the data folder readable by the ethos-nas packages backup (audit #160, ethos-packages#206). 1.0.3: install-dialog caveat — Jellyfin is open to the LAN without a login until the first-run setup wizard completes, so any device can claim the admin account during that window; finish the setup or do not expose port 8094. 1.0.2: catalog icon moved to the 256 px package-icon template. 1.0.1: UI on host port 8094 (8096/8098 belong to other packages) and the icon ships in files[]. 1.0.0: first release — Jellyfin 10.11.11, data folder that survives updates, read-only media, VAAPI/QuickSync via /dev/dri and NVENC, CPU fallback without a GPU.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/jellyfin/manifest.json",
@@ -1010,7 +946,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.0.2: install-dialog caveat — Lidarr starts with authentication disabled until the first-run wizard completes, so the LAN port has no login during that window. 1.0.1: catalog icon (256 px package-icon template) so the Package Center does not fall back to the emoji. 1.0.0: first release — Lidarr 3.1.6 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/lidarr/manifest.json",
@@ -1037,7 +972,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.3.7: delete_account — atomowy zapis pliku .cf spoza zarządzania (tmp + os.replace, mode 0600) (#219, audyt #151 F-1). Ścieżka „konto utworzone przez setup email add” pisała wcześniej bezpośrednio write_text — przerwanie zapisu mogło zostawić skrócony/uszkodzony postfix-*.cf czytany przy starcie docker-mailserver. Test regresyjny: tests/test_mailserver_accounts.py. 1.3.6: przyciski niszczące w wariancie danger (#192, audyt UI #164 F-2) — \"Usuń\" konta, \"Usuń\" alias i \"Wyłącz\" catch-all dostają klasę .danger (reguła .ms-btn.danger na tokenach --ms-red/--ms-red-border, light+dark), zgodnie z kontraktem package-ui (wzorce: backup-manager, ethos-antivirus, domains). Flow confirm bez zmian (ctx.modal.confirm). 1.3.5: sortowalne nagłówki tabel — tabele skrzynek, kont, aliasów i catch-all dostają sortowanie po kliknięciu w nagłówek kolumny (adrés/typ/konto NAS, alias/docelowe, domena/przekierowanie; drugie kliknięcie odwraca kierunek) zgodnie ze standardem sortowania package-ui (#203, #193), z aria-sort i focus ringiem; tabele Ports i checklisty DNS kreatora zostają niesortowane celowo (stałe/systemowe listy — escape hatch udokumentowany w kodzie). 1.3.4: responsywność szerokości okna (#174) — kompaktowy layout shella reaguje teraz na szerokość OKNA przez zapytanie kontenerowe (@container ms-window, deklarowane na elemencie montażowym w render()) zamiast na viewport przeglądarki; zwężenie okna pakietu na szerokim desktopie przełącza rail 218 px na poziomy pasek; reguła krótkiego viewportu (telefon w poziomie) dzieli jeden zestaw reguł. 1.3.3: konto NAS wymaga osobnego hasła poczty i trafia do postfix-accounts.cf/mailboxes; „Zmień hasło” naprawia starsze wpisy bez hasha (#183). 1.3.2: fix webmaila Roundcube po włączeniu TLS (#181) — hosty IMAP/SMTP jako ssl://mail:993 i ssl://mail:465 (zamiast tls:// z błędnym fallbackiem portu), custom config akceptuje self-signed certyfikat poczty. 1.3.1: fix kont/aliasów/catch-all z API (#182) — zarządzane konta trafiają do postfix-accounts.cf (z zachowaniem kont zewnętrznych, migracja ethos-accounts.cf), a aliasy i catch-all do postfix-virtual.cf w formacie docker-mailserver. 1.3.0: TLS dla SMTP/IMAP (#181) — mail-init generuje self-signed cert (CN=MAIL_HOSTNAME, SAN z domeną i mail.<domena>) w wolumenie mail-config, a mail dostaje SSL_TYPE=manual/SSL_CERT_PATH/SSL_KEY_PATH; porty 465/587 negocjują TLS, Dovecot otwiera 993/995, Roundcube (tls://mail:993 i 465) działa. 1.2.0: hybrid mail accounts (#179) — add NAS-linked and mail-only accounts, change passwords, delete accounts, aliases and per-domain catch-all from the native window (Konta view). Managed accounts are written to the mail-config volume in docker-mailserver v17 format with SHA512-CRYPT hashes and applied via a stack restart through the EthOS package action endpoint (no manual docker exec, no docker socket); passwords are never returned by the API nor logged. The api container now mounts mail-config read-write to persist them.\n1.1.0: setup wizard in the native window (domain/hostname, own-server vs relay presets OVH/Gmail/Microsoft 365/home.pl/nazwa.pl/custom, DNS checklist A/MX/SPF/DKIM/DMARC/PTR, reverse-proxy / no-reverse-proxy guidance) stored through EthOS package settings -> compose env (MAIL_DOMAIN, MAIL_HOSTNAME, MAIL_RELAY_*, MAIL_PUBLIC_IP); relay is passed to docker-mailserver as RELAY_HOST/PORT/USER/PASSWORD, the API never returns the relay password and exposes /api/providers + /api/dns; 1.0.4: webmail default host port moved 8110 -> 8200 — 8110 can be taken by the core's dynamic venv port remap (ethos-photos-ml was remapped 8104 -> 8110 on the reference NAS), which made mail-server install fail with 'Port 8110 is already used' (ethos-packages#177); 1.0.3: webmail default host port moved 8096 -> 8110 — 8096 is ethos-music-engine's catalog port, so a fresh install with Music Engine running failed to bind (\"address already in use\", ethos-packages#142); MAIL_WEBMAIL_PORT override still works and the API/window report the remapped port; 1.0.2: fresh installs reach healthy without manual docker exec — a one-shot mail-init service provisions the first account before Dovecot starts (MAIL_ADMIN_EMAIL/MAIL_ADMIN_PASSWORD from .env, or generated credentials shown once in the window); the mailbox scan now matches the v17 address|{hash} account format; 1.0.1: webmail host port is configurable via MAIL_WEBMAIL_PORT (default 8096) — the API and window report the remapped port; 1.0.0: first release — docker-mailserver (SMTP 25/465/587, IMAPS 993) + Roundcube webmail on :8096, a read-only mailbox directory API and a native EthOS window (shared package shell, light + dark).",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/manifest.json",
@@ -1064,7 +998,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.3.0: add language profile selector plugin (Filter with UserValves) for Polish/English per-user persistence via Open WebUI Functions.\n\n1.2.0: add best-effort automatic UI refresh trigger for model list changes detected by poller.\n\n1.1.0: add automatic model refresh interval setting for Qwen4 broker integration.\n\n1.0.0: first release — Open WebUI 0.14.3 pinned, Qwen4 broker OpenAI endpoint configured from install settings (default http://192.168.50.119:8080/v1; works with both qwen4-35b-a3b and the Muse-Glimmer model muse-glimmer-1.5-30b from muse-glimmer-30b-iq4r-s-v4-df2-i8vision.rad), administrator account created from the install dialog, persistent data folder, LAN UI on port 8210 (own login), resource caps and rotated logs.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/open-webui/manifest.json",
@@ -1093,7 +1026,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.0.6: documented the backup identity — the official Plex image does not document PUID/PGID support, so compose gains lint-recognised PUID/PGID markers (not relied on for ownership) and a README Backups section with the setfacl remedy, keeping the data folder readable by the ethos-nas packages backup (audit #160, ethos-packages#206). 1.0.5: the claim-token setting is a masked password field — the stored token is never shown and an empty field keeps the stored value. 1.0.4: install-dialog caveat — the bundled ALLOWED_NETWORKS default allows LAN access without a Plex login until the server is claimed. 1.0.3: catalog icon moved to the 256 px package-icon template (rounded-square background). 1.0.2: ALLOWED_NETWORKS setting (LAN + Docker ranges) so the claim/setup wizard can be reached without host networking, transcode scratch on its own volume, and a claim-token walkthrough. 1.0.1: the icon ships in files[]. 1.0.0: first release — Plex Media Server 1.43.5, data folder that survives updates, read-only media, VAAPI/QuickSync via /dev/dri and NVENC, CPU fallback without a GPU.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/plex/manifest.json",
@@ -1116,7 +1048,6 @@
       "runtime": "files",
       "capabilities": [],
       "system_requires": [],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.0.2: sortable tables — the jobs and run-history tables get sortable column headers (click Job/Schedule/Next run/State or Time/Trigger/Status/Exit/Duration to sort, click again to reverse) per the package-ui table sorting standard (#204, #193), with aria-sort and a keyboard focus ring; jobs open sorted by name, runs newest first. 1.0.1: window-width responsiveness (#174) — the compact shell layout now keys on the window width via a container query (@container ts-window, declared on the mount element in render()) instead of the browser viewport; narrowing the package window on a wide desktop switches the 218 px rail to the horizontal strip; the short-viewport (landscape phone) @media rule shares one ruleset. 1.0.0: first release — job list with schedule description, next run and last result; create/edit/enable/disable via modal form; run-now; per-job execution history with exit code and output.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/task-scheduler/manifest.json",
@@ -1144,7 +1075,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vmm/screenshots/vmm.png"
       ],
@@ -1175,7 +1105,6 @@
       "system_requires": [
         "docker"
       ],
-      "browser": null,
       "screenshots": [],
       "changelog": "1.4.3: bring the browser back if it exits — closing the window (or a crash) used to leave an empty desktop, which is a black screen with nothing to click; RESTART_APP=true relaunches Chromium. 1.4.2: fix the black screen — the image defaults to the Wayland capture backend, which on this host streams a permanently black picture (the encoder runs, no usable frame ever reaches the client); the package now asks for the X11 backend (PIXELFLUX_WAYLAND=false), which captures correctly and still encodes on VAAPI. 1.4.1: fix the PWA manifest the right way — 1.4.0 overlaid the file read-only, which made the image's nginx init fail and left the container unhealthy; the manifest is now corrected by a custom-init script that runs after that init and before nginx serves. 1.4.0: make the window installable as a PWA — the image's manifest declared a single icon as 180x180 for a 192x192 file and never listed the 512x512 one, so Chrome left the Install entry greyed out; both sizes are now declared. 1.3.1: publish the plain-HTTP port 8101 so the Domains package (or any reverse proxy) can front the browser with a real Let's Encrypt certificate. 1.2.0: request GPU passthrough (dri/nvidia) so the stream encodes on VA-API/NVENC when the NAS has a GPU and falls back to software otherwise, and raise the memory cap to 4 GB so more tabs survive (needs EthOS 2.42+). 1.1.0: PWA and phone pass — the window now runs without window-manager borders so Chromium's own back/forward/address toolbar stays, the client sidebar is trimmed to the keyboard, trackpad and fullscreen controls, the stream is locked to H.264, and the title carries into the installable web app. 1.0.1: the login is now optional — leave the password empty and the browser opens with no login, matching the LinuxServer image's own no-authentication default, so install no longer forces a password. 1.0.0: first release — Chromium streamed into an EthOS window on port 8091 (HTTPS with the image's own certificate, accepted once), own login, profile folder on the NAS, kiosk-hardened and capped.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/webbrowser/manifest.json",
