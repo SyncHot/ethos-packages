@@ -11,6 +11,16 @@ an update only when the catalog version is **strictly newer** than the installed
 
 One package per commit: `feat(<package-id>): …` / `fix(<package-id>): …`.
 
+Example for a double bump (two packages changed separately): commit each
+package individually, e.g.:
+
+```bash
+git commit -m "feat(ethos-music): bump 1.2.3 → 1.2.4 (#123)"
+git commit -m "fix(ethos-video): bump 2.0.1 → 2.0.2 (#124)"
+```
+
+Do not combine two package changes into a single commit.
+
 1. **Change + bump.** Edit the package (manifest, compose, files). Bump
    `version` and prepend a `changelog` entry in `manifest.json` — hard rule:
    without a bump Package Center never offers the update, and installed rows keep
@@ -41,6 +51,10 @@ One package per commit: `feat(<package-id>): …` / `fix(<package-id>): …`.
    (+ `README.md`) together; then `git push forgejo main && git push github main`.
    Clients resolve against GitHub raw — a Forgejo-only push leaves installed
    clients stale.
+   Note on remote names: the Forgejo remote is also configured locally as `origin`
+   (see `git remote -v`). CI scripts and `docs/compat-repository.md` use `origin`
+   for the same Forgejo endpoint; `github` is the GitHub mirror. Use the names
+   above consistently in documentation and automation.
 5. **CI gate.** `.github/workflows/validate.yml` runs every package suite plus
    `.github/scripts/validate_repo.py` (trusted-source allowlist + signature check)
    on every push to main. Keep it green.
