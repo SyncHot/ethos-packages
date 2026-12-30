@@ -17,7 +17,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `ethos-antivirus` 🛡️ | 2.1.19 | native | ClamAV antivirus with a native EthOS window: full, custom and scheduled scans, quarantine copies, scan logs and configurable scan options. Read-only… |
 | `ethos-backup-vault` 🗄️ | 1.0.0 | native | Hyper Backup Vault equivalent: the receiver side for backups sent by another EthOS. Indexes the generations backup-manager delivered into a vault dir… |
 | `ethos-books` 📚 | 2.0.5 | native | Read EPUB and PDF books and listen to audiobooks that already live on your NAS. Folders are browsed through the EthOS file API, so nothing is copied… |
-| `ethos-chrome-downloader` 📥 | 1.2.0 | browser | Browser extension that sends links, magnets and downloads from your browser to the EthOS NAS Download Manager. This package is download-only: it carr… |
+| `ethos-chrome-downloader` 📥 | 1.2.0 | engine | Browser extension that sends links, magnets and downloads from your browser to the EthOS NAS Download Manager. This package is download-only: it carr… |
 | `ethos-cleaner` 🧹 | 2.0.5 | native | Find what is eating your disk — folder sizes, biggest files, junk cleanup, EthOS caches and Docker leftovers — with recoverable deletes. |
 | `ethos-dlna` 📺 | 1.1.0 | window 49494 | DLNA/UPnP media server for your LAN — streams the NAS media library to TVs, receivers and phone apps that only speak DLNA. Runs Gerbera (pinned 3.3.0… |
 | `ethos-docker` 🐳 | 1.0.15 | native | Engine status, containers, images, volumes and Compose projects in one place: start, stop, restart, inspect logs, prune and install Docker Engine on… |
@@ -41,10 +41,10 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `ethos-surveillance` 📹 | 2.0.9 | native | Surveillance Station for EthOS: live HLS wall, continuous or scheduled recording with retention, timeline playback and MP4 export, masked motion zone… |
 | `ethos-sync` 🔁 | 1.0.4 | window 8384 | Keep folders in sync between this NAS, laptops, phones and other servers. Syncthing transfers directly between devices — no cloud account in the midd… |
 | `ethos-torrent-engine` 🧲 | 1.1.0 | engine | Local torrent downloads for EthOS (no debrid): a private aria2c engine supervised over JSON-RPC on loopback. The EthOS core adds magnets/.torrent fil… |
-| `ethos-twin` 🔗 | 0.2.0 | native | Active/passive HA pair with automatic failover monitoring for EthOS NAS. |
+| `ethos-twin` 🔗 | 0.2.1 | native | Active/passive HA pair with automatic failover monitoring for EthOS NAS. |
 | `ethos-velvet` 🍑 | 1.1.0 | native | A private library for your personal 18+ video collection. Pick folders on the NAS and get single-eye thumbnails for VR/180° side-by-side files, a fra… |
 | `ethos-video` 🎬 | 2.3.5 | native | Browse and watch the videos on your NAS: a cinema library with poster shelves, Continue Watching, Movies/Series, search and My List; HLS playback for… |
-| `ethos-vpn` 🛡️ | 1.0.5 | native | A WireGuard VPN endpoint on your NAS: add a peer, download its configuration and import it into the WireGuard app on your phone, and every byte trave… |
+| `ethos-vpn` 🛡️ | 1.0.5 | native | A VPN endpoint on your NAS supporting WireGuard, OpenVPN and L2TP/IPsec: add a peer, download its configuration and import it into the client app on… |
 | `grafana` 📈 | 1.3.2 | window 3010 | Dashboards for the metrics that already live on the NAS: point Grafana at InfluxDB (or Prometheus, SQL and other sources) and build graphs, alerts an… |
 | `homeassistant` 🏠 | 1.0.6 | window 8123 | Open-source home automation hub: lights, switches, sensors, scenes and automations in one dashboard. Runs the official Home Assistant container (imag… |
 | `influxdb` 📊 | 1.0.2 | window 8086 | Store metrics, sensor readings and events from your NAS, Home Assistant and other devices in a time-series database that lives on the NAS. InfluxDB 2… |
