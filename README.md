@@ -9,6 +9,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 |---|---|---|---|
 | `aurral` 🎵 | 1.2.0 | window 3092 | Self-hosted music discovery, downloads and playback — one container, no API keys. Runs the official Aurral container (ghcr.io/lklynet/aurral:3.5.2) w… |
 | `backup-manager` 🔄 | 1.2.6 | native | Versioned backups for folders and Docker Compose projects. Dated hardlink snapshots, GFS retention, quick/deep verify, a restore wizard, SSH snapshot… |
+| `caldav` 📅 | 1.0.0 | window 8112 | Self-hosted CalDAV/CardDAV server for calendars and contacts. Runs Radicale (official Docker image ghcr.io/kozea/radicale:stable) with persistent dat… |
 | `domains` 🌐 | 1.2.9 | native | Reverse proxy with free, automatically renewed HTTPS certificates. Point your own domains at this NAS and forward them to any host and port - another… |
 | `download-manager` ⬇️ | 1.6.0 | native | HTTP, magnet and debrid downloads with a priority queue, categories, a daily schedule, bandwidth limits and RSS rules — in a native EthOS window. |
 | `ethos-antivirus` 🛡️ | 2.1.19 | native | ClamAV antivirus with a native EthOS window: full, custom and scheduled scans, quarantine copies, scan logs and configurable scan options. Read-only… |
@@ -48,6 +49,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `jellyfin` 🎬 | 1.0.4 | window 8094 | Free media server for your NAS: movies, series, music and photos with posters, subtitles and Chromecast. Hardware transcoding uses the NAS's Intel/AM… |
 | `lidarr` 🎧 | 1.0.2 | window 8686 | Music library manager and downloader for artists and albums — monitors releases, talks to your download client and files everything into your music l… |
 | `mail-server` ✉️ | 1.3.7 | native | Self-hosted mail for the NAS: docker-mailserver (Postfix/Dovecot SMTP + IMAPS) with Roundcube webmail, a setup wizard (domain, relay/presets, DNS, re… |
+| `onlyoffice` 📄 | 1.0.0 | window 3095 | Online office suite for docs, sheets, slides with co-editing. Runs the official OnlyOffice Document Server container with read-only NAS shares, JWT s… |
 | `open-webui` 💬 | 1.3.0 | window 8210 | A ChatGPT-style chat UI that lives on the NAS and talks to OpenAI-compatible models. Open WebUI 0.14.3 keeps users, conversation history, uploads and… |
 | `overseerr` 🎞️ | 1.0.0 | window 5055 | Media request manager for Jellyfin/Plex — users request movies/shows, admins approve, and the system triggers download via Sonarr/Radarr. Runs the of… |
 | `plex` ▶️ | 1.0.6 | window 32400 | Plex for the NAS: films, series, music and photos with rich metadata, apps on every TV and phone, and hardware transcoding on the host GPU (Intel/AMD… |

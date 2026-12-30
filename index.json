@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-30T01:00:26+00:00",
+  "generated_at": "2026-12-30T01:06:33+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -62,6 +62,33 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/backup-manager/manifest.json",
       "manifest_sha256": "609332feec46a344e22c6b6472192bb2535ed680369409e1cdb39bbda72de45f",
       "size_bytes": 174364
+    },
+    {
+      "id": "caldav",
+      "name": "CalDAV Server",
+      "version": "1.0.0",
+      "description": "Self-hosted CalDAV/CardDAV server for calendars and contacts. Runs Radicale (official Docker image ghcr.io/kozea/radicale:stable) with persistent data and config volumes. Supports DAVx5 and Thunderbird synchronization. Authentication via htpasswd (documented) – EthOS account proxy is not implemented.",
+      "icon": "📅",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/caldav/icon.svg",
+      "category": "productivity",
+      "author": "SyncHot",
+      "homepage": "https://radicale.org",
+      "license": "GPL-3.0-or-later",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: first release — Radicale stable pinned, data and config volumes survive updates, host port 8112, resource caps and healthcheck.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/caldav/manifest.json",
+      "manifest_sha256": "50260a96642745eabf3c01efee68b88bdf63d09593044a1c9d52557beac0b5b6",
+      "size_bytes": 1738
     },
     {
       "id": "domains",
@@ -1066,6 +1093,33 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/manifest.json",
       "manifest_sha256": "a114614e44cab1062dde11b94f73e88ec3f14381ac2ae6d91c1be96acb0fc37e",
       "size_bytes": 139366
+    },
+    {
+      "id": "onlyoffice",
+      "name": "OnlyOffice Docs",
+      "version": "1.0.0",
+      "description": "Online office suite for docs, sheets, slides with co-editing. Runs the official OnlyOffice Document Server container with read-only NAS shares, JWT secret management and theme support.",
+      "icon": "📄",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/onlyoffice/icon.svg",
+      "category": "office",
+      "author": "SyncHot",
+      "homepage": "https://onlyoffice.com",
+      "license": "Apache-2.0",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: initial release — official OnlyOffice Document Server 10.0.0.1, port 3095, read-only NAS shares, JWT secret management, theme via ?theme.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/onlyoffice/manifest.json",
+      "manifest_sha256": "a45e5ece8fc0eefc5ce20b737860115451dd29f840db2dedfe615e7f2034727c",
+      "size_bytes": 1566
     },
     {
       "id": "open-webui",
