@@ -7,7 +7,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 <!-- catalog:start -->
 | Package | Version | UI | What it is |
 |---|---|---|---|
-| `adguard-home` 🛡️ | 1.0.0 | window 8112 | Network-wide DNS server with ad-blocking, local hostname rewrites and DNS stats. Official AdGuard Home image, DNS on host port 5353 (avoids systemd-r… |
+| `adguard-home` 🛡️ | 1.0.1 | window 8112 | Network-wide DNS server with ad-blocking, local hostname rewrites and DNS stats. Official AdGuard Home image, DNS on host port 5353 (avoids systemd-r… |
 | `audiobookshelf` 🎧 | 1.0.0 | window 8185 | Server-grade audiobook and podcast library with position sync, multi-user support and metadata covers. Reads libraries from /mnt and /media, keeps pr… |
 | `aurral` 🎵 | 1.2.0 | window 3092 | Self-hosted music discovery, downloads and playback — one container, no API keys. Runs the official Aurral container (ghcr.io/lklynet/aurral:3.5.2) w… |
 | `backup-manager` 🔄 | 1.2.6 | native | Versioned backups for folders and Docker Compose projects. Dated hardlink snapshots, GFS retention, quick/deep verify, a restore wizard, SSH snapshot… |
@@ -56,7 +56,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `overseerr` 🎞️ | 1.0.0 | window 5055 | Media request manager for Jellyfin/Plex — users request movies/shows, admins approve, and the system triggers download via Sonarr/Radarr. Runs the of… |
 | `plex` ▶️ | 1.0.6 | window 32400 | Plex for the NAS: films, series, music and photos with rich metadata, apps on every TV and phone, and hardware transcoding on the host GPU (Intel/AMD… |
 | `radarr` 🎬 | 1.0.0 | window 7878 | Movie library manager and downloader for movies — monitors releases, talks to your download client and files everything into your movie library. Runs… |
-| `sonarr` 📺 | 1.0.0 | window 8989 | TV series library manager — monitors releases, talks to your download client and files episodes into your TV library. Runs the LinuxServer build (no… |
+| `sonarr` 📺 | 1.0.1 | window 8989 | TV series library manager — monitors releases, talks to your download client and files episodes into your TV library. Runs the LinuxServer build (no… |
 | `tailscale` 🔗 | 1.0.0 | native | Zero-config remote access for your NAS — join a Tailnet and reach the NAS and its LAN devices from anywhere without port forwarding, parity with Syno… |
 | `task-scheduler` ⏰ | 1.0.2 | native | Browse and manage EthOS scheduled cron jobs: schedule with human description, next run, last result, run-now, and per-job execution history with outp… |
 | `vmm` 🖥️ | 1.2.12 | native | Run Windows and Linux virtual machines on this NAS with hardware acceleration. Create a VM from an ISO or boot a ready-made system image such as the… |
