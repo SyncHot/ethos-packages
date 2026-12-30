@@ -11,7 +11,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `audiobookshelf` 🎧 | 1.0.0 | window 8185 | Server-grade audiobook and podcast library with position sync, multi-user support and metadata covers. Reads libraries from /mnt and /media, keeps pr… |
 | `aurral` 🎵 | 1.2.0 | window 3092 | Self-hosted music discovery, downloads and playback — one container, no API keys. Runs the official Aurral container (ghcr.io/lklynet/aurral:3.5.2) w… |
 | `backup-manager` 🔄 | 1.2.6 | native | Versioned backups for folders and Docker Compose projects. Dated hardlink snapshots, GFS retention, quick/deep verify, a restore wizard, SSH snapshot… |
-| `caldav` 📅 | 1.0.0 | window 8112 | Self-hosted CalDAV/CardDAV server for calendars and contacts. Runs Radicale (official Docker image ghcr.io/kozea/radicale:stable) with persistent dat… |
+| `caldav` 📅 | 1.0.1 | window 8112 | Self-hosted CalDAV/CardDAV server for calendars and contacts. Runs Radicale 3.9.4 (official Docker image ghcr.io/kozea/radicale:3.9.4) with persisten… |
 | `domains` 🌐 | 1.2.9 | native | Reverse proxy with free, automatically renewed HTTPS certificates. Point your own domains at this NAS and forward them to any host and port - another… |
 | `download-manager` ⬇️ | 1.6.0 | native | HTTP, magnet and debrid downloads with a priority queue, categories, a daily schedule, bandwidth limits and RSS rules — in a native EthOS window. |
 | `ethos-antivirus` 🛡️ | 2.1.19 | native | ClamAV antivirus with a native EthOS window: full, custom and scheduled scans, quarantine copies, scan logs and configurable scan options. Read-only… |

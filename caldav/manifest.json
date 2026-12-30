@@ -2,8 +2,8 @@
   "schema": 2,
   "id": "caldav",
   "name": "CalDAV Server",
-  "version": "1.0.0",
-  "description": "Self-hosted CalDAV/CardDAV server for calendars and contacts. Runs Radicale (official Docker image ghcr.io/kozea/radicale:stable) with persistent data and config volumes. Supports DAVx5 and Thunderbird synchronization. Authentication via htpasswd (documented) – EthOS account proxy is not implemented.",
+  "version": "1.0.1",
+  "description": "Self-hosted CalDAV/CardDAV server for calendars and contacts. Runs Radicale 3.9.4 (official Docker image ghcr.io/kozea/radicale:3.9.4) with persistent data and config volumes. Supports DAVx5 and Thunderbird synchronization. Authentication via htpasswd (documented) – EthOS account proxy is not implemented.",
   "icon": "📅",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/caldav/icon.svg",
   "category": "productivity",
@@ -29,7 +29,7 @@
   "system_requires": [
     "docker"
   ],
-  "changelog": "1.0.0: first release — Radicale stable pinned, data and config volumes survive updates, host port 8112, resource caps and healthcheck.",
+  "changelog": "1.0.1: update description to reflect Radicale 3.9.4 pinning; 1.0.0: first release — Radicale stable pinned, data and config volumes survive updates, host port 8112, resource caps and healthcheck.",
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/caldav/docker-compose.yml",
     "sha256": "943517bcee4610cbeee1709a8efc4784af7c21d7251525d6d47fd79cba5c5279"
