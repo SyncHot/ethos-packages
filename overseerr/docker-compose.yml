@@ -1,0 +1,28 @@
+services:
+  overseerr:
+    image: ghcr.io/seerr-team/seerr:v3.5.2
+    container_name: ethos-overseerr
+    init: true
+    user: "${ETHOS_SERVICE_UID:-1000}:${ETHOS_SERVICE_GID:-1000}"
+    environment:
+      TZ: "${TZ:-Europe/Warsaw}"
+      LOG_LEVEL: "info"
+    ports:
+      - "5055:5055"
+    volumes:
+      - "${ETHOS_PACKAGE_DATA_DIR:-./data}:/app/config"
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:5055/api/v1/settings/public || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
