@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "vaultwarden",
+  "name": "Vaultwarden",
+  "version": "1.0.0",
+  "description": "Self-hosted password manager, Bitwarden-compatible. Web Vault UI, admin UI and persistent data folder. Official vaultwarden/server image.",
+  "icon": "🔐",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vaultwarden/icon.svg",
+  "category": "security",
+  "author": "SyncHot",
+  "homepage": "https://github.com/dani-garcia/vaultwarden",
+  "license": "GPL-3.0",
+  "channel": "stable",
+  "min_ethos_version": "2.42.0",
+  "ui": {
+    "mode": "window",
+    "scheme": "http",
+    "port": 8090,
+    "path": "/",
+    "expose": "lan",
+    "auth": "package",
+    "embed": false
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8090,
+    "path": "/alive"
+  },
+  "data": {
+    "mount": "/data",
+    "label": "Vaultwarden data folder"
+  },
+  "settings": [
+    {
+      "key": "tz",
+      "env": "TZ",
+      "label": "Timezone",
+      "default": "Europe/Warsaw",
+      "required": true,
+      "max_length": 64
+    }
+  ],
+  "system_requires": [
+    "docker"
+  ],
+  "changelog": "1.0.0: first release — official vaultwarden/server 1.38.0, data folder that survives updates, web vault on port 8090, healthcheck /alive, backup hook for data dir.",
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vaultwarden/docker-compose.yml",
+    "sha256": "41cc868f4ebd907485e3c925ca5ab0119ca258d2804dd651e106ad39d72d529b"
+  },
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vaultwarden/icon.svg",
+      "sha256": "3839058bed92b6eb8dd94a871919baeb7f388648a5dec13ecf82a1fd9522f5e8",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
+}

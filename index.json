@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-30T22:49:32+00:00",
+  "generated_at": "2026-12-30T22:57:55+00:00",
   "packages": [
     {
       "id": "adguard-home",
@@ -1366,6 +1366,33 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/task-scheduler/manifest.json",
       "manifest_sha256": "4969d608984d45a7d886e85e8184abd75237bf543d183d197d8762a6feded3f8",
       "size_bytes": 32864
+    },
+    {
+      "id": "vaultwarden",
+      "name": "Vaultwarden",
+      "version": "1.0.0",
+      "description": "Self-hosted password manager, Bitwarden-compatible. Web Vault UI, admin UI and persistent data folder. Official vaultwarden/server image.",
+      "icon": "🔐",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vaultwarden/icon.svg",
+      "category": "security",
+      "author": "SyncHot",
+      "homepage": "https://github.com/dani-garcia/vaultwarden",
+      "license": "GPL-3.0",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: first release — official vaultwarden/server 1.38.0, data folder that survives updates, web vault on port 8090, healthcheck /alive, backup hook for data dir.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vaultwarden/manifest.json",
+      "manifest_sha256": "a1eeaa55163c58df9520c4a49f68b10e43698f9361247bb309f9c3df861dd3cb",
+      "size_bytes": 1323
     },
     {
       "id": "vmm",
