@@ -59,6 +59,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `sonarr` 📺 | 1.0.1 | window 8989 | TV series library manager — monitors releases, talks to your download client and files episodes into your TV library. Runs the LinuxServer build (no… |
 | `tailscale` 🔗 | 1.0.0 | native | Zero-config remote access for your NAS — join a Tailnet and reach the NAS and its LAN devices from anywhere without port forwarding, parity with Syno… |
 | `task-scheduler` ⏰ | 1.0.2 | native | Browse and manage EthOS scheduled cron jobs: schedule with human description, next run, last result, run-now, and per-job execution history with outp… |
+| `vaultwarden` 🔐 | 1.0.0 | window 8090 | Self-hosted password manager, Bitwarden-compatible. Web Vault UI, admin UI and persistent data folder. Official vaultwarden/server image. |
 | `vmm` 🖥️ | 1.2.12 | native | Run Windows and Linux virtual machines on this NAS with hardware acceleration. Create a VM from an ISO or boot a ready-made system image such as the… |
 | `webbrowser` 🧭 | 1.4.3 | window 8091 | A real Chromium browser inside an EthOS window, installable as a home-screen PWA on a phone. Pages render on the NAS and stream to whatever device yo… |
 <!-- catalog:end -->
