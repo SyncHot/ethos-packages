@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "onlyoffice",
+  "name": "OnlyOffice Docs",
+  "version": "1.0.0",
+  "description": "Online office suite for docs, sheets, slides with co-editing. Runs the official OnlyOffice Document Server container with read-only NAS shares, JWT secret management and theme support.",
+  "icon": "📄",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/onlyoffice/icon.svg",
+  "category": "office",
+  "author": "SyncHot",
+  "homepage": "https://onlyoffice.com",
+  "license": "Apache-2.0",
+  "channel": "stable",
+  "min_ethos_version": "2.42.0",
+  "ui": {
+    "mode": "window",
+    "scheme": "http",
+    "port": 3095,
+    "path": "/",
+    "expose": "lan",
+    "auth": "none",
+    "embed": false
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 3095,
+    "path": "/healthcheck"
+  },
+  "data": {
+    "mount": "/var/www/onlyoffice/Data",
+    "label": "OnlyOffice data folder"
+  },
+  "settings": [
+    {
+      "key": "jwt_secret",
+      "env": "JWT_SECRET",
+      "label": "JWT Secret",
+      "default": "changeme",
+      "required": false,
+      "max_length": 128
+    }
+  ],
+  "system_requires": [
+    "docker"
+  ],
+  "changelog": "1.0.0: initial release — official OnlyOffice Document Server 10.0.0.1, port 3095, read-only NAS shares, JWT secret management, theme via ?theme.",
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/onlyoffice/docker-compose.yml",
+    "sha256": "9cad3e57b4544c8ef11228faffd724fdc8d11f56a7049ed446914631b44e28c0"
+  },
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/onlyoffice/icon.svg",
+      "sha256": "e7bc8be6c998ae07c90af4af81e7a35a3b4451f89ab6271ccc0f576e3b3c5a25",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
+}

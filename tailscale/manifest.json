@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "id": "tailscale",
+  "name": "Tailscale",
+  "version": "1.0.0",
+  "description": "Zero-config remote access for your NAS — join a Tailnet and reach the NAS and its LAN devices from anywhere without port forwarding, parity with Synology QuickConnect / myQNAPcloud Link.",
+  "icon": "🔗",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/tailscale/icon.svg",
+  "category": "network",
+  "author": "SyncHot",
+  "homepage": "https://tailscale.com",
+  "license": "Proprietary",
+  "channel": "stable",
+  "min_ethos_version": "2.52.0",
+  "capabilities": [
+    "compose",
+    "net_admin"
+  ],
+  "ui": {
+    "mode": "native",
+    "entry": "frontend/app.js"
+  },
+  "system_requires": [
+    "docker"
+  ],
+  "changelog": "1.0.0: initial release — official tailscale/tailscale image with net_admin, persistent state, native UI placeholder for auth key management.",
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/tailscale/docker-compose.yml",
+    "sha256": "f39f427e2ab7f4dfc002425183ad8e76a9ee8c19549a1261bb0a7f4205043928"
+  },
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/tailscale/icon.svg",
+      "sha256": "5908364f2291956a364edd9d6a8ff9dc3e5cbbe9d8063a13095ad7a1e994fa04",
+      "path": "icon.svg",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/tailscale/frontend/app.js",
+      "sha256": "1e71a57f33c94d9f19495f628422cfc9488c50959d579d318b03a1a126068a51",
+      "path": "frontend/app.js",
+      "mode": 420
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "sonarr",
+  "name": "Sonarr",
+  "version": "1.0.0",
+  "description": "TV series library manager — monitors releases, talks to your download client and files episodes into your TV library. Runs the LinuxServer build (no vendor image exists) with a config folder that survives updates. Note: Sonarr starts with authentication disabled until the first-run wizard is completed — during that window anyone on your LAN can open the app without a login, so finish the wizard and set Forms authentication before leaving it exposed.",
+  "icon": "📺",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/sonarr/icon.svg",
+  "category": "media",
+  "author": "SyncHot",
+  "homepage": "https://sonarr.tv",
+  "license": "GPL-3.0",
+  "channel": "stable",
+  "min_ethos_version": "2.35.1",
+  "ui": {
+    "mode": "window",
+    "scheme": "http",
+    "port": 8989,
+    "path": "/",
+    "expose": "lan",
+    "auth": "package",
+    "embed_note": "verified 2026-12-16: Sonarr 4.0.20 sends no X-Frame-Options — framing OK"
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8989,
+    "path": "/ping"
+  },
+  "data": {
+    "mount": "/config",
+    "label": "Sonarr config folder"
+  },
+  "settings": [
+    {
+      "key": "tz",
+      "env": "TZ",
+      "label": "Timezone",
+      "default": "Europe/Warsaw",
+      "required": true,
+      "max_length": 64
+    }
+  ],
+  "changelog": "1.0.0: first release — Sonarr 4.0.20.3014 (LinuxServer build), config folder that survives updates, writable /mnt for importing into TV library, /media/health ping probe. LinuxServer image used with approved exception (no official image).",
+  "system_requires": [
+    "docker"
+  ],
+  "requires": [
+    "download-manager"
+  ],
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/sonarr/docker-compose.yml",
+    "sha256": "f18f061577ed002e2a2193826107f3bd15fac244804ac1f6a328186ef713949a"
+  },
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/sonarr/icon.svg",
+      "sha256": "dbe8eaff1b577eda22ac608393dc15737791a849c89fa66e1df87be54d5f861d",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
+}

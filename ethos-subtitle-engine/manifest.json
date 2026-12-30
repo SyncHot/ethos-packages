@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "ethos-subtitle-engine",
+  "name": "Subtitle Engine",
+  "version": "1.0.0",
+  "description": "Local transcription of video to SRT subtitles using faster-whisper in a private venv.",
+  "icon": "🎬",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-subtitle-engine/icon.svg",
+  "category": "media",
+  "author": "SyncHot",
+  "homepage": "https://github.com/SyncHot/ethos-packages",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.0.0",
+  "runtime": "venv",
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8110,
+    "path": "/health"
+  },
+  "changelog": "1.0.0: initial release — local SRT generation from video via faster-whisper.",
+  "compose": null,
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-subtitle-engine/icon.svg",
+      "sha256": "a4da2705eecdb53355770d87509ce98c5c466920c89cc391c490182d23b73e97",
+      "path": "icon.svg",
+      "mode": 420
+    },
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-subtitle-engine/server/main.py",
+      "sha256": "63abd473fb585806d1fd6c7a1213a70eef5ebfefecdd5fe28dede364bc30f9c6",
+      "path": "server/main.py",
+      "mode": 420
+    }
+  ],
+  "python": {
+    "entry": "server/main.py",
+    "port": 8110,
+    "requirements": [],
+    "requires_python": "3.14",
+    "wheels": []
+  }
+}

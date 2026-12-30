@@ -63,6 +63,14 @@ def heartbeat_loop():
                 prev_state = {}
         last_success = prev_state.get("last_successful_heartbeat", now)
         my_role = cfg.get("role", "active")
+        # Maintain rolling heartbeat history (timestamps) for sparkline
+        history = prev_state.get("heartbeat_history", [])
+        # Append current probe timestamp
+        history.append(now)
+        # Keep last 60 entries (~30 min at 30 s interval)
+        MAX_HISTORY = 60
+        if len(history) > MAX_HISTORY:
+            history = history[-MAX_HISTORY:]
         state = {
             "my_role": my_role,
             # 2-node pair: the peer mirrors our role (active <-> passive).
@@ -72,6 +80,7 @@ def heartbeat_loop():
             "status": "active",
             "peer_reachable": False,
             "peer_host": peer_host,
+            "heartbeat_history": history,
         }
         if peer_host:
             try:

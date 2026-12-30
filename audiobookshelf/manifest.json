@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "audiobookshelf",
+  "name": "Audiobookshelf",
+  "version": "1.0.0",
+  "description": "Server-grade audiobook and podcast library with position sync, multi-user support and metadata covers. Reads libraries from /mnt and /media, keeps progress per account and serves a web UI for browsing, playback and sync across devices.",
+  "icon": "🎧",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/audiobookshelf/icon.svg",
+  "category": "media",
+  "author": "SyncHot",
+  "homepage": "https://audiobookshelf.org",
+  "license": "GPL-3.0",
+  "channel": "stable",
+  "min_ethos_version": "2.42.0",
+  "ui": {
+    "mode": "window",
+    "scheme": "http",
+    "port": 8185,
+    "path": "/",
+    "expose": "lan",
+    "auth": "package"
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 8185,
+    "path": "/healthcheck"
+  },
+  "data": {
+    "mount": "/config",
+    "label": "Audiobookshelf config folder"
+  },
+  "settings": [
+    {
+      "key": "tz",
+      "env": "TZ",
+      "label": "Timezone",
+      "default": "Europe/Warsaw",
+      "required": true,
+      "max_length": 64
+    }
+  ],
+  "system_requires": [
+    "docker"
+  ],
+  "changelog": "1.0.0: first release — Audiobookshelf 3.0.1, config folder that survives updates, read-only /mnt and /media mounts for audiobooks and podcasts, healthcheck, CPU/memory caps.",
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/audiobookshelf/docker-compose.yml",
+    "sha256": "344fd26529aa349389de243077fdfc3333833bf267007e827d1bd1149617daa7"
+  },
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/audiobookshelf/icon.svg",
+      "sha256": "8d998b8af3e21a76a8931c78b783ff2176b08602b1696fa9672e3455335df87d",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
+}

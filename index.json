@@ -4,8 +4,62 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-29T18:12:33+00:00",
+  "generated_at": "2026-12-30T02:06:59+00:00",
   "packages": [
+    {
+      "id": "adguard-home",
+      "name": "AdGuard Home",
+      "version": "1.0.0",
+      "description": "Network-wide DNS server with ad-blocking, local hostname rewrites and DNS stats. Official AdGuard Home image, DNS on host port 5353 (avoids systemd-resolved :53 collision), web UI on port 8112 with initial setup wizard on 8113.",
+      "icon": "\ud83d\udee1\ufe0f",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/adguard-home/icon.svg",
+      "category": "network",
+      "author": "SyncHot",
+      "homepage": "https://adguard.com/adguard-home.html",
+      "license": "GPL-3.0",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: initial release \u2014 official AdGuard Home v1.0.3, DNS on 5353, UI on 8112, wizard on 8113, resource caps and rotated logs.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/adguard-home/manifest.json",
+      "manifest_sha256": "8704a3002256dd90b0ee9d05b848b98dfdc247ab25aaf7e0c39b151daf242902",
+      "size_bytes": 1510
+    },
+    {
+      "id": "audiobookshelf",
+      "name": "Audiobookshelf",
+      "version": "1.0.0",
+      "description": "Server-grade audiobook and podcast library with position sync, multi-user support and metadata covers. Reads libraries from /mnt and /media, keeps progress per account and serves a web UI for browsing, playback and sync across devices.",
+      "icon": "\ud83c\udfa7",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/audiobookshelf/icon.svg",
+      "category": "media",
+      "author": "SyncHot",
+      "homepage": "https://audiobookshelf.org",
+      "license": "GPL-3.0",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: first release \u2014 Audiobookshelf 3.0.1, config folder that survives updates, read-only /mnt and /media mounts for audiobooks and podcasts, healthcheck, CPU/memory caps.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/audiobookshelf/manifest.json",
+      "manifest_sha256": "a886f327cedb5a142fd940437fc32271d7651f5ea2879ebc07cb6df4070c6e7f",
+      "size_bytes": 1052
+    },
     {
       "id": "aurral",
       "name": "Aurral",
@@ -62,6 +116,33 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/backup-manager/manifest.json",
       "manifest_sha256": "609332feec46a344e22c6b6472192bb2535ed680369409e1cdb39bbda72de45f",
       "size_bytes": 174364
+    },
+    {
+      "id": "caldav",
+      "name": "CalDAV Server",
+      "version": "1.0.0",
+      "description": "Self-hosted CalDAV/CardDAV server for calendars and contacts. Runs Radicale (official Docker image ghcr.io/kozea/radicale:stable) with persistent data and config volumes. Supports DAVx5 and Thunderbird synchronization. Authentication via htpasswd (documented) \u2013 EthOS account proxy is not implemented.",
+      "icon": "\ud83d\udcc5",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/caldav/icon.svg",
+      "category": "productivity",
+      "author": "SyncHot",
+      "homepage": "https://radicale.org",
+      "license": "GPL-3.0-or-later",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: first release \u2014 Radicale stable pinned, data and config volumes survive updates, host port 8112, resource caps and healthcheck.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/caldav/manifest.json",
+      "manifest_sha256": "50260a96642745eabf3c01efee68b88bdf63d09593044a1c9d52557beac0b5b6",
+      "size_bytes": 1738
     },
     {
       "id": "domains",
@@ -703,9 +784,32 @@
       "size_bytes": 139667
     },
     {
+      "id": "ethos-subtitle-engine",
+      "name": "Subtitle Engine",
+      "version": "1.0.0",
+      "description": "Local transcription of video to SRT subtitles using faster-whisper in a private venv.",
+      "icon": "\ud83c\udfac",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-subtitle-engine/icon.svg",
+      "category": "media",
+      "author": "SyncHot",
+      "homepage": "https://github.com/SyncHot/ethos-packages",
+      "license": "MIT",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "venv",
+      "capabilities": [],
+      "system_requires": [],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: initial release \u2014 local SRT generation from video via faster-whisper.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-subtitle-engine/manifest.json",
+      "manifest_sha256": "75b4a7c6f531b0c506237a31488f5e2a28eedef86584db00e67c4875b726a206",
+      "size_bytes": 3798
+    },
+    {
       "id": "ethos-surveillance",
       "name": "Cameras",
-      "version": "2.0.8",
+      "version": "2.0.9",
       "description": "Surveillance Station for EthOS: live HLS wall, continuous or scheduled recording with retention, timeline playback and MP4 export, masked motion zones with Notification Center alerts, per-camera viewer access. The recording engine stays in EthOS so it keeps running headless.",
       "icon": "\ud83d\udcf9",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-surveillance/icon.svg",
@@ -722,10 +826,10 @@
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-surveillance/screenshots/ethos-surveillance.png"
       ],
-      "changelog": "2.0.8: sortable table headers (#201, #193) \u2014 the cameras and per-camera storage tables get click-to-sort column headers (cameras: name/stream/record/motion/status; storage: camera/recorded; a second click on the same header flips direction) per the package-ui sorting standard, with aria-sort and a typed focus ring (.sv-sort copied from the ethos-cleaner .dc-sort reference); sorting is client-side over the loaded rows. The discovery results table stays unsorted as documented transient scan output. 2.0.7: visible :focus-visible keyboard focus ring on the package accent token, light and dark (#189). 2.0.6: window-width responsiveness \u2014 the compact layout now keys on the ethos-nas window width (@container surveillance-window, 900 px) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to a horizontal strip (#175). 2.0.5: HLS loader now retries a failed hls.js download instead of disabling live video for the whole session, and video surfaces use the --sv-video token (no hard-coded colours) (#108). 2.0.4: live grid \u2014 offline cameras now show a readable placeholder (name + \"offline\") instead of a black tile tagged REC, and picking more cameras than the grid holds shows how many are actually displayed (#107). 2.0.3: zones save no longer resets per-camera motion sensitivity (#104). 2.0.2: fix live wall restarting every HLS stream on each telemetry tick \u2014 status frames now update tiles inline unless a camera goes online/offline (#105). 2.0.1: shorter release notes in Package Center (no behaviour change). 2.0.0: Surveillance Station rewrite \u2014 HLS live wall (MJPEG fallback), recording with retention and quota, playback with export, motion zones, per-camera access (requires EthOS 2.25.0). 1.0.2: renamed to Cameras as part of the EthOS 2.0 product naming (ids and APIs unchanged). 1.0.1: requires EthOS 2.0. 1.0.0: first release.",
+      "changelog": "2.0.9: Surveillance AI \u2014 person/vehicle detection toggles per camera, AI classes stored in motion config, smart alerts with snapshot (#476). 2.0.8: sortable table headers (#201, #193) \u2014 the cameras and per-camera storage tables get click-to-sort column headers (cameras: name/stream/record/motion/status; storage: camera/recorded; a second click on the same header flips direction) per the package-ui sorting standard, with aria-sort and a typed focus ring (.sv-sort copied from the ethos-cleaner .dc-sort reference); sorting is client-side over the loaded rows. The discovery results table stays unsorted as documented transient scan output. 2.0.7: visible :focus-visible keyboard focus ring on the package accent token, light and dark (#189). 2.0.6: window-width responsiveness \u2014 the compact layout now keys on the ethos-nas window width (@container surveillance-window, 900 px) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to a horizontal strip (#175). 2.0.5: HLS loader now retries a failed hls.js download instead of disabling live video for the whole session, and video surfaces use the --sv-video token (no hard-coded colours) (#108). 2.0.4: live grid \u2014 offline cameras now show a readable placeholder (name + \"offline\") instead of a black tile tagged REC, and picking more cameras than the grid holds shows how many are actually displayed (#107). 2.0.3: zones save no longer resets per-camera motion sensitivity (#104). 2.0.2: fix live wall restarting every HLS stream on each telemetry tick \u2014 status frames now update tiles inline unless a camera goes online/offline (#105). 2.0.1: shorter release notes in Package Center (no behaviour change). 2.0.0: Surveillance Station rewrite \u2014 HLS live wall (MJPEG fallback), recording with retention and quota, playback with export, motion zones, per-camera access (requires EthOS 2.25.0). 1.0.2: renamed to Cameras as part of the EthOS 2.0 product naming (ids and APIs unchanged). 1.0.1: requires EthOS 2.0. 1.0.0: first release.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-surveillance/manifest.json",
-      "manifest_sha256": "a193f1c9082aa16529c8cfce7c1390784b6c8e3a3a4c410b2c863bc3bad35d27",
-      "size_bytes": 72197
+      "manifest_sha256": "fd32165ea1d8fd99d79bf0876ccc03d5f405f2ae16930ae1d6f80ef8d7d5cf22",
+      "size_bytes": 73392
     },
     {
       "id": "ethos-sync",
@@ -797,8 +901,8 @@
       "screenshots": [],
       "changelog": "0.2.1: soft start state \u2014 status unknown now shows \u201cstarting\u201d pill with amber/warn style instead of red error; foot pill stays \u201cstarting\u201d until status becomes active/degraded (#461 polish).\\n0.2.0: UI aligned with the EthOS design standard (#469) \u2014 full --tw-* token block (light+dark, semantic state variants), shared shell rail with brand + pinned status-pill foot, h1 header + role=status line, summary tiles / panels / tags instead of custom cards (no emoji in content), @container responsive <=780px + landscape phones, ctx.modal.confirm before saving peer settings, poller cleaned up on unmount, error toast only on the ok->fail transition. 0.1.9: rename + reskin \u2014 product name 'EthOS Twin' \u2192 'Failover' (standalone, no EthOS prefix, per owner); icon redrawn to the EthOS standard style: 256\u00d7256 rx=56 tile, diagonal sky\u2192navy gradient, white radial sheen, a white line pair-of-nodes glyph (two connected rings) and an accessible <title>. Package id stays ethos-twin (stable install identity) \u2014 only the display name, README and icon change.\n0.1.8: fix \u2014 bind the port EthOS assigns via ETHOS_PACKAGE_PORT instead of hard-coding 8111. EthOS re-maps a busy/reserved venv service port to a free one nearby (#375) and passes it in that env var; every other runtime:venv package reads it, but ethos-twin ignored it, so an update failed with 'Service did not become healthy on 127.0.0.1:<port> within 45s' whenever declared port 8111 was taken (#464). Also exits with a readable message instead of a restart-loop traceback if the bind fails (#207).\n0.1.7: feat \u2014 configurable peer settings. The HA pair could not be configured from the UI (config.json had to be edited by hand over SSH); added a 'Peer settings' card (peer host / port / role / my host) with a Save button, backed by new GET/POST /api/twin/config endpoints in the service; fixed peer_role, which was hard-coded to 'passive' (it now mirrors the local role for a 2-node pair); the UI raises a one-time toast when the pair transitions into 'degraded' (#462).\n0.1.6: fix the pair-status UI \u2014 it fetched /api/twin/status with a raw relative fetch that hit the EthOS core (404, no such route) instead of the package service on 127.0.0.1:8111, so the window showed an error pill and a 'Failed to fetch status' toast every 5 s; it now calls ctx.proxy('/api/twin/status'), which the core routes via /api/packages/ethos-twin/proxy/, and adds the missing .twin-nav / .twin-nav-item styles (#460).\n0.1.5: bump requires_python 3.12 \u2192 3.14 to match the EthOS core interpreter \u2014 the venv build enforces an exact Python match, so the stale 3.12 pin failed install/update on a 3.14 core (#458).\n0.1.4: drop the contradictory compose deployment \u2014 this is a runtime 'venv' package (EthOS runs service/twin.py in a private venv on 127.0.0.1:8111), so the compose field, docker-compose.yml and the auto-added 'docker' system requirement are removed; Package Center no longer shows a misleading 'Docker Engine' requirement (#455).\n0.1.3: move the service port 8110 \u2192 8111 \u2014 ethos-nzb-engine owns 8110 (127.0.0.1) and both are venv services EthOS starts directly, so installing both yielded EADDRINUSE; bind tightened to loopback to match the manifest's default ui.expose (#449).\n0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: self-contained \u2014 drop unused openssh-client host requirement (Package Center rejected it as unknown); heartbeat uses Python socket only. fix icon.svg to meet spec, add compose entry\n0.1.0: initial release \u2014 heartbeat monitoring, pair status UI, private store.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/manifest.json",
-      "manifest_sha256": "e69b03e32a2dc52bc6dc261c4c2aae1c9f377fd3d59b5ced82f4aa4b310320b6",
-      "size_bytes": 5315
+      "manifest_sha256": "71e592f75292e9ff5cb0cfca72ac66624750353dfdb2a014936bb4f1db5b5735",
+      "size_bytes": 5313
     },
     {
       "id": "ethos-velvet",
@@ -1045,6 +1149,33 @@
       "size_bytes": 139366
     },
     {
+      "id": "onlyoffice",
+      "name": "OnlyOffice Docs",
+      "version": "1.0.0",
+      "description": "Online office suite for docs, sheets, slides with co-editing. Runs the official OnlyOffice Document Server container with read-only NAS shares, JWT secret management and theme support.",
+      "icon": "\ud83d\udcc4",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/onlyoffice/icon.svg",
+      "category": "office",
+      "author": "SyncHot",
+      "homepage": "https://onlyoffice.com",
+      "license": "Apache-2.0",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: initial release \u2014 official OnlyOffice Document Server 10.0.0.1, port 3095, read-only NAS shares, JWT secret management, theme via ?theme.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/onlyoffice/manifest.json",
+      "manifest_sha256": "a45e5ece8fc0eefc5ce20b737860115451dd29f840db2dedfe615e7f2034727c",
+      "size_bytes": 1566
+    },
+    {
       "id": "open-webui",
       "name": "Open WebUI",
       "version": "1.3.0",
@@ -1070,6 +1201,33 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/open-webui/manifest.json",
       "manifest_sha256": "13e6be9c2577effa2ce10c0a577dc83f9c0c0230dcb8bd5b1e74b45866d70fe9",
       "size_bytes": 9215
+    },
+    {
+      "id": "overseerr",
+      "name": "Overseerr",
+      "version": "1.0.0",
+      "description": "Media request manager for Jellyfin/Plex \u2014 users request movies/shows, admins approve, and the system triggers download via Sonarr/Radarr. Runs the official Seerr container (formerly Overseerr/Jellyseerr).",
+      "icon": "\ud83c\udf9e\ufe0f",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/overseerr/icon.svg",
+      "category": "media",
+      "author": "SyncHot",
+      "homepage": "https://seerr.dev",
+      "license": "MIT",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: initial release \u2014 Overseerr/Seerr request manager for Jellyfin/Plex with pinned image v3.5.2, LAN-exposed UI on port 5055, persistent config volume, and standard package shell.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/overseerr/manifest.json",
+      "manifest_sha256": "aba0c076a7425df722fcfaf8c400a2933e735c667d905714a4558359dd92bde6",
+      "size_bytes": 1246
     },
     {
       "id": "plex",
@@ -1099,6 +1257,92 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/plex/manifest.json",
       "manifest_sha256": "785c54d28b674aeea1e49de9f74e71b9513aae91ac63c5c0e6aa78596633148a",
       "size_bytes": 3903
+    },
+    {
+      "id": "radarr",
+      "name": "Radarr",
+      "version": "1.0.0",
+      "description": "Movie library manager and downloader for movies \u2014 monitors releases, talks to your download client and files everything into your movie library. Runs the LinuxServer build with a config folder that survives updates. Note: Radarr starts with authentication disabled until the first-run wizard is completed \u2014 during that window anyone on your LAN can open the app without a login, so finish the wizard and set Forms authentication before leaving it exposed.",
+      "icon": "\ud83c\udfac",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/radarr/icon.svg",
+      "category": "media",
+      "author": "SyncHot",
+      "homepage": "https://radarr.video",
+      "license": "GPL-3.0",
+      "channel": "stable",
+      "requires": [
+        "download-manager"
+      ],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: first release \u2014 Radarr 7.1.2 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/radarr/manifest.json",
+      "manifest_sha256": "696d2cfe4510a6e4bec94d22f4d61f633cc061b26037eba48de149c807baae2b",
+      "size_bytes": 1369
+    },
+    {
+      "id": "sonarr",
+      "name": "Sonarr",
+      "version": "1.0.0",
+      "description": "TV series library manager \u2014 monitors releases, talks to your download client and files episodes into your TV library. Runs the LinuxServer build (no vendor image exists) with a config folder that survives updates. Note: Sonarr starts with authentication disabled until the first-run wizard is completed \u2014 during that window anyone on your LAN can open the app without a login, so finish the wizard and set Forms authentication before leaving it exposed.",
+      "icon": "\ud83d\udcfa",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/sonarr/icon.svg",
+      "category": "media",
+      "author": "SyncHot",
+      "homepage": "https://sonarr.tv",
+      "license": "GPL-3.0",
+      "channel": "stable",
+      "requires": [
+        "download-manager"
+      ],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: first release \u2014 Sonarr 4.0.20.3014 (LinuxServer build), config folder that survives updates, writable /mnt for importing into TV library, /media/health ping probe. LinuxServer image used with approved exception (no official image).",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/sonarr/manifest.json",
+      "manifest_sha256": "190db18dc5da6ae751cb210195c8d399b33205fe150b47835444c951901cd0a7",
+      "size_bytes": 1188
+    },
+    {
+      "id": "tailscale",
+      "name": "Tailscale",
+      "version": "1.0.0",
+      "description": "Zero-config remote access for your NAS \u2014 join a Tailnet and reach the NAS and its LAN devices from anywhere without port forwarding, parity with Synology QuickConnect / myQNAPcloud Link.",
+      "icon": "\ud83d\udd17",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/tailscale/icon.svg",
+      "category": "network",
+      "author": "SyncHot",
+      "homepage": "https://tailscale.com",
+      "license": "Proprietary",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose",
+        "net_admin"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: initial release \u2014 official tailscale/tailscale image with net_admin, persistent state, native UI placeholder for auth key management.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/tailscale/manifest.json",
+      "manifest_sha256": "58f9ce3d16cff0cca98a0ad6424cf6c826dace8c680f2d3cd1d2afca0e466a80",
+      "size_bytes": 1769
     },
     {
       "id": "task-scheduler",
@@ -1183,4 +1427,4 @@
       "size_bytes": 9365
     }
   ]
-}\n
+}

@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "overseerr",
+  "name": "Overseerr",
+  "version": "1.0.0",
+  "description": "Media request manager for Jellyfin/Plex — users request movies/shows, admins approve, and the system triggers download via Sonarr/Radarr. Runs the official Seerr container (formerly Overseerr/Jellyseerr).",
+  "icon": "🎞️",
+  "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/overseerr/icon.svg",
+  "category": "media",
+  "author": "SyncHot",
+  "homepage": "https://seerr.dev",
+  "license": "MIT",
+  "channel": "stable",
+  "min_ethos_version": "2.42.0",
+  "capabilities": [
+    "compose"
+  ],
+  "ui": {
+    "mode": "window",
+    "scheme": "http",
+    "port": 5055,
+    "path": "/",
+    "expose": "lan",
+    "auth": "package",
+    "embed": false
+  },
+  "healthcheck": {
+    "scheme": "http",
+    "port": 5055,
+    "path": "/api/v1/settings/public"
+  },
+  "data": {
+    "mount": "/app/config",
+    "label": "Overseerr config folder"
+  },
+  "settings": [
+    {
+      "key": "tz",
+      "env": "TZ",
+      "label": "Timezone",
+      "default": "Europe/Warsaw",
+      "required": true,
+      "max_length": 64
+    }
+  ],
+  "system_requires": [
+    "docker"
+  ],
+  "changelog": "1.0.0: initial release — Overseerr/Seerr request manager for Jellyfin/Plex with pinned image v3.5.2, LAN-exposed UI on port 5055, persistent config volume, and standard package shell.",
+  "compose": {
+    "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/overseerr/docker-compose.yml",
+    "sha256": "e568826e91d805b0d000df8593f8d75ff1b632564d1b5be6d7b37893dc473e6b"
+  },
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/overseerr/icon.svg",
+      "sha256": "a53892f0719f5d6204a4a935cfff8bf3c0cb97d1d055de763618ddedf2619dbe",
+      "path": "icon.svg",
+      "mode": 420
+    }
+  ]
+}

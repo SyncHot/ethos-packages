@@ -35,13 +35,13 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/frontend/app.js",
-      "sha256": "2c2d7fd18b9c681a7cc77b0a99325255a32aa60707505329fb280301e650a725",
+      "sha256": "903790ff0270bfbbe5af601679067746c684c75f6cb1c9e2facd9588f918d342",
       "path": "frontend/app.js",
       "mode": 420
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/service/twin.py",
-      "sha256": "cbb65164dc0b7e2b5f45951fe06218b623d0edbd4c55a36d5a6cc0e64ddc6fb8",
+      "sha256": "7366f844f24bbf2e2c5f04875a0765d5ca55415c2d42a6a696aa53f880c95dd1",
       "path": "service/twin.py",
       "mode": 420
     }
