@@ -1,0 +1,30 @@
+services:
+  audiobookshelf:
+    image: ghcr.io/advplyr/audiobookshelf:3.0.1
+    container_name: ethos-audiobookshelf
+    environment:
+      TZ: "${TZ:-Europe/Warsaw}"
+      PUID: "${ETHOS_SERVICE_UID:-1000}"
+      PGID: "${ETHOS_SERVICE_GID:-1000}"
+    ports:
+      - "8185:80"
+    volumes:
+      - "${ETHOS_PACKAGE_DATA_DIR:-./data}:/config"
+      - "${ETHOS_PACKAGE_DATA_DIR:-./data}/metadata:/metadata"
+      - /mnt:/audiobooks:ro
+      - /media:/podcasts:ro
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.5
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:80/healthcheck || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
