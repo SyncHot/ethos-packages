@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-30T00:10:27+00:00",
+  "generated_at": "2026-12-30T00:50:37+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -1122,6 +1122,35 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/plex/manifest.json",
       "manifest_sha256": "785c54d28b674aeea1e49de9f74e71b9513aae91ac63c5c0e6aa78596633148a",
       "size_bytes": 3903
+    },
+    {
+      "id": "sonarr",
+      "name": "Sonarr",
+      "version": "1.0.0",
+      "description": "TV series library manager — monitors releases, talks to your download client and files episodes into your TV library. Runs the LinuxServer build (no vendor image exists) with a config folder that survives updates. Note: Sonarr starts with authentication disabled until the first-run wizard is completed — during that window anyone on your LAN can open the app without a login, so finish the wizard and set Forms authentication before leaving it exposed.",
+      "icon": "📺",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/sonarr/icon.svg",
+      "category": "media",
+      "author": "SyncHot",
+      "homepage": "https://sonarr.tv",
+      "license": "GPL-3.0",
+      "channel": "stable",
+      "requires": [
+        "download-manager"
+      ],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: first release — Sonarr 4.0.20.3014 (LinuxServer build), config folder that survives updates, writable /mnt for importing into TV library, /media/health ping probe. LinuxServer image used with approved exception (no official image).",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/sonarr/manifest.json",
+      "manifest_sha256": "33689412cdd86c046b4bd9a67e39e5494f451c2e820285090c61f354cf9f2e20",
+      "size_bytes": 1076
     },
     {
       "id": "task-scheduler",
