@@ -496,49 +496,59 @@ export function render(container, ctx) {
     try {
       const data = await ctx.proxy('/api/twin/status');
       fetchFailed = false;
-      setFootPill('ready', 'ready');
       tMyRole.value.textContent = data.my_role || '-';
       tPeerRole.value.textContent = data.peer_role || '-';
       const status = data.status || 'unknown';
-      setTag(statusTag, status, statusTagKind(status));
-      const reachable = data.peer_reachable;
-      if (reachable === true) setTag(reachTag, 'yes', 'is-ok');
-      else if (reachable === false) setTag(reachTag, 'no', 'is-bad');
-      else setTag(reachTag, '—', '');
-      kHeartbeat.value = data.last_heartbeat
-        ? new Date(data.last_heartbeat * 1000).toLocaleString()
-        : '-';
-      // Update heartbeat sparkline
-      const hist = Array.isArray(data.heartbeat_history) ? data.heartbeat_history : [];
-      if (hist.length > 1 && sparkPoly) {
-        const min = Math.min(...hist);
-        const max = Math.max(...hist);
-        const range = max - min || 1;
-        const points = hist.map((ts, i) => {
-          const x = (i / (hist.length - 1)) * 100;
-          const y = 20 - ((ts - min) / range) * 20;
-          return `${x},${y}`;
-        }).join(' ');
-        sparkPoly.setAttribute('points', points);
-      } else if (sparkPoly) {
-        sparkPoly.setAttribute('points', '');
-      }
-      if (status === 'degraded') {
-        const age = Math.round(Date.now() / 1000 - (data.last_successful_heartbeat || 0));
-        reason.textContent = `Peer unreachable for ${age}s (>90s threshold).`;
-        reason.className = 'tw-callout';
-        reason.hidden = false;
-        setStatusLine('Pair degraded — peer unreachable.', 'warn');
-      } else {
+      if (status === 'unknown') {
+        setTag(statusTag, 'starting', 'is-warn');
+        setTag(reachTag, '—', '');
+        kHeartbeat.value = '-';
+        if (sparkPoly) sparkPoly.setAttribute('points', '');
         reason.hidden = true;
-        if (status === 'active') setStatusLine(`Pair active · updated ${new Date().toLocaleTimeString()}`);
-        else setStatusLine(`Updated ${new Date().toLocaleTimeString()}`);
+        setFootPill('starting', 'starting');
+        setStatusLine('Starting pair status…');
+      } else {
+        setFootPill('ready', 'ready');
+        setTag(statusTag, status, statusTagKind(status));
+        const reachable = data.peer_reachable;
+        if (reachable === true) setTag(reachTag, 'yes', 'is-ok');
+        else if (reachable === false) setTag(reachTag, 'no', 'is-bad');
+        else setTag(reachTag, '—', '');
+        kHeartbeat.value = data.last_heartbeat
+          ? new Date(data.last_heartbeat * 1000).toLocaleString()
+          : '-';
+        // Update heartbeat sparkline
+        const hist = Array.isArray(data.heartbeat_history) ? data.heartbeat_history : [];
+        if (hist.length > 1 && sparkPoly) {
+          const min = Math.min(...hist);
+          const max = Math.max(...hist);
+          const range = max - min || 1;
+          const points = hist.map((ts, i) => {
+            const x = (i / (hist.length - 1)) * 100;
+            const y = 20 - ((ts - min) / range) * 20;
+            return `${x},${y}`;
+          }).join(' ');
+          sparkPoly.setAttribute('points', points);
+        } else if (sparkPoly) {
+          sparkPoly.setAttribute('points', '');
+        }
+        if (status === 'degraded') {
+          const age = Math.round(Date.now() / 1000 - (data.last_successful_heartbeat || 0));
+          reason.textContent = `Peer unreachable for ${age}s (>90s threshold).`;
+          reason.className = 'tw-callout';
+          reason.hidden = false;
+          setStatusLine('Pair degraded — peer unreachable.', 'warn');
+        } else {
+          reason.hidden = true;
+          if (status === 'active') setStatusLine(`Pair active · updated ${new Date().toLocaleTimeString()}`);
+          else setStatusLine(`Updated ${new Date().toLocaleTimeString()}`);
+        }
+        // Notify once on a live transition into degraded (not on first load, not every poll).
+        if (prevStatus !== null && status === 'degraded' && prevStatus !== 'degraded') {
+          toast(ctx, 'warning', 'Peer unreachable — HA pair degraded');
+        }
+        prevStatus = status;
       }
-      // Notify once on a live transition into degraded (not on first load, not every poll).
-      if (prevStatus !== null && status === 'degraded' && prevStatus !== 'degraded') {
-        toast(ctx, 'warning', 'Peer unreachable — HA pair degraded');
-      }
-      prevStatus = status;
     } catch {
       tMyRole.value.textContent = '-';
       tPeerRole.value.textContent = '-';
