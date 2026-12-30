@@ -198,6 +198,7 @@ def main():
               f"this port; EthOS re-maps busy ports automatically, so a manual "
               f"ETHOS_PACKAGE_PORT must point at a free one.", file=sys.stderr, flush=True)
         raise SystemExit(2) from None
+    print(f"ethos-twin listening on 127.0.0.1:{PORT}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
