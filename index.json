@@ -4,8 +4,35 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-30T01:27:34+00:00",
+  "generated_at": "2026-12-30T01:28:06+00:00",
   "packages": [
+    {
+      "id": "adguard-home",
+      "name": "AdGuard Home",
+      "version": "1.0.0",
+      "description": "Network-wide DNS server with ad-blocking, local hostname rewrites and DNS stats. Official AdGuard Home image, DNS on host port 5353 (avoids systemd-resolved :53 collision), web UI on port 8112 with initial setup wizard on 8113.",
+      "icon": "🛡️",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/adguard-home/icon.svg",
+      "category": "network",
+      "author": "SyncHot",
+      "homepage": "https://adguard.com/adguard-home.html",
+      "license": "GPL-3.0",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: initial release — official AdGuard Home v1.0.3, DNS on 5353, UI on 8112, wizard on 8113, resource caps and rotated logs.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/adguard-home/manifest.json",
+      "manifest_sha256": "8704a3002256dd90b0ee9d05b848b98dfdc247ab25aaf7e0c39b151daf242902",
+      "size_bytes": 1510
+    },
     {
       "id": "audiobookshelf",
       "name": "Audiobookshelf",
@@ -89,6 +116,33 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/backup-manager/manifest.json",
       "manifest_sha256": "609332feec46a344e22c6b6472192bb2535ed680369409e1cdb39bbda72de45f",
       "size_bytes": 174364
+    },
+    {
+      "id": "caldav",
+      "name": "CalDAV Server",
+      "version": "1.0.0",
+      "description": "Self-hosted CalDAV/CardDAV server for calendars and contacts. Runs Radicale (official Docker image ghcr.io/kozea/radicale:stable) with persistent data and config volumes. Supports DAVx5 and Thunderbird synchronization. Authentication via htpasswd (documented) – EthOS account proxy is not implemented.",
+      "icon": "📅",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/caldav/icon.svg",
+      "category": "productivity",
+      "author": "SyncHot",
+      "homepage": "https://radicale.org",
+      "license": "GPL-3.0-or-later",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: first release — Radicale stable pinned, data and config volumes survive updates, host port 8112, resource caps and healthcheck.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/caldav/manifest.json",
+      "manifest_sha256": "50260a96642745eabf3c01efee68b88bdf63d09593044a1c9d52557beac0b5b6",
+      "size_bytes": 1738
     },
     {
       "id": "domains",
@@ -1261,6 +1315,34 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/sonarr/manifest.json",
       "manifest_sha256": "190db18dc5da6ae751cb210195c8d399b33205fe150b47835444c951901cd0a7",
       "size_bytes": 1188
+    },
+    {
+      "id": "tailscale",
+      "name": "Tailscale",
+      "version": "1.0.0",
+      "description": "Zero-config remote access for your NAS — join a Tailnet and reach the NAS and its LAN devices from anywhere without port forwarding, parity with Synology QuickConnect / myQNAPcloud Link.",
+      "icon": "🔗",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/tailscale/icon.svg",
+      "category": "network",
+      "author": "SyncHot",
+      "homepage": "https://tailscale.com",
+      "license": "Proprietary",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose",
+        "net_admin"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: initial release — official tailscale/tailscale image with net_admin, persistent state, native UI placeholder for auth key management.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/tailscale/manifest.json",
+      "manifest_sha256": "58f9ce3d16cff0cca98a0ad6424cf6c826dace8c680f2d3cd1d2afca0e466a80",
+      "size_bytes": 1769
     },
     {
       "id": "task-scheduler",

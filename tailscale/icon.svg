@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="tailscale-title">
+  <title id="tailscale-title">Tailscale</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0ea5e9"/>
+      <stop offset="1" stop-color="#0369a1"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
+  <circle cx="128" cy="128" r="70" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+  <path d="M128 100l0 112" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+  <path d="M100 128l112 0" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+</svg>
