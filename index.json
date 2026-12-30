@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-30T00:54:44+00:00",
+  "generated_at": "2026-12-30T00:58:36+00:00",
   "packages": [
     {
       "id": "aurral",
@@ -1122,6 +1122,35 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/plex/manifest.json",
       "manifest_sha256": "785c54d28b674aeea1e49de9f74e71b9513aae91ac63c5c0e6aa78596633148a",
       "size_bytes": 3903
+    },
+    {
+      "id": "radarr",
+      "name": "Radarr",
+      "version": "1.0.0",
+      "description": "Movie library manager and downloader for movies — monitors releases, talks to your download client and files everything into your movie library. Runs the LinuxServer build with a config folder that survives updates. Note: Radarr starts with authentication disabled until the first-run wizard is completed — during that window anyone on your LAN can open the app without a login, so finish the wizard and set Forms authentication before leaving it exposed.",
+      "icon": "🎬",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/radarr/icon.svg",
+      "category": "media",
+      "author": "SyncHot",
+      "homepage": "https://radarr.video",
+      "license": "GPL-3.0",
+      "channel": "stable",
+      "requires": [
+        "download-manager"
+      ],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: first release — Radarr 7.1.2 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/radarr/manifest.json",
+      "manifest_sha256": "696d2cfe4510a6e4bec94d22f4d61f633cc061b26037eba48de149c807baae2b",
+      "size_bytes": 1369
     },
     {
       "id": "sonarr",

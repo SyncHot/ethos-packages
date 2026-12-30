@@ -1,0 +1,31 @@
+services:
+  radarr:
+    image: lscr.io/linuxserver/radarr:7.1.2.11103-ls333
+    container_name: ethos-radarr
+    environment:
+      TZ: "${TZ:-Europe/Warsaw}"
+      PUID: "${ETHOS_SERVICE_UID:-1000}"
+      PGID: "${ETHOS_SERVICE_GID:-1000}"
+      UMASK: "002"
+    ports:
+      - "7878:7878"
+    volumes:
+      - "${ETHOS_PACKAGE_DATA_DIR:-./data}:/config"
+      - /mnt:/media/mnt:rw
+      - /home:/media/home:ro
+      - /media:/media/media:ro
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.5
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:7878/ping || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
