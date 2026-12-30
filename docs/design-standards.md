@@ -266,3 +266,21 @@ a ticket in the same session; “it looks fine” is not a review outcome.
 - Do not put emoji icons in the nav, content or notification shapes (brand emoji only).
 - Do not copy another package's *content*; copy only the layout and tokens.
 - Do not extend the exception registry (§1) without a documented approval.
+
+## Appendix A: Reference Screenshots
+
+Light / dark reference windows for the canonical shell. Screenshots are stored in `docs/design-standards/assets/`.
+
+**Backup Manager**
+- Light overview: `docs/design-standards/assets/backup-manager-overview-light.png`
+- Dark overview: `docs/design-standards/assets/backup-manager-overview-dark.png`
+
+**EthOS Antivirus**
+- Light overview: `docs/design-standards/assets/antivirus-overview-light.png`
+- Dark overview: `docs/design-standards/assets/antivirus-overview-dark.png`
+
+See `docs/design-standards-cheat-sheet.md` for a one-page quick review.
+
+## Appendix B: Cheat Sheet
+
+A one-page quick reference is maintained at `docs/design-standards-cheat-sheet.md`.
