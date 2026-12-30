@@ -300,7 +300,7 @@ export function render(container, ctx) {
   brand.className = 'tw-brand';
   const brandIcon = document.createElement('span');
   brandIcon.className = 'tw-brand-icon';
-  brandIcon.textContent = ctx?.pkg?.icon || '🔗';
+  brandIcon.textContent = ctx?.pkg?.icon || '🔄';
   const brandText = document.createElement('div');
   const brandName = document.createElement('strong');
   brandName.textContent = ctx?.pkg?.name || 'Failover';
