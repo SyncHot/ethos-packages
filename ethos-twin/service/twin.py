@@ -9,6 +9,17 @@ DATA_DIR = os.environ.get("ETHOS_PACKAGE_DATA_DIR", "/data")
 CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 STATE_PATH = os.path.join(DATA_DIR, "state.json")
 
+MANIFEST_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "manifest.json")
+def _load_manifest_version():
+    try:
+        with open(MANIFEST_PATH, "r") as f:
+            m = json.load(f)
+            return str(m.get("version", "0.1.1"))
+    except Exception:
+        return "0.1.1"
+
+SERVICE_VERSION = _load_manifest_version()
+
 # EthOS assigns the effective service port via ETHOS_PACKAGE_PORT and re-maps a
 # busy/reserved declared port to a free one nearby (package_runtime
 # plan_service_port, #375); every runtime:venv package must bind it. Fall back to
@@ -100,7 +111,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps({"status": "ok", "version": "0.1.1"}).encode())
+            self.wfile.write(json.dumps({"status": "ok", "version": SERVICE_VERSION}).encode())
         elif self.path == "/api/twin/status":
             state = {}
             if os.path.exists(STATE_PATH):
