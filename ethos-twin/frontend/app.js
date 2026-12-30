@@ -496,11 +496,21 @@ export function render(container, ctx) {
     try {
       const data = await ctx.proxy('/api/twin/status');
       fetchFailed = false;
-      setFootPill('ready', 'ready');
+
       tMyRole.value.textContent = data.my_role || '-';
       tPeerRole.value.textContent = data.peer_role || '-';
       const status = data.status || 'unknown';
-      setTag(statusTag, status, statusTagKind(status));
+      if (status === 'unknown') {
+        setTag(statusTag, 'starting', 'is-warn');
+        setTag(reachTag, '—', '');
+        kHeartbeat.value = '-';
+        if (sparkPoly) sparkPoly.setAttribute('points','');
+        reason.hidden = true;
+        setFootPill('starting', 'starting');
+        setStatusLine('Starting pair status…');
+      } else {
+        setFootPill('ready', 'ready');
+        setTag(statusTag, status, statusTagKind(status));
       const reachable = data.peer_reachable;
       if (reachable === true) setTag(reachTag, 'yes', 'is-ok');
       else if (reachable === false) setTag(reachTag, 'no', 'is-bad');
@@ -539,6 +549,7 @@ export function render(container, ctx) {
         toast(ctx, 'warning', 'Peer unreachable — HA pair degraded');
       }
       prevStatus = status;
+      }
     } catch {
       tMyRole.value.textContent = '-';
       tPeerRole.value.textContent = '-';
