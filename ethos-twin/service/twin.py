@@ -15,6 +15,15 @@ STATE_PATH = os.path.join(DATA_DIR, "state.json")
 # the manifest port for manual runs where EthOS did not set the variable.
 PORT = int(os.environ.get("ETHOS_PACKAGE_PORT", "8111"))
 
+# Load version from manifest to keep /health in sync
+try:
+    _manifest_path = os.path.join(os.path.dirname(__file__), "..", "manifest.json")
+    with open(_manifest_path, "r") as _mf:
+        _manifest = json.load(_mf)
+    VERSION = _manifest.get("version", "0.1.1")
+except Exception:
+    VERSION = "0.1.1"
+
 def load_config():
     if os.path.exists(CONFIG_PATH):
         try:
@@ -100,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps({"status": "ok", "version": "0.1.1"}).encode())
+            self.wfile.write(json.dumps({"status": "ok", "version": VERSION}).encode())
         elif self.path == "/api/twin/status":
             state = {}
             if os.path.exists(STATE_PATH):
