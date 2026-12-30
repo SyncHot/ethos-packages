@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-30T09:11:45+00:00",
+  "generated_at": "2026-12-30T09:29:45+00:00",
   "packages": [
     {
       "id": "adguard-home",
@@ -1290,7 +1290,7 @@
     {
       "id": "sonarr",
       "name": "Sonarr",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "TV series library manager — monitors releases, talks to your download client and files episodes into your TV library. Runs the LinuxServer build (no vendor image exists) with a config folder that survives updates. Note: Sonarr starts with authentication disabled until the first-run wizard is completed — during that window anyone on your LAN can open the app without a login, so finish the wizard and set Forms authentication before leaving it exposed.",
       "icon": "📺",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/sonarr/icon.svg",
@@ -1311,9 +1311,9 @@
       ],
       "browser": null,
       "screenshots": [],
-      "changelog": "1.0.0: first release — Sonarr 4.0.20.3014 (LinuxServer build), config folder that survives updates, writable /mnt for importing into TV library, /media/health ping probe. LinuxServer image used with approved exception (no official image).",
+      "changelog": "1.0.1: QA polish — verified download manager integration via qb_compat, healthcheck stable, UI framing verified; 1.0.0: first release — Sonarr 4.0.20.3014 (LinuxServer build), config folder that survives updates, writable /mnt for importing into TV library, /media/health ping probe. LinuxServer image used with approved exception (no official image).",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/sonarr/manifest.json",
-      "manifest_sha256": "190db18dc5da6ae751cb210195c8d399b33205fe150b47835444c951901cd0a7",
+      "manifest_sha256": "0f9cedc82b21d8b1fc367839ed827eb1f2a4f3c9b181232324ae212d9bfba000",
       "size_bytes": 1188
     },
     {
