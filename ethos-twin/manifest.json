@@ -41,7 +41,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/service/twin.py",
-      "sha256": "a2d584fddf4fdc28e24004720789f8f759cc0fedf0891704e8bb10cfec18ca6f",
+      "sha256": "7da95ee5a255d51b72a7c1362ad4d935f512637076de6da886323dbfa2f0fc69",
       "path": "service/twin.py",
       "mode": 420
     }
