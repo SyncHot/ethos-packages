@@ -30,7 +30,7 @@ def load_config():
             with open(CONFIG_PATH, "r") as f:
                 return json.load(f)
         except Exception:
-            pass
+            pass  # intentional: config file may be corrupted or unreadable, fall back to defaults
     return {"peer_host": "", "peer_port": 80, "role": "active", "my_host": ""}
 
 def save_state(state):
