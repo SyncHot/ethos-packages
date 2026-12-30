@@ -49,6 +49,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `lidarr` 🎧 | 1.0.2 | window 8686 | Music library manager and downloader for artists and albums — monitors releases, talks to your download client and files everything into your music l… |
 | `mail-server` ✉️ | 1.3.7 | native | Self-hosted mail for the NAS: docker-mailserver (Postfix/Dovecot SMTP + IMAPS) with Roundcube webmail, a setup wizard (domain, relay/presets, DNS, re… |
 | `open-webui` 💬 | 1.3.0 | window 8210 | A ChatGPT-style chat UI that lives on the NAS and talks to OpenAI-compatible models. Open WebUI 0.14.3 keeps users, conversation history, uploads and… |
+| `overseerr` 🎞️ | 1.0.0 | window 5055 | Media request manager for Jellyfin/Plex — users request movies/shows, admins approve, and the system triggers download via Sonarr/Radarr. Runs the of… |
 | `plex` ▶️ | 1.0.6 | window 32400 | Plex for the NAS: films, series, music and photos with rich metadata, apps on every TV and phone, and hardware transcoding on the host GPU (Intel/AMD… |
 | `radarr` 🎬 | 1.0.0 | window 7878 | Movie library manager and downloader for movies — monitors releases, talks to your download client and files everything into your movie library. Runs… |
 | `sonarr` 📺 | 1.0.0 | window 8989 | TV series library manager — monitors releases, talks to your download client and files episodes into your TV library. Runs the LinuxServer build (no… |
