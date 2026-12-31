@@ -44,6 +44,9 @@ jobs:
       - name: Validate signed repository
         run: python .github/scripts/validate_repo.py
 
+      - name: Guard ETHOS_PACKAGE_PORT for runtime:venv packages
+        run: python .github/scripts/check_venv_ports.py
+
       - name: Check native modules parse as ES modules
         run: |
           fail=0
