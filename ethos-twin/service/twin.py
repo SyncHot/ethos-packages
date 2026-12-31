@@ -60,6 +60,7 @@ def heartbeat_loop():
                 with open(STATE_PATH, "r") as f:
                     prev_state = json.load(f)
             except Exception:
+                # intentional: state file may be missing/corrupted on first run
                 prev_state = {}
         last_success = prev_state.get("last_successful_heartbeat", now)
         my_role = cfg.get("role", "active")
@@ -117,6 +118,7 @@ class Handler(BaseHTTPRequestHandler):
                     with open(STATE_PATH, "r") as f:
                         state = json.load(f)
                 except Exception:
+                    # intentional: state file may be missing/corrupted, return empty
                     state = {}
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
