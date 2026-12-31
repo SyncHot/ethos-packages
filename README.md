@@ -7,11 +7,11 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 <!-- catalog:start -->
 | Package | Version | UI | What it is |
 |---|---|---|---|
-| `adguard-home` 🛡️ | 1.0.0 | window 8112 | Network-wide DNS server with ad-blocking, local hostname rewrites and DNS stats. Official AdGuard Home image, DNS on host port 5353 (avoids systemd-r… |
+| `adguard-home` 🛡️ | 1.0.2 | window 8112 | Network-wide DNS server with ad-blocking, local hostname rewrites and DNS stats. Official AdGuard Home image, DNS on host port 5353 (avoids systemd-r… |
 | `audiobookshelf` 🎧 | 1.0.0 | window 8185 | Server-grade audiobook and podcast library with position sync, multi-user support and metadata covers. Reads libraries from /mnt and /media, keeps pr… |
 | `aurral` 🎵 | 1.2.0 | window 3092 | Self-hosted music discovery, downloads and playback — one container, no API keys. Runs the official Aurral container (ghcr.io/lklynet/aurral:3.5.2) w… |
 | `backup-manager` 🔄 | 1.2.6 | native | Versioned backups for folders and Docker Compose projects. Dated hardlink snapshots, GFS retention, quick/deep verify, a restore wizard, SSH snapshot… |
-| `caldav` 📅 | 1.0.0 | window 8112 | Self-hosted CalDAV/CardDAV server for calendars and contacts. Runs Radicale (official Docker image ghcr.io/kozea/radicale:stable) with persistent dat… |
+| `caldav` 📅 | 1.0.1 | window 8112 | Self-hosted CalDAV/CardDAV server for calendars and contacts. Runs Radicale 3.9.4 (official Docker image ghcr.io/kozea/radicale:3.9.4) with persisten… |
 | `domains` 🌐 | 1.2.9 | native | Reverse proxy with free, automatically renewed HTTPS certificates. Point your own domains at this NAS and forward them to any host and port - another… |
 | `download-manager` ⬇️ | 1.6.0 | native | HTTP, magnet and debrid downloads with a priority queue, categories, a daily schedule, bandwidth limits and RSS rules — in a native EthOS window. |
 | `ethos-antivirus` 🛡️ | 2.1.19 | native | ClamAV antivirus with a native EthOS window: full, custom and scheduled scans, quarantine copies, scan logs and configurable scan options. Read-only… |
@@ -44,7 +44,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `ethos-twin` 🔗 | 0.2.1 | native | Active/passive HA pair with automatic failover monitoring for EthOS NAS. |
 | `ethos-velvet` 🍑 | 1.1.0 | native | A private library for your personal 18+ video collection. Pick folders on the NAS and get single-eye thumbnails for VR/180° side-by-side files, a fra… |
 | `ethos-video` 🎬 | 2.3.5 | native | Browse and watch the videos on your NAS: a cinema library with poster shelves, Continue Watching, Movies/Series, search and My List; HLS playback for… |
-| `ethos-vpn` 🛡️ | 1.0.5 | native | A WireGuard VPN endpoint on your NAS: add a peer, download its configuration and import it into the WireGuard app on your phone, and every byte trave… |
+| `ethos-vpn` 🛡️ | 1.0.5 | native | A VPN endpoint on your NAS supporting WireGuard, OpenVPN and L2TP/IPsec: add a peer, download its configuration and import it into the client app on… |
 | `grafana` 📈 | 1.3.2 | window 3010 | Dashboards for the metrics that already live on the NAS: point Grafana at InfluxDB (or Prometheus, SQL and other sources) and build graphs, alerts an… |
 | `homeassistant` 🏠 | 1.0.6 | window 8123 | Open-source home automation hub: lights, switches, sensors, scenes and automations in one dashboard. Runs the official Home Assistant container (imag… |
 | `influxdb` 📊 | 1.0.2 | window 8086 | Store metrics, sensor readings and events from your NAS, Home Assistant and other devices in a time-series database that lives on the NAS. InfluxDB 2… |
@@ -56,9 +56,10 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `overseerr` 🎞️ | 1.0.0 | window 5055 | Media request manager for Jellyfin/Plex — users request movies/shows, admins approve, and the system triggers download via Sonarr/Radarr. Runs the of… |
 | `plex` ▶️ | 1.0.6 | window 32400 | Plex for the NAS: films, series, music and photos with rich metadata, apps on every TV and phone, and hardware transcoding on the host GPU (Intel/AMD… |
 | `radarr` 🎬 | 1.0.0 | window 7878 | Movie library manager and downloader for movies — monitors releases, talks to your download client and files everything into your movie library. Runs… |
-| `sonarr` 📺 | 1.0.0 | window 8989 | TV series library manager — monitors releases, talks to your download client and files episodes into your TV library. Runs the LinuxServer build (no… |
+| `sonarr` 📺 | 1.0.1 | window 8989 | TV series library manager — monitors releases, talks to your download client and files episodes into your TV library. Runs the LinuxServer build (no… |
 | `tailscale` 🔗 | 1.0.0 | native | Zero-config remote access for your NAS — join a Tailnet and reach the NAS and its LAN devices from anywhere without port forwarding, parity with Syno… |
 | `task-scheduler` ⏰ | 1.0.2 | native | Browse and manage EthOS scheduled cron jobs: schedule with human description, next run, last result, run-now, and per-job execution history with outp… |
+| `vaultwarden` 🔐 | 1.0.0 | window 8090 | Self-hosted password manager, Bitwarden-compatible. Web Vault UI, admin UI and persistent data folder. Official vaultwarden/server image. |
 | `vmm` 🖥️ | 1.2.12 | native | Run Windows and Linux virtual machines on this NAS with hardware acceleration. Create a VM from an ISO or boot a ready-made system image such as the… |
 | `webbrowser` 🧭 | 1.4.3 | window 8091 | A real Chromium browser inside an EthOS window, installable as a home-screen PWA on a phone. Pages render on the NAS and stream to whatever device yo… |
 <!-- catalog:end -->

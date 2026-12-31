@@ -4,12 +4,12 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-30T02:34:44+00:00",
+  "generated_at": "2026-12-30T22:57:55+00:00",
   "packages": [
     {
       "id": "adguard-home",
       "name": "AdGuard Home",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "description": "Network-wide DNS server with ad-blocking, local hostname rewrites and DNS stats. Official AdGuard Home image, DNS on host port 5353 (avoids systemd-resolved :53 collision), web UI on port 8112 with initial setup wizard on 8113.",
       "icon": "🛡️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/adguard-home/icon.svg",
@@ -28,9 +28,9 @@
       ],
       "browser": null,
       "screenshots": [],
-      "changelog": "1.0.0: initial release — official AdGuard Home v1.0.3, DNS on 5353, UI on 8112, wizard on 8113, resource caps and rotated logs.",
+      "changelog": "1.0.2: QA polish for AdGuard Home (#557) — refined documentation and port conflict warnings (#562); 1.0.1: QA polish — added DNS state messages, port conflict warnings and configuration docs (#544); 1.0.0: initial release — official AdGuard Home v1.0.3, DNS on 5353, UI on 8112, wizard on 8113, resource caps and rotated logs.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/adguard-home/manifest.json",
-      "manifest_sha256": "8704a3002256dd90b0ee9d05b848b98dfdc247ab25aaf7e0c39b151daf242902",
+      "manifest_sha256": "5bc33b77383276f8d7b7ae297af7c08c55e312b0c5f8843595e2f6dbd516e5e8",
       "size_bytes": 1510
     },
     {
@@ -120,8 +120,8 @@
     {
       "id": "caldav",
       "name": "CalDAV Server",
-      "version": "1.0.0",
-      "description": "Self-hosted CalDAV/CardDAV server for calendars and contacts. Runs Radicale (official Docker image ghcr.io/kozea/radicale:stable) with persistent data and config volumes. Supports DAVx5 and Thunderbird synchronization. Authentication via htpasswd (documented) – EthOS account proxy is not implemented.",
+      "version": "1.0.1",
+      "description": "Self-hosted CalDAV/CardDAV server for calendars and contacts. Runs Radicale 3.9.4 (official Docker image ghcr.io/kozea/radicale:3.9.4) with persistent data and config volumes. Supports DAVx5 and Thunderbird synchronization. Authentication via htpasswd (documented) – EthOS account proxy is not implemented.",
       "icon": "📅",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/caldav/icon.svg",
       "category": "productivity",
@@ -139,10 +139,10 @@
       ],
       "browser": null,
       "screenshots": [],
-      "changelog": "1.0.0: first release — Radicale stable pinned, data and config volumes survive updates, host port 8112, resource caps and healthcheck.",
+      "changelog": "1.0.1: update description to reflect Radicale 3.9.4 pinning; 1.0.0: first release — Radicale stable pinned, data and config volumes survive updates, host port 8112, resource caps and healthcheck.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/caldav/manifest.json",
-      "manifest_sha256": "50260a96642745eabf3c01efee68b88bdf63d09593044a1c9d52557beac0b5b6",
-      "size_bytes": 1738
+      "manifest_sha256": "ac52ccf4dce7f0a25a07d6b6d8a73e1ecf9b845f1aabe9fa7a443a8672db70d1",
+      "size_bytes": 1609
     },
     {
       "id": "domains",
@@ -899,10 +899,10 @@
       "system_requires": [],
       "browser": null,
       "screenshots": [],
-      "changelog": "0.2.1: sync /health version with manifest (read version from manifest.json, #457 polish). 0.2.0: UI aligned with the EthOS design standard (#469) — full --tw-* token block (light+dark, semantic state variants), shared shell rail with brand + pinned status-pill foot, h1 header + role=status line, summary tiles / panels / tags instead of custom cards (no emoji in content), @container responsive <=780px + landscape phones, ctx.modal.confirm before saving peer settings, poller cleaned up on unmount, error toast only on the ok->fail transition. 0.1.9: rename + reskin — product name 'EthOS Twin' → 'Failover' (standalone, no EthOS prefix, per owner); icon redrawn to the EthOS standard style: 256×256 rx=56 tile, diagonal sky→navy gradient, white radial sheen, a white line pair-of-nodes glyph (two connected rings) and an accessible <title>. Package id stays ethos-twin (stable install identity) — only the display name, README and icon change.\n0.1.8: fix — bind the port EthOS assigns via ETHOS_PACKAGE_PORT instead of hard-coding 8111. EthOS re-maps a busy/reserved venv service port to a free one nearby (#375) and passes it in that env var; every other runtime:venv package reads it, but ethos-twin ignored it, so an update failed with 'Service did not become healthy on 127.0.0.1:<port> within 45s' whenever declared port 8111 was taken (#464). Also exits with a readable message instead of a restart-loop traceback if the bind fails (#207).\n0.1.7: feat — configurable peer settings. The HA pair could not be configured from the UI (config.json had to be edited by hand over SSH); added a 'Peer settings' card (peer host / port / role / my host) with a Save button, backed by new GET/POST /api/twin/config endpoints in the service; fixed peer_role, which was hard-coded to 'passive' (it now mirrors the local role for a 2-node pair); the UI raises a one-time toast when the pair transitions into 'degraded' (#462).\n0.1.6: fix the pair-status UI — it fetched /api/twin/status with a raw relative fetch that hit the EthOS core (404, no such route) instead of the package service on 127.0.0.1:8111, so the window showed an error pill and a 'Failed to fetch status' toast every 5 s; it now calls ctx.proxy('/api/twin/status'), which the core routes via /api/packages/ethos-twin/proxy/, and adds the missing .twin-nav / .twin-nav-item styles (#460).\n0.1.5: bump requires_python 3.12 → 3.14 to match the EthOS core interpreter — the venv build enforces an exact Python match, so the stale 3.12 pin failed install/update on a 3.14 core (#458).\n0.1.4: drop the contradictory compose deployment — this is a runtime 'venv' package (EthOS runs service/twin.py in a private venv on 127.0.0.1:8111), so the compose field, docker-compose.yml and the auto-added 'docker' system requirement are removed; Package Center no longer shows a misleading 'Docker Engine' requirement (#455).\n0.1.3: move the service port 8110 → 8111 — ethos-nzb-engine owns 8110 (127.0.0.1) and both are venv services EthOS starts directly, so installing both yielded EADDRINUSE; bind tightened to loopback to match the manifest's default ui.expose (#449).\n0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: self-contained — drop unused openssh-client host requirement (Package Center rejected it as unknown); heartbeat uses Python socket only. fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
+      "changelog": "0.2.1: soft start state — status unknown now shows “starting” pill with amber/warn style instead of red error; foot pill stays “starting” until status becomes active/degraded (#461 polish).\\n0.2.0: UI aligned with the EthOS design standard (#469) — full --tw-* token block (light+dark, semantic state variants), shared shell rail with brand + pinned status-pill foot, h1 header + role=status line, summary tiles / panels / tags instead of custom cards (no emoji in content), @container responsive <=780px + landscape phones, ctx.modal.confirm before saving peer settings, poller cleaned up on unmount, error toast only on the ok->fail transition. 0.1.9: rename + reskin — product name 'EthOS Twin' → 'Failover' (standalone, no EthOS prefix, per owner); icon redrawn to the EthOS standard style: 256×256 rx=56 tile, diagonal sky→navy gradient, white radial sheen, a white line pair-of-nodes glyph (two connected rings) and an accessible <title>. Package id stays ethos-twin (stable install identity) — only the display name, README and icon change.\n0.1.8: fix — bind the port EthOS assigns via ETHOS_PACKAGE_PORT instead of hard-coding 8111. EthOS re-maps a busy/reserved venv service port to a free one nearby (#375) and passes it in that env var; every other runtime:venv package reads it, but ethos-twin ignored it, so an update failed with 'Service did not become healthy on 127.0.0.1:<port> within 45s' whenever declared port 8111 was taken (#464). Also exits with a readable message instead of a restart-loop traceback if the bind fails (#207).\n0.1.7: feat — configurable peer settings. The HA pair could not be configured from the UI (config.json had to be edited by hand over SSH); added a 'Peer settings' card (peer host / port / role / my host) with a Save button, backed by new GET/POST /api/twin/config endpoints in the service; fixed peer_role, which was hard-coded to 'passive' (it now mirrors the local role for a 2-node pair); the UI raises a one-time toast when the pair transitions into 'degraded' (#462).\n0.1.6: fix the pair-status UI — it fetched /api/twin/status with a raw relative fetch that hit the EthOS core (404, no such route) instead of the package service on 127.0.0.1:8111, so the window showed an error pill and a 'Failed to fetch status' toast every 5 s; it now calls ctx.proxy('/api/twin/status'), which the core routes via /api/packages/ethos-twin/proxy/, and adds the missing .twin-nav / .twin-nav-item styles (#460).\n0.1.5: bump requires_python 3.12 → 3.14 to match the EthOS core interpreter — the venv build enforces an exact Python match, so the stale 3.12 pin failed install/update on a 3.14 core (#458).\n0.1.4: drop the contradictory compose deployment — this is a runtime 'venv' package (EthOS runs service/twin.py in a private venv on 127.0.0.1:8111), so the compose field, docker-compose.yml and the auto-added 'docker' system requirement are removed; Package Center no longer shows a misleading 'Docker Engine' requirement (#455).\n0.1.3: move the service port 8110 → 8111 — ethos-nzb-engine owns 8110 (127.0.0.1) and both are venv services EthOS starts directly, so installing both yielded EADDRINUSE; bind tightened to loopback to match the manifest's default ui.expose (#449).\n0.1.2: polish UI with status icons and degradation reason messages\n0.1.1: self-contained — drop unused openssh-client host requirement (Package Center rejected it as unknown); heartbeat uses Python socket only. fix icon.svg to meet spec, add compose entry\n0.1.0: initial release — heartbeat monitoring, pair status UI, private store.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-twin/manifest.json",
-      "manifest_sha256": "249adf6351c32e4a88bbdf625d1dbfc60ee6f1757c827dc8f73b8e4fda3ca7e6",
-      "size_bytes": 34854
+      "manifest_sha256": "562b5c73f7e7e3a0420b4b6d49e309fc787cd9e1611cce0e681353d61c07c3df",
+      "size_bytes": 35310
     },
     {
       "id": "ethos-velvet",
@@ -956,9 +956,9 @@
     },
     {
       "id": "ethos-vpn",
-      "name": "WireGuard VPN",
+      "name": "VPN",
       "version": "1.0.5",
-      "description": "A WireGuard VPN endpoint on your NAS: add a peer, download its configuration and import it into the WireGuard app on your phone, and every byte travels home through the tunnel. Each peer is full-tunnel (all IPv4 traffic exits at home) or split-tunnel (only the home LAN and this NAS), so the NAS and the devices behind it are reachable from anywhere without opening a single extra port. Kernel WireGuard, automatic per-peer keys and preshared keys, live handshake and transfer counters.",
+      "description": "A VPN endpoint on your NAS supporting WireGuard, OpenVPN and L2TP/IPsec: add a peer, download its configuration and import it into the client app on your phone, and every byte travels home through the tunnel. Each peer is full-tunnel (all IPv4 traffic exits at home) or split-tunnel (only the home LAN and this NAS), so the NAS and the devices behind it are reachable from anywhere without opening a single extra port. Kernel WireGuard, automatic per-peer keys and preshared keys, live handshake and transfer counters. Decision: support multiple engines via vpn_type setting, with OpenVPN container added alongside WireGuard.",
       "icon": "🛡️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/icon.svg",
       "category": "network",
@@ -981,8 +981,8 @@
       ],
       "changelog": "1.0.5: sortable peers table headers (#202, #193) — the peers table gets click-to-sort column headers (name/address/mode/state/transfer; a second click on the same header flips direction) per the package-ui sorting standard, with aria-sort and a typed focus ring (.vp-sort copied from the ethos-cleaner .dc-sort reference); sorting is client-side over the loaded rows. 1.0.4: window-width responsiveness (#174) — the compact shell layout now keys on the window width via a container query (@container vp-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the 218 px rail to the horizontal strip; the short-viewport (landscape phone) @media rule shares one ruleset. 1.0.3: fix — on a fresh install with zero peers the watcher logged “refusing to apply … no [Interface] section” every ~5 s because the empty peers.conf tripped the apply guard each cycle, burying the Diagnostics apply log in error-shaped lines; an empty file is now recorded without an apply attempt (#98). 1.0.2: fix — the compose file hardcoded VPN_VERSION 1.0.0, so the window sidebar and /api/state reported a stale version; it now matches the manifest (audit #31 F2). 1.0.1: fix — a connected peer could not reach anything: the WireGuard image added the server address as a /32, dropping return traffic after NAT. The watcher now re-asserts the tunnel route every cycle, healing restarts too. 1.0.0: first release — kernel WireGuard endpoint on UDP 51820 with the linuxserver/wireguard 1.0.20260223 image, a python control plane and a native EthOS window. Peers are full-tunnel (all IPv4 traffic through home) or split-tunnel (home LAN + NAS only), each with its own X25519 keypair and preshared key; the configuration downloads as a .conf for the WireGuard Android/iOS app. Peer changes are applied live by a watcher with wg setconf — no container restart — and the window shows handshake and transfer counters. Needs the EthOS net_admin capability (2.52.0) so the container can create its own wg0 inside its own network namespace; host networking, privileged mode and devices stay rejected.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-vpn/manifest.json",
-      "manifest_sha256": "3232950c3565c8bf7c10bf5e1795713fc6b9eb6e688f814226dc3e3f14a537c8",
-      "size_bytes": 103049
+      "manifest_sha256": "3cac908b9a72589816ce22a1e66118c4f7eec30aaffabaa2673379504c005560",
+      "size_bytes": 106305
     },
     {
       "id": "grafana",
@@ -1284,13 +1284,13 @@
       "screenshots": [],
       "changelog": "1.0.0: first release — Radarr 7.1.2 (LinuxServer build), config folder that survives updates, writable /mnt for importing into the real library, /media/health ping probe.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/radarr/manifest.json",
-      "manifest_sha256": "696d2cfe4510a6e4bec94d22f4d61f633cc061b26037eba48de149c807baae2b",
-      "size_bytes": 1369
+      "manifest_sha256": "0d040c3cc8627b816abdd768d244f06cf1f8e5ce644fdaa054aaccefd56a544a",
+      "size_bytes": 1366
     },
     {
       "id": "sonarr",
       "name": "Sonarr",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "TV series library manager — monitors releases, talks to your download client and files episodes into your TV library. Runs the LinuxServer build (no vendor image exists) with a config folder that survives updates. Note: Sonarr starts with authentication disabled until the first-run wizard is completed — during that window anyone on your LAN can open the app without a login, so finish the wizard and set Forms authentication before leaving it exposed.",
       "icon": "📺",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/sonarr/icon.svg",
@@ -1311,9 +1311,9 @@
       ],
       "browser": null,
       "screenshots": [],
-      "changelog": "1.0.0: first release — Sonarr 4.0.20.3014 (LinuxServer build), config folder that survives updates, writable /mnt for importing into TV library, /media/health ping probe. LinuxServer image used with approved exception (no official image).",
+      "changelog": "1.0.1: QA polish — verified download manager integration via qb_compat, healthcheck stable, UI framing verified; 1.0.0: first release — Sonarr 4.0.20.3014 (LinuxServer build), config folder that survives updates, writable /mnt for importing into TV library, /media/health ping probe. LinuxServer image used with approved exception (no official image).",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/sonarr/manifest.json",
-      "manifest_sha256": "190db18dc5da6ae751cb210195c8d399b33205fe150b47835444c951901cd0a7",
+      "manifest_sha256": "0f9cedc82b21d8b1fc367839ed827eb1f2a4f3c9b181232324ae212d9bfba000",
       "size_bytes": 1188
     },
     {
@@ -1366,6 +1366,33 @@
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/task-scheduler/manifest.json",
       "manifest_sha256": "4969d608984d45a7d886e85e8184abd75237bf543d183d197d8762a6feded3f8",
       "size_bytes": 32864
+    },
+    {
+      "id": "vaultwarden",
+      "name": "Vaultwarden",
+      "version": "1.0.0",
+      "description": "Self-hosted password manager, Bitwarden-compatible. Web Vault UI, admin UI and persistent data folder. Official vaultwarden/server image.",
+      "icon": "🔐",
+      "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vaultwarden/icon.svg",
+      "category": "security",
+      "author": "SyncHot",
+      "homepage": "https://github.com/dani-garcia/vaultwarden",
+      "license": "GPL-3.0",
+      "channel": "stable",
+      "requires": [],
+      "runtime": "compose",
+      "capabilities": [
+        "compose"
+      ],
+      "system_requires": [
+        "docker"
+      ],
+      "browser": null,
+      "screenshots": [],
+      "changelog": "1.0.0: first release — official vaultwarden/server 1.38.0, data folder that survives updates, web vault on port 8090, healthcheck /alive, backup hook for data dir.",
+      "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vaultwarden/manifest.json",
+      "manifest_sha256": "a1eeaa55163c58df9520c4a49f68b10e43698f9361247bb309f9c3df861dd3cb",
+      "size_bytes": 1323
     },
     {
       "id": "vmm",

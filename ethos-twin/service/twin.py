@@ -9,22 +9,20 @@ DATA_DIR = os.environ.get("ETHOS_PACKAGE_DATA_DIR", "/data")
 CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 STATE_PATH = os.path.join(DATA_DIR, "state.json")
 
-MANIFEST_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "manifest.json")
-def _load_manifest_version():
-    try:
-        with open(MANIFEST_PATH, "r") as f:
-            m = json.load(f)
-            return str(m.get("version", "0.1.1"))
-    except Exception:
-        return "0.1.1"
-
-SERVICE_VERSION = _load_manifest_version()
-
 # EthOS assigns the effective service port via ETHOS_PACKAGE_PORT and re-maps a
 # busy/reserved declared port to a free one nearby (package_runtime
 # plan_service_port, #375); every runtime:venv package must bind it. Fall back to
 # the manifest port for manual runs where EthOS did not set the variable.
 PORT = int(os.environ.get("ETHOS_PACKAGE_PORT", "8111"))
+
+# Load version from manifest to keep /health in sync
+try:
+    _manifest_path = os.path.join(os.path.dirname(__file__), "..", "manifest.json")
+    with open(_manifest_path, "r") as _mf:
+        _manifest = json.load(_mf)
+    VERSION = _manifest.get("version", "0.1.1")
+except Exception:
+    VERSION = "0.1.1"
 
 def load_config():
     if os.path.exists(CONFIG_PATH):
@@ -32,7 +30,7 @@ def load_config():
             with open(CONFIG_PATH, "r") as f:
                 return json.load(f)
         except Exception:
-            pass
+            pass  # intentional: config file may be corrupted or unreadable, fall back to defaults
     return {"peer_host": "", "peer_port": 80, "role": "active", "my_host": ""}
 
 def save_state(state):
@@ -111,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps({"status": "ok", "version": SERVICE_VERSION}).encode())
+            self.wfile.write(json.dumps({"status": "ok", "version": VERSION}).encode())
         elif self.path == "/api/twin/status":
             state = {}
             if os.path.exists(STATE_PATH):
@@ -200,6 +198,7 @@ def main():
               f"this port; EthOS re-maps busy ports automatically, so a manual "
               f"ETHOS_PACKAGE_PORT must point at a free one.", file=sys.stderr, flush=True)
         raise SystemExit(2) from None
+    print(f"ethos-twin listening on 127.0.0.1:{PORT}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

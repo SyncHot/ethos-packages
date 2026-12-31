@@ -15,5 +15,4 @@
   <rect x="72" y="150" width="112" height="6" rx="3" fill="#cbd5e1"/>
   <circle cx="200" cy="160" r="22" fill="#22c55e"/>
   <circle cx="200" cy="160" r="14" fill="#f8fafc"/>
-  <text x="200" y="166" text-anchor="middle" font-size="14" fill="#22c55e" font-family="sans-serif" font-weight="600">✓</text>
 </svg>

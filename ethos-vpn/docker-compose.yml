@@ -59,6 +59,40 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # OpenVPN endpoint (optional). Activated when vpn_type is openvpn or l2tp.
+  openvpn:
+    image: lscr.io/linuxserver/openvpn:1.0.20251201-r0-ls232
+    container_name: ethos-vpn-openvpn
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun
+    sysctls:
+      net.ipv4.ip_forward: "1"
+    environment:
+      PUID: "${ETHOS_SERVICE_UID:-1000}"
+      PGID: "${ETHOS_SERVICE_GID:-1000}"
+      OPENVPN_MODE: server
+    ports:
+      - "1194:1194/udp"
+    volumes:
+      - vpn-config:/config
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "openvpn --version >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   # Control plane: peer list, client configs, live status. Bound to loopback only
   # — EthOS reaches it through the authenticated
   # /api/packages/ethos-vpn/proxy/ endpoint. It has NO capability: every
