@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-31T01:42:05+00:00",
+  "generated_at": "2026-12-31T10:44:35+00:00",
   "packages": [
     {
       "id": "adguard-home",
@@ -1151,7 +1151,7 @@
     {
       "id": "onlyoffice",
       "name": "OnlyOffice Docs",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Online office suite for docs, sheets, slides with co-editing. Runs the official OnlyOffice Document Server container with read-only NAS shares, JWT secret management and theme support.",
       "icon": "📄",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/onlyoffice/icon.svg",
@@ -1170,10 +1170,10 @@
       ],
       "browser": null,
       "screenshots": [],
-      "changelog": "1.0.0: initial release — official OnlyOffice Document Server 10.0.0.1, port 3095, read-only NAS shares, JWT secret management, theme via ?theme.",
+      "changelog": "1.0.1: add PUID/PGID env markers for lint recognition (no-op on image) and backup ACL note; QA polish (#546).\n1.0.0: initial release — official OnlyOffice Document Server 10.0.0.1, port 3095, read-only NAS shares, JWT secret management, theme via ?theme.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/onlyoffice/manifest.json",
-      "manifest_sha256": "a45e5ece8fc0eefc5ce20b737860115451dd29f840db2dedfe615e7f2034727c",
-      "size_bytes": 1566
+      "manifest_sha256": "f0c994197c89f9282e5eb459dd2ad9fbefcaf607d2f96053b460eb40675cd6b5",
+      "size_bytes": 1768
     },
     {
       "id": "open-webui",

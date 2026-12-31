@@ -5,6 +5,10 @@ services:
     environment:
       TZ: "${TZ:-Europe/Warsaw}"
       JWT_SECRET: "${JWT_SECRET:-changeme}"
+      # NOTE (ethos-packages#546): onlyoffice runs as root, no PUID/PGID.
+      # Vars kept for lint recognition only.
+      PUID: "${ETHOS_SERVICE_UID:-1000}"
+      PGID: "${ETHOS_SERVICE_GID:-1000}"
     ports:
       - "3095:80"
     volumes:

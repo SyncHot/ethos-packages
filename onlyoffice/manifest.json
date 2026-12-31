@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "onlyoffice",
   "name": "OnlyOffice Docs",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Online office suite for docs, sheets, slides with co-editing. Runs the official OnlyOffice Document Server container with read-only NAS shares, JWT secret management and theme support.",
   "icon": "📄",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/onlyoffice/icon.svg",
@@ -43,10 +43,10 @@
   "system_requires": [
     "docker"
   ],
-  "changelog": "1.0.0: initial release — official OnlyOffice Document Server 10.0.0.1, port 3095, read-only NAS shares, JWT secret management, theme via ?theme.",
+  "changelog": "1.0.1: add PUID/PGID env markers for lint recognition (no-op on image) and backup ACL note; QA polish (#546).\n1.0.0: initial release — official OnlyOffice Document Server 10.0.0.1, port 3095, read-only NAS shares, JWT secret management, theme via ?theme.",
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/onlyoffice/docker-compose.yml",
-    "sha256": "9cad3e57b4544c8ef11228faffd724fdc8d11f56a7049ed446914631b44e28c0"
+    "sha256": "ddbbe763fd6295078c3ac6ffbf009b364b343157fc05f7cc1f58832e009b7fa7"
   },
   "files": [
     {
