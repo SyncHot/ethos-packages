@@ -4,6 +4,8 @@ import json
 import time
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import urllib.request
+import urllib.error
 
 DATA_DIR = os.environ.get("ETHOS_PACKAGE_DATA_DIR", "/data")
 CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
@@ -72,35 +74,64 @@ def heartbeat_loop():
         MAX_HISTORY = 60
         if len(history) > MAX_HISTORY:
             history = history[-MAX_HISTORY:]
-        state = {
-            "my_role": my_role,
-            # 2-node pair: the peer mirrors our role (active <-> passive).
-            "peer_role": "passive" if my_role == "active" else "active",
-            "last_heartbeat": now,
-            "last_successful_heartbeat": last_success,
-            "status": "active",
-            "peer_reachable": False,
-            "peer_host": peer_host,
-            "heartbeat_history": history,
-        }
+        # Default mirror logic as fallback
+        peer_role = "passive" if my_role == "active" else "active"
+        peer_reachable = False
+        status = "active"
+        last_successful_heartbeat = last_success
+
         if peer_host:
+            # First check TCP reachability
             try:
                 import socket
                 s = socket.socket()
                 s.settimeout(5)
                 s.connect((peer_host, peer_port))
                 s.close()
-                state["peer_reachable"] = True
-                state["status"] = "active"
-                state["last_successful_heartbeat"] = now
-            except Exception as e:
-                state["peer_reachable"] = False
+                reachable = True
+            except Exception:
+                reachable = False
+
+            if reachable:
+                # Probe peer role via HTTP status endpoint
+                try:
+                    url = f"http://{peer_host}:{peer_port}/api/twin/status"
+                    req = urllib.request.Request(url, headers={"User-Agent": "ethos-twin"})
+                    with urllib.request.urlopen(req, timeout=5) as resp:
+                        if resp.status == 200:
+                            data = json.load(resp)
+                            peer_my_role = data.get("my_role")
+                            if peer_my_role in ("active", "passive"):
+                                peer_role = peer_my_role
+                except Exception:
+                    # Probe failed, keep mirror fallback
+                    pass
+                peer_reachable = True
+                status = "active"
+                last_successful_heartbeat = now
+            else:
+                peer_reachable = False
                 # degrade after 3 periods (~90s) without successful probe
                 age = now - last_success
                 if age > 90:
-                    state["status"] = "degraded"
+                    status = "degraded"
                 else:
-                    state["status"] = prev_state.get("status", "active")
+                    status = prev_state.get("status", "active")
+        else:
+            # No peer configured
+            peer_reachable = False
+            status = prev_state.get("status", "active")
+
+        state = {
+            "my_role": my_role,
+            "peer_role": peer_role,
+            "last_heartbeat": now,
+            "last_successful_heartbeat": last_successful_heartbeat,
+            "status": status,
+            "peer_reachable": peer_reachable,
+            "peer_host": peer_host,
+            "heartbeat_history": history,
+        }
         save_state(state)
         time.sleep(30)
 
@@ -126,12 +157,35 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(json.dumps(state).encode())
         elif self.path == "/api/twin/config":
             self._send_json(200, load_config())
+        elif self.path == "/api/twin/peer-role":
+            cfg = load_config()
+            peer_host = cfg.get("peer_host", "")
+            peer_port = int(cfg.get("peer_port", 80))
+            my_role = cfg.get("role", "active")
+            peer_role = "passive" if my_role == "active" else "active"
+            source = "mirror"
+            error = None
+            if peer_host:
+                try:
+                    url = f"http://{peer_host}:{peer_port}/api/twin/status"
+                    req = urllib.request.Request(url, headers={"User-Agent": "ethos-twin"})
+                    with urllib.request.urlopen(req, timeout=5) as resp:
+                        if resp.status == 200:
+                            data = json.load(resp)
+                            peer_my_role = data.get("my_role")
+                            if peer_my_role in ("active", "passive"):
+                                peer_role = peer_my_role
+                                source = "probe"
+                except Exception as e:
+                    # Probe failed, keep mirror fallback
+                    error = str(e)
+            self._send_json(200, {"peer_role": peer_role, "source": source, "error": error})
         else:
             self.send_response(404)
             self.end_headers()
 
     def do_POST(self):
-        if self.path != "/api/twin/config":
+        if self.path not in ("/api/twin/config", "/api/twin/test-connection"):
             self.send_response(404)
             self.end_headers()
             return
@@ -144,6 +198,29 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not isinstance(data, dict):
             self._send_json(400, {"ok": False, "error": "body must be a JSON object"})
+            return
+        if self.path == "/api/twin/test-connection":
+            peer_host = str(data.get("peer_host", "")).strip()
+            try:
+                peer_port = int(data.get("peer_port", 80))
+            except (TypeError, ValueError):
+                self._send_json(400, {"ok": False, "error": "peer_port must be an integer"})
+                return
+            if not 1 <= peer_port <= 65535:
+                self._send_json(400, {"ok": False, "error": "peer_port must be 1-65535"})
+                return
+            if not peer_host:
+                self._send_json(400, {"ok": False, "error": "peer_host is required"})
+                return
+            try:
+                import socket
+                s = socket.socket()
+                s.settimeout(5)
+                s.connect((peer_host, peer_port))
+                s.close()
+                self._send_json(200, {"ok": True, "detail": "Peer reachable"})
+            except Exception as e:
+                self._send_json(200, {"ok": False, "detail": f"Peer unreachable: {e}"})
             return
         cfg = load_config()
         peer_host = str(data.get("peer_host", cfg.get("peer_host", ""))).strip()

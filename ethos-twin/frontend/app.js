@@ -410,6 +410,11 @@ export function render(container, ctx) {
   fields.append(fHost.wrap, fPort.wrap, fRole.wrap, fMyHost.wrap);
   const actions = document.createElement('div');
   actions.className = 'tw-actions';
+  const testBtn = document.createElement('button');
+  testBtn.className = 'tw-btn';
+  testBtn.dataset.testid = 'twin-test-connection';
+  testBtn.textContent = 'Test connection';
+  actions.appendChild(testBtn);
   const saveBtn = document.createElement('button');
   saveBtn.className = 'tw-btn primary';
   saveBtn.dataset.testid = 'twin-save';
@@ -490,6 +495,44 @@ export function render(container, ctx) {
       saveBtn.disabled = false;
     }
   }
+
+  async function testConnection() {
+    const host = fHost.input.value.trim();
+    if (!host) {
+      setStatusLine('Peer host is required to test connection.', 'error');
+      toast(ctx, 'warning', 'Peer host is required');
+      return;
+    }
+    const portNum = parseInt(fPort.input.value, 10);
+    if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+      setStatusLine('Peer port must be a number between 1 and 65535.', 'error');
+      fPort.input.focus();
+      return;
+    }
+    testBtn.disabled = true;
+    testBtn.textContent = 'Testing…';
+    try {
+      const res = await ctx.proxy('/api/twin/test-connection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ peer_host: host, peer_port: portNum }),
+      });
+      if (res.ok) {
+        toast(ctx, 'success', 'Peer reachable');
+        setStatusLine('Test connection succeeded — peer is reachable.');
+      } else {
+        toast(ctx, 'error', res.detail || 'Peer unreachable');
+        setStatusLine('Test connection failed — peer unreachable.', 'error');
+      }
+    } catch (e) {
+      toast(ctx, 'error', 'Test connection error');
+      setStatusLine(`Test connection error: ${e?.message || e}`, 'error');
+    } finally {
+      testBtn.disabled = false;
+      testBtn.textContent = 'Test connection';
+    }
+  }
+  testBtn.addEventListener('click', testConnection);
   saveBtn.addEventListener('click', save);
 
   async function load() {
