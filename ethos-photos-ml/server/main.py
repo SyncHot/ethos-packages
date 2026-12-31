@@ -80,6 +80,7 @@ YUNET_MODEL = os.path.join(MODEL_DIR, "face_detection_yunet_2023mar.onnx")
 SFACE_MODEL = os.path.join(MODEL_DIR, "face_recognition_sface_2021dec.onnx")
 TAG_MODEL = os.path.join(MODEL_DIR, "mobilenetv2-12.onnx")
 TAG_LABELS = os.path.join(MODEL_DIR, "imagenet_classes.txt")
+OBJECT_LABELS = os.path.join(MODEL_DIR, "object_labels.txt")
 # Tag suggestions: the top-K ImageNet classes above the probability floor
 # become per-photo tags; a synset's first synonym is kept ("lakeside,
 # lakeshore" -> "lakeside"). Both knobs are env-tunable for the Photos UI.
@@ -98,7 +99,7 @@ SHARPNESS_MIN = _env_number("PHOTOS_ML_SHARPNESS_MIN", 100.0)
 SHARPNESS_RESIZE = 512  # longest edge used for the sharpness computation
 
 import cv2  # noqa: E402  # type: ignore  (package venv only — host has no cv2)
-import numpy as np  # noqa: E402
+import numpy as np  # noqa: E402  # type: ignore
 
 _lock = threading.Lock()
 # images:    path -> {key, faces: [[emb], ...]}      (face clustering cache)
@@ -113,6 +114,7 @@ _detector = None
 _recognizer = None
 _tag_net = None
 _tag_labels = None
+_object_labels = None
 _state_dirty = 0
 _last_state_save = time.monotonic()
 _save_lock = threading.Lock()
@@ -448,11 +450,22 @@ TAG_STD = (0.229, 0.224, 0.225)
 
 
 def _ensure_tagger() -> None:
-    global _tag_net, _tag_labels
+    global _tag_net, _tag_labels, _object_labels
     if _tag_net is not None:
         return
     if not os.path.isfile(TAG_MODEL) or not os.path.isfile(TAG_LABELS):
         raise RuntimeError("tagging model or labels missing")
+    if not os.path.isfile(OBJECT_LABELS):
+        _log("warning", "object labels missing, object tagging disabled")
+    else:
+        try:
+            with open(OBJECT_LABELS, encoding="utf-8") as handle:
+                _object_labels = list(dict.fromkeys(
+                    line.strip().lower() for line in handle if line.strip()
+                ))
+        except (OSError, UnicodeDecodeError) as exc:
+            _log("warning", f"object labels unreadable: {exc}")
+            _object_labels = []
     try:
         with open(TAG_LABELS, encoding="utf-8") as handle:
             labels = [line.strip() for line in handle if line.strip()]
@@ -536,6 +549,33 @@ def _tags_for_path(path: str) -> tuple:
                  "computed_at": entry["computed_at"]}
 
 
+def _object_tags_for_path(path: str) -> tuple:
+    """Object/scene/place tags for one path, filtered to object label whitelist."""
+    status, body = _tags_for_path(path)
+    if status != 200:
+        return status, body
+    tags = body.get("tags", [])
+    if not _object_labels:
+        return 200, {"path": path, "object_tags": [],
+                    "cached": body.get("cached"), "computed_at": body.get("computed_at")}
+    obj_set = set(_object_labels)
+    filtered = [t for t in tags if t in obj_set]
+    if not filtered:
+        for tag in tags:
+            for label in _object_labels:
+                if label in tag or tag in label:
+                    filtered.append(tag)
+                    break
+    seen = set()
+    unique = []
+    for tag in filtered:
+        if tag not in seen:
+            seen.add(tag)
+            unique.append(tag)
+    return 200, {"path": path, "object_tags": unique,
+                 "cached": body.get("cached"), "computed_at": body.get("computed_at")}
+
+
 def _sharpness_image(path: str) -> float:
     """Laplacian variance of one image, downscaled to grayscale.
 
@@ -592,6 +632,48 @@ def _sharpness_for_path(path: str) -> tuple:
     return 200, {"path": path, "sharpness": entry["sharpness"],
                  "blurry": entry["blurry"], "cached": False,
                  "computed_at": entry["computed_at"], "threshold": SHARPNESS_MIN}
+
+
+_POLISH_TO_EN = {
+    "psarz": "dog",
+    "pies": "dog",
+    "plaży": "beach",
+    "plaża": "beach",
+    "na": "",
+    "w": "",
+    "i": "",
+}
+
+
+def _clip_search(query: str, limit: int = 10):
+    """Tag-based semantic search proxy with Polish→English translation."""
+    if not query:
+        return []
+    # normalize and translate
+    tokens = []
+    for raw in query.lower().split():
+        tok = raw.strip(".,!?;:")
+        if not tok:
+            continue
+        tok = _POLISH_TO_EN.get(tok, tok)
+        if tok:
+            tokens.append(tok)
+    if not tokens:
+        return []
+    # score images by tag overlap
+    results = []
+    with _lock:
+        tags_state = dict(_state["tags"])
+    for path, entry in tags_state.items():
+        tags = entry.get("tags", [])
+        if not isinstance(tags, list):
+            continue
+        score = sum(1 for t in tokens if t in tags)
+        if score > 0:
+            results.append({"path": path, "score": score})
+    # sort by score desc, then path for determinism
+    results.sort(key=lambda r: (-r["score"], r["path"]))
+    return results[:limit]
 
 
 def _run_tag_scan(paths: list) -> None:
@@ -759,6 +841,18 @@ class Handler(BaseHTTPRequestHandler):
                 return
             status, body = _tags_for_path(path)
             self._reply(status, body)
+        elif route == "/object-tags":
+            params = parse_qs(urlsplit(self.path).query)
+            path_values = params.get("path")
+            if not path_values:
+                self._reply(400, {"error": "path query parameter is required"})
+                return
+            path = path_values[0]
+            if not os.path.isabs(path):
+                self._reply(400, {"error": f"path must be absolute: {path!r}"})
+                return
+            status, body = _object_tags_for_path(path)
+            self._reply(status, body)
         elif route == "/sharpness":
             params = parse_qs(urlsplit(self.path).query)
             path_values = params.get("path")
@@ -771,6 +865,22 @@ class Handler(BaseHTTPRequestHandler):
                 return
             status, body = _sharpness_for_path(path)
             self._reply(status, body)
+        elif route == "/clip/search":
+            params = parse_qs(urlsplit(self.path).query)
+            q_vals = params.get("q")
+            if not q_vals:
+                self._reply(400, {"error": "query parameter 'q' is required"})
+                return
+            query = q_vals[0]
+            limit_vals = params.get("limit")
+            try:
+                limit = int(limit_vals[0]) if limit_vals else 10
+                if limit <= 0:
+                    limit = 10
+            except ValueError:
+                limit = 10
+            results = _clip_search(query, limit=limit)
+            self._reply(200, {"query": query, "count": len(results), "results": results})
         else:
             self._reply(404, {"error": "not found"})
 

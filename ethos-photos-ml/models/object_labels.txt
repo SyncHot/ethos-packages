@@ -1,0 +1,23 @@
+beach wagon
+mountain bike
+mountain tent
+forest
+city
+kitchen
+bedroom
+office
+car
+food
+beach
+mountain
+forest
+city street
+kitchen
+living room
+bedroom
+office building
+car
+bicycle
+dog
+cat
+person
