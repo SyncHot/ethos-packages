@@ -59,3 +59,23 @@ services:
       retries: 3
       # The first start generates config.xml and scans the library; 60 s is safe.
       start_period: 60s
+  shairport-sync:
+    # Pinned AirPlay audio receiver for DLNA zones expansion.
+    image: mikebrady/shairport-sync:5.9-classic
+    container_name: ethos-dlna-airplay
+    network_mode: host
+    cap_add:
+      - SYS_NICE
+    devices:
+      - /dev/snd:/dev/snd
+    environment:
+      TZ: "${TZ:-Europe/Warsaw}"
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
