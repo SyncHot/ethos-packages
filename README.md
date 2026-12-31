@@ -19,7 +19,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `ethos-books` 📚 | 2.0.5 | native | Read EPUB and PDF books and listen to audiobooks that already live on your NAS. Folders are browsed through the EthOS file API, so nothing is copied… |
 | `ethos-chrome-downloader` 📥 | 1.2.0 | engine | Browser extension that sends links, magnets and downloads from your browser to the EthOS NAS Download Manager. This package is download-only: it carr… |
 | `ethos-cleaner` 🧹 | 2.0.5 | native | Find what is eating your disk — folder sizes, biggest files, junk cleanup, EthOS caches and Docker leftovers — with recoverable deletes. |
-| `ethos-dlna` 📺 | 1.1.0 | window 49494 | DLNA/UPnP media server for your LAN — streams the NAS media library to TVs, receivers and phone apps that only speak DLNA. Runs Gerbera (pinned 3.3.0… |
+| `ethos-dlna` 📺 | 1.2.0 | window 49494 | DLNA/UPnP media server for your LAN — streams the NAS media library to TVs, receivers and phone apps that only speak DLNA. Runs Gerbera (pinned 3.3.0… |
 | `ethos-docker` 🐳 | 1.0.15 | native | Engine status, containers, images, volumes and Compose projects in one place: start, stop, restart, inspect logs, prune and install Docker Engine on… |
 | `ethos-download-engine` 📥 | 1.0.4 | engine | Streaming and direct downloads for the EthOS Download Manager: a private yt-dlp engine on loopback that resolves page/stream URLs (YouTube, HLS/DASH,… |
 | `ethos-editor` ⌨️ | 1.11.6 | native | A VS Code-style workbench in the browser: single files or whole folders, tabs and breadcrumbs, search, Source Control with inline git gutters, split… |
