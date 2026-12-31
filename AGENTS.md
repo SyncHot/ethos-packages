@@ -83,15 +83,15 @@ repo.pub            publisher public key (private key never committed)
   in this file's sibling `README.md` in sync:
   ```bash
   cd ~/apps/compose/ethos-nas
-  .venv/bin/python scripts/ethos-pack build  --repo ~/apps/compose/ethos-packages \
-    --base-url https://raw.githubusercontent.com/SyncHot/ethos-packages/main
-  .venv/bin/python scripts/ethos-pack readme --repo ~/apps/compose/ethos-packages
-  .venv/bin/python scripts/ethos-pack lint   --repo ~/apps/compose/ethos-packages
-  .venv/bin/python scripts/ethos-pack sign   --repo ~/apps/compose/ethos-packages \
-    --key ~/.ethos-pack/ethos-packages/repo.key
-  .venv/bin/python scripts/ethos-pack verify --repo ~/apps/compose/ethos-packages \
-    --pub ~/apps/compose/ethos-packages/repo.pub
+  # one command: build -> readme -> lint -> sign -> verify -> commit -> push both remotes (#906)
+  .venv/bin/python scripts/ethos-pack auto --repo ~/ethos-packages --ticket <N>
   ```
+  `auto` refuses a dirty tree / wrong branch / `HEAD != origin/main`; `--dry-run`
+  and `--no-push` exist for dry checks. Individual steps (`build`, `readme`,
+  `lint`, `sign`, `verify`) still work if you need them separately — the
+  default `--base-url` is `https://raw.githubusercontent.com/SyncHot/ethos-packages/main`
+  because clients (Package Center) read the catalog from GitHub raw, never from
+  `git.myserver.pl`.
 - **Trusted sources (`trusted_sources.json`, #227).** The repo-level validator
   (`.github/scripts/validate_repo.py`, run by CI) verifies `index.json` against the
   allowlist in `trusted_sources.json`: the source URL must be listed and the signature

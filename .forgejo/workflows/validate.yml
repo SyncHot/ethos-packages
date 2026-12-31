@@ -74,10 +74,24 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Push the validated commit to GitHub (fast-forward only)
+      - name: Push the validated commit to GitHub (fast-forward only, idempotent)
         env:
           GH_PUBLISH_TOKEN: ${{ secrets.GH_PUBLISH_TOKEN }}
         run: |
+          head="$(git rev-parse HEAD)"
+          remote_head="$(git ls-remote https://github.com/SyncHot/ethos-packages.git refs/heads/main | awk '{print $1}')"
+          if [ "$remote_head" = "$head" ]; then
+            echo "GitHub main already points at ${head} — nothing to mirror"
+            exit 0
+          fi
+          if [ -n "$remote_head" ] && git cat-file -e "${remote_head}^{commit}" 2>/dev/null \
+             && git merge-base --is-ancestor "$head" "$remote_head"; then
+            echo "GitHub main (${remote_head}) already contains ${head} — nothing to mirror"
+            exit 0
+          fi
+          # The host-side `ethos-pack auto` (#906) normally mirrors the catalog;
+          # this job only catches up when GitHub is behind. A read-only token
+          # could not push here — the next push from the host will.
           test -n "${GH_PUBLISH_TOKEN}" || { echo "GH_PUBLISH_TOKEN secret is not configured"; exit 1; }
           git push \
             "https://x-access-token:${GH_PUBLISH_TOKEN}@github.com/SyncHot/ethos-packages.git" \

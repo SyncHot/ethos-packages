@@ -89,15 +89,33 @@ Do not combine two package changes into a single commit.
 - **“Manifest checksum does not match the signed index.”** A hand-edited manifest
   that never went through `ethos-pack build`; rebuild and commit the build's bytes.
 
-## Automation (PLANNED — not implemented)
+## Automation — `ethos-pack auto` (#906)
 
-Owner decision 2026-12-28: catalog publishing should run by itself (“niech sam to
-robi”). Sketch under consideration: a workflow on push to `main` that re-runs
-`build → readme → lint → sign → verify` and commits the regenerated index when it
-differs (with `[skip ci]` to avoid loops). Prerequisite: `repo.key` in CI secrets —
-a trade-off against the offline-key property, so it needs explicit owner sign-off
-and its own ticket. Version bumps stay manual: a human decides what is
+Owner decision 2026-12-28: catalog publishing runs by itself (“niech sam to
+robi”). The ritual lives in one command, run on the host (the signing key stays
+offline — CI never signs):
+
+```bash
+cd ~/apps/compose/ethos-nas
+.venv/bin/python scripts/ethos-pack auto --repo ~/ethos-packages --ticket 568
+```
+
+`auto` runs `build → readme → lint → sign → verify`, then commits the catalog
+(`chore(catalog): rebuild index and README for ticket #N`) and pushes `main` to
+**both** remotes (`origin` + the GitHub mirror the clients read through
+`raw.githubusercontent.com`). It refuses a dirty tracked tree, a branch other
+than `main`, `HEAD != origin/main` and a missing signing key; `--dry-run` prints
+the plan, `--no-push` commits locally only. When nothing changed it does not
+churn `generated_at` — it prints `catalog unchanged — nothing to publish`.
+Changing package files without a version bump warns loudly (Package Center would
+never offer the update). Version bumps stay manual: a human decides what is
 user-visible.
+
+The Forgejo orchestrator retries `ethos-pack auto` after every merged package
+ticket and on each sweep cycle (`sweep_auto_release`), so a catalog commit lands
+even if the first run raced the CI. The `publish` job in
+`.forgejo/workflows/validate.yml` is an idempotent fallback: it mirrors the
+validated commit to GitHub only when GitHub main does not already contain it.
 
 ## Related
 
