@@ -511,7 +511,16 @@ export function render(container, ctx) {
     }
     testBtn.disabled = true;
     testBtn.textContent = 'Testing…';
+    let task = null;
     try {
+      if (ctx.progress && ctx.progress.startTask) {
+        task = ctx.progress.startTask({
+          appId: 'pkg-ethos-twin',
+          title: 'Test connection',
+          detail: `Probing peer ${host}:${portNum}…`,
+          testIdPrefix: 'twin-test',
+        });
+      }
       const res = await ctx.proxy('/api/twin/test-connection', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -520,13 +529,16 @@ export function render(container, ctx) {
       if (res.ok) {
         toast(ctx, 'success', 'Peer reachable');
         setStatusLine('Test connection succeeded — peer is reachable.');
+        if (task) task.finish('done', { detail: 'Peer reachable', percent: 100 });
       } else {
         toast(ctx, 'error', res.detail || 'Peer unreachable');
         setStatusLine('Test connection failed — peer unreachable.', 'error');
+        if (task) task.finish('failed', { detail: res.detail || 'Peer unreachable' });
       }
     } catch (e) {
       toast(ctx, 'error', 'Test connection error');
       setStatusLine(`Test connection error: ${e?.message || e}`, 'error');
+      if (task) task.finish('failed', { detail: `Test failed: ${e?.message || e}` });
     } finally {
       testBtn.disabled = false;
       testBtn.textContent = 'Test connection';
