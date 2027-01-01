@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2026-12-31T13:09:54+00:00",
+  "generated_at": "2027-01-01T06:23:29+00:00",
   "packages": [
     {
       "id": "adguard-home",
@@ -120,7 +120,7 @@
     {
       "id": "caldav",
       "name": "CalDAV Server",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Self-hosted CalDAV/CardDAV server for calendars and contacts. Runs Radicale 3.9.4 (official Docker image ghcr.io/kozea/radicale:3.9.4) with persistent data and config volumes. Supports DAVx5 and Thunderbird synchronization. Authentication via htpasswd (documented) – EthOS account proxy is not implemented.",
       "icon": "📅",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/caldav/icon.svg",
@@ -139,9 +139,9 @@
       ],
       "browser": null,
       "screenshots": [],
-      "changelog": "1.0.1: update description to reflect Radicale 3.9.4 pinning; 1.0.0: first release — Radicale stable pinned, data and config volumes survive updates, host port 8112, resource caps and healthcheck.",
+      "changelog": "1.0.2: change host port from 8112 to 8114 to avoid conflict with adguard-home; 1.0.1: update description to reflect Radicale 3.9.4 pinning; 1.0.0: first release — Radicale stable pinned, data and config volumes survive updates, host port 8112, resource caps and healthcheck.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/caldav/manifest.json",
-      "manifest_sha256": "ac52ccf4dce7f0a25a07d6b6d8a73e1ecf9b845f1aabe9fa7a443a8672db70d1",
+      "manifest_sha256": "581a77f1a4e88210733254ded6588506cb8ee324f281280117d3c5dc7b4d18ef",
       "size_bytes": 1609
     },
     {

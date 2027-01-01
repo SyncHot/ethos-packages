@@ -3,7 +3,7 @@ services:
     image: ghcr.io/kozea/radicale:3.9.4
     container_name: ethos-caldav
     ports:
-      - "8112:5232"
+      - "8114:5232"
     volumes:
       - caldav-data:/var/lib/radicale/collections
       - caldav-config:/etc/radicale
