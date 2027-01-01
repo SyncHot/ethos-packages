@@ -740,11 +740,16 @@ let _containersCache = null;
 let _imagesCache = null;
 let _volumesCache = null;
 
+function containerNeedsAttention(c) {
+    return c.status === 'restarting' || c.network_detached || (c.status === 'exited' && (c.restart_policy || 'no') === 'no') || c.health === 'unhealthy';
+}
+
 // Status ranks keep status sorting deterministic and meaningful: normal
 // first, attention-needed last.
 function _containerStatusRank(c) {
-    if (c.status === 'running') return 0;
-    if (c.status === 'paused' || c.status === 'restarting' || c.status === 'created') return 1;
+    if (c.status === 'running' && !containerNeedsAttention(c)) return 0;
+    if (containerNeedsAttention(c)) return 1;
+    if (c.status === 'paused' || c.status === 'created') return 1;
     return 2; // exited / unknown
 }
 
@@ -886,9 +891,7 @@ async function _loadContainersTab() {
         const stoppedProjects = composeProjects.filter(p => p.container_count === 0 && p.known_location);
 
         const runningCount = Number(d.running_count || cs.filter(c => c.status === 'running').length);
-        const attentionCount = cs.filter(c => c.status === 'restarting'
-            || c.network_detached
-            || (c.status === 'exited' && (c.restart_policy || 'no') === 'no')).length;
+        const attentionCount = cs.filter(containerNeedsAttention).length;
         // Cache the payload so a sort click can re-render without a refetch
         // (package-ui sorting standard, #199 — client-side over loaded rows).
         _containersCache = {
@@ -933,9 +936,7 @@ function _renderContainersTab() {
     // Containers that will not recover on their own: crash-looping, stopped
     // with restart=no, or running without a network. Surfacing them is the
     // point of this screen — a "half up" stack should never look healthy.
-    const attention = cs.filter(c => c.status === 'restarting'
-        || c.network_detached
-        || (c.status === 'exited' && (c.restart_policy || 'no') === 'no'));
+    const attention = cs.filter(containerNeedsAttention);
     const crashLoops = attention.filter(c => c.status === 'restarting');
     if (attention.length) {
         const names = attention.slice(0, 4).map(c => c.name).join(', ');
