@@ -28,7 +28,7 @@ function formatPorts(ports) {
         return ports.map((p) => {
             if (!p || !p.private_port) return '';
             const ext = `${p.public_port || '—'}`;
-            return `<span style="font-family:monospace;font-size:12px;">${ext}</span>→<span style="color: var(--text-2)">${p.private_port}</span>`;
+            return `<span style="font-family:monospace;font-size:12px;">${ext}</span>→<span style="color: var(--dk-muted)">${p.private_port}</span>`;
         }).join('<br>') || '—';
     }
     return '—';
@@ -37,10 +37,10 @@ function formatPorts(ports) {
 function skeletonRows(count = 5) {
     const n = Math.max(1, Math.min(50, Number(count) || 5));
     const bar = (w, h = 12) => `<div class="ethos-skel" style="height:${h}px;width:${w};border-radius:6px;
-            background:linear-gradient(90deg,var(--surface-2) 25%,var(--surface-1) 50%,var(--surface-2) 75%);
+            background:linear-gradient(90deg,var(--dk-surface) 25%,var(--dk-panel) 50%,var(--dk-surface) 75%);
             background-size:200% 100%;animation:ethos-skel-shimmer 1.4s ease-in-out infinite;"></div>`;
     const widths = ['42%', '61%', '35%', '55%', '48%', '66%'];
-    const row = (i) => `<div class="ethos-skeleton-row" style="display:flex;align-items:center;gap:14px;padding:9px 4px;border-bottom:1px solid var(--border);">
+    const row = (i) => `<div class="ethos-skeleton-row" style="display:flex;align-items:center;gap:14px;padding:9px 4px;border-bottom:1px solid var(--dk-border);">
         ${bar('18px', 18)}${bar(widths[i % widths.length])}${bar('14%', 12)}${bar('22%', 12)}</div>`;
     return `<div class="ethos-skeleton" role="status" aria-label="Loading" aria-busy="true">
         ${Array.from({ length: n }, (_, i) => row(i)).join('')}</div>`;
@@ -140,6 +140,8 @@ const STYLE = `
     --dk-hover: rgba(148, 163, 184, 0.09);
 }
 .dk-root *, .dk-root *::before, .dk-root *::after { box-sizing: border-box; }
+/* Safe-area insets for notch/home indicator */
+.dk-root { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .dk-root button, .dk-root input { font-family: inherit; }
 /* Typed keyboard focus ring (#189): --dk-accent is defined in both theme blocks. */
 .dk-root :focus-visible { outline: 2px solid var(--dk-accent); outline-offset: 2px; }
@@ -183,6 +185,7 @@ const STYLE = `
     letter-spacing: 0.08em; color: var(--dk-muted); border-bottom: 1px solid var(--dk-border); }
 .dk-table td { padding: 9px; vertical-align: middle; border-bottom: 1px solid var(--dk-border); }
 .dk-table tr:last-child td { border-bottom: 0; }
+.dk-table-scroll { overflow-x: auto; }
 /* package-ui table sorting standard (#193/#199): .dk-sort copies the
    ethos-cleaner .dc-sort reference — inherit header typography, typed
    :focus-visible ring on the package accent token. */
@@ -197,10 +200,10 @@ const STYLE = `
 .dk-btn { border: 1px solid var(--dk-border); background: var(--dk-surface); color: var(--dk-text);
     border-radius: 9px; padding: 6px 12px; font-size: 11px; font-weight: 600; cursor: pointer; }
 .dk-btn:hover { background: var(--dk-hover); }
-.dk-btn.primary { background: var(--dk-accent); border-color: var(--dk-accent); color: inherit; }
+.dk-btn.primary { background: var(--dk-accent-soft); border-color: var(--dk-accent-border); color: inherit; }
 :root.dark .dk-root .dk-btn.primary { color: inherit; }
 .dk-btn.danger { color: var(--dk-red); border-color: var(--dk-red-border); }
-.dk-btn.small { padding: 4px 9px; font-size: 10px; }
+.dk-btn.small { padding: 4px 9px; font-size: 10px; min-height: 32px; }
 .dk-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .dk-input { padding: 7px 10px; border-radius: 9px; border: 1px solid var(--dk-border);
     background: var(--dk-input-bg); color: var(--dk-text); font-size: 12px; }
@@ -224,6 +227,22 @@ const STYLE = `
 .dk-warn.error { color: var(--dk-red); }
 .dk-warn.warn { color: var(--dk-amber); }
 @container dk-window (max-width: 780px) {
+    .dk-root { flex-direction: column; }
+    .dk-side { width: auto; flex: none; flex-direction: row; align-items: center; gap: 10px;
+        padding: 10px 12px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--dk-border); }
+    .dk-nav { flex-direction: row; }
+    .dk-side-note { display: none; }
+    .dk-side-foot { margin-top: 0; flex-direction: row; align-items: center; }
+    .dk-main { padding: 16px; }
+    .dk-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Touch targets — 44 px minimum on hover-none devices */
+@media (hover: none) {
+    .dk-btn, .dk-btn.small { min-height: 44px; }
+    .dk-nav-item { min-height: 44px; display: flex; align-items: center; }
+}
+/* Landscape phones / short viewports */
+@media (max-height: 500px) {
     .dk-root { flex-direction: column; }
     .dk-side { width: auto; flex: none; flex-direction: row; align-items: center; gap: 10px;
         padding: 10px 12px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--dk-border); }
@@ -957,7 +976,7 @@ function _renderContainersTab() {
     }
 
     // Ports and the actions column stay unsorted — no comparable value (#199).
-    html += `<table class="dk-table" data-testid="containers-table"><thead><tr>
+    html += `<div class="dk-table-scroll"><table class="dk-table" data-testid="containers-table"><thead><tr>
         ${_dkSortTh('containers', 'status', 'Status', _sortState.containers)}
         ${_dkSortTh('containers', 'name', 'Container', _sortState.containers)}
         ${_dkSortTh('containers', 'image', 'Image', _sortState.containers)}
@@ -989,12 +1008,12 @@ function _renderContainersTab() {
         for (const c of sortContainers(standalone, _sortState.containers)) html += _containerRow(c);
     }
 
-    html += '</tbody></table>';
+    html += '</tbody></table></div>';
 
     // Stopped projects (no containers left) — kept reachable so they can be brought back up.
     if (stoppedProjects.length > 0) {
         html += `<div class="dk-section" style="padding-top:18px;">Stopped projects</div>
-            <table class="dk-table" data-testid="stopped-projects-table"><thead><tr>
+            <div class="dk-table-scroll"><table class="dk-table" data-testid="stopped-projects-table"><thead><tr>
                 ${_dkSortTh('stopped', 'name', 'Project', _sortState.stopped)}
                 ${_dkSortTh('stopped', 'location', 'Location', _sortState.stopped)}
                 <th style="width:90px;"></th>
@@ -1095,7 +1114,7 @@ function _renderImagesTab() {
     }
 
     // The actions column stays unsorted — no comparable value (#199).
-    html += `<table class="dk-table"><thead><tr>
+    html += `<div class="dk-table-scroll"><table class="dk-table"><thead><tr>
         ${_dkSortTh('images', 'repository', 'Repository', _sortState.images)}
         ${_dkSortTh('images', 'size', 'Size', _sortState.images)}
         ${_dkSortTh('images', 'created', 'Created', _sortState.images)}
@@ -1128,7 +1147,7 @@ function _renderImagesTab() {
             <td><div class="dk-actions">${!isDangling && img.ref ? `<button class="dk-btn small" data-testid="image-update-${escapeAttr(img.id)}" data-action="update-image" data-ref="${escapeAttr(img.ref)}" title="Re-pull ${escapeAttr(img.ref)} from its registry">Update</button>` : ''}<button class="dk-btn small danger" data-testid="image-delete-${escapeAttr(img.id || img.repository)}" data-action="delete-image" data-image="${escapeAttr(img.id || img.repository)}" title="Delete image">Delete</button></div></td>
         </tr>`;
     }
-    html += '</tbody></table>';
+    html += '</tbody></table></div>';
     content.innerHTML = html;
 }
 
@@ -1197,7 +1216,7 @@ function _renderVolumesTab() {
     const anySize = vols.some(v => v.size != null);
 
     // The actions column stays unsorted — no comparable value (#199).
-    let html = `<table class="dk-table"><thead><tr>
+    let html = `<div class="dk-table-scroll"><table class="dk-table"><thead><tr>
         ${_dkSortTh('volumes', 'name', 'Name', _sortState.volumes)}
         ${anySize ? _dkSortTh('volumes', 'size', 'Size', _sortState.volumes) : ''}
         ${_dkSortTh('volumes', 'status', 'Status', _sortState.volumes)}
@@ -1222,7 +1241,7 @@ function _renderVolumesTab() {
             <td><div class="dk-actions"><button class="dk-btn small danger" data-testid="volume-delete-${escapeAttr(v.name)}" data-action="delete-volume" data-name="${escapeAttr(v.name)}" title="Delete volume">Delete</button></div></td>
         </tr>`;
     }
-    html += '</tbody></table>';
+    html += '</tbody></table></div>';
     content.innerHTML = html;
 }
 
