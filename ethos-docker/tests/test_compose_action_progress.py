@@ -19,7 +19,7 @@ class TestComposeActionProgressStatic(unittest.TestCase):
         cls.manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
 
     def test_manifest_version_bumped(self):
-        self.assertEqual(self.manifest["version"], "1.0.19")
+        self.assertEqual(self.manifest["version"], "1.0.20")
 
     def test_manifest_changelog_contains_entry(self):
         changelog = self.manifest.get("changelog", "")
@@ -57,9 +57,9 @@ class TestComposeActionProgressManifest(unittest.TestCase):
         # Ensure version bump is present
         self.assertTrue(self.manifest["version"].startswith("1.0."))
         major_minor_patch = tuple(int(x) for x in self.manifest["version"].split("."))
-        self.assertEqual(major_minor_patch, (1, 0, 19))
+        self.assertEqual(major_minor_patch, (1, 0, 20))
 
     def test_changelog_entry_order(self):
         changelog = self.manifest.get("changelog", "")
         # New entry must be first
-        self.assertTrue(changelog.startswith("1.0.19:"), "Changelog entry should be first")
+        self.assertTrue(changelog.startswith("1.0.20:"), "Changelog entry should be first")

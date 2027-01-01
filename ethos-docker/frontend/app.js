@@ -574,6 +574,7 @@ export async function renderDockerApp(body) {
         </div>`;
 
     body.querySelector('.dk-root').addEventListener('click', _handleRootClick);
+    body.querySelector('.dk-root').addEventListener('keydown', _handleRootKeydown);
 
     // The daemon has to answer before any section makes sense. When it does not,
     // the screen explains why and offers the one-command install instead of tabs
@@ -704,7 +705,7 @@ function _composeGroupRow(project, members, info) {
                     <button class="dk-btn small" data-testid="compose-action-${safe}-down" data-action="compose-action" data-project="${safe}" data-verb="down" title="${known ? 'docker compose down' : 'Compose file unavailable — stops and removes the project by label'}">Down</button>
                     <button class="dk-btn small danger" data-testid="compose-action-${safe}-destroy" data-action="compose-action" data-project="${safe}" data-verb="destroy" title="${known ? 'docker compose down --volumes' : 'Compose file unavailable — removes containers, network and volumes by label'}">Destroy</button>
                 </span>`;
-    return `<tr class="compose-group-header" data-compose-group="${safe}" style="cursor:pointer;user-select:none;">
+    return `<tr class="compose-group-header" data-compose-group="${safe}" style="cursor:pointer;user-select:none;" tabindex="0" role="button" aria-expanded="${expanded ? 'true' : 'false'}">
         <td colspan="5" style="background:var(--dk-surface);">
             <div class="dk-row" style="gap:8px;padding:2px 0;">
                 <span data-chevron style="font-size:9px;color:var(--dk-muted);display:inline-block;transition:transform .15s;${expanded ? 'transform:rotate(90deg);' : ''}">▶</span>
@@ -1082,7 +1083,7 @@ function _renderImagesTab() {
     if (_pullVisible) {
         html += `<div class="dk-row" style="margin-bottom:12px;">
             <input id="imagesPullInput" data-testid="images-pull-input" class="dk-input" type="text"
-                   placeholder="e.g. nginx:latest or bitnami/redis:7.2" style="flex:1;min-width:220px;" />
+                   placeholder="e.g. nginx:latest or bitnami/redis:7.2" aria-label="Image name to pull" style="flex:1;min-width:220px;" />
             <button class="dk-btn primary small" data-testid="images-pull-execute-btn" data-action="execute-pull">Pull</button>
             <button class="dk-btn small" data-testid="images-pull-cancel-btn" data-action="cancel-pull">Cancel</button>
         </div>`;
@@ -1345,12 +1346,37 @@ async function _handleRootClick(event) {
     if (_expandedProjects.has(projectName)) _expandedProjects.delete(projectName);
     else _expandedProjects.add(projectName);
     const expanded = _expandedProjects.has(projectName);
+    groupHeader.setAttribute('aria-expanded', expanded ? 'true' : 'false');
     const content = root.querySelector('#dockerContent');
     content.querySelectorAll('tr[data-compose-child]').forEach((row) => {
         if (row.dataset.composeChild === projectName) row.style.display = expanded ? '' : 'none';
     });
     const chevron = groupHeader.querySelector('[data-chevron]');
     if (chevron) chevron.style.transform = expanded ? 'rotate(90deg)' : '';
+}
+
+function _handleRootKeydown(event) {
+    const root = event.currentTarget;
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+
+    const groupHeader = target.closest('.compose-group-header');
+    if (!groupHeader || !root.contains(groupHeader)) return;
+
+    if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        const projectName = groupHeader.dataset.composeGroup;
+        if (_expandedProjects.has(projectName)) _expandedProjects.delete(projectName);
+        else _expandedProjects.add(projectName);
+        const expanded = _expandedProjects.has(projectName);
+        groupHeader.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        const content = root.querySelector('#dockerContent');
+        content.querySelectorAll('tr[data-compose-child]').forEach((row) => {
+            if (row.dataset.composeChild === projectName) row.style.display = expanded ? '' : 'none';
+        });
+        const chevron = groupHeader.querySelector('[data-chevron]');
+        if (chevron) chevron.style.transform = expanded ? 'rotate(90deg)' : '';
+    }
 }
 
 async function dockerInstallEngine(btnEl) {

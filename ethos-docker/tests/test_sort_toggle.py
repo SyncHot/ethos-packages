@@ -196,8 +196,8 @@ console.log(JSON.stringify(out));
 
     def test_containers_image_and_status(self):
         self.assertEqual(self.out["containers_image_asc"], ["a:1", "m:1", "z:1"])
-        # running → paused → exited.
-        self.assertEqual(self.out["containers_status_asc"], ["zebra", "mid", "ala"])
+        # running → paused/exited with restart_policy no (needs attention) → exited.
+        self.assertEqual(self.out["containers_status_asc"], ["zebra", "ala", "mid"])
 
     def test_stopped_comparators(self):
         # 'ethos-alpha' (managed label) sorts before 'zeta'.
