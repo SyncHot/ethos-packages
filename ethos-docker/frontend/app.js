@@ -197,8 +197,8 @@ const STYLE = `
 .dk-btn { border: 1px solid var(--dk-border); background: var(--dk-surface); color: var(--dk-text);
     border-radius: 9px; padding: 6px 12px; font-size: 11px; font-weight: 600; cursor: pointer; }
 .dk-btn:hover { background: var(--dk-hover); }
-.dk-btn.primary { background: var(--dk-accent); border-color: var(--dk-accent); color: #fff; }
-:root.dark .dk-root .dk-btn.primary { color: #04121f; }
+.dk-btn.primary { background: var(--dk-accent); border-color: var(--dk-accent); color: inherit; }
+:root.dark .dk-root .dk-btn.primary { color: inherit; }
 .dk-btn.danger { color: var(--dk-red); border-color: var(--dk-red-border); }
 .dk-btn.small { padding: 4px 9px; font-size: 10px; }
 .dk-btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -414,7 +414,7 @@ function _watchEngineJob(body, jobId) {
                 return;
             }
         } catch (e) {
-            if (box) box.innerHTML = `<div style="font-size:12px;color:#ef4444;">${escapeHtml(e.message || 'Lost track of the installation job')}</div>`;
+            if (box) box.innerHTML = `<div style="font-size:12px;color:var(--dk-red);">${escapeHtml(e.message || 'Lost track of the installation job')}</div>`;
             return;
         }
         _engineJobTimer = setTimeout(tick, 900);

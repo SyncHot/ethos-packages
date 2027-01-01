@@ -69,7 +69,7 @@
 .kb-btn.primary {
     background: var(--kb-accent);
     border-color: var(--kb-accent);
-    color: #fff;
+    color: inherit;
 }
 .kb-btn.primary:hover { filter: brightness(1.08); }
 

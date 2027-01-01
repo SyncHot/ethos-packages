@@ -158,7 +158,7 @@ const STYLES = `
 .rp-empty-icon { font-size: 34px; margin-bottom: 8px; }
 .rp-empty h3, .rp-error h3 { margin: 0 0 6px; color: var(--rp-text-1); font-size: 15px; }
 .rp-error { color: var(--rp-danger-strong); }
-:root.dark .rp-error { color: #fca5a5; }
+:root.dark .rp-error { color: var(--rp-danger-strong); }
 
 .rp-table { width: 100%; border-collapse: collapse; }
 .rp-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rp-text-3); padding: 10px 12px; border-bottom: 1px solid var(--rp-border); }

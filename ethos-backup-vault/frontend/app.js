@@ -204,7 +204,7 @@ const STYLES = `
 .bv-empty-icon { font-size: 34px; margin-bottom: 8px; }
 .bv-empty h3, .bv-error h3 { margin: 0 0 6px; color: var(--bv-text); font-size: 15px; }
 .bv-error { color: var(--bv-red); }
-:root.dark .bv-error { color: #fca5a5; }
+:root.dark .bv-error { color: var(--bv-red); }
 
 .bv-field { margin-bottom: 10px; }
 .bv-field label { display: block; font-size: 12px; color: var(--bv-muted); margin-bottom: 4px; }

@@ -47,14 +47,14 @@ const C = {
 // NAS re-ranks YouTube results after folding diacritics. Diacritics inside
 // queries are written as \u escapes so the source stays ASCII for the language check.
 const CATEGORIES = [
-    { name: 'Polish hits', query: 'polskie hity 2025', color: '#E13300' },
-    { name: 'Polish rap', query: 'polski rap', color: '#D80073' },
-    { name: 'Disco polo', query: 'disco polo klasyki', color: '#8D67AB' },
-    { name: 'Rock', query: 'polski rock klasyka', color: '#DA2B60' },
-    { name: 'Electronic', query: 'polska muzyka elektroniczna', color: '#148A08' },
-    { name: 'Jazz', query: 'polski jazz', color: '#F5A800' },
-    { name: 'Classical', query: 'muzyka klasyczna chopin', color: '#537EEC' },
-    { name: 'Podcasts', query: 'krymina\u0142', color: '#B0C4DE' },
+    { name: 'Polish hits', query: 'polskie hity 2025' },
+    { name: 'Polish rap', query: 'polski rap' },
+    { name: 'Disco polo', query: 'disco polo klasyki' },
+    { name: 'Rock', query: 'polski rock klasyka' },
+    { name: 'Electronic', query: 'polska muzyka elektroniczna' },
+    { name: 'Jazz', query: 'polski jazz' },
+    { name: 'Classical', query: 'muzyka klasyczna chopin' },
+    { name: 'Podcasts', query: 'krymina\u0142' },
 ];
 
 // Podcast discovery is served by the NAS (`/api/music/podcasts/catalog`, built by
@@ -163,14 +163,14 @@ function ensureStyles() {
 .em-card{background:${C.card};border-radius:10px;padding:12px;cursor:pointer;transition:background .15s;min-width:0}
 .em-card:hover{background:${C.elevated}}
 .em-card{position:relative}
-.em-card-heart{position:absolute;top:8px;right:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:none;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;cursor:pointer;opacity:0;transition:opacity .12s;z-index:2}
+.em-card-heart{position:absolute;top:8px;right:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:none;border-radius:999px;background:rgba(0,0,0,.45);color:inherit;cursor:pointer;opacity:0;transition:opacity .12s;z-index:2}
 .em-card:hover .em-card-heart, .em-card:focus-within .em-card-heart, .em-card-heart[aria-pressed="true"]{opacity:1}
 @media (hover: none) { .em-card-heart{opacity:.9} }
 .em-card{content-visibility:auto;contain-intrinsic-size:auto 214px}
 .em-card-cover{width:100%;aspect-ratio:1/1;border-radius:8px;object-fit:cover;display:block;background:var(--em-thumb);margin-bottom:10px}
 .em-card-label{font-size:13.5px;font-weight:600;color:${C.white};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .em-card-sub{font-size:12px;color:${C.secondary};margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.em-tile{border-radius:12px;height:96px;display:flex;align-items:flex-end;padding:14px;font-weight:700;font-size:15px;color:#fff;cursor:pointer;position:relative;overflow:hidden}
+.em-tile{border-radius:12px;height:96px;display:flex;align-items:flex-end;padding:14px;font-weight:700;font-size:15px;color:inherit;cursor:pointer;position:relative;overflow:hidden}
 .em-tile:hover::after{content:'';position:absolute;inset:0;background:rgba(255,255,255,.08)}
 .em-searchfield{width:100%;box-sizing:border-box;background:${C.elevated};border:none;border-radius:999px;padding:14px 22px;font-size:15px;color:${C.white};outline:none;margin-bottom:6px}
 .em-searchfield::placeholder{color:${C.secondary}}

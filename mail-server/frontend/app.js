@@ -196,8 +196,8 @@ const STYLE = `
     cursor: pointer;
 }
 .ms-btn:hover { background: var(--ms-hover); }
-.ms-btn.primary { background: var(--ms-accent); border-color: var(--ms-accent); color: #fff; }
-:root.dark .ms-btn.primary { color: #08111d; }
+.ms-btn.primary { background: var(--ms-accent); border-color: var(--ms-accent); color: inherit; }
+:root.dark .ms-btn.primary { color: inherit; }
 .ms-btn.primary:hover { filter: brightness(1.08); }
 .ms-btn.small { padding: 4px 9px; font-size: 10px; }
 .ms-btn.danger { border-color: var(--ms-red-border); color: var(--ms-red); }

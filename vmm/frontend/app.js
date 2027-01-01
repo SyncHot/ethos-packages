@@ -114,8 +114,8 @@ const STYLE = `
     border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer;
 }
 .vmm-btn:hover { background: var(--vmm-hover); }
-.vmm-btn.primary { background: var(--vmm-accent); border-color: var(--vmm-accent); color: #fff; }
-:root.dark .vmm-btn.primary { color: #04121f; }
+.vmm-btn.primary { background: var(--vmm-accent); border-color: var(--vmm-accent); color: inherit; }
+:root.dark .vmm-btn.primary { color: inherit; }
 .vmm-btn.danger { color: var(--vmm-red); border-color: var(--vmm-red-soft); }
 .vmm-btn:disabled { opacity: .5; cursor: not-allowed; }
 .vmm-pill {
@@ -153,7 +153,7 @@ const STYLE = `
 .vmm-console { position: absolute; inset: 0; background: var(--vmm-bg); display: flex; flex-direction: column; z-index: 5; }
 .vmm-console-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--vmm-border); }
 .vmm-console-bar strong { font-size: 13px; }
-.vmm-console iframe { flex: 1; border: 0; width: 100%; background: #0b1220; }
+.vmm-console iframe { flex: 1; border: 0; width: 100%; background: var(--vmm-bg); }
 .vmm-list { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
 .vmm-list button {
     text-align: left; border: 0; background: transparent; color: var(--vmm-text);
