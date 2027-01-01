@@ -86,19 +86,28 @@ def find_httpserver_hardcoded_port(path: Path) -> list[str]:
         def visit_Call(self, node: ast.Call):
             func = node.func
             is_httpserver = False
-            if isinstance(func, ast.Name) and func.id == "HTTPServer":
+            if (isinstance(func, ast.Name) and func.id in ("HTTPServer", "ThreadingHTTPServer")) or (isinstance(func, ast.Attribute) and func.attr in ("HTTPServer", "ThreadingHTTPServer")):
                 is_httpserver = True
-            elif isinstance(func, ast.Attribute) and func.attr == "HTTPServer":
-                is_httpserver = True
-            if is_httpserver and len(node.args) >= 2:
-                port_node = node.args[1]
-                if isinstance(port_node, ast.Constant) and isinstance(port_node.value, int):
-                    hardcoded.append(str(port_node.value))
-                # also handle UnaryOp e.g., +123
-                elif isinstance(port_node, ast.UnaryOp) and isinstance(port_node.op, ast.UAdd):
-                    inner = port_node.operand
-                    if isinstance(inner, ast.Constant) and isinstance(inner.value, int):
-                        hardcoded.append(str(inner.value))
+            if is_httpserver and len(node.args) >= 1:
+                addr_node = node.args[0]
+                # Standard usage: HTTPServer((host, port), Handler)
+                if isinstance(addr_node, ast.Tuple) and len(addr_node.elts) >= 2:
+                    port_node = addr_node.elts[1]
+                    if isinstance(port_node, ast.Constant) and isinstance(port_node.value, int):
+                        hardcoded.append(str(port_node.value))
+                    elif isinstance(port_node, ast.UnaryOp) and isinstance(port_node.op, ast.UAdd):
+                        inner = port_node.operand
+                        if isinstance(inner, ast.Constant) and isinstance(inner.value, int):
+                            hardcoded.append(str(inner.value))
+                # Fallback for legacy pattern where port is second arg
+                elif len(node.args) >= 2:
+                    port_node = node.args[1]
+                    if isinstance(port_node, ast.Constant) and isinstance(port_node.value, int):
+                        hardcoded.append(str(port_node.value))
+                    elif isinstance(port_node, ast.UnaryOp) and isinstance(port_node.op, ast.UAdd):
+                        inner = port_node.operand
+                        if isinstance(inner, ast.Constant) and isinstance(inner.value, int):
+                            hardcoded.append(str(inner.value))
             self.generic_visit(node)
 
     Visitor().visit(tree)
