@@ -24,16 +24,20 @@ ROOT = Path(__file__).resolve().parent.parent
 TMP_DATA = tempfile.mkdtemp(prefix="bm-test-timeout-")
 os.environ["ETHOS_PACKAGE_DATA_DIR"] = TMP_DATA
 
-# Import main after env is set
-_spec = importlib.util.spec_from_file_location(
-    "bm_main_test", ROOT / "server" / "main.py"
-)
-assert _spec is not None and _spec.loader is not None
-main = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(main)
+main = None
 
 
 class VerifyTimeoutExcTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        global main
+        _spec = importlib.util.spec_from_file_location(
+            "bm_main_test", ROOT / "server" / "main.py"
+        )
+        assert _spec is not None and _spec.loader is not None
+        main_module = importlib.util.module_from_spec(_spec)
+        _spec.loader.exec_module(main_module)
+        main = main_module
     def setUp(self):
         self.run_id = "test-run-507"
         self.target = {"id": "t1", "host": "example.com"}
