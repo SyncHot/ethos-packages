@@ -1231,7 +1231,17 @@ function _renderVolumesTab() {
 
 function _reloadCurrentTab(bodyEl) {
     if (!bodyEl) return;
-    renderDockerApp(bodyEl);
+    // Reload only the active tab without rebuilding the whole UI or refetching engine status
+    if (_activeTab === 'containers') {
+        _loadContainersTab();
+    } else if (_activeTab === 'images') {
+        _loadImagesTab();
+    } else if (_activeTab === 'volumes') {
+        _loadVolumesTab();
+    } else {
+        // Fallback for unknown state
+        renderDockerApp(bodyEl);
+    }
 }
 
 async function _handleRootClick(event) {
@@ -1476,13 +1486,21 @@ function openContainerLogs(name) {
 // Pull controls
 function _togglePull(bodyEl) {
     _pullVisible = !_pullVisible;
-    if (_activeTab === 'images') _loadImagesTab();
-    else if (bodyEl) renderDockerApp(bodyEl);
+    if (_activeTab === 'images') {
+        if (_imagesCache) _renderImagesTab();
+        else _loadImagesTab();
+    } else if (bodyEl) {
+        // When not on images tab, re-render from cache if possible to avoid full rebuild
+        if (_activeTab === 'containers' && _containersCache) _renderContainersTab();
+        else if (_activeTab === 'volumes' && _volumesCache) _renderVolumesTab();
+        else renderDockerApp(bodyEl);
+    }
 };
 
 async function _cancelPullImage() {
     _pullVisible = false;
-    await _loadImagesTab();
+    if (_imagesCache) _renderImagesTab();
+    else await _loadImagesTab();
 }
 
 async function _runTrackedAction(button, { title, detail, failurePrefix }, work, refresh) {
