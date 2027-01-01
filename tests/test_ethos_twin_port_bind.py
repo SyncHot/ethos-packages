@@ -31,7 +31,7 @@ def _load_twin_module(env_port: str | None):
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     # Patch os.environ for the duration of exec
-    with mock.patch.dict(os.environ, env, clear=False):
+    with mock.patch.dict(os.environ, env, clear=True):
         # Need to re-read PORT after env change; module reads at import time
         spec.loader.exec_module(mod)
     return mod
