@@ -13,6 +13,7 @@ Run: python3 -m unittest discover -s backup-manager/tests -v
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import tempfile
 import unittest
@@ -24,7 +25,6 @@ TMP_DATA = tempfile.mkdtemp(prefix="bm-test-timeout-")
 os.environ["ETHOS_PACKAGE_DATA_DIR"] = TMP_DATA
 
 # Import main after env is set
-import importlib.util
 _spec = importlib.util.spec_from_file_location(
     "bm_main_test", ROOT / "server" / "main.py"
 )
@@ -96,15 +96,15 @@ class VerifyTimeoutExcTests(unittest.TestCase):
         self.assertIsNotNone(run_entry, "run entry not found")
 
         # After timeout, verify is skipped and status becomes ok_unverified
-        verify = run_entry.get("verify")
+        verify = run_entry.get("verify")  # type: ignore[union-attr]
         self.assertIsNotNone(verify, "verify not recorded")
-        self.assertEqual(verify.get("status"), "skipped", "verify status should be skipped")
-        detail = verify.get("detail", "")
+        self.assertEqual(verify.get("status"), "skipped", "verify status should be skipped")  # type: ignore[union-attr]
+        detail = verify.get("detail", "")  # type: ignore[union-attr]
         self.assertIn("verification timed out after", detail)
         self.assertIn(str(main.VERIFY_TIMEOUT_SEC), detail)
 
         # Status should be ok_unverified (not failed)
-        self.assertEqual(run_entry.get("status"), "ok_unverified")
+        self.assertEqual(run_entry.get("status"), "ok_unverified")  # type: ignore[union-attr]
 
 
 if __name__ == "__main__":
