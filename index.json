@@ -36,7 +36,7 @@
     {
       "id": "audiobookshelf",
       "name": "Audiobookshelf",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Server-grade audiobook and podcast library with position sync, multi-user support and metadata covers. Reads libraries from /mnt and /media, keeps progress per account and serves a web UI for browsing, playback and sync across devices.",
       "icon": "🎧",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/audiobookshelf/icon.svg",
@@ -55,9 +55,9 @@
       ],
       "browser": null,
       "screenshots": [],
-      "changelog": "1.0.0: first release — Audiobookshelf 3.0.1, config folder that survives updates, read-only /mnt and /media mounts for audiobooks and podcasts, healthcheck, CPU/memory caps.",
+      "changelog": "1.0.1: QA polish — verified installation, healthcheck, multi-user sync and logs on QA VM; 1.0.0: first release — Audiobookshelf 3.0.1, config folder that survives updates, read-only /mnt and /media mounts for audiobooks and podcasts, healthcheck, CPU/memory caps.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/audiobookshelf/manifest.json",
-      "manifest_sha256": "a886f327cedb5a142fd940437fc32271d7651f5ea2879ebc07cb6df4070c6e7f",
+      "manifest_sha256": "1b8e6ee108b1c4ae9ad063a98fd9cb10cf66281864841e9dd6f32a31975d86e2",
       "size_bytes": 1052
     },
     {

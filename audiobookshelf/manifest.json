@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "audiobookshelf",
   "name": "Audiobookshelf",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Server-grade audiobook and podcast library with position sync, multi-user support and metadata covers. Reads libraries from /mnt and /media, keeps progress per account and serves a web UI for browsing, playback and sync across devices.",
   "icon": "🎧",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/audiobookshelf/icon.svg",
@@ -42,7 +42,7 @@
   "system_requires": [
     "docker"
   ],
-  "changelog": "1.0.0: first release — Audiobookshelf 3.0.1, config folder that survives updates, read-only /mnt and /media mounts for audiobooks and podcasts, healthcheck, CPU/memory caps.",
+  "changelog": "1.0.1: QA polish — verified installation, healthcheck, multi-user sync and logs on QA VM; 1.0.0: first release — Audiobookshelf 3.0.1, config folder that survives updates, read-only /mnt and /media mounts for audiobooks and podcasts, healthcheck, CPU/memory caps.",
   "compose": {
     "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/audiobookshelf/docker-compose.yml",
     "sha256": "344fd26529aa349389de243077fdfc3333833bf267007e827d1bd1149617daa7"
