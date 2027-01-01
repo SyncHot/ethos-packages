@@ -353,7 +353,12 @@ async function _adminCheck() {
 
 async function _engineStatus() {
     try {
-        return await apiJsonFetch('/api/docker/engine');
+        const r = await apiFetch('/api/docker/engine');
+        if (!r.ok) {
+            if (r.status === 403) return { forbidden: true };
+            throw new Error('HTTP ' + r.status);
+        }
+        return await r.json();
     } catch (_) {
         return null;  // fall back to the normal tabs; they show their own error card
     }
@@ -458,8 +463,6 @@ async function _renderEnginePanel(body, engine) {
         detail = 'Install Docker Engine and Compose v2 from Docker’s official apt repository. This needs internet access and takes a few minutes.';
         if (isAdmin) {
             action = `<button class="dk-btn primary" data-testid="docker-engine-install" data-action="engine-install">Install Docker Engine</button>`;
-        } else {
-            action = `<span class="dk-sub">An administrator can install it from this screen.</span>`;
         }
     }
 
@@ -495,6 +498,29 @@ async function _renderEnginePanel(body, engine) {
             </ul>
             ${action ? `<div class="dk-row" style="margin-top:12px;">${action}</div>` : ''}
             <div id="engineJobBox" data-testid="docker-engine-job" style="margin-top:12px;"></div>
+        </div>`;
+}
+
+async function _renderAdminRequired(body) {
+    const content = body ? body.querySelector('#dockerContent') : null;
+    if (!content) return;
+    _setChrome(body, {
+        title: 'Docker Manager',
+        sub: 'Administrator access required',
+        panelTitle: 'Access denied',
+        panelSub: 'You need administrator privileges to view Docker resources.',
+        actions: `<button class="dk-btn small" data-action="refresh" data-testid="docker-admin-refresh-btn">Refresh</button>`,
+    });
+    _setStatus(body, 'Administrator access is required to view Docker resources.', 'error');
+    _setEnginePill(body, 'Admin required', 'offline');
+    const note = body.querySelector('[data-engine-note]');
+    if (note) note.textContent = 'Administrator access required';
+    body.querySelectorAll('.dk-nav-item').forEach((item) => { item.disabled = true; });
+    content.innerHTML = `
+        <div class="dk-empty" data-testid="docker-admin-required">
+            <strong>Administrator access required</strong>
+            <span>You need administrator privileges to view Docker containers, images and volumes.</span>
+            <div class="dk-row" style="justify-content:center;margin-top:12px;"><button class="dk-btn" data-action="refresh">Try again</button></div>
         </div>`;
 }
 
@@ -553,6 +579,10 @@ export async function renderDockerApp(body) {
     // the screen explains why and offers the one-command install instead of tabs
     // that can only fail with "Docker daemon is not running".
     const engine = await _engineStatus();
+    if (engine && engine.forbidden) {
+        await _renderAdminRequired(body);
+        return;
+    }
     if (engine && !engine.daemon) {
         await _renderEnginePanel(body, engine);
         return;
@@ -822,6 +852,10 @@ async function _loadContainersTab() {
         // from both the live and the stopped list. Reading compose second makes
         // its view at least as new as the container list.
         const r = await apiFetch('/api/containers');
+        if (r.status === 403) {
+            await _renderAdminRequired(body);
+            return;
+        }
         const cr = await apiFetch('/api/compose/projects');
         if (token !== _loadToken) return;   // a newer load owns the view
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -1006,6 +1040,10 @@ async function _loadImagesTab() {
 
     try {
         const r = await apiFetch('/api/images');
+        if (r.status === 403) {
+            await _renderAdminRequired(body);
+            return;
+        }
         if (token !== _loadToken) return;
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const d = await r.json();
@@ -1114,6 +1152,10 @@ async function _loadVolumesTab() {
 
     try {
         const r = await apiFetch('/api/volumes');
+        if (r.status === 403) {
+            await _renderAdminRequired(body);
+            return;
+        }
         if (token !== _loadToken) return;
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const d = await r.json();
