@@ -59,30 +59,40 @@ def _strip_comments(src: str) -> str:
 
 class TestTokenBlockGuards(unittest.TestCase):
     def _check_package(self, pkg: str):
-        path = REPO / pkg / "frontend" / "app.js"
-        self.assertTrue(path.exists(), f"{pkg} missing frontend/app.js")
-        src = path.read_text(encoding="utf-8")
+        app_path = REPO / pkg / "frontend" / "app.js"
+        self.assertTrue(app_path.exists(), f"{pkg} missing frontend/app.js")
+        src = app_path.read_text(encoding="utf-8")
         src_nc = _strip_comments(src)
+        # Fallback to styles.css for packages that keep CSS external
+        if not re.search(r"color-scheme:\s*light;", src_nc):
+            css_path = REPO / pkg / "frontend" / "styles.css"
+            if css_path.exists():
+                src = css_path.read_text(encoding="utf-8")
+                src_nc = _strip_comments(src)
 
         # Find light/dark theme markers
-        light_idx = src_nc.find("color-scheme: light;")
-        dark_idx = src_nc.find(":root.dark")
+        light_match = re.search(r"color-scheme:\s*light;", src_nc)
+        self.assertIsNotNone(light_match, f"{pkg} missing light theme")
+        light_idx = light_match.start()
+        # Search for dark theme after the light marker to avoid comment matches
+        dark_idx = src_nc.find(":root.dark", light_idx)
         if dark_idx == -1:
-            dark_idx = src_nc.find("root.dark")
-        self.assertNotEqual(light_idx, -1, f"{pkg} missing light theme")
+            dark_idx = src_nc.find("root.dark", light_idx)
         self.assertNotEqual(dark_idx, -1, f"{pkg} missing dark theme")
-        self.assertIn("color-scheme: dark;", src_nc, f"{pkg} missing dark theme")
+        self.assertIsNotNone(re.search(r"color-scheme:\s*dark;", src_nc), f"{pkg} missing dark theme")
 
-        light_block = src_nc[light_idx:dark_idx]
+        # Search for token definitions in the region up to dark theme marker
+        # Tokens may be defined before color-scheme in the same CSS block
+        search_region = src_nc[max(0, light_idx-2000):dark_idx]
         # Find token prefix from light block (most common prefix)
-        prefixes = re.findall(r"--([a-z0-9]+)-[a-z0-9-]+:", light_block)
+        prefixes = re.findall(r"--([a-z0-9]+)-[a-z0-9-]+:", search_region)
         self.assertTrue(prefixes, f"{pkg} has no token definitions in light block")
         # Use most common prefix
         from collections import Counter
         prefix = Counter(prefixes).most_common(1)[0][0]
 
-        # Count variables in light block
-        vars_found = set(re.findall(r"--" + re.escape(prefix) + r"-[a-z0-9-]+:", light_block))
+        # Count variables in search region
+        vars_found = set(re.findall(r"--" + re.escape(prefix) + r"-[a-z0-9-]+:", search_region))
         self.assertGreaterEqual(
             len(vars_found),
             8,
