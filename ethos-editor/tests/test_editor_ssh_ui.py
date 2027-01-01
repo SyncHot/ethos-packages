@@ -99,13 +99,18 @@ class SshPanelMarkupTests(unittest.TestCase):
         body = _body(self.source, "_renderRemoteProject")
         self.assertIn('data-testid="ed-remote-project"', body)
         self.assertIn('data-testid="ed-remote-readonly"', body)
-        self.assertIn("Read-only preview", body)
+        # Stale read-only note removed; new hint for editing.
+        self.assertIn("Kliknij plik, aby edytować; Save / Ctrl+S", body)
+        self.assertNotIn("Read-only preview — remote file browsing and editing arrive in a later step (ethos-nas#524).", body)
         # Editing affordances now present for files ≤ MAX_EDIT_SIZE.
         self.assertIn("MAX_EDIT_SIZE", body)
         self.assertIn("_mountEditor", body)
         self.assertIn("dataset.editorDirty", body)
         self.assertIn("method: 'PUT'", body)  # save endpoint
         self.assertIn("/api/editor/ssh/hosts/", body)  # save endpoint
+        # Save contract: path in query, expected_mtime in body.
+        self.assertIn("?path=${encodeURIComponent(child.path)}", body)
+        self.assertIn("expected_mtime: st.mtime", body)
         self.assertIn("File Changed on Remote", body)  # conflict dialog
         self.assertIn("dataset.testid = 'ed-conflict-reload'", body)
         self.assertIn("dataset.testid = 'ed-conflict-overwrite'", body)

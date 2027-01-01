@@ -402,7 +402,7 @@ function _renderRemoteProject(content, host, entry) {
                     <div class="ed-remote-path" data-testid="ed-remote-path">${escapeHtml(entry.path)}</div>
                     <div class="ed-ssh-badges" data-testid="ed-remote-badges">${badges || '<span class="ed-ssh-empty">No project markers</span>'}</div>
                     <div class="ed-remote-meta">Host: ${escapeHtml(host.user)}@${escapeHtml(host.hostname)}${host.port ? `:${escapeAttr(String(host.port))}` : ''}</div>
-                    <div class="ed-ssh-ro-note" data-testid="ed-remote-readonly">Read-only preview — remote file browsing and editing arrive in a later step (ethos-nas#524).</div>
+                    <div class="ed-ssh-ro-note" data-testid="ed-remote-readonly">Kliknij plik, aby edytować; Save / Ctrl+S</div>
                 </div>
             </div>
         </div>`));
@@ -477,11 +477,11 @@ function _renderRemoteProject(content, host, entry) {
                                         if (!st || st.saving) return;
                                         st.saving = true;
                                         try {
-                                            const payload = { content: st.getValue(), mtime: st.mtime };
-                                            const putResp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/file`, {
+                                            const payload = { content: st.getValue(), expected_mtime: st.mtime };
+                                            const putResp = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/file?path=${encodeURIComponent(child.path)}`, {
                                                 method: 'PUT',
                                                 headers: { 'Content-Type': 'application/json' },
-                                                body: JSON.stringify({ path: child.path, ...payload }),
+                                                body: JSON.stringify(payload),
                                             });
                                             if (putResp.status === 409) {
                                                 const overlay = _el('div', 'ed-unsaved-overlay ed-conflict-overlay');
@@ -514,10 +514,10 @@ function _renderRemoteProject(content, host, entry) {
                                                 };
                                                 overwriteBtn.onclick = async () => {
                                                     overlay.remove();
-                                                    const putResp2 = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/file`, {
+                                                    const putResp2 = await apiFetch(`/api/editor/ssh/hosts/${encodeURIComponent(host.id)}/file?path=${encodeURIComponent(child.path)}`, {
                                                         method: 'PUT',
                                                         headers: { 'Content-Type': 'application/json' },
-                                                        body: JSON.stringify({ path: child.path, content: st.getValue(), mtime: st.mtime, force: true }),
+                                                        body: JSON.stringify({ content: st.getValue(), expected_mtime: st.mtime }),
                                                     });
                                                     if (putResp2.ok) {
                                                         const r = await putResp2.json().catch(() => ({}));
