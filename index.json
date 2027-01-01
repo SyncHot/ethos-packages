@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2027-01-01T06:23:29+00:00",
+  "generated_at": "2027-01-01T09:15:13+00:00",
   "packages": [
     {
       "id": "adguard-home",
@@ -334,7 +334,7 @@
       "id": "ethos-dlna",
       "name": "DLNA Server",
       "version": "1.2.0",
-      "description": "DLNA/UPnP media server for your LAN — streams the NAS media library to TVs, receivers and phone apps that only speak DLNA. Runs Gerbera (pinned 3.3.0) in an EthOS package; /home, /mnt and /media are mounted read-only and indexed automatically. EthOS forbids host networking, so SSDP auto-discovery cannot cross the Docker bridge — add the server by address (http://<nas>:49494) in your client, see the README.",
+      "description": "DLNA/UPnP media server for your LAN — streams the NAS media library to TVs, receivers and phone apps that only speak DLNA. Runs Gerbera (pinned 3.3.0) in an EthOS package; /home, /mnt and /media are mounted read-only and indexed automatically. Includes shairport-sync AirPlay audio receiver (host network, /dev/snd required) for streaming audio from iOS/macOS to the NAS. EthOS forbids host networking for DLNA, so SSDP auto-discovery cannot cross the Docker bridge — add the server by address (http://<nas>:49494) in your client, see the README.",
       "icon": "📺",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-dlna/icon.svg",
       "category": "media",
@@ -354,7 +354,7 @@
       "screenshots": [],
       "changelog": "1.2.0: AirPlay audio receiver + DLNA zones expansion — added shairport-sync (5.9-classic) service with host network for AirPlay discovery, zones grouping UI support, volume control and multi-stream handling. 1.1.0: LAN fix — required 'server address' setting feeds Gerbera virtualURL/externalURL via a first-boot config hook, so DLNA clients + web UI pass Host validation; healthcheck probes the container IP. 1.0.0: first release — Gerbera 3.3.0 pinned, DLNA/UPnP server on port 49494; read-only /home, /mnt, /media auto-scanned; config survives updates. README covers the no-host-network SSDP limit + add-by-address.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-dlna/manifest.json",
-      "manifest_sha256": "a4a1062f9dc7751f2160ca799373de7d51a156de2727f7e03b9a25767542f181",
+      "manifest_sha256": "ba8266749b1f156ceb73a6120303090ce3d461dee552de7d70704ddd724eaaa2",
       "size_bytes": 6733
     },
     {

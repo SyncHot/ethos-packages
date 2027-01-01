@@ -3,7 +3,7 @@
   "id": "ethos-dlna",
   "name": "DLNA Server",
   "version": "1.2.0",
-  "description": "DLNA/UPnP media server for your LAN — streams the NAS media library to TVs, receivers and phone apps that only speak DLNA. Runs Gerbera (pinned 3.3.0) in an EthOS package; /home, /mnt and /media are mounted read-only and indexed automatically. EthOS forbids host networking, so SSDP auto-discovery cannot cross the Docker bridge — add the server by address (http://<nas>:49494) in your client, see the README.",
+  "description": "DLNA/UPnP media server for your LAN — streams the NAS media library to TVs, receivers and phone apps that only speak DLNA. Runs Gerbera (pinned 3.3.0) in an EthOS package; /home, /mnt and /media are mounted read-only and indexed automatically. Includes shairport-sync AirPlay audio receiver (host network, /dev/snd required) for streaming audio from iOS/macOS to the NAS. EthOS forbids host networking for DLNA, so SSDP auto-discovery cannot cross the Docker bridge — add the server by address (http://<nas>:49494) in your client, see the README.",
   "icon": "📺",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-dlna/icon.svg",
   "category": "media",

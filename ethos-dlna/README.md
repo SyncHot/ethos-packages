@@ -18,6 +18,11 @@ host`, so those servers cannot do SSDP discovery or DLNA at all — a dedicated 
   "Security" below). Gerbera serves both its web UI and the DLNA HTTP content over this single port.
 - **Service identity.** The container runs with `PUID`/`PGID` set to the EthOS service uid/gid, so
   it reads the shares with exactly the permissions EthOS uses for file operations.
+- **AirPlay audio receiver.** `shairport-sync` (5.9-classic) runs in a separate container with `network_mode: host`
+  for AirPlay discovery, binds `/dev/snd` for audio output and requires the NAS to have a sound device
+  (ALSA/PulseAudio). If no audio device is available, playback will fail silently — check container logs
+  for "ALSA device not found" errors. Host network is required for mDNS/RAOP discovery; this is the only
+  service in the package that uses host networking.
 
 ## Discovery limitation — read this first
 
