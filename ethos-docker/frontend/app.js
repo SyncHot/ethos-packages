@@ -1424,37 +1424,32 @@ function dockerAction(name, action, btnEl) {
     });
 };
 
-function dockerComposeAction(project, action, btnEl) {
+async function dockerComposeAction(project, action, btnEl) {
     const prompts = {
         up:      ['Compose Up', `Run "docker compose up -d" for project "${project}"? Starts stopped services and applies compose file changes (may pull images).`],
         down:    ['Compose Down', `Run "docker compose down" for project "${project}"? Containers and networks are removed. Volumes (data) are kept.`],
         destroy: ['Compose Destroy', `Run "docker compose down --volumes" for project "${project}"? ALL containers, networks AND named volumes are removed — data in those volumes is lost. Images are kept.`],
     };
     const [title, msg] = prompts[action];
-    confirmAction(title, msg).then(ok => {
-        if (!ok) return;
+    if (!await confirmAction(title, msg)) return;
 
-        if (btnEl) { btnEl.disabled = true; btnEl.style.opacity = '0.5'; }
-
-        apiFetch(`/api/compose/projects/${encodeURIComponent(project)}/action`, {
+    await _runTrackedAction(btnEl, {
+        title,
+        detail: project,
+        failurePrefix: `Compose ${action} failed`,
+    }, async () => {
+        const r = await apiFetch(`/api/compose/projects/${encodeURIComponent(project)}/action`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action })
-        })
-        .then(async r => {
-            if (!r.ok) {
-                const d = await r.json().catch(() => ({}));
-                throw new Error((d.detail || `HTTP ${r.status}`).slice(0, 300));
-            }
-            const verb = action === 'up' ? 'started' : action === 'down' ? 'stopped' : 'destroyed';
-            addNotification('success', `Project "${project}" ${verb}`);
-            _reloadCurrentTab(_windowBody);
-        })
-        .catch(e => {
-            addNotification('error', `Compose ${action} failed: ${e.message}`);
-            if (btnEl) { btnEl.disabled = false; btnEl.style.opacity = '1'; }
         });
-    });
+        if (!r.ok) {
+            const d = await r.json().catch(() => ({}));
+            throw new Error((d.detail || `HTTP ${r.status}`).slice(0, 300));
+        }
+        const verb = action === 'up' ? 'started' : action === 'down' ? 'stopped' : 'destroyed';
+        return `Project "${project}" ${verb}`;
+    }, () => _reloadCurrentTab(_windowBody));
 };
 
 function dockerRemove(name, btnEl) {
