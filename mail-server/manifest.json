@@ -120,7 +120,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/mail-server/frontend/app.js",
-      "sha256": "7807b201564dc5dd8fd27cd544d659dfbda50247898c8d7ac1e6818dfcf20156",
+      "sha256": "a9893bf9f6f012f81ef98d8dabdfc74164d22e5603291c3225f17e70ee8af5c8",
       "path": "frontend/app.js",
       "mode": 420
     },

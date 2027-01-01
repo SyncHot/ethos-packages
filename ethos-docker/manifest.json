@@ -24,7 +24,7 @@
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-docker/frontend/app.js",
-      "sha256": "44d92b90c0e6dc9cec9f54d9bfc9f6872a164585949adfe68c1581da3217293e",
+      "sha256": "d5fc5f8ae678a8135492fbfc56eed9d4b2b56258a7458e937216c74bb8095522",
       "path": "frontend/app.js",
       "mode": 420
     },

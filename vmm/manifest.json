@@ -94,7 +94,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/vmm/frontend/app.js",
-      "sha256": "3a1aa360ec49ecfaa8158151efa48ddb27f780b8fd66240e735c37a12dba8762",
+      "sha256": "c0fb8a35ab2f5e6deeb774bae638d67e9a97843472bc2dc9a00364dec91e0411",
       "path": "frontend/app.js",
       "mode": 420
     }

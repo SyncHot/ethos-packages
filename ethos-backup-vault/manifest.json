@@ -34,7 +34,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-backup-vault/frontend/app.js",
-      "sha256": "7543f8441c4999bd76d025ac2d0783e2878b8dd78125b5a57dc1446007c0c670",
+      "sha256": "935ccde62400131cac39a7e9a77cc07eda4e10f683a2ebc09c68fff8ec36583b",
       "path": "frontend/app.js",
       "mode": 420
     },
