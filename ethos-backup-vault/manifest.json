@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-backup-vault",
   "name": "Backup Vault",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Hyper Backup Vault equivalent: the receiver side for backups sent by another EthOS. Indexes the generations backup-manager delivered into a vault directory, quick-verifies their completeness and restores a chosen generation into a folder under /mnt or /media (merge or exact). Admin-only; no credentials, no transport of its own.",
   "icon": "🗄️",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-backup-vault/icon.svg",
@@ -23,7 +23,7 @@
     "port": 8106,
     "path": "/health"
   },
-  "changelog": "1.0.0: first release — vault directory index of backup generations (complete/incomplete/corrupt verdicts), quick verify against manifest totals, rsync restore (merge/exact) into /mnt|/media with scope + symlink protection, bounded sanitized operation history, native light/dark UI (ethos-packages#249).",
+  "changelog": "1.0.1: fix table labels on narrow screens (#602). 1.0.0: first release — vault directory index of backup generations (complete/incomplete/corrupt verdicts), quick verify against manifest totals, rsync restore (merge/exact) into /mnt|/media with scope + symlink protection, bounded sanitized operation history, native light/dark UI (ethos-packages#249).",
   "compose": null,
   "files": [
     {
@@ -34,7 +34,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-backup-vault/frontend/app.js",
-      "sha256": "935ccde62400131cac39a7e9a77cc07eda4e10f683a2ebc09c68fff8ec36583b",
+      "sha256": "03f52952f3aa3f2996aea2c068f0729fb6e956dc3ff8223831a37083cf8fe64f",
       "path": "frontend/app.js",
       "mode": 420
     },

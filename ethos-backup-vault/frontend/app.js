@@ -229,7 +229,19 @@ const STYLES = `
     .bv-table thead { display: none; }
     .bv-table, .bv-table tbody, .bv-table tr, .bv-table td { display: block; width: 100%; }
     .bv-table tr.bv-gen-row { border-bottom: 1px solid var(--bv-border); padding: 8px 0; }
-    .bv-table td { border-bottom: none; padding: 4px 12px; }
+    .bv-table td { border-bottom: none; padding: 4px 12px 4px 110px; position: relative; text-align: left; }
+    .bv-table td::before {
+        content: attr(data-label);
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--bv-muted);
+        font-weight: 700;
+    }
 }
 @media (max-height: 500px) {
     .bv-root { flex-direction: column; }
@@ -363,13 +375,13 @@ function genRowHtml(gen) {
     const restorable = gen.status === 'complete' && gen.restorable;
     return `
 <tr class="bv-gen-row" data-gen-id="${escapeHtml(gen.id)}">
-  <td><span class="bv-gen-name" data-testid="bv-gen-name">${escapeHtml(gen.generation)}</span></td>
-  <td><span class="bv-gen-set">${escapeHtml(gen.set)}</span></td>
-  <td>${escapeHtml(fmtDateTime(gen.created_at))}</td>
-  <td>${escapeHtml(fmtBytes(gen.size_bytes))}</td>
-  <td>${gen.files_total === null || gen.files_total === undefined ? '—' : escapeHtml(String(gen.files_total))}</td>
-  <td>${statusPill(gen.status, gen.detail)}</td>
-  <td class="bv-cell-actions">
+  <td data-label="Generation"><span class="bv-gen-name" data-testid="bv-gen-name">${escapeHtml(gen.generation)}</span></td>
+  <td data-label="Set"><span class="bv-gen-set">${escapeHtml(gen.set)}</span></td>
+  <td data-label="Created">${escapeHtml(fmtDateTime(gen.created_at))}</td>
+  <td data-label="Size">${escapeHtml(fmtBytes(gen.size_bytes))}</td>
+  <td data-label="Files">${gen.files_total === null || gen.files_total === undefined ? '—' : escapeHtml(String(gen.files_total))}</td>
+  <td data-label="Status">${statusPill(gen.status, gen.detail)}</td>
+  <td class="bv-cell-actions" data-label="Actions">
     <div class="bv-actions">
       <button type="button" class="bv-btn small" data-action="verify" data-testid="bv-verify">Verify</button>
       <button type="button" class="bv-btn small primary" data-action="restore" ${restorable ? '' : 'disabled'} data-testid="bv-restore">Restore…</button>
@@ -391,12 +403,12 @@ function renderHistory(body) {
     }
     const rows = _history.map((op) => `
 <tr>
-  <td>${opPill(op.status)}</td>
-  <td><span class="bv-gen-name">${escapeHtml(op.op || '')}</span></td>
-  <td><span class="bv-gen-set">${escapeHtml(op.generation || '')}</span></td>
-  <td>${escapeHtml(fmtDateTime(op.at))}</td>
-  <td>${op.duration_s === null || op.duration_s === undefined ? '—' : escapeHtml(`${op.duration_s}s`)}</td>
-  <td class="bv-gen-set">${escapeHtml(op.detail || '')}</td>
+  <td data-label="Result">${opPill(op.status)}</td>
+  <td data-label="Operation"><span class="bv-gen-name">${escapeHtml(op.op || '')}</span></td>
+  <td data-label="Generation"><span class="bv-gen-set">${escapeHtml(op.generation || '')}</span></td>
+  <td data-label="When">${escapeHtml(fmtDateTime(op.at))}</td>
+  <td data-label="Duration">${op.duration_s === null || op.duration_s === undefined ? '—' : escapeHtml(`${op.duration_s}s`)}</td>
+  <td data-label="Detail" class="bv-gen-set">${escapeHtml(op.detail || '')}</td>
 </tr>`).join('');
     // pi-lens-ignore: ast-grep:no-inner-html-js -- rows escape every dynamic field
     body.innerHTML = `

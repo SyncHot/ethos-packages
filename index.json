@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2027-01-02T12:12:19+00:00",
+  "generated_at": "2027-01-02T14:26:15+00:00",
   "packages": [
     {
       "id": "adguard-home",
@@ -248,7 +248,7 @@
     {
       "id": "ethos-backup-vault",
       "name": "Backup Vault",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Hyper Backup Vault equivalent: the receiver side for backups sent by another EthOS. Indexes the generations backup-manager delivered into a vault directory, quick-verifies their completeness and restores a chosen generation into a folder under /mnt or /media (merge or exact). Admin-only; no credentials, no transport of its own.",
       "icon": "🗄️",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-backup-vault/icon.svg",
@@ -263,12 +263,12 @@
       "system_requires": [],
       "browser": null,
       "screenshots": [],
-      "changelog": "1.0.0: first release — vault directory index of backup generations (complete/incomplete/corrupt verdicts), quick verify against manifest totals, rsync restore (merge/exact) into /mnt|/media with scope + symlink protection, bounded sanitized operation history, native light/dark UI (ethos-packages#249).",
+      "changelog": "1.0.1: fix table labels on narrow screens (#602). 1.0.0: first release — vault directory index of backup generations (complete/incomplete/corrupt verdicts), quick verify against manifest totals, rsync restore (merge/exact) into /mnt|/media with scope + symlink protection, bounded sanitized operation history, native light/dark UI (ethos-packages#249).",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-backup-vault/manifest.json",
-      "manifest_sha256": "57270b7475af0cde67be075731ffb41df4763d9683cc1d34666aad5ca8b211a4",
-      "size_bytes": 62281,
+      "manifest_sha256": "cf19021fb2356de6c05e68ba722894fc0913717636e44f5f2db22d7cff1de69a",
+      "size_bytes": 62917,
       "added_at": "2026-12-25T16:30:11+01:00",
-      "updated_at": null
+      "updated_at": "2027-01-02T14:26:15+00:00"
     },
     {
       "id": "ethos-books",
