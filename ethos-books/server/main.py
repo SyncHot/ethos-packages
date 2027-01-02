@@ -251,11 +251,27 @@ def _save(path: str, store: dict) -> None:
 # ── Normalizers ─────────────────────────────────────────────────────────────
 
 
+def _within(path: str, root: str) -> bool:
+    if root == "/":
+        return path.startswith("/")
+    return path == root or path.startswith(root + os.sep)
+
+
+def allowed_roots(username: str, role: str) -> tuple[str, ...]:
+    if role == "admin":
+        return ("/",)
+    roots = []
+    if username:
+        roots.append(os.path.join("/home", username))
+    roots.extend(("/mnt", "/media"))
+    return tuple(roots)
+
+
 def _book_id(path: str) -> str:
     return "bk_" + hashlib.sha1(path.encode("utf-8")).hexdigest()[:12]
 
 
-def _clean_path(value) -> str:
+def _clean_path(value, user=None, role=None) -> str:
     path = str(value or "").strip()
     if not path:
         raise ApiError("path is required", 400)
@@ -265,8 +281,22 @@ def _clean_path(value) -> str:
         raise ApiError("path must be absolute", 400)
     if "/../" in path or path.endswith("/..") or "/./" in path:
         raise ApiError("path must be normalized", 400)
-    if not path.startswith(ALLOWED_PREFIXES):
+    # Prefix check only for non-admins
+    if role != "admin" and not path.startswith(ALLOWED_PREFIXES):
         raise ApiError("path must be inside /home, /mnt or /media", 400)
+    # Realpath + allowed-roots validation when identity is known
+    if user is not None and role is not None:
+        real = os.path.realpath(path)
+        if role == "admin":
+            # Admin may use any existing directory
+            if not os.path.exists(real):
+                raise ApiError("path does not exist", 400)
+            return real.rstrip("/") or "/"
+        # Non-admin: must be under allowed roots
+        allowed = allowed_roots(user, role)
+        if not any(_within(real, root) for root in allowed):
+            raise ApiError("path outside allowed scope", 403)
+        return real.rstrip("/") or "/"
     return path.rstrip("/") or "/"
 
 
@@ -353,7 +383,8 @@ def _clean_book(raw, root: str = "") -> dict | None:
         path = _clean_path(raw.get("path"))
         fmt = _clean_format(raw.get("format"))
         kind = "audiobook" if fmt in AUDIO_EXTS else "book"
-        tags = raw.get("tags") if isinstance(raw.get("tags"), dict) else {}
+        tags_raw = raw.get("tags")
+        tags = tags_raw if isinstance(tags_raw, dict) else {}
         name = os.path.basename(path)
         if name.lower().endswith("." + fmt):
             name = name[: -(len(fmt) + 1)]
@@ -366,14 +397,15 @@ def _clean_book(raw, root: str = "") -> dict | None:
         if raw_title and (_fold(raw_title) == _fold(os.path.basename(path))
                           or looks_like_release(raw_title)):
             raw_title = ""
+        parsed_dict = parsed if isinstance(parsed, dict) else {}
         title = (_text(tags.get("title"), 300) or raw_title
-                 or parsed.get("title") or os.path.basename(path).rsplit(".", 1)[0])
-        author = (_text(tags.get("artist"), 200) or author or parsed.get("author")
+                 or parsed_dict.get("title") or os.path.basename(path).rsplit(".", 1)[0])
+        author = (_text(tags.get("artist"), 200) or author or parsed_dict.get("author")
                   or _author_from_parent(path, root))
         narrator = (_text(raw.get("narrator"), 200) or _text(tags.get("narrator"), 200)
-                    or parsed.get("narrator") or "")
-        series = _text(raw.get("series"), 200) or parsed.get("series") or ""
-        year = raw.get("year") or tags.get("year") or parsed.get("year") or 0
+                    or parsed_dict.get("narrator") or "")
+        series = _text(raw.get("series"), 200) or parsed_dict.get("series") or ""
+        year = raw.get("year") or tags.get("year") or parsed_dict.get("year") or 0
         book = {
             "id": _book_id(path),
             "path": path,
@@ -383,7 +415,7 @@ def _clean_book(raw, root: str = "") -> dict | None:
             "author": author,
             "narrator": narrator,
             "series": series,
-            "series_index": _clean_float(raw.get("series_index") or parsed.get("series_index") or 0,
+            "series_index": _clean_float(raw.get("series_index") or parsed_dict.get("series_index") or 0,
                                          0, 100_000),
             "language": (_text(raw.get("language"), 16) or _text(tags.get("language"), 16)).lower(),
             "description": "",
@@ -559,7 +591,7 @@ def _library_payload(user: str) -> dict:
         }
 
 
-def set_folders(user: str, payload: dict) -> dict:
+def set_folders(user: str, role: str, payload: dict) -> dict:
     raw = payload.get("folders")
     if not isinstance(raw, list):
         raise ApiError("folders must be a list", 400)
@@ -571,7 +603,7 @@ def set_folders(user: str, payload: dict) -> dict:
         known = {f.get("path"): f for f in library["folders"] if isinstance(f, dict)}
         folders = []
         for item in raw:
-            path = _clean_path(item.get("path") if isinstance(item, dict) else item)
+            path = _clean_path(item.get("path") if isinstance(item, dict) else item, user, role)
             previous = known.get(path) or {}
             folders.append({
                 "path": path,
@@ -605,7 +637,7 @@ def _remove_cover(book_id: str) -> None:
             pass
 
 
-def set_shared_roots(user: str, payload: dict) -> dict:
+def set_shared_roots(user: str, role: str, payload: dict) -> dict:
     """Replace the shared folders granted by the core sharing API.
 
     The frontend refreshes this list from ``/api/sharing/incoming``; books under
@@ -624,7 +656,7 @@ def set_shared_roots(user: str, payload: dict) -> dict:
         for item in raw:
             if not isinstance(item, dict):
                 continue
-            path = _clean_path(item.get("path"))
+            path = _clean_path(item.get("path"), user, role)
             previous = known.get(path) or {}
             roots.append({
                 "path": path,
@@ -1351,7 +1383,7 @@ def put_settings(user: str, payload: dict) -> dict:
 # ── HTTP layer ──────────────────────────────────────────────────────────────
 
 
-def _dispatch(method: str, route: str, user: str, payload: dict):
+def _dispatch(method: str, route: str, user: str, role: str, payload: dict):
     """Return (status, body) where body is a dict or a (bytes, media_type) pair."""
     query_string = route.split("?", 1)[1] if "?" in route else ""
     params = {key: values[0] for key, values in urllib.parse.parse_qs(query_string).items()}
@@ -1364,9 +1396,9 @@ def _dispatch(method: str, route: str, user: str, payload: dict):
         if method == "GET":
             return 200, _library_payload(user)
     elif rest == ["folders"] and method == "PUT":
-        return 200, set_folders(user, payload)
+        return 200, set_folders(user, role, payload)
     elif rest == ["shared-roots"] and method == "PUT":
-        return 200, set_shared_roots(user, payload)
+        return 200, set_shared_roots(user, role, payload)
     elif rest == ["scan"] and method == "POST":
         return 200, scan(user, payload)
     elif rest == ["settings"]:
@@ -1453,6 +1485,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _handle(self, method: str) -> None:
         user = _username(self.headers.get("X-Ethos-User") or "")
+        role = (self.headers.get("X-Ethos-Role") or "").strip().lower()
         try:
             if self.path.startswith("/health"):
                 self._reply(200, {"ok": True, "version": TOOL_VERSION})
@@ -1460,7 +1493,7 @@ class Handler(BaseHTTPRequestHandler):
             if not user:
                 raise ApiError("Authentication required", 401)
             payload = self._payload() if method in ("POST", "PUT") else {}
-            status, body = _dispatch(method, self.path, user, payload)
+            status, body = _dispatch(method, self.path, user, role, payload)
             self._reply(status, body, inm=self.headers.get("If-None-Match") or "")
         except ApiError as exc:
             self._reply(exc.status, {"detail": exc.detail})
@@ -1480,9 +1513,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self) -> None:  # noqa: N802
         self._handle("DELETE")
 
-    def log_message(self, fmt: str, *args) -> None:
+    def log_message(self, format: str, *args) -> None:
         user = (self.headers.get("X-Ethos-User") or "-")[:32]
-        print(f"[{user}] {self.address_string()} {fmt % args}", file=sys.stderr, flush=True)
+        print(f"[{user}] {self.address_string()} {format % args}", file=sys.stderr, flush=True)
 
 
 def main() -> int:
