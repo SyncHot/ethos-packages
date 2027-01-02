@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-subtitle-engine",
   "name": "Subtitle Engine",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Local transcription of video to SRT subtitles using faster-whisper in a private venv.",
   "icon": "🎬",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-subtitle-engine/icon.svg",
@@ -18,7 +18,7 @@
     "port": 8110,
     "path": "/health"
   },
-  "changelog": "1.0.0: initial release — local SRT generation from video via faster-whisper.",
+  "changelog": "1.1.0: implement real transcription stub with validation, scope check and SRT generation; add faster-whisper dependency. 1.0.0: initial release — local SRT generation from video via faster-whisper.",
   "compose": null,
   "files": [
     {
@@ -29,7 +29,7 @@
     },
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-subtitle-engine/server/main.py",
-      "sha256": "63abd473fb585806d1fd6c7a1213a70eef5ebfefecdd5fe28dede364bc30f9c6",
+      "sha256": "a4a79d02ec49dc3717a6aaf4939be89d7cba183476d18cfac4198c7486348346",
       "path": "server/main.py",
       "mode": 420
     }
@@ -37,8 +37,17 @@
   "python": {
     "entry": "server/main.py",
     "port": 8110,
-    "requirements": [],
+    "requirements": [
+      "faster-whisper==1.2.1"
+    ],
     "requires_python": "3.14",
-    "wheels": []
+    "wheels": [
+      {
+        "url": "https://files.pythonhosted.org/packages/05/99/49ee85903dee060d9f08297b4a342e5e0bcfca2f027a07b4ee0a38ab13f9/faster_whisper-1.2.1-py3-none-any.whl",
+        "sha256": "79a66ad50688c0b794dd501dc340a736992a6342f7f95e5811be60b5224a26a7",
+        "arch": "any",
+        "filename": "faster_whisper-1.2.1-py3-none-any.whl"
+      }
+    ]
   }
 }

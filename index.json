@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2027-01-02T08:15:32+00:00",
+  "generated_at": "2027-01-02T12:12:19+00:00",
   "packages": [
     {
       "id": "adguard-home",
@@ -846,7 +846,7 @@
     {
       "id": "ethos-subtitle-engine",
       "name": "Subtitle Engine",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Local transcription of video to SRT subtitles using faster-whisper in a private venv.",
       "icon": "🎬",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-subtitle-engine/icon.svg",
@@ -861,12 +861,12 @@
       "system_requires": [],
       "browser": null,
       "screenshots": [],
-      "changelog": "1.0.0: initial release — local SRT generation from video via faster-whisper.",
+      "changelog": "1.1.0: implement real transcription stub with validation, scope check and SRT generation; add faster-whisper dependency. 1.0.0: initial release — local SRT generation from video via faster-whisper.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-subtitle-engine/manifest.json",
-      "manifest_sha256": "75b4a7c6f531b0c506237a31488f5e2a28eedef86584db00e67c4875b726a206",
-      "size_bytes": 3798,
+      "manifest_sha256": "f0ab86e03d564ab2575e9feb82a8326bb76267096efde8b50db663d7c9d3c2b0",
+      "size_bytes": 6037,
       "added_at": "2026-12-30T01:11:28+01:00",
-      "updated_at": null
+      "updated_at": "2027-01-02T12:12:19+00:00"
     },
     {
       "id": "ethos-surveillance",

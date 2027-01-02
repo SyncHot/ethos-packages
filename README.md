@@ -37,7 +37,7 @@ The catalog is generated from `index.json` — run `ethos-pack readme` after a b
 | `ethos-rss` 📰 | 1.0.4 | window 8085 | A news reader that lives on the NAS and keeps your feeds, read state and stars in one place instead of in a phone app's silo. FreshRSS fetches RSS/At… |
 | `ethos-shares` 📁 | 1.4.1 | native | Manage SMB shares, per-user and group access rules, Samba credentials for existing Linux accounts, and NFS exports. Includes permission masks, servic… |
 | `ethos-sticky-notes` 🗒️ | 2.0.6 | native | Per-account notes and checklist tasks: search, pin, archive, due dates, reminders with browser push, and a collapsible right-edge desktop ribbon. |
-| `ethos-subtitle-engine` 🎬 | 1.0.0 | engine | Local transcription of video to SRT subtitles using faster-whisper in a private venv. |
+| `ethos-subtitle-engine` 🎬 | 1.1.0 | engine | Local transcription of video to SRT subtitles using faster-whisper in a private venv. |
 | `ethos-surveillance` 📹 | 2.0.9 | native | Surveillance Station for EthOS: live HLS wall, continuous or scheduled recording with retention, timeline playback and MP4 export, masked motion zone… |
 | `ethos-sync` 🔁 | 1.0.4 | window 8384 | Keep folders in sync between this NAS, laptops, phones and other servers. Syncthing transfers directly between devices — no cloud account in the midd… |
 | `ethos-torrent-engine` 🧲 | 1.1.1 | engine | Local torrent downloads for EthOS (no debrid): a private aria2c engine supervised over JSON-RPC on loopback. The EthOS core adds magnets/.torrent fil… |
