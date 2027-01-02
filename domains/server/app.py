@@ -45,7 +45,26 @@ CADDY_ADMIN = os.environ.get("CADDY_ADMIN", "http://proxy:2019").rstrip("/")
 CADDY_LOG_FILE = Path(os.environ.get("CADDY_LOG_FILE", "/var/log/caddy/caddy.log"))
 GENERATED_DIR = Path(os.environ.get("GENERATED_DIR", "/etc/caddy/generated"))
 MAX_BODY = 64 * 1024
-VERSION = "1.2.0"
+
+def _resolve_version() -> str:
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = []
+    package_dir = os.environ.get("ETHOS_PACKAGE_DIR") or ""
+    if package_dir:
+        candidates.append(os.path.join(package_dir, "ethos-package.json"))
+        candidates.append(os.path.join(package_dir, "manifest.json"))
+    candidates.append(os.path.join(here, os.pardir, "manifest.json"))
+    for path in candidates:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                version = str(json.load(handle).get("version") or "").strip()
+        except (OSError, ValueError):
+            continue
+        if version:
+            return version
+    return "1.2.0"
+
+VERSION = _resolve_version()
 
 _APPLY_LOCK = threading.Lock()
 _LAST_APPLY = {"at": "", "error": "", "warnings": []}
@@ -203,8 +222,8 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "ethos-domains"
     sys_version = ""
 
-    def log_message(self, fmt, *args):  # noqa: A003 - stdlib signature
-        logger.debug("%s - %s", self.address_string(), fmt % args)
+    def log_message(self, format, *args):  # noqa: A003 - stdlib signature
+        logger.debug("%s - %s", self.address_string(), format % args)
 
     def _send(self, status: int, payload) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")

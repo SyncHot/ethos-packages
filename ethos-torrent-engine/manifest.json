@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "ethos-torrent-engine",
   "name": "Torrent Engine",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Local torrent downloads for EthOS (no debrid): a private aria2c engine supervised over JSON-RPC on loopback. The EthOS core adds magnets/.torrent files, watches per-file progress, pauses/resumes/cancels and sets speed limits; the engine writes into paths the core validated. Heavy dependency stays out of the core.",
   "icon": "🧲",
   "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-torrent-engine/icon.svg",
@@ -18,12 +18,12 @@
     "port": 8102,
     "path": "/health"
   },
-  "changelog": "1.1.0: upload stats i opcja seed_time (#251) — /status raportuje upload_length (bajty wysłane, aria2 uploadLength) do liczenia share ratio, /add przyjmuje opcjonalne seed_time (minuty, semantyka aria2 --seed-time) obok seed_ratio. 1.0.0: first release. Local torrent engine (aria2c, static binary for x86_64/aarch64) behind a loopback HTTP API: /add, /status, /files, /pause, /resume, /cancel, /limits, per-file progress and session resume.",
+  "changelog": "1.1.1: fix version sync — /health now reports manifest version via _resolve_version() (#658). 1.1.0: upload stats i opcja seed_time (#251) — /status raportuje upload_length (bajty wysłane, aria2 uploadLength) do liczenia share ratio, /add przyjmuje opcjonalne seed_time (minuty, semantyka aria2 --seed-time) obok seed_ratio. 1.0.0: first release. Local torrent engine (aria2c, static binary for x86_64/aarch64) behind a loopback HTTP API: /add, /status, /files, /pause, /resume, /cancel, /limits, per-file progress and session resume.",
   "compose": null,
   "files": [
     {
       "url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-torrent-engine/server/engine.py",
-      "sha256": "5c52083083b82a90ef37830a880004dbcd26f74d53ad588a0919f328c303481d",
+      "sha256": "ed4ef2247396b72f28e5115326f3dd1614bcc4312d6e772fcb3e3e6bb5276e1e",
       "path": "server/engine.py",
       "mode": 420
     },

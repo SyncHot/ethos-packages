@@ -4,7 +4,7 @@
   "publisher": {
     "name": "SyncHot"
   },
-  "generated_at": "2027-01-02T02:54:07+00:00",
+  "generated_at": "2027-01-02T08:15:32+00:00",
   "packages": [
     {
       "id": "adguard-home",
@@ -157,7 +157,7 @@
     {
       "id": "domains",
       "name": "Domains",
-      "version": "1.2.9",
+      "version": "1.2.10",
       "description": "Reverse proxy with free, automatically renewed HTTPS certificates. Point your own domains at this NAS and forward them to any host and port - another device, a container, or EthOS itself - without touching nginx by hand. Caddy issues and renews Let's Encrypt certificates on its own, and the stack keeps routing even when EthOS is restarting.",
       "icon": "🌐",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/domains/icon.svg",
@@ -178,12 +178,12 @@
       "screenshots": [
         "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/domains/screenshots/domains.png"
       ],
-      "changelog": "1.2.9: route delete uses the shared EthOS confirm modal (#295) — window.confirm replaced by ctx.modal.confirm via a confirmDialog helper (package-ui contract, pattern ethos-antivirus #277); cancel keeps the route, confirm deletes as before. Guard: domains/tests/test_confirm_modal.py. 1.2.8: mobile polish per package-ui #171 (#296) — safe-area insets on all four shell edges, 44px touch targets for buttons and nav items under @media (hover: none), and the compact horizontal-strip layout on short/landscape viewports (@media max-height 500px) sharing one COMPACT_RULES string with the window-width container query; nav strip gets a thin scrollbar. Desktop metrics unchanged. 1.2.7: typed focus-ring catch-all (#297) — every interactive element inside the Domains window (route Enabled checkbox, form checkboxes, <summary>Advanced, nav, cards, inputs, buttons, selects, sort headers) now shows the accent :focus-visible ring in both themes; no outline:none anywhere in the module. 1.2.6: staging checkbox guard (#298) — the 15s state poll no longer resets an unsaved \"Use the Let's Encrypt staging CA\" tick; the tick is kept locally until Save settings succeeds and the warning callout follows the checkbox state the user set. 1.2.5: sortable table headers (#197) — the Routes and Certificates tables get .dm-sort sortable headers per the package-ui standard (ethos-cleaner .dc-sort reference) with aria-sort and a typed focus ring; client-side comparators over the loaded rows, same key toggles direction. 1.2.4: window-width responsiveness (#173) — the compact shell layout now keys on the window width via a container query (@container dm-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 1.2.3: resource guard — proxy 256 MB / 1 CPU, UI 128 MB / 0.5 CPU, PID caps and 10 MB × 3 rotated logs so a runaway proxy cannot starve or fill the NAS. 1.2.2: the proxy container reports the health of Caddy's admin API and the control plane probes its own /api/health, so a dead route engine is visible instead of looking healthy. 1.2.1: requires EthOS 2.0. 1.2.0: the window follows the AntiVirus layout — a left rail with Overview, Routes, Certificates, Settings and Diagnostics, status pills, stat tiles and action cards. Routes show their options as chips, the form keeps headers/Host/streaming under Advanced, and the ACME email field is no longer overwritten by the background refresh. 1.1.1: read certificates from Caddy's actual storage root (/data/caddy/certificates), so the certificate list and expiry show up. per-route response headers and permanent redirects, plus a bulk route import so an existing proxy configuration (for example Nginx Proxy Manager) can be migrated in one step. 1.0.0: initial release: Caddy-based reverse proxy with automatic Let's Encrypt certificates, per-domain routes to any host:port (including EthOS itself), WebSocket and streaming support, live certificate expiry, a DNS preflight check and the proxy log in one native EthOS window.",
+      "changelog": "1.2.10: fix version sync — /health now reports manifest version via _resolve_version() (#658). 1.2.9: route delete uses the shared EthOS confirm modal (#295) — window.confirm replaced by ctx.modal.confirm via a confirmDialog helper (package-ui contract, pattern ethos-antivirus #277); cancel keeps the route, confirm deletes as before. Guard: domains/tests/test_confirm_modal.py. 1.2.8: mobile polish per package-ui #171 (#296) — safe-area insets on all four shell edges, 44px touch targets for buttons and nav items under @media (hover: none), and the compact horizontal-strip layout on short/landscape viewports (@media max-height 500px) sharing one COMPACT_RULES string with the window-width container query; nav strip gets a thin scrollbar. Desktop metrics unchanged. 1.2.7: typed focus-ring catch-all (#297) — every interactive element inside the Domains window (route Enabled checkbox, form checkboxes, <summary>Advanced, nav, cards, inputs, buttons, selects, sort headers) now shows the accent :focus-visible ring in both themes; no outline:none anywhere in the module. 1.2.6: staging checkbox guard (#298) — the 15s state poll no longer resets an unsaved \"Use the Let's Encrypt staging CA\" tick; the tick is kept locally until Save settings succeeds and the warning callout follows the checkbox state the user set. 1.2.5: sortable table headers (#197) — the Routes and Certificates tables get .dm-sort sortable headers per the package-ui standard (ethos-cleaner .dc-sort reference) with aria-sort and a typed focus ring; client-side comparators over the loaded rows, same key toggles direction. 1.2.4: window-width responsiveness (#173) — the compact shell layout now keys on the window width via a container query (@container dm-window, declared on the mount element in render()) instead of the browser viewport, so narrowing the package window on a wide desktop switches the rail to the horizontal strip. 1.2.3: resource guard — proxy 256 MB / 1 CPU, UI 128 MB / 0.5 CPU, PID caps and 10 MB × 3 rotated logs so a runaway proxy cannot starve or fill the NAS. 1.2.2: the proxy container reports the health of Caddy's admin API and the control plane probes its own /api/health, so a dead route engine is visible instead of looking healthy. 1.2.1: requires EthOS 2.0. 1.2.0: the window follows the AntiVirus layout — a left rail with Overview, Routes, Certificates, Settings and Diagnostics, status pills, stat tiles and action cards. Routes show their options as chips, the form keeps headers/Host/streaming under Advanced, and the ACME email field is no longer overwritten by the background refresh. 1.1.1: read certificates from Caddy's actual storage root (/data/caddy/certificates), so the certificate list and expiry show up. per-route response headers and permanent redirects, plus a bulk route import so an existing proxy configuration (for example Nginx Proxy Manager) can be migrated in one step. 1.0.0: initial release: Caddy-based reverse proxy with automatic Let's Encrypt certificates, per-domain routes to any host:port (including EthOS itself), WebSocket and streaming support, live certificate expiry, a DNS preflight check and the proxy log in one native EthOS window.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/domains/manifest.json",
-      "manifest_sha256": "51cbdbc885104317a440c94c29e8a19eed610c7f4d3d645becaacd20556c4576",
-      "size_bytes": 106616,
+      "manifest_sha256": "787b7810c581958e77dc8c13bbea66ce4a1bdbd54aa5bc81fb53781e9d68c037",
+      "size_bytes": 107336,
       "added_at": "2026-11-13T11:16:06+01:00",
-      "updated_at": null
+      "updated_at": "2027-01-02T08:15:32+00:00"
     },
     {
       "id": "download-manager",
@@ -413,7 +413,7 @@
     {
       "id": "ethos-download-engine",
       "name": "Download Engine",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "description": "Streaming and direct downloads for the EthOS Download Manager: a private yt-dlp engine on loopback that resolves page/stream URLs (YouTube, HLS/DASH, generic media) to direct URLs or delegates the download with live progress. Files land in directories the core validated; ffmpeg is used when present. The heavy extractor stays out of the core.",
       "icon": "📥",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/icon.svg",
@@ -428,12 +428,12 @@
       "system_requires": [],
       "browser": null,
       "screenshots": [],
-      "changelog": "1.0.4: hardening współbieżności i zadławień pobrań (#208) — pula MAX_CONCURRENT_DOWNLOADS=3 workerów (nadwyżka żądań kolejkowana ze statusem queued zamiast nieograniczonej liczby wątków), socket_timeout yt-dlp (30 s) kinający martwym połączeniem, watchdog braku postępu (pobranie bez ticka progresu 5 min → error) oraz /cancel działające bez ticka progressu. 1.0.3: hardening startu silnika — czytelny komunikat zamiast tracebacku przy zajętym porcie (podpowiedź ETHOS_PACKAGE_PORT) oraz wyciszenie access-logu dla żądań sukcesu 2xx/3xx; błędy 4xx/5xx nadal trafiają do logu (#207). 1.0.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w /resolve i /download (#139). 1.0.1: yt-dlp 2026.10.26 -> 2026.12.12 — keeps the download engine on the same extractor as Music Engine (#135). 1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
+      "changelog": "1.0.5: fix version sync — /health now reports manifest version via _resolve_version() (#658). 1.0.4: hardening współbieżności i zadławień pobrań (#208) — pula MAX_CONCURRENT_DOWNLOADS=3 workerów (nadwyżka żądań kolejkowana ze statusem queued zamiast nieograniczonej liczby wątków), socket_timeout yt-dlp (30 s) kinający martwym połączeniem, watchdog braku postępu (pobranie bez ticka progresu 5 min → error) oraz /cancel działające bez ticka progressu. 1.0.3: hardening startu silnika — czytelny komunikat zamiast tracebacku przy zajętym porcie (podpowiedź ETHOS_PACKAGE_PORT) oraz wyciszenie access-logu dla żądań sukcesu 2xx/3xx; błędy 4xx/5xx nadal trafiają do logu (#207). 1.0.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w /resolve i /download (#139). 1.0.1: yt-dlp 2026.10.26 -> 2026.12.12 — keeps the download engine on the same extractor as Music Engine (#135). 1.0.0: first release. Download engine (yt-dlp, offline wheelhouse) behind a loopback HTTP API: /resolve, /download with live progress, /status, /cancel, ffmpeg merge. Powers source=engine:<id> routing in Download Manager.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-download-engine/manifest.json",
-      "manifest_sha256": "65a441ae15faf50c1d4b281af3ced1ef1cdddae7ec56e2d63f1bd3029ad3e954",
-      "size_bytes": 25384,
+      "manifest_sha256": "ed12020d96d26d61e6686dcc2abf3c039a896f88c6c2204a742beb49520ee747",
+      "size_bytes": 26140,
       "added_at": "2026-12-18T21:37:33+01:00",
-      "updated_at": null
+      "updated_at": "2027-01-02T08:15:32+00:00"
     },
     {
       "id": "ethos-editor",
@@ -631,7 +631,7 @@
     {
       "id": "ethos-music-engine",
       "name": "Music Engine",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "description": "YouTube search, streaming and downloads for the Music app and the EthOS Music Android app. yt-dlp runs in a private environment that only this package installs, offline from a pinned wheelhouse; EthOS talks to it locally and the core install stays lean. Install it once and Music works exactly as before.",
       "icon": "🎵",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music-engine/icon.svg",
@@ -646,12 +646,12 @@
       "system_requires": [],
       "browser": null,
       "screenshots": [],
-      "changelog": "1.2.3: hardening startu silnika — czytelny komunikat zamiast tracebacku przy zajętym porcie (podpowiedź ETHOS_PACKAGE_PORT) oraz wyciszenie access-logu dla żądań sukcesu 2xx/3xx; błędy 4xx/5xx nadal trafiają do logu (#207). 1.2.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w resolve/download (#138). 1.2.1: yt-dlp 2026.10.26 -> 2026.12.12 — fixes YouTube \"Sign in to confirm you are not a bot\" when clicking searched tracks in /music PWA (#134). 1.2.0: odtwarzanie z YouTube przestaje losowo padać — szersza rotacja klientów yt-dlp i automatyczny retry z losową kolejnością klientów, gdy YouTube zgłosi bot-check (#210). 1.1.0: pliki audio są mniejsze — 128 kbps AAC, format zawsze audio (nigdy wideo), a pobrania powyżej 60 MB są przepakowywane do 96 kbps. 1.0.1: requires EthOS 2.0. 1.0.0: first release. yt-dlp moves out of the EthOS core into this package, so Music keeps working while the core install no longer carries the extractor. Updates ship through Package Center.",
+      "changelog": "1.2.4: fix version sync — /health now reports manifest version via _resolve_version() (#658). 1.2.3: hardening startu silnika — czytelny komunikat zamiast tracebacku przy zajętym porcie (podpowiedź ETHOS_PACKAGE_PORT) oraz wyciszenie access-logu dla żądań sukcesu 2xx/3xx; błędy 4xx/5xx nadal trafiają do logu (#207). 1.2.2: YouTube bot-check mimo yt-dlp 2026.12.12 — EJS (yt-dlp-ejs 0.9.0 + Node) i klient web_music/web_embedded w resolve/download (#138). 1.2.1: yt-dlp 2026.10.26 -> 2026.12.12 — fixes YouTube \"Sign in to confirm you are not a bot\" when clicking searched tracks in /music PWA (#134). 1.2.0: odtwarzanie z YouTube przestaje losowo padać — szersza rotacja klientów yt-dlp i automatyczny retry z losową kolejnością klientów, gdy YouTube zgłosi bot-check (#210). 1.1.0: pliki audio są mniejsze — 128 kbps AAC, format zawsze audio (nigdy wideo), a pobrania powyżej 60 MB są przepakowywane do 96 kbps. 1.0.1: requires EthOS 2.0. 1.0.0: first release. yt-dlp moves out of the EthOS core into this package, so Music keeps working while the core install no longer carries the extractor. Updates ship through Package Center.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-music-engine/manifest.json",
-      "manifest_sha256": "ebdbaaa801e1e600c1c74425835c5dc65248fed9a6da5775c337cfb527d30de9",
-      "size_bytes": 15960,
+      "manifest_sha256": "f05c71f25372cf1fbb14f7df56517f8fc2e54598d4929d887c0f97558a56fb4f",
+      "size_bytes": 16687,
       "added_at": "2026-11-15T08:14:19+01:00",
-      "updated_at": null
+      "updated_at": "2027-01-02T08:15:32+00:00"
     },
     {
       "id": "ethos-nzb-engine",
@@ -708,7 +708,7 @@
     {
       "id": "ethos-photos-ml",
       "name": "Photos ML",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "description": "Face clustering and AI tag suggestions for the Photos app: groups photos of the same person so Photos can offer people albums, and proposes searchable tags per photo. Detection (YuNet), recognition (SFace) and tagging (MobileNetV2/ImageNet-1k) run as ONNX models inside a private environment that only this package installs — the heavy ML stack never enters the EthOS core. The core supplies explicit image paths (private items are excluded before the call) and gets back clusters with one representative photo per person plus tag suggestions; re-runs are incremental.",
       "icon": "👥",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/icon.svg",
@@ -723,12 +723,12 @@
       "system_requires": [],
       "browser": null,
       "screenshots": [],
-      "changelog": "1.4.0: feature — semantic text-to-image search proxy (GET /clip/search?q=...&limit=..., tag-based scoring, Polish→English token translation) and object/scene/place detection (GET /object-tags?path=..., MobileNetV2 tags filtered through object_labels.txt).  1.3.2: fix — a corrupt state.json is quarantined as state.json.corrupt-<stamp> before the fresh start instead of being silently overwritten, sparing a costly full rescan + re-embedding (ethos-packages#217, Audit #152 F-1). 1.3.1: fix — state.json cache writes are batched (~25 new/changed entries or ~2 s, atomic tmp+replace outside the state lock) instead of rewriting the whole file on every sharpness request, with forced flushes at scan/tag-scan end and on SIGTERM shutdown; GET /status now also reports sharpness_cached, last_sharpness_at, models_loaded and tagger_loaded while keeping the existing fields. 1.3.0: fix — engine port moved 8101 → 8104: webbrowser publishes plain HTTP on 8101 and venv services cannot be remapped, so both collided at install (ethos-qa S06); the core reads the port from the install record. 1.2.0: feature — blur detection: GET /sharpness?path=... returns the Laplacian-variance sharpness of a downscaled grayscale photo with a `blurry` flag (threshold env-tunable via PHOTOS_ML_SHARPNESS_MIN, default 100), cached in package state (state.json v3, backward compatible with 1.0.0/1.1.0 state) so the core can filter unclear photos; missing files and undecodable inputs degrade with the same error contract as /tags. 1.1.0: feature — AI tag suggestions: MobileNetV2 (ImageNet-1k, ONNX over the same OpenCV DNN runtime, no new dependencies) proposes up to five tags per photo via GET /tags?path=... and an incremental batch job POST /tag-scan; tags are cached in package state (state.json v2, backward compatible with 1.0.0 state), re-runs skip unchanged photos and never duplicate tags, vanished files are evicted, /status reports tag-job progress. 1.0.0: first release. Face clustering engine for Photos: YuNet detection + SFace embeddings over ONNX models in a private venv (OpenCV stays out of the core), loopback REST API (scan trigger/status, clusters with a representative photo per person), incremental re-runs with a package-owned embedding cache.",
+      "changelog": "1.4.1: fix version sync — /health now reports manifest version via _resolve_version() (#658). 1.4.0: feature — semantic text-to-image search proxy (GET /clip/search?q=...&limit=..., tag-based scoring, Polish→English token translation) and object/scene/place detection (GET /object-tags?path=..., MobileNetV2 tags filtered through object_labels.txt).  1.3.2: fix — a corrupt state.json is quarantined as state.json.corrupt-<stamp> before the fresh start instead of being silently overwritten, sparing a costly full rescan + re-embedding (ethos-packages#217, Audit #152 F-1). 1.3.1: fix — state.json cache writes are batched (~25 new/changed entries or ~2 s, atomic tmp+replace outside the state lock) instead of rewriting the whole file on every sharpness request, with forced flushes at scan/tag-scan end and on SIGTERM shutdown; GET /status now also reports sharpness_cached, last_sharpness_at, models_loaded and tagger_loaded while keeping the existing fields. 1.3.0: fix — engine port moved 8101 → 8104: webbrowser publishes plain HTTP on 8101 and venv services cannot be remapped, so both collided at install (ethos-qa S06); the core reads the port from the install record. 1.2.0: feature — blur detection: GET /sharpness?path=... returns the Laplacian-variance sharpness of a downscaled grayscale photo with a `blurry` flag (threshold env-tunable via PHOTOS_ML_SHARPNESS_MIN, default 100), cached in package state (state.json v3, backward compatible with 1.0.0/1.1.0 state) so the core can filter unclear photos; missing files and undecodable inputs degrade with the same error contract as /tags. 1.1.0: feature — AI tag suggestions: MobileNetV2 (ImageNet-1k, ONNX over the same OpenCV DNN runtime, no new dependencies) proposes up to five tags per photo via GET /tags?path=... and an incremental batch job POST /tag-scan; tags are cached in package state (state.json v2, backward compatible with 1.0.0 state), re-runs skip unchanged photos and never duplicate tags, vanished files are evicted, /status reports tag-job progress. 1.0.0: first release. Face clustering engine for Photos: YuNet detection + SFace embeddings over ONNX models in a private venv (OpenCV stays out of the core), loopback REST API (scan trigger/status, clusters with a representative photo per person), incremental re-runs with a package-owned embedding cache.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-photos-ml/manifest.json",
-      "manifest_sha256": "c46d6e0293d83df3b6d18711a86fbfcf42e0a45b7c164db17580f4c21711e845",
-      "size_bytes": 52943261,
+      "manifest_sha256": "446bd99a14ff3999bfc08407872f6b860816a1cb64eb4b401b0e8766136d53b7",
+      "size_bytes": 52943988,
       "added_at": "2026-12-18T02:54:39+01:00",
-      "updated_at": null
+      "updated_at": "2027-01-02T08:15:32+00:00"
     },
     {
       "id": "ethos-replication",
@@ -927,7 +927,7 @@
     {
       "id": "ethos-torrent-engine",
       "name": "Torrent Engine",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "description": "Local torrent downloads for EthOS (no debrid): a private aria2c engine supervised over JSON-RPC on loopback. The EthOS core adds magnets/.torrent files, watches per-file progress, pauses/resumes/cancels and sets speed limits; the engine writes into paths the core validated. Heavy dependency stays out of the core.",
       "icon": "🧲",
       "icon_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-torrent-engine/icon.svg",
@@ -942,12 +942,12 @@
       "system_requires": [],
       "browser": null,
       "screenshots": [],
-      "changelog": "1.1.0: upload stats i opcja seed_time (#251) — /status raportuje upload_length (bajty wysłane, aria2 uploadLength) do liczenia share ratio, /add przyjmuje opcjonalne seed_time (minuty, semantyka aria2 --seed-time) obok seed_ratio. 1.0.0: first release. Local torrent engine (aria2c, static binary for x86_64/aarch64) behind a loopback HTTP API: /add, /status, /files, /pause, /resume, /cancel, /limits, per-file progress and session resume.",
+      "changelog": "1.1.1: fix version sync — /health now reports manifest version via _resolve_version() (#658). 1.1.0: upload stats i opcja seed_time (#251) — /status raportuje upload_length (bajty wysłane, aria2 uploadLength) do liczenia share ratio, /add przyjmuje opcjonalne seed_time (minuty, semantyka aria2 --seed-time) obok seed_ratio. 1.0.0: first release. Local torrent engine (aria2c, static binary for x86_64/aarch64) behind a loopback HTTP API: /add, /status, /files, /pause, /resume, /cancel, /limits, per-file progress and session resume.",
       "manifest_url": "https://raw.githubusercontent.com/SyncHot/ethos-packages/main/ethos-torrent-engine/manifest.json",
-      "manifest_sha256": "ef875cb78e83541940e9ff13c9911cc89ecb1eb2bbbaa6b24f2071f04bfc15e1",
-      "size_bytes": 7491134,
+      "manifest_sha256": "6847a7a3c4beb2ac8cdb6c4c374cdcd77a5a30bcf1e6d4b1d87c8f96fc63d905",
+      "size_bytes": 7491861,
       "added_at": "2026-12-18T17:46:32+01:00",
-      "updated_at": null
+      "updated_at": "2027-01-02T08:15:32+00:00"
     },
     {
       "id": "ethos-twin",

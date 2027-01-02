@@ -15,7 +15,7 @@ All endpoints are loopback-only: the server binds 127.0.0.1 and runs as the
 `ethos-nas` service user, the same identity as the core.
 """
 
-import json
+import json  # noqa: I001
 import os
 import random
 import shutil
@@ -24,7 +24,25 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-TOOL_VERSION = "1.0.0"
+def _resolve_version() -> str:
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = []
+    package_dir = os.environ.get("ETHOS_PACKAGE_DIR") or ""
+    if package_dir:
+        candidates.append(os.path.join(package_dir, "ethos-package.json"))
+        candidates.append(os.path.join(package_dir, "manifest.json"))
+    candidates.append(os.path.join(here, os.pardir, "manifest.json"))
+    for path in candidates:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                version = str(json.load(handle).get("version") or "").strip()
+        except (OSError, ValueError):
+            continue
+        if version:
+            return version
+    return "1.0.0"
+
+TOOL_VERSION = _resolve_version()
 PORT = int(os.environ.get("ETHOS_PACKAGE_PORT", "8096"))
 MAX_BODY = 64 * 1024
 

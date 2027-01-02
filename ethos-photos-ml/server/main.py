@@ -35,7 +35,7 @@ Environment
                             flagged `blurry` (default 100.0)
 """
 
-import json
+import json  # noqa: I001
 import os
 import shutil
 import signal
@@ -45,7 +45,25 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-TOOL_VERSION = "1.3.0"
+def _resolve_version() -> str:
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = []
+    package_dir = os.environ.get("ETHOS_PACKAGE_DIR") or ""
+    if package_dir:
+        candidates.append(os.path.join(package_dir, "ethos-package.json"))
+        candidates.append(os.path.join(package_dir, "manifest.json"))
+    candidates.append(os.path.join(here, os.pardir, "manifest.json"))
+    for path in candidates:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                version = str(json.load(handle).get("version") or "").strip()
+        except (OSError, ValueError):
+            continue
+        if version:
+            return version
+    return "1.3.0"
+
+TOOL_VERSION = _resolve_version()
 
 
 def _env_number(name: str, default: float) -> float:
