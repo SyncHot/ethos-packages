@@ -319,6 +319,16 @@ class BrowserSmokeTest(unittest.TestCase):
                     "getComputedStyle(document.querySelector('[data-testid=\"bv-gen-list\"] thead')).display")
                 check("mobile layout collapses table header", thead_display == "none", f"display={thead_display}")
 
+                # Data-labels for narrow tables (issue #602)
+                td_labels = page.evaluate(
+                    "Array.from(document.querySelectorAll('[data-testid=\"bv-gen-list\"] tbody td')).map(td => td.getAttribute('data-label'))")
+                check("generation table cells have data-label", all(lbl is not None for lbl in td_labels), f"labels={td_labels}")
+
+                # Verify ::before renders the label (visible in computed style)
+                first_td_before = page.evaluate(
+                    "getComputedStyle(document.querySelector('[data-testid=\"bv-gen-list\"] tbody td'), '::before').content")
+                check("generation td ::before content is set", first_td_before not in ("none", "normal", '""'), f"content={first_td_before}")
+
                 check("no uncaught JS errors", not page_errors, "; ".join(page_errors[:3]))
                 browser.close()
         finally:
