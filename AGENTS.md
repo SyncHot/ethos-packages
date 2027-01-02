@@ -339,6 +339,32 @@ panel/tag/token vocabulary. No other package may copy this layout without the sa
 approval.
 - Never copy another package's *content*; copy its *layout and tokens*.
 
+## i18n (en/pl, mandatory)
+
+Packages ship two locales: **English (canonical, default)** and **Polish**. The manifest keeps
+`name` / `description` in English; translations live under `i18n` and are validated by
+`tests/test_package_i18n.py` in both CI workflows:
+
+```json
+"i18n": {
+  "default": "en",
+  "metadata": { "pl": { "name": "…", "description": "…" } },
+  "catalogs": { "en": "frontend/locales/en.json", "pl": "frontend/locales/pl.json" }
+}
+```
+
+- **Every new native-UI package** (`ui.mode == "native"`) must ship `i18n.metadata.pl` with `name`
+  and `description`, plus flat `en` and `pl` catalog JSON files declared in `files[]`. Both catalogs
+  must have the same keys and `{placeholder}` names.
+- **Legacy allowlist**: `tests/package_i18n_legacy.json` lists native packages not yet migrated. Each
+  UI i18n ticket removes its package from that list once migrated; a stale entry fails the guard.
+- **Native UI runtime** uses `ctx.t(key, params)`, `ctx.tp(key, count, params)`, `ctx.locale` and
+  `ctx.locales` (catalogs loaded by the core package window). No new hardcoded UI strings; missing
+  keys log a warning through the core logger, never `console.*`.
+- **Iframe/compose packages** keep their upstream UI language; only their Package Center metadata
+  is localized. **Technical logs**, IDs and user content are never translated.
+- Full contract: `docs/i18n.md` and `docs/packages.md` in `marcin/ethos-nas`.
+
 ## Logging (mandatory)
 
 EthOS has **one** log system (`docs/logs.md` in the EthOS repo). Packages feed it; they never ship a
